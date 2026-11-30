@@ -8,6 +8,9 @@
   import { ghostCount } from '../lib/stream/viewer'
   import { openOwnFull } from '../lib/stream/viewer.svelte'
   import { LAST_RESORT_TIP, showNoSoundYet, soundLabel } from '../lib/stream/sound'
+  import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
+  import { messagePerson } from '../lib/messagePerson'
+  import PersonMenu from './PersonMenu.svelte'
 
   /** `tile`: fills a 16:9 grid tile, the preview behind a compact overlay of the controls. */
   let { channelId, serverId, tile = false }: { channelId: string; serverId: string | null; tile?: boolean } = $props()
@@ -32,6 +35,8 @@
     return showOwnCapture(v, liveMediaTrack())
   })
 
+  // a viewer's name opens their person menu on a right-click (#335); plain text, so it stays readable over the video
+  let menu = $state<PersonMenuAt | null>(null)
   const toggleHidden = () => setSelfPreviewHidden(!hidden)
   // your own stream larger or full screen (#609), as anyone's: the button, or the preview itself (Enter or Space)
   const openFull = () => openOwnFull(channelId)
@@ -63,7 +68,7 @@
       </div>
     {/if}
     <p class="viewers">
-      {#if viewers.length}Watching: {viewers.map((u) => displayName(app.state, serverId, u)).join(', ')}{#if ghosts}<span class="ghosts" data-tip="Ghost viewers: people in the server outside this call"> · {ghosts}</span>{/if}
+      {#if viewers.length}Watching: {#each viewers as u, i (u)}{i ? ', ' : ''}<span class="viewer" role="presentation" oncontextmenu={(e) => (menu = personMenuAt(e, u, serverId, e.currentTarget) ?? menu)}>{displayName(app.state, serverId, u)}</span>{/each}{#if ghosts}<span class="ghosts" data-tip="Ghost viewers: people in the server outside this call"> · {ghosts}</span>{/if}
       {:else if ghosts}Watching: <span class="ghosts" data-tip="Ghost viewers: people in the server outside this call">{ghosts}</span>
       {:else}Nobody is watching yet{/if}
     </p>
@@ -90,6 +95,7 @@
       <button type="button" class="btn btn-danger" onclick={() => streamApi.stop()}>Stop</button>
     </div>
   </section>
+  <PersonMenu {menu} onMessage={messagePerson} onClose={() => (menu = null)} />
 {/if}
 
 <style>

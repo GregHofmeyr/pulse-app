@@ -2,6 +2,7 @@
   // Server settings → Soundboard: every sound in this server, with who added it, how often it's played and how long
   // it is. Preview plays it only for you; Edit and Add sound use the soundboard's own dialog; Remove asks first.
   // Anyone in the server may do all of this (as in the soundboard itself).
+  import PersonZone from './PersonZone.svelte'
   import { app } from '../lib/store.svelte'
   import { displayName } from '../lib/selectors'
   import { isNotFound, previewPercents } from '../lib/soundboard'
@@ -71,7 +72,7 @@
           <span class="glyph"><SoundEmoji emoji={s.emoji} emojiId={s.emoji_id} size={24} /></span>
           <div class="meta">
             <span class="name">{s.name}</span>
-            <small>{who(s)} · {plays(s.plays)} · {seconds(s.duration_ms)}</small>
+            <PersonZone userId={s.added_by} serverId={server.id}><small>{who(s)} · {plays(s.plays)} · {seconds(s.duration_ms)}</small></PersonZone>
           </div>
           {#if confirming === s.id}
             <span class="q">Remove {s.name}?</span>

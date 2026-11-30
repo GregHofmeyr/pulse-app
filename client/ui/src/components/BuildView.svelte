@@ -9,12 +9,15 @@
   import type { BuildScreenshot as Screenshot } from '../lib/builds'
   import type { BuildLink } from '../lib/protocol/BuildLink'
 
-  let { title, gameName, guessed = false, authorName, savedAt, updatedAt, notes, screenshots, link, archived, quickDrop = false, onImage, video, layout = 'stacked', videoEnlarged = false, fill = false }: {
+  let { title, gameName, guessed = false, authorName, onAuthorMenu, savedAt, updatedAt, notes, screenshots, link, archived, quickDrop = false, onImage, video, layout = 'stacked', videoEnlarged = false, fill = false }: {
     title: string
     gameName: string | null
     /** The game was picked automatically from the link's title (shown "auto picked"). */
     guessed?: boolean
     authorName: string
+    /** A right-click on the meta line, which names who saved it: their person menu (#335). Left out in the pop-out,
+     *  which has no store to draw one from. */
+    onAuthorMenu?: (e: MouseEvent) => void
     /** When it was saved and last updated, as shown ("2h ago"). */
     savedAt: string
     updatedAt: string | null
@@ -47,7 +50,7 @@
   <header>
     <div class="top">
       <span class="caption">{caption}{#if gameName && guessed}<span class="auto-picked">{' · auto picked'}</span>{/if}</span>
-      <span class="meta" data-tip={meta}>{meta}</span>
+      <span class="meta" data-tip={meta} role="presentation" oncontextmenu={onAuthorMenu}>{meta}</span>
     </div>
     <h1>{title}</h1>
     {#if archived || quickDrop}

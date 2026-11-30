@@ -9,7 +9,7 @@
   import { motion } from '../lib/animate.svelte'
   import { nextChoices, percent, pollOver, pollStatus, totalLabel, winners } from '../lib/poll'
   import { votePoll } from '../lib/polls.svelte'
-  import { clock } from '../lib/store.svelte'
+  import { app, clock } from '../lib/store.svelte'
   import { serverNow } from '../lib/serverClock'
   import { errorText } from '../lib/tauri'
   import type { Message } from '../lib/protocol/Message'
@@ -56,7 +56,7 @@
         </button>
         {#if t}
           <span class="tally">
-            {#if t.voters.length}<VoterStack userIds={t.voters} {nameOf} max={3} />{/if}
+            {#if t.voters.length}<VoterStack userIds={t.voters} {nameOf} max={3} serverId={app.state.channels[message.channel_id]?.server_id ?? null} label={option} />{/if}
             <span class="count">{t.votes}</span><span class="pct">{percent(t.votes, poll.voters)}%</span>
           </span>
         {/if}

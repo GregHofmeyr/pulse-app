@@ -2,6 +2,7 @@
   // Settings → Privacy (#45): the people you appear offline to, each with Remove; then Blocked people (#474). Add person (#188) opens the people
   // picker with anyone you could hide from; their right-click menu ("Appear offline to them") does it too. Private to
   // you, like private nicknames: they're never told.
+  import PersonZone from './PersonZone.svelte'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
   import PeoplePicker from './PeoplePicker.svelte'
@@ -98,9 +99,11 @@
       <ul class="hidden-list settings-list">
         {#each hidden as p (p.id)}
           <li class="settings-list-item">
+            <PersonZone userId={p.id} serverId={null} row>
             <Avatar id={p.id} name={p.name} size={28} />
             <span class="who">{p.name}</span>
             <button type="button" class="btn btn-secondary" aria-label="Stop appearing offline to {p.name}" onclick={() => remove(p.id)}>Remove</button>
+            </PersonZone>
           </li>
         {/each}
       </ul>
