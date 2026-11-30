@@ -1516,6 +1516,7 @@ impl VoiceManager {
         *self.rejoining.lock().unwrap() = None;
         if let Rejoined::GaveUp(reason) = outcome {
             tracing::warn!(%channel, ?reason, "voice: couldn't rejoin; giving up");
+            crate::reports::tally::voice_drop(rejoin::gave_up_word(reason), false);
             self.emit_ended(reason);
         }
     }
@@ -1922,15 +1923,24 @@ impl VoiceManager {
                 };
                 // The call is gone: handed to the rejoin loop if `rejoin` (and that loop runs);
                 // otherwise ended, saying why (`reason`, #352).
-                let lost = |rejoin: bool, reason: Option<EndReason>| {
+                // `why`: a fixed word for the bug report (#607); `None` for a leave of our own.
+                let lost = |rejoin: bool, reason: Option<EndReason>, why: Option<&'static str>| {
                     let outcome = drop_call(&alive, (&pipeline_alive, &shared), &io, &rx, || {
                         rejoin && dropped.as_ref().is_some_and(|d| d.send(epoch).is_ok())
                     });
                     match outcome {
                         Dropped::HandedOver => {
+                            if let Some(why) = why {
+                                crate::reports::tally::voice_drop(why, true);
+                            }
                             events(state(Connection::Reconnecting, Some(channel), None))
                         }
-                        Dropped::Ended => events(state(Connection::Disconnected, None, reason)),
+                        Dropped::Ended => {
+                            if let Some(why) = why {
+                                crate::reports::tally::voice_drop(why, false);
+                            }
+                            events(state(Connection::Disconnected, None, reason))
+                        }
                         Dropped::AlreadyOver => {}
                     }
                 };
@@ -1952,7 +1962,7 @@ impl VoiceManager {
                                 after_s = give_up.after().as_secs(),
                                 "voice: LiveKit still reconnecting; giving up on it"
                             );
-                            lost(true, Some(EndReason::ConnectionLost));
+                            lost(true, Some(EndReason::ConnectionLost), Some("livekit_reconnect_stuck"));
                             break;
                         }
                         Ok(()) = net.changed() => {
@@ -1962,7 +1972,7 @@ impl VoiceManager {
                             match action {
                                 netreact::NetAction::Ignore => {}
                                 netreact::NetAction::Rejoin => {
-                                    lost(true, Some(EndReason::ConnectionLost));
+                                    lost(true, Some(EndReason::ConnectionLost), Some("network_changed"));
                                     break;
                                 }
                                 netreact::NetAction::Reconnect => {
@@ -1988,7 +1998,7 @@ impl VoiceManager {
                                 "voice: not back after the network change; rejoining"
                             );
                             net_limit.mark(tokio::time::Instant::now());
-                            lost(true, Some(EndReason::ConnectionLost));
+                            lost(true, Some(EndReason::ConnectionLost), Some("network_changed_not_back"));
                             break;
                         }
                         Ok(()) = playout.changed() => {
@@ -2216,7 +2226,11 @@ impl VoiceManager {
                         }
                         RoomEvent::Disconnected { reason } => {
                             tracing::warn!(?reason, "voice disconnected by LiveKit");
-                            lost(rejoin::worth_rejoining(reason), rejoin::end_reason(reason));
+                            lost(
+                                rejoin::worth_rejoining(reason),
+                                rejoin::end_reason(reason),
+                                rejoin::drop_word(reason),
+                            );
                             break;
                         }
                         _ => {}

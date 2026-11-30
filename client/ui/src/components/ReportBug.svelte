@@ -3,7 +3,7 @@
   import Segmented from './Segmented.svelte'
   import { modal } from '../lib/actions'
   import { api } from '../lib/tauri'
-  import { reportUi, saveFlow, submitFlow, type ReportState } from '../lib/report'
+  import { pageUi, reportUi, saveFlow, submitFlow, type ReportState } from '../lib/report'
   import { liveMediaTrack, stream } from '../lib/stream/stream.svelte'
 
   /** `saveOnly`: not signed in (login screen) — the report can only be saved to a file. */
@@ -36,7 +36,8 @@
     } catch {
       surface = undefined
     }
-    return reportUi(stream.live, stream.watching, surface)
+    // #607: and the page's memory
+    return { ...reportUi(stream.live, stream.watching, surface), page: pageUi() }
   }
 
   async function send(e: SubmitEvent) {
