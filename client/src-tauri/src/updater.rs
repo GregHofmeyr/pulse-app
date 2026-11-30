@@ -875,6 +875,7 @@ pub async fn report_failed_install(app: AppHandle, api: crate::api::Api, token: 
         ),
         meta,
         log,
+        mic_sample: None,
     };
     match api.create_report(&token, &req).await {
         Ok(r) => tracing::info!(id = %r.id, "update: the failed install was reported"),

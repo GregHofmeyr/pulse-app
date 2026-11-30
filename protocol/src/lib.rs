@@ -90,6 +90,7 @@ pub fn export_all(dir: &Path) -> Result<(), ExportError> {
     rest::SetNotifyLevelRequest::export_all(&cfg)?;
     rest::ReportKind::export_all(&cfg)?;
     rest::CreateReportRequest::export_all(&cfg)?;
+    rest::ReportMicSample::export_all(&cfg)?;
     rest::CreateReportResponse::export_all(&cfg)?;
     rest::StreamSettings::export_all(&cfg)?;
     rest::StreamStatus::export_all(&cfg)?;

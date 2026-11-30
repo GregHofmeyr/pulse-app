@@ -49,6 +49,9 @@ enum Cmd {
         /// Also print the attached app log
         #[arg(long)]
         log: bool,
+        /// Write the attached mic sample's two WAVs into the current folder
+        #[arg(long)]
+        sample: bool,
     },
     /// Award, reset or inspect badges (testing; never exposed in the app)
     #[command(subcommand)]
@@ -200,7 +203,7 @@ async fn main() -> anyhow::Result<()> {
             }
             Ok(())
         }
-        Cmd::Report { id, log } => {
+        Cmd::Report { id, log, sample } => {
             let cfg = cfg()?;
             let db = pulse_server::db::connect(&cfg.db_url).await?;
             let r = pulse_server::reports::store::find(&db, &id).await?;
@@ -227,6 +230,22 @@ async fn main() -> anyhow::Result<()> {
                 println!("\n----- app log -----\n{}", r.log);
             } else {
                 println!("\n({} KB of log: add --log)", r.log.len() / 1024);
+            }
+            if sample {
+                match pulse_server::reports::store::mic_sample(&db, &l.id).await? {
+                    Some(s) => {
+                        let here = std::env::current_dir()?;
+                        for (tap, bytes) in [("raw", &s.raw), ("sent", &s.sent)] {
+                            let path = pulse_server::reports::store::write_sample_file(
+                                &here, &l.short, tap, bytes,
+                            )?;
+                            println!("wrote {}", path.display());
+                        }
+                    }
+                    None => println!("(no mic sample with this report)"),
+                }
+            } else if r.has_sample {
+                println!("(a mic sample came with it: add --sample to write its WAVs here)");
             }
             pulse_server::reports::store::mark_seen(&db, &l.id).await?;
             Ok(())
