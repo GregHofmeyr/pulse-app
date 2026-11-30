@@ -45,12 +45,23 @@ describe('Name CSS', () => {
     }
   })
 
+  // every `<Name ...>` tag in a source, over several lines and with `>` inside an attribute's braces (`=>`) (#729)
+  const nameTags = (src: string) => src.match(/<Name\b(?:[^>"'{}]|"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})*>/g) ?? []
+
+  it('the_tag_finder_reads_multi_line_tags_and_arrows', () => {
+    const src = '<Name userId={a} flow />\n<Name\n  userId={b}\n  onpick={(x) => go(x)}\n  text="a > b"\n/>\n<NameTag foo />\n<p>x</p>'
+    const tags = nameTags(src)
+    expect(tags).toHaveLength(2)
+    expect(tags[1]).toContain('onpick={(x) => go(x)}')
+    expect(tags[1].endsWith('/>')).toBe(true)
+  })
+
   it('inline_names_dont_grow_the_line', () => {
     expect(body(css, '.name.flow')).toMatch(/margin-block:\s*calc\(-1 \* var\(--name-pad, \.14em\)\)/)
     // every Name mid-sentence ("X is spinning ...", "X spun ..."); the other sites are labels on a row of their own
     // (message meta, reply, quote speaker, clip person zone, composer option) and keep their padding
     for (const f of ['WheelLine.svelte', 'QuietSpinCard.svelte']) {
-      const names = readFileSync(resolve(__dirname, f), 'utf8').match(/<Name [^>]*>/g) ?? []
+      const names = nameTags(readFileSync(resolve(__dirname, f), 'utf8'))
       expect(names.length, f).toBeGreaterThan(0)
       for (const n of names) expect(n, f).toMatch(/\bflow\b/)
     }
