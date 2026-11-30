@@ -2,6 +2,7 @@
 
 pub mod backlog;
 pub mod controls;
+mod deafened;
 pub mod denoise;
 pub mod devices;
 pub mod echo;
@@ -1184,6 +1185,10 @@ pub struct VoiceManager {
     reconnect_give_up: Duration,
     /// Bumped on every real network change (netwatch, #355): each call and the rejoin loop watch it.
     net: tokio::sync::watch::Sender<u64>,
+    /// Whether calls play out (`Controls::playout_on`: not deafened by you or the server), as the
+    /// last toggle left it. Each call's room loop watches it to pause or resume the remote audio
+    /// at the SFU (#744).
+    playout: tokio::sync::watch::Sender<bool>,
     /// Network-change rejoins/reconnects at most once per `netreact::MIN_GAP`, across calls.
     net_limit: Arc<netreact::Limiter>,
     /// Audio pipelines built so far (a switch reuses the one it has).
@@ -1240,6 +1245,7 @@ impl VoiceManager {
             rejoin_unit: Duration::from_secs(1),
             reconnect_give_up: rejoin::RECONNECT_GIVE_UP,
             net: tokio::sync::watch::Sender::new(0),
+            playout: tokio::sync::watch::Sender::new(true),
             net_limit: Default::default(),
             built: Default::default(),
             link: Default::default(),
@@ -1901,6 +1907,9 @@ impl VoiceManager {
             // #217: tracks whose frames stopped, reported by their receive tasks
             let (stall_tx, mut stall_rx) = mpsc::unbounded_channel::<RemoteTrackPublication>();
             let mut resubscribes = netreact::Resubscribes::default();
+            // #744: deafening pauses the remote audio at the SFU, undeafening resumes it
+            let mut playout = self.playout.subscribe();
+            playout.borrow_and_update();
             // for publishing the mic again once a server mute is undone (#140)
             let (mic_room, mic_track, mic_out) = (room.clone(), track.clone(), mic_out.clone());
             let mic_kbps = kbps.clone();
@@ -1982,10 +1991,21 @@ impl VoiceManager {
                             lost(true, Some(EndReason::ConnectionLost));
                             break;
                         }
+                        Ok(()) = playout.changed() => {
+                            playout.borrow_and_update();
+                            // the controls are the truth: a later toggle may have landed already
+                            let on = controls.lock().unwrap().playout_on();
+                            let tracks = deafened::pause_remote_audio(&mic_room, !on);
+                            tracing::info!(on, tracks, "voice: remote audio resumed or paused (#744)");
+                            continue;
+                        }
                         Some(publication) = stall_rx.recv() => {
                             let track = publication.sid().to_string();
                             let connected = mic_room.connection_state() == ConnectionState::Connected;
+                            // deafened, tracks are paused at the SFU on purpose (#744): no frames is
+                            // expected, and a re-subscribe would only be paused again
                             if !publication.is_muted()
+                                && controls.lock().unwrap().playout_on()
                                 && resubscribes.allow(&track, connected, tokio::time::Instant::now())
                             {
                                 tracing::warn!(%track, "voice: resubscribing a stalled track (#217)");
@@ -2085,6 +2105,12 @@ impl VoiceManager {
                                 rx::receive(stream, rx::STALL_AFTER, on_frame, on_flow).await;
                             });
                             rx.lock().unwrap().replace(source, owner, task);
+                            // #744: a track arriving while deafened (a join, a rejoin, a full
+                            // reconnect, a re-subscribe) is paused at the SFU like the others
+                            if !controls.lock().unwrap().playout_on() {
+                                publication.set_enabled(false);
+                                tracing::info!(track = %publication.sid(), "voice: deafened; track paused");
+                            }
                         }
                         RoomEvent::TrackUnsubscribed {
                             publication,
@@ -2249,9 +2275,11 @@ impl VoiceManager {
         }
         // speaking ring + its levels, ~14 Hz (#651); the only reader in production of the
         // read-and-reset voice meters; `mixer_levels()` is a test hook that races it. A steady tick
-        // allocates nothing: one reused peer buffer, your own level beside it.
+        // allocates nothing: one reused peer buffer, your own level beside it (deafened, LiveKit's
+        // levels do, #744).
         {
             let (shared, events, alive) = (shared.clone(), self.events.clone(), alive.clone());
+            let room = room.clone();
             tasks.push(tokio::spawn(async move {
                 let mut tick = tokio::time::interval(Duration::from_millis(70));
                 tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -2265,6 +2293,12 @@ impl VoiceManager {
                     }
                     // Ring = actually audible: received levels per peer + what we really send.
                     shared.mix_in.take_peer_levels_into(&mut peers);
+                    // Deafened, peers' audio is paused at the SFU (#744): nothing to measure, so
+                    // LiveKit's active-speaker levels stand in. The meters are still drained
+                    // above, so undeafening doesn't light a ring from before.
+                    if !devices::relock(&shared.controls).playout_on() {
+                        deafened::sfu_levels_into(&room, &mut peers);
+                    }
                     let me = shared.take_sent_level();
                     let levels = || {
                         peers
@@ -2429,6 +2463,9 @@ impl VoiceManager {
             f(&mut c);
             *c
         };
+        // deafened or not (#744): the call's room loop pauses or resumes what it receives
+        self.playout
+            .send_if_modified(|on| std::mem::replace(on, c.playout_on()) != c.playout_on());
         // The audio callbacks share `controls`, so this already took effect; just tell the UI.
         let (channel_id, connection) = match (self.current_channel().await, self.rejoining()) {
             (Some(c), _) => (Some(c), Connection::Connected),

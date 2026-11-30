@@ -929,8 +929,9 @@ impl Mixer {
     }
 
     /// Deafened (#705): the speakers play nothing, so nothing is mixed. Take in the network side's
-    /// changes, then throw away everything queued (the receive side keeps metering what arrives, so
-    /// speaking rings still light) and hold each peer silent in a refill, so undeafening plays
+    /// changes, then throw away everything queued (the receive side keeps metering what arrives;
+    /// since #744 peers' audio is paused at the SFU, so little does, and the speaking rings light
+    /// from LiveKit's levels) and hold each peer silent in a refill, so undeafening plays
     /// only what arrives from then on, once its cushion is back, faded in from silence (no stale
     /// audio, no click, no dribble of gaps). Clips run on silently for `frames`, as if heard,
     /// rather than playing late. Real-time: no allocation.
