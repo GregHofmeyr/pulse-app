@@ -166,6 +166,8 @@ windows = { version = "0.62", features = [
     "Win32_NetworkManagement_Ndis",
     "Win32_Networking_WinSock",
     "Win32_System_Power",
+    # bug reports name each WebView2 child's role from its command line (reports/system.rs, #758).
+    "Wdk_System_Threading",
 ] }
 # WebView2 memory target (webview_memory.rs). Keep these on the versions tauri/wry use (see
 # Cargo.lock), or the COM types don't match (E0308).

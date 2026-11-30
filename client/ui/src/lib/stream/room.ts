@@ -15,7 +15,7 @@ import {
 } from 'livekit-client'
 import { streamCmd } from '../tauri'
 import { diag } from './diag.svelte'
-import { encodingFor, simulcastLayersFor, type Fps, type Res } from './encodings'
+import { captureConstraintsFor, encodingFor, simulcastLayersFor, type Fps, type Res } from './encodings'
 import { withDeadline } from './frames'
 import { installRtxTime } from './sdp'
 import { windowHandle } from './sound'
@@ -195,7 +195,10 @@ export class StreamRoom {
 
   async publish(track: LocalVideoTrack, res: Res, fps: Fps): Promise<void> {
     const e = encodingFor(res, fps)
-    await track.mediaStreamTrack.applyConstraints({ height: { max: res }, frameRate: { max: fps } })
+    await track.mediaStreamTrack.applyConstraints(captureConstraintsFor(res, fps))
+    // what the capture now delivers, against what was asked (a measurement reads it from the log, #766)
+    const got = track.mediaStreamTrack.getSettings()
+    streamCmd.log({ ev: 'capture', res, fps, w: got.width ?? null, h: got.height ?? null, rate: got.frameRate ?? null })
     track.mediaStreamTrack.contentHint = e.contentHint
     await this.room.localParticipant.publishTrack(track, {
       source: Track.Source.ScreenShare,

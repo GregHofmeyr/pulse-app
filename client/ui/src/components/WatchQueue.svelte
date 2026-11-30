@@ -3,6 +3,7 @@
   // its thumbnail and who added it; drag a row (yours, or any while you control the party) to reorder, right-click it
   // (or the menu key) for Play now, moves and Remove; paste a link into the field to add one. Anyone in the call may
   // add. Dropping a link anywhere on the party adds it too (the panel's).
+  import PersonZone from './PersonZone.svelte'
   import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
   import { clickOutside } from '../lib/actions'
@@ -14,10 +15,12 @@
   import type { WatchParty } from '../lib/protocol/WatchParty'
   import type { WatchPartyAction } from '../lib/protocol/WatchPartyAction'
 
-  let { party, me, nameOf, opener, onClose }: {
+  let { party, me, nameOf, opener, onClose, serverId = null }: {
     party: WatchParty
     me: string | null
     nameOf: (id: string) => string
+    /** For who-added-it's person menu (#335). */
+    serverId?: string | null
     /** The pill that opened it: a click there is the pill's (it toggles), not a click outside. */
     opener: HTMLElement | undefined
     onClose: () => void
@@ -161,7 +164,7 @@
           </span>
           <span class="text">
             <span class="t">{item.title ?? untitled(item.source)}</span>
-            <span class="by">added by {item.added_by === me ? 'you' : nameOf(item.added_by)}</span>
+            <PersonZone userId={item.added_by} {serverId}><span class="by">added by {item.added_by === me ? 'you' : nameOf(item.added_by)}</span></PersonZone>
           </span>
         </li>
       {/each}

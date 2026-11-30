@@ -372,6 +372,26 @@ describe('VoiceStatus panel behaviour', () => {
       expect(voice.disconnectedBy).toBeNull()
       expect(document.querySelector('.vc-kicked')).toBeNull()
     })
+
+    it('right-click the notice or the note opens the menu of who did it (#335)', () => {
+      const rightClick = (el: Element) => {
+        const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+        el.dispatchEvent(e)
+        flushSync()
+        return e
+      }
+      connect()
+      by('U2', null)
+      expect(rightClick(document.querySelector('.vc-server strong')!).defaultPrevented).toBe(true)
+      expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for sam')
+      document.querySelector('[role=menu]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      flushSync()
+      voice.channelId = null
+      voice.disconnectedBy = { by: 'U2', channelId: 'V1' }
+      flushSync()
+      expect(rightClick(document.querySelector('.vc-kicked span')!).defaultPrevented).toBe(true)
+      expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for sam')
+    })
   })
 
   // #351: joined without a working mic (listen-only): a chip says so, its tooltip says why

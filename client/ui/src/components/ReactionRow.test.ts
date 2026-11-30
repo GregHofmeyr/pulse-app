@@ -730,3 +730,46 @@ describe('Hide completely (#508)', () => {
   })
 })
 
+
+describe('who reacted (#335)', () => {
+  const person = (id: string, name: string) => ({ user: { id, username: name, display_name: name, avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }, online: true, last_seen_at: null })
+  const list = () => document.querySelector('[role=dialog]')
+  const rows = () => [...document.querySelectorAll('[role=dialog] .who')]
+  const menuOf = () => document.querySelector('[role=menu]')?.getAttribute('aria-label')
+  function showWithPeople() {
+    invoke.mockImplementation(async (cmd: string) => (cmd === 'list_reactors' ? ['U2', 'U3', 'U4'] : undefined))
+    load(msg({ reactions: [{ emoji: '👍', count: 3, me: false }] }))
+    app.state = { ...app.state, people: { U2: person('U2', 'sam'), U3: person('U3', 'kim'), U4: person('U4', 'jo') }, blocks: [{ user_id: 'U4', mode: 'block' }] } as never
+    cmp = mount(ReactionRow, { target: document.body, props: { message: cur(), meId: 'U1', nameOf: (id: string | null) => id ?? '', onError } })
+    flushSync()
+  }
+
+  it("right-click a chip lists its reactors (someone you've blocked counted, not named); right-click one opens their menu", async () => {
+    showWithPeople()
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    chips()[0].dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(list()?.getAttribute('aria-label')).toBe('Reacted with 👍')
+    await nextTask()
+    flushSync()
+    expect(rows().map((r) => r.querySelector('.nm')?.textContent?.trim())).toEqual(['sam', 'kim'])
+    expect(list()?.textContent).toContain('and 1 other')
+    // a right-click toggles nothing
+    expect(invoke.mock.calls.some((c) => c[0] === 'add_reaction' || c[0] === 'remove_reaction')).toBe(false)
+    rows()[1].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }))
+    flushSync()
+    expect(menuOf()).toBe('Actions for kim')
+  })
+
+  it('Shift+F10 on a chip opens the list too', async () => {
+    showWithPeople()
+    chips()[0].focus()
+    chips()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }))
+    flushSync()
+    await nextTask()
+    flushSync()
+    expect(list()).not.toBeNull()
+    expect(rows()).toHaveLength(2)
+  })
+})

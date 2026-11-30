@@ -456,6 +456,15 @@ describe('BuildPage: layout', () => {
     expect(top.compareDocumentPosition(document.querySelector('.build-view h1')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it("right-click the meta line opens the menu of who saved it (#335)", async () => {
+    await page(build('M001'))
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    document.querySelector('.build-view .meta')!.dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for sam')
+  })
+
   it('Actions sit in the top row with Back, above the Comments column', async () => {
     await page(build('M001', {}, { author_id: 'U1' }))
     const bar = document.querySelector('.build-page .bar')!

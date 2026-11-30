@@ -5,6 +5,7 @@
   // Remove winner & spin work while it's shown, and are quiet too. A card that mounts later than a moment after it
   // arrived (the chat opened meanwhile) shows it landed. Landed, the winner shows in the result view over the wheel
   // (#271); otherwise quiet spins are as #270 left them.
+  import PersonZone from './PersonZone.svelte'
   import { onDestroy, onMount, untrack } from 'svelte'
   import Name from './Name.svelte'
   import Wheel from './Wheel.svelte'
@@ -63,7 +64,7 @@
   }
 </script>
 
-{#snippet who()}{#if spin.spinner_id}<Name userId={spin.spinner_id} {serverId} flow />{:else}Someone{/if}{/snippet}
+{#snippet who()}{#if spin.spinner_id}<PersonZone userId={spin.spinner_id} {serverId}><Name userId={spin.spinner_id} {serverId} flow /></PersonZone>{:else}Someone{/if}{/snippet}
 
 <div class="wheel-card quiet-card" role="group" aria-label="Quiet spin" out:exitFade
   onmouseenter={() => (hovered = true)} onmouseleave={() => (hovered = false)}
