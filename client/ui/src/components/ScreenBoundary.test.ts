@@ -31,44 +31,25 @@ describe('ScreenBoundary', () => {
   })
 
   function failingChild() {
-    const state = { broken: true }
     const children = createRawSnippet(() => ({
       render: () => {
-        if (state.broken) throw new TypeError('activeChannel is undefined')
-        return '<p class="shell-ok">Shell</p>'
+        throw new TypeError('activeChannel is undefined')
       },
     }))
     cmp = mount(ScreenBoundary, { target: document.body, props: { children } })
     flushSync()
-    return state
   }
 
-  it('shows the fallback for a child that throws, logs it, hides the launch screen, and Reload recovers', () => {
-    const state = failingChild()
+  it('shows the fallback for a child that throws, logs it, hides the launch screen, and Reload reloads the page', () => {
+    failingChild()
 
     expect(alert()?.querySelector('h1')?.textContent).toBe('Something went wrong')
-    expect(document.querySelector('.shell-ok')).toBeNull()
     expect(uiLog).toHaveBeenCalledTimes(1)
     expect(uiLog.mock.calls[0][0]).toMatch(/^boundary screen: TypeError: activeChannel is undefined/)
     expect(uiLog.mock.calls[0][1]).toBe('warn')
     expect(document.getElementById('launch-screen')?.classList.contains('ls-out')).toBe(true)
 
-    state.broken = false
-    button('Reload').click()
-    flushSync()
-    expect(document.querySelector('.shell-ok')?.textContent).toBe('Shell')
-    expect(alert()).toBeNull()
-    expect(reload).not.toHaveBeenCalled()
-  })
-
-  it('reloads the page when Reload fails again straight away', () => {
-    failingChild()
-    button('Reload').click()
-    flushSync()
-    expect(alert()).not.toBeNull()
-    expect(uiLog).toHaveBeenCalledTimes(2)
-    expect(reload).not.toHaveBeenCalled()
-
+    // a full reload, never a re-mount: a half-run teardown may have left the Shell's listeners running
     button('Reload').click()
     expect(reload).toHaveBeenCalledTimes(1)
   })
@@ -99,7 +80,7 @@ describe('ScreenBoundary', () => {
     }
 
     // A boundary inside the Shell's own branch is torn down with it and skipped (the #132 hole); this one outlives it.
-    it('catches a throw from the Shell tearing down at sign-out, and Reload shows the login screen', async () => {
+    it('catches a throw from the Shell tearing down at sign-out, and Reload reloads the page', async () => {
       const h = app({ render: false, teardown: true })
       await h.signOut()
       flushSync()
@@ -107,11 +88,10 @@ describe('ScreenBoundary', () => {
       expect(uiLog.mock.calls[0][0]).toMatch(/^boundary screen: TypeError: teardown failed/)
       expect(document.getElementById('launch-screen')?.classList.contains('ls-out')).toBe(true)
 
-      button('Reload').click()
-      flushSync()
-      expect(alert()).toBeNull()
       expect(document.querySelector('.shell')).toBeNull()
-      expect(document.querySelector('.login')).not.toBeNull()
+
+      button('Reload').click()
+      expect(reload).toHaveBeenCalledTimes(1)
     })
 
     it('signs out cleanly when nothing throws', async () => {
@@ -123,7 +103,7 @@ describe('ScreenBoundary', () => {
       expect(document.querySelector('.login')).not.toBeNull()
     })
 
-    it("catches a throw in the Shell's first render after signing in, and Reload recovers", async () => {
+    it("catches a throw in the Shell's first render after signing in", async () => {
       const trap = { render: false, teardown: false }
       const h = app(trap)
       await h.signOut()
@@ -133,12 +113,7 @@ describe('ScreenBoundary', () => {
       flushSync()
       expect(alert()).not.toBeNull()
       expect(uiLog.mock.calls[0][0]).toMatch(/^boundary screen: TypeError: first render failed/)
-
-      trap.render = false
-      button('Reload').click()
-      flushSync()
-      expect(alert()).toBeNull()
-      expect(document.querySelector('.shell')?.textContent).toBe('C2')
+      expect(document.querySelector('.shell')).toBeNull()
     })
   })
 })
