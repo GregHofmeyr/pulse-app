@@ -9,6 +9,12 @@
 //! Hooks exist only while they're wanted (`hooks_wanted`): the user's switch (Settings → Keybinds)
 //! is on AND something is bound. Otherwise they're removed, not just ignored. `hook_step` is what
 //! the hook thread does with each message it gets, given what's wanted as it reads at that moment.
+//!
+//! The mouse hook is narrower still (#705): only while a bind uses a mouse button
+//! (`mouse_hook_wanted`), as `WH_MOUSE_LL` wakes Pulse on every mouse move system-wide (up to the
+//! mouse's polling rate, 1–8 kHz, while gaming). `mouse_step` adds or removes it beside the
+//! keyboard hook. Without it, the system's last-input tick moves on mouse input the hooks never
+//! see, so the watchdog judges a keyboard-only hook by held keys instead (`held_key_input_ms`).
 
 use std::time::{Duration, Instant};
 
@@ -44,13 +50,60 @@ pub fn hooks_wanted(enabled: bool, has_binds: bool) -> bool {
     enabled && has_binds
 }
 
+/// Whether the mouse hook is wanted beside the keyboard one: only when a bind uses a mouse button
+/// (Mouse3/4/5; a modifier with it comes through the keyboard hook). `binds_use_mouse` is
+/// `Keybinds::uses_mouse`. Keyboard-only binds never need it.
+pub fn mouse_hook_wanted(hooks_wanted: bool, binds_use_mouse: bool) -> bool {
+    hooks_wanted && binds_use_mouse
+}
+
+/// What the hook thread does with the mouse hook after `hook_step`, while the keyboard hook is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MouseStep {
+    /// A mouse bind appeared: add the mouse hook.
+    Install,
+    /// The last mouse bind went: remove it, keeping the keyboard hook.
+    Unhook,
+    Nothing,
+}
+
+/// `keys_in`: the keyboard hook is in after this message's `hook_step` (without it there are no
+/// hooks to add to: an install or reinstall puts the mouse hook in with the keyboard one when it's
+/// wanted, and an unhook removes both). Read as of when the message is handled, like `hook_step`.
+pub fn mouse_step(keys_in: bool, mouse_wanted: bool, mouse_in: bool) -> MouseStep {
+    match (keys_in, mouse_wanted, mouse_in) {
+        (true, true, false) => MouseStep::Install,
+        (true, false, true) => MouseStep::Unhook,
+        _ => MouseStep::Nothing,
+    }
+}
+
+/// How far before "now" a held key says the system last saw keyboard input. Windows auto-repeats a
+/// held key (delay at most 1 s, then 2.5–30 a second) and every repeat reaches a live keyboard
+/// hook, so a hook that's seen nothing for this plus the watchdog's margin while a key is down is
+/// gone. A key held without repeats (a remapper's injected hold) costs one reinstall, then the
+/// backoff waits for a hook event, as for any input the hooks can't see.
+pub const HELD_KEY_SLACK_MS: u32 = 1000;
+
+/// The watchdog's last-input tick for a keyboard-only hook (no mouse hook, so `GetLastInputInfo`,
+/// which mouse moves update too, can't be compared). A key down on a tick counts as keyboard input
+/// `HELD_KEY_SLACK_MS` ago; with none down, the last such tick stands. Typing has keys down often
+/// enough that a dropped hook is still caught within a few ticks, without a mouse-move wakeup.
+pub fn held_key_input_ms(any_key_down: bool, now_ms: u32, prev_ms: u32) -> u32 {
+    if any_key_down {
+        now_ms.wrapping_sub(HELD_KEY_SLACK_MS)
+    } else {
+        prev_ms
+    }
+}
+
 /// What the hook thread holds, as one atomic so a reader never sees a half-made change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Hooks {
     /// No hooks.
     None = 0,
-    /// Both hooks installed.
+    /// The keyboard hook installed, with the mouse hook when a bind uses a mouse button.
     In = 1,
     /// The watchdog's reinstall removed them and is (re)trying to put them back: no hooks yet.
     Retrying = 2,
@@ -78,6 +131,8 @@ pub struct Seen<'a> {
     pub install_failed: Option<&'a str>,
     /// Failed attempts in the current watchdog reinstall (0 outside one).
     pub reinstall_failures: u32,
+    /// The mouse hook is in exactly when a bind uses a mouse button (always true with no hooks).
+    pub mouse_matches: bool,
 }
 
 /// A reinstall failing this many times in a row (10 s apart) is shown in Settings: by then it's
@@ -107,6 +162,9 @@ pub fn watch_gate(s: &Seen) -> Gate {
     }
     match (s.wanted, s.hooks) {
         (_, Hooks::Retrying) => Gate::Wait,
+        // a lost switch after a mouse bind came or went (a failed mouse install is reported, and
+        // the keyboard hook still watched)
+        (true, Hooks::In) if !s.mouse_matches && s.install_failed.is_none() => Gate::Resend,
         (true, Hooks::In) => Gate::Watch,
         (false, Hooks::In) => Gate::Resend,
         (true, Hooks::None) if s.install_failed.is_none() => Gate::Resend,
@@ -146,7 +204,7 @@ pub fn settled(s: &Seen) -> bool {
     }
     match s.hooks {
         Hooks::Retrying => false,
-        Hooks::In => s.wanted,
+        Hooks::In => s.wanted && (s.mouse_matches || s.install_failed.is_some()),
         Hooks::None => !s.wanted || s.install_failed.is_some(),
     }
 }
@@ -721,6 +779,7 @@ mod tests {
             thread_alive: true,
             install_failed: None,
             reinstall_failures: 0,
+            mouse_matches: true,
         }
     }
 
@@ -779,6 +838,7 @@ mod tests {
             thread_alive: false,
             install_failed: None,
             reinstall_failures: 0,
+            mouse_matches: true,
         };
         assert_eq!(watch_gate(&dead), Gate::Idle);
         assert!(
@@ -893,6 +953,97 @@ mod tests {
             None,
             "stopping"
         );
+    }
+
+    /// #705: the mouse hook (a wakeup per mouse move) only while a bind uses a mouse button.
+    #[test]
+    fn the_mouse_hook_is_wanted_only_for_a_mouse_bind() {
+        assert!(mouse_hook_wanted(true, true));
+        assert!(!mouse_hook_wanted(true, false), "keyboard-only binds");
+        assert!(!mouse_hook_wanted(false, true), "switched off");
+        assert!(!mouse_hook_wanted(false, false));
+    }
+
+    #[test]
+    fn the_mouse_hook_follows_the_binds_beside_the_keyboard_hook() {
+        assert_eq!(mouse_step(true, true, false), MouseStep::Install);
+        assert_eq!(mouse_step(true, false, true), MouseStep::Unhook);
+        assert_eq!(mouse_step(true, true, true), MouseStep::Nothing);
+        assert_eq!(mouse_step(true, false, false), MouseStep::Nothing);
+        // no keyboard hook: the install/unhook of both already decided it
+        for (w, i) in [(true, false), (false, true), (true, true), (false, false)] {
+            assert_eq!(mouse_step(false, w, i), MouseStep::Nothing, "{w} {i}");
+        }
+    }
+
+    /// Mouse binds added and removed in a burst, handled late: the mouse hook ends as the last
+    /// binds want, the keyboard hook untouched.
+    #[test]
+    fn a_burst_of_mouse_bind_changes_ends_matching_the_last() {
+        for flips in [
+            vec![true],
+            vec![true, false],
+            vec![false, true, false, true],
+        ] {
+            let last = *flips.last().unwrap();
+            let mut mouse_in = false;
+            for _ in &flips {
+                match mouse_step(true, last, mouse_in) {
+                    MouseStep::Install => mouse_in = true,
+                    MouseStep::Unhook => mouse_in = false,
+                    MouseStep::Nothing => {}
+                }
+            }
+            assert_eq!(mouse_in, last, "{flips:?}");
+        }
+    }
+
+    /// A lost switch after a mouse bind came or went is resent; a failed mouse install is shown
+    /// (not retried every tick) and the keyboard hook stays watched.
+    #[test]
+    fn a_mouse_hook_that_doesnt_match_the_binds_is_resent() {
+        let off = Seen {
+            mouse_matches: false,
+            ..seen(true, Hooks::In)
+        };
+        assert_eq!(watch_gate(&off), Gate::Resend);
+        assert!(!settled(&off), "mouse change on its way");
+        let failed = Seen {
+            install_failed: Some("boom"),
+            ..off
+        };
+        assert_eq!(watch_gate(&failed), Gate::Watch);
+        assert!(settled(&failed));
+        assert_eq!(switch_problem(&failed, false), Some("boom".into()));
+    }
+
+    /// Keyboard-only liveness: a held key auto-repeats into a live hook, so a hook that's quiet
+    /// while a key is down is dead; with no key down nothing changes, whatever the mouse does.
+    #[test]
+    fn a_keyboard_only_hook_is_judged_by_held_keys() {
+        let mut w = HookWatch::new(MARGIN, GAP);
+        let t0 = Instant::now();
+        let hook = 50_000;
+        // no key down: the last tick stands (mouse moves can't make the hook look dead)
+        let mut input = hook;
+        for now in [60_000, 90_000, 200_000] {
+            input = held_key_input_ms(false, now, input);
+            assert_eq!(w.check(input, hook, t0), Check::Fine, "{now}");
+        }
+        // a key just pressed: the hook saw it a moment ago, alive
+        input = held_key_input_ms(true, 200_300, input);
+        assert_eq!(w.check(input, 200_000, t0), Check::Fine);
+        // held for seconds with repeats reaching the hook: alive
+        input = held_key_input_ms(true, 205_000, input);
+        assert_eq!(w.check(input, 204_970, t0), Check::Fine);
+        // held, and the hook saw nothing for seconds: gone
+        input = held_key_input_ms(true, 230_000, input);
+        assert_eq!(w.check(input, 204_970, t0), Check::Reinstall);
+        // still held, still nothing: a hold the hooks can't see; one reinstall only
+        input = held_key_input_ms(true, 233_000, input);
+        assert_eq!(w.check(input, 204_970, t0 + GAP), Check::GaveUp);
+        // the tick count wraps after ~49.7 days
+        assert_eq!(held_key_input_ms(true, 300, 7), u32::MAX - 699);
     }
 
     #[test]

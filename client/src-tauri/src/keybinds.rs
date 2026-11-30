@@ -86,6 +86,14 @@ impl Keybinds {
             .collect()
     }
 
+    /// Whether any bind uses a mouse button (Mouse3/4/5): only then is the mouse hook installed
+    /// (#705, `hookwatch::mouse_hook_wanted`).
+    pub fn uses_mouse(&self) -> bool {
+        self.bound()
+            .iter()
+            .any(|(_, b)| crate::bindmatch::MOUSE_CODES.contains(&b.code.as_str()))
+    }
+
     pub fn get(&self, a: Action) -> &Option<Bind> {
         match a {
             Action::ToggleMute => &self.toggle_mute,
@@ -438,6 +446,27 @@ mod tests {
         assert!(!store.applied().chosen, "first run: nudge");
         save(dir.path(), &Saved::default()).unwrap(); // dismissing the nudge saves 'none'
         assert!(Store::load(dir.path()).applied().chosen);
+    }
+
+    /// #705: the mouse hook only for a bind on a mouse button; a modifier with it doesn't
+    /// change that, and keyboard-only binds (lone modifiers included) never need it.
+    #[test]
+    fn only_a_mouse_button_bind_uses_the_mouse() {
+        assert!(!Keybinds::default().uses_mouse());
+        let keys = Keybinds {
+            toggle_mute: Some(b("KeyM", "cs")),
+            toggle_deafen: Some(b("ControlRight", "")),
+            go_live: Some(b("F13", "")),
+            ..Default::default()
+        };
+        assert!(!keys.uses_mouse());
+        for code in ["Mouse3", "Mouse4", "Mouse5"] {
+            let with = Keybinds {
+                leave_call: Some(b(code, "c")),
+                ..keys.clone()
+            };
+            assert!(with.uses_mouse(), "{code}");
+        }
     }
 
     #[test]
