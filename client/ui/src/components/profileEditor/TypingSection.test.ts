@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { compile } from 'svelte/compiler'
 import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeMatchMedia, FakeIntersectionObserver } from '../../lib/testMotion'
@@ -80,6 +83,22 @@ describe('typing text section', () => {
     show(true)
     type(q<HTMLInputElement>('input[aria-label="Typing text"]'), 'scheming')
     expect(q('[data-typing]').textContent).toContain('is scheming')
+  })
+  it('a_long_name_gives_up_room_before_the_typed_text_does (#729)', () => {
+    const css = compile(readFileSync(resolve(__dirname, 'TypingSection.svelte'), 'utf8'), { filename: 'TypingSection.svelte', css: 'external' }).css!.code
+    const rule = (sel: string) => css.match(new RegExp(`${sel}\\.svelte-\\w+\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+    const line = rule('\\.typing-preview')
+    expect(line).toMatch(/display:\s*flex/)
+    expect(line).not.toMatch(/white-space:\s*nowrap/) // one nowrap line used to cut the text first
+    const who = css.match(/\.typing-preview\.svelte-\w+ strong[^{]*\{([^}]*)\}/)![1]
+    expect(who).toMatch(/max-width:\s*45%/)
+    expect(who).toMatch(/text-overflow:\s*ellipsis/)
+    expect(rule('\\.said')).toMatch(/min-width:\s*0/)
+    show()
+    st.draft.displayName = 'a'.repeat(40)
+    st.draft.typingText = 'cooking'
+    flushSync()
+    expect(q('.typing-preview').textContent).toBe(`${'a'.repeat(40)} is cooking`)
   })
   it('blank_display_name_falls_back_to_username', () => {
     show()

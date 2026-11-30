@@ -27,7 +27,7 @@
       <button type="button" class="toggle-chip" aria-pressed={text === t} onclick={() => (st.draft.typingText = t)}><span class="chip-text">{t}</span></button>
     {/each}
   </div>
-  <p class="typing-preview"><strong class="name-clip">{name}</strong> is {text || 'typing…'}</p>
+  <p class="typing-preview"><strong class="name-clip">{name}</strong><span class="said">{` is ${text || 'typing…'}`}</span></p>
   <p class="count" aria-hidden="true">{charCount(st.draft.typingText)}/{TYPING_TEXT_MAX}</p>
 </section>
 
@@ -43,7 +43,9 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
   .chips :global(.toggle-chip) { max-width: 100%; min-width: 0; }
   .chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .typing-preview { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-2); }
-  .typing-preview strong { color: var(--text); }
+  /* a long name gives up its room first: it takes at most 45% of the line and the typed text keeps the rest (#729) */
+  .typing-preview { display: flex; margin: 0; min-width: 0; overflow: hidden; font-size: 13px; color: var(--text-2); }
+  .typing-preview strong { flex: 0 1 auto; max-width: 45%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .said { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
   .error { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--danger-text); font-size: 13px; }
 </style>
