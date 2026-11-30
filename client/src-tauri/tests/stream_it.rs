@@ -36,7 +36,7 @@ struct ToneBot(String);
 
 impl ToneBot {
     fn start(room: &str) -> Self {
-        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../spikes/voice");
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
         let name = format!("pulse-stream-it-bot-{}", std::process::id());
         let st = Command::new("docker")
             .args([
