@@ -11,7 +11,7 @@ export type NameEffect = { key: NameEffectKey; label: string; /** What it does w
 
 /** The effects, in the editor's order. The keys are the server's `NAME_EFFECTS` (server/src/profiles/mod.rs). */
 export const NAME_EFFECTS: readonly NameEffect[] = [
-  { key: 'neon', label: 'Neon', moves: 'Glow pulses' },
+  { key: 'neon', label: 'Neon', moves: 'Glow flickers' },
   { key: 'toon', label: 'Toon', moves: 'Wobbles' },
   { key: 'pop', label: 'Pop', moves: 'Letters bounce' },
   { key: 'gummy', label: 'Gummy', moves: 'Squishes' },
@@ -26,7 +26,7 @@ export function effectByKey(key: string | null | undefined): NameEffect | null {
   return NAME_EFFECTS.find((e) => e.key === key) ?? null
 }
 
-// The effects' own colours: the white core of a glow and a shimmer's light, Prism's rainbow, Ember's fire and ash.
+// The effects' own colours: a shimmer's light, Prism's rainbow, Ember's fire and ash.
 const HIGHLIGHT = '#ffffff'
 const PRISM = ['#ff5f6d', '#ffc371', '#47e6a0', '#4fa8ff', '#b16cff', '#ff5f6d']
 const FIRE = ['#ff3d00', '#ff9a1f', '#ffe08a']
@@ -72,11 +72,13 @@ export function popColors(paint: Paint, count: number): (string | null)[] {
  */
 export function effectCss(effect: NameEffect, paint: Paint): { css: string[]; replacesPaint: boolean } {
   const s = stops(paint)
-  const css: string[] = [`--fx-hi: ${HIGHLIGHT}`]
+  const css: string[] = []
   if (s) {
     const [a, b] = s
     const partner = paint.kind === 'gradient' ? b : turn(a, 150)
     css.push(`--fx-a: ${a}`, `--fx-b: ${partner}`, `--fx-dark: ${shade(a, BLACK, 62)}`, `--fx-glow: ${shade(a, BLACK, 20)}`)
+    // a gradient's second colour glows too (Neon): its own core and halo; a solid name has none, so nothing doubles up
+    css.push(`--fx-neon-b: ${paint.kind === 'gradient' ? b : 'transparent'}`, `--fx-glow-b: ${paint.kind === 'gradient' ? shade(b, BLACK, 20) : 'transparent'}`)
     if (effect.key === 'glitch') css.push(`--fx-g1: ${turn(a, 60)}`, `--fx-g2: ${turn(a, -60)}`)
   }
   const fill = (image: string, size?: string) => [
