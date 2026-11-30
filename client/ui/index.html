@@ -5,8 +5,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="x-dns-prefetch-control" content="off" />
     <title>Pulse</title>
+    <style>
+      /* Launch screen (#722): paints in the first frame, before any bundle. No background of its own: it sits on the
+         window colour Rust already painted in the last theme. Hidden by lib/launchScreen.ts. */
+      #launch-screen { position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; opacity: 1; transition: opacity 200ms ease-out; }
+      #launch-screen.ls-out { opacity: 0; pointer-events: none; }
+      #launch-screen .ls-stage { display: flex; align-items: center; gap: 18px; }
+      #launch-screen .ls-tile { position: relative; width: 84px; height: 84px; display: flex; align-items: center; justify-content: center; gap: 7px; }
+      #launch-screen .ls-bg { position: absolute; inset: 0; border-radius: 22px; background: #8b9cff; animation: ls-bg 0.9s ease-out both; }
+      #launch-screen .ls-bar { position: relative; width: 10px; border-radius: 5px; background: #141519;
+        animation: ls-bar 0.8s cubic-bezier(0.3, 1.3, 0.5, 1) both, ls-col 0.9s linear both, ls-pulse 1.6s ease-in-out 1.1s infinite; }
+      #launch-screen .ls-b1, #launch-screen .ls-b5 { height: 28px; animation-delay: 0.1s, 0s, 1.3s; }
+      #launch-screen .ls-b2, #launch-screen .ls-b4 { height: 44px; animation-delay: 0.05s, 0s, 1.2s; }
+      #launch-screen .ls-b3 { height: 60px; animation-delay: 0s, 0s, 1.1s; }
+      /* Mid grey, not the theme text colour (the theme isn't applied yet): large text, readable on dark and light. */
+      #launch-screen .ls-word { font: 700 36px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: -0.02em; color: #7d8091; animation: ls-word 0.3s ease-out 0.75s both; }
+      @keyframes ls-bg { 0%, 55% { opacity: 0; transform: scale(0.6); } 100% { opacity: 1; transform: scale(1); } }
+      @keyframes ls-bar { 0% { opacity: 0; transform: scaleY(0.18); } 10%, 35% { opacity: 1; transform: scaleY(0.18); } 100% { opacity: 1; transform: scaleY(1); } }
+      @keyframes ls-col { 0%, 60% { background: #8b9cff; } 100% { background: #141519; } }
+      @keyframes ls-word { 0% { opacity: 0; } 100% { opacity: 1; } }
+      @keyframes ls-pulse { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.72); } }
+      @media (prefers-reduced-motion: reduce) {
+        #launch-screen .ls-bg, #launch-screen .ls-bar, #launch-screen .ls-word { animation: none; }
+      }
+    </style>
   </head>
   <body>
+    <div id="launch-screen" aria-hidden="true"><div class="ls-stage"><div class="ls-tile"><span class="ls-bg"></span><span class="ls-bar ls-b1"></span><span class="ls-bar ls-b2"></span><span class="ls-bar ls-b3"></span><span class="ls-bar ls-b4"></span><span class="ls-bar ls-b5"></span></div><span class="ls-word">Pulse</span></div></div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

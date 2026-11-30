@@ -24,6 +24,7 @@
   import { hasUnsavedEdits } from './lib/openEdits'
   import UpdateFailed from './components/UpdateFailed.svelte'
   import { hasUnsentDrafts } from './components/Composer.svelte'
+  import { hideLaunchScreen } from './lib/launchScreen'
   import { stream } from './lib/stream/stream.svelte'
   import type { FailedUpdate } from './lib/tauri'
   import { startMediaActivity } from './lib/activityPrefs.svelte'
@@ -69,7 +70,10 @@
     if (painted || screen === 'boot') return
     painted = true
     const shown = screen
-    requestAnimationFrame(() => void invoke('ui_painted', { screen: shown }).catch(() => {}))
+    requestAnimationFrame(() => {
+      hideLaunchScreen() // #722: real content is on screen; fade the launch screen now, never later
+      void invoke('ui_painted', { screen: shown }).catch(() => {})
+    })
   })
 
   onMount(() => {
