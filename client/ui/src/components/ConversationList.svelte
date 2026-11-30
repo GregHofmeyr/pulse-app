@@ -17,7 +17,7 @@
   import { errorText } from '../lib/tauri'
   import DmCategoryMenu from './DmCategoryMenu.svelte'
   import { DM_CATEGORY_CHARS, categoryNameOk, categoryNameReserved, dmSections } from '../lib/dmLayout'
-  import { placeConversation, renameCategory, setCategoryCollapsed } from '../lib/dmLayout.svelte'
+  import { pinAt, placeConversation, renameCategory, setCategoryCollapsed, stepPinned } from '../lib/dmLayout.svelte'
   import { placementOf } from '../lib/dmLayout'
   import { convDrag, dropPlacement, type DropTarget } from '../lib/dmDrag'
   import { isMenuKey, menuPoint } from '../lib/participantMenu'
@@ -58,7 +58,17 @@
   // Pinned and main list show as places to drop too.
   let lifted = $state(false)
   const canDrag = $derived(sections.categories.length > 0 || sections.pinned.length > 0)
+  // Pinned ones go in your order (#185): a drop picks its place among them; Alt+Up / Alt+Down on one, or Move up /
+  // Move down in its menu, moves it a place
+  const pinnedIds = $derived(sections.pinned.map((c) => c.channel.id))
+  const movePinned = (f: () => Promise<void>) => void report(f)
+  function rowKeys(e: KeyboardEvent, id: string) {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !pinnedIds.includes(id)) return
+    e.preventDefault()
+    movePinned(() => stepPinned(id, e.key === 'ArrowUp' ? -1 : 1, pinnedIds))
+  }
   function dropped(id: string, target: DropTarget) {
+    if (target.kind === 'pinned' && target.index !== undefined) return movePinned(() => pinAt(id, target.index!, pinnedIds))
     const p = placementOf(app.state.dmLayout, id)
     const next = dropPlacement({ pinned: p?.pinned ?? false, category_id: p?.category_id ?? null }, target)
     if (next) void report(() => placeConversation(id, next))
@@ -138,7 +148,7 @@
   {@const live = streamers(c.channel.id)}
   {@const custom = c.channel.kind === 'dm' && people[0] && !(c.unread > 0 && !c.muted) ? customStatusOf(app.state, people[0], clock.nowIso) : null}
   <button class="row" data-conv={c.notes ? undefined : c.channel.id} class:active={c.channel.id === activeId} class:unread={c.unread > 0 && !c.muted} class:muted={c.muted}
-    onclick={() => onOpen(c.channel.id)}
+    onclick={() => onOpen(c.channel.id)} onkeydown={(e) => rowKeys(e, c.channel.id)}
     onpointerenter={() => (hovered = c.channel.id)} onpointerleave={() => { if (hovered === c.channel.id) hovered = null }}
     oncontextmenu={(e) => { e.preventDefault(); if (c.notes) return; ctx ={ id: c.channel.id, x: e.clientX, y: Math.min(e.clientY, innerHeight - 250) } }}>
     {#if c.channel.id === voice.channelId}
@@ -225,9 +235,12 @@
 
 {#if ctx}
   {@const c = list.find((x) => x.channel.id === ctx!.id)}
+  {@const at = pinnedIds.indexOf(ctx!.id)}
   {#if c}
     {#key ctx}
       <ConversationMenu channel={c.channel} muted={c.muted} show="all" at={ctx}
+        onMoveUp={at > 0 ? () => movePinned(() => stepPinned(c.channel.id, -1, pinnedIds)) : undefined}
+        onMoveDown={at >= 0 && at < pinnedIds.length - 1 ? () => movePinned(() => stepPinned(c.channel.id, 1, pinnedIds)) : undefined}
         onClose={() => (ctx = null)} onLeft={() => onLeft(c.channel.id)} />
     {/key}
   {/if}
@@ -286,4 +299,9 @@
   .row:global(.lifted) { position: relative; z-index: 5; opacity: .85; background: var(--bg-3); box-shadow: var(--shadow-2); }
   .list:global(.dragging) { cursor: grabbing; }
   .drop:global(.drop-here) > .label { color: var(--accent-text); background: var(--bg-2); border-radius: var(--radius-sm); }
+  /* where a drop into Pinned goes (#185): a line on the row's edge, drawn in its own box so nothing shifts */
+  .row:global(.insert-before), .row:global(.insert-after) { position: relative; }
+  .row:global(.insert-before)::before, .row:global(.insert-after)::after { content: ''; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
+  .row:global(.insert-before)::before { top: -2px; }
+  .row:global(.insert-after)::after { bottom: -2px; }
 </style>

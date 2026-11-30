@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { dropPlacement, parseDrop } from './dmDrag'
+import { dropPlacement, parseDrop, pinnedSlot } from './dmDrag'
+import { movePinned } from './dmLayout'
 
 describe('dropping a conversation on a section (#419)', () => {
   it('reads the drop sections', () => {
@@ -23,5 +24,22 @@ describe('dropping a conversation on a section (#419)', () => {
     expect(dropPlacement({ pinned: false, category_id: 'K1' }, { kind: 'category', id: 'K1' })).toBeNull()
     expect(dropPlacement({ pinned: true, category_id: null }, { kind: 'pinned' })).toBeNull()
     expect(dropPlacement({ pinned: false, category_id: null }, { kind: 'rest' })).toBeNull()
+  })
+})
+
+describe('pinned order (#185)', () => {
+  it('a pointer drops before the first pinned row whose middle is below it, else last', () => {
+    const rows = [{ top: 0, height: 40 }, { top: 40, height: 40 }]
+    expect(pinnedSlot(rows, 5)).toBe(0)
+    expect(pinnedSlot(rows, 25)).toBe(1)
+    expect(pinnedSlot(rows, 79)).toBe(2)
+    expect(pinnedSlot([], 10)).toBe(0)
+  })
+
+  it('moves one to a place among the pinned, or puts a new one there, kept within the ends', () => {
+    expect(movePinned(['A', 'B', 'C'], 'C', 0)).toEqual(['C', 'A', 'B'])
+    expect(movePinned(['A', 'B', 'C'], 'A', 9)).toEqual(['B', 'C', 'A'])
+    expect(movePinned(['A', 'B'], 'N', 1)).toEqual(['A', 'N', 'B'])
+    expect(movePinned([], 'N', -1)).toEqual(['N'])
   })
 })
