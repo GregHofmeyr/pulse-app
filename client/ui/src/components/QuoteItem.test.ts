@@ -157,6 +157,16 @@ describe('QuoteItem', () => {
     expect(items()).toContain('Copy quote')
   })
 
+  it('the line menu puts this line first and the whole quote after a line (#756)', () => {
+    show(quote([line()]))
+    openMenu(0)
+    const run = [...document.querySelector('[role=menu]')!.children].map((e) => (e.getAttribute('role') === 'separator' ? '---' : e.textContent?.trim()))
+    const sep = run.indexOf('---')
+    expect(run.slice(0, sep)).toContain('Give quote award')
+    expect(run.slice(sep + 1)).toEqual(expect.arrayContaining(['Copy quote', 'Pin quote', 'Remind me']))
+    expect(run.filter((r) => r === '---')).toHaveLength(1)
+  })
+
   describe('the award button (#244)', () => {
     it("sits on each line someone else said, says what it does, and one click gives the award", async () => {
       show(quote([line(), line({ id: 'L2', speaker_id: 'U1' })]))
