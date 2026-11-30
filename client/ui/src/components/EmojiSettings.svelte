@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PersonZone from './PersonZone.svelte'
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import { defaultName, isValidEmojiName, mediaUrl } from '../lib/emoji'
@@ -165,7 +166,7 @@
             {#if renaming?.id === e.id}
               <small id="emoji-rename-hint" class="name-hint" aria-live="polite">{isValidEmojiName(renaming.name.trim()) ? '' : NAME_RULE}</small>
             {/if}
-            <small>{e.added_by ? displayName(app.state, server.id, e.added_by) : 'Unknown'} · {when(e.created_at)}</small>
+            <PersonZone userId={e.added_by} serverId={server.id}><small>{e.added_by ? displayName(app.state, server.id, e.added_by) : 'Unknown'} · {when(e.created_at)}</small></PersonZone>
           </div>
           {#if confirming === e.id}
             <span class="q">Delete :{e.name}:?</span>

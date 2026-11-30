@@ -17,15 +17,16 @@ export const TYPING_SUGGESTIONS = ['cooking', 'yapping', 'plotting', 'barking', 
 /** Someone typing, as the line names them: their name here and their typing text (null: none). */
 export type Typer = { id: string; name: string; custom: string | null }
 
-/** The words on the typing line: the names (bold) and the rest. `key` changes whenever the words do. */
-export type TypingLine = { key: string; names: string; rest: string }
+/** The words on the typing line: the names (bold) and the rest. `key` changes whenever the words do. `people`: who the
+ *  names are, in order, so each one opens its person menu (#335). */
+export type TypingLine = { key: string; names: string; rest: string; people: { id: string; name: string }[] }
 
 export function typingLine(typers: readonly Typer[]): TypingLine | null {
   if (typers.length === 0) return null
   const names = typers.map((t) => t.name).join(', ')
   // one person: their own words; two or more: the plain line, whatever anyone's typing text
   const rest = typers.length === 1 ? `is ${typers[0].custom ?? 'typing…'}` : 'are typing…'
-  return { key: `${names}\u0000${rest}`, names, rest }
+  return { key: `${names}\u0000${rest}`, names, rest, people: typers.map((t) => ({ id: t.id, name: t.name })) }
 }
 
 /** A `typingLine` key tracker for a `$derived` (like `keepStable`): whether a new line replaces one already on screen

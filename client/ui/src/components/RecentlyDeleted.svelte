@@ -2,6 +2,7 @@
   // Server settings → Recently deleted (#112): the server's deleted channels, kept for 7 days. The
   // server owner and whoever deleted one may restore it (back in its place, with its history); the
   // owner may delete one for good now. The server says who may do what (`can_restore`, `can_purge`).
+  import PersonZone from './PersonZone.svelte'
   import { app, clock } from '../lib/store.svelte'
   import { displayName } from '../lib/selectors'
   import { api, errorText } from '../lib/tauri'
@@ -89,7 +90,7 @@
         <li class="settings-list-item">
           <div class="info">
             <span class="name">{label(d.channel)}</span>
-            <small>{KIND[d.channel.kind] ?? d.channel.kind} · Deleted by {d.deleted_by ? displayName(app.state, server.id, d.deleted_by) : 'someone'} · {when(d.deleted_at)}</small>
+            <small>{KIND[d.channel.kind] ?? d.channel.kind} · Deleted by <PersonZone userId={d.deleted_by} serverId={server.id}><span class="by">{d.deleted_by ? displayName(app.state, server.id, d.deleted_by) : 'someone'}</span></PersonZone> · {when(d.deleted_at)}</small>
             <small class:held={!!d.held}>{d.held ?? left(d)}</small>
           </div>
           {#if confirming === d.channel.id}

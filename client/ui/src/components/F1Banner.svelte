@@ -4,6 +4,7 @@
   // leaders. The server reads Jolpica-F1 and caches it; this asks the server every few minutes at most. Hidden with
   // "F1 race weekends" off, outside the F1 channel, and between seasons. Right-click it (#456): hide it until the next
   // race weekend, or turn the strip off (Settings › Chat › F1 countdown strip brings it back).
+  import PersonZone from './PersonZone.svelte'
   import { SESSION_LABELS, countdown, flagOf, placeLine, pointsText, sessionWhen } from '../lib/f1'
   import { f1Status, loadF1Status } from '../lib/f1.svelte'
   import { f1Prefs, hideF1Weekend, setF1Strip, weekendKey } from '../lib/f1Prefs.svelte'
@@ -61,7 +62,7 @@
       </ul>
     {/if}
     {#if leaders.length}
-      <p class="leaders">Predictions: {#each leaders as row, i (row.user_id)}{i ? ' · ' : ''}<span class="who">{nameOf(row.user_id)}</span> {pointsText(row.points)}{/each}</p>
+      <p class="leaders">Predictions: {#each leaders as row, i (row.user_id)}{i ? ' · ' : ''}<PersonZone userId={row.user_id} {serverId}><span class="who">{nameOf(row.user_id)}</span></PersonZone> {pointsText(row.points)}{/each}</p>
     {/if}
   </div>
 {/if}

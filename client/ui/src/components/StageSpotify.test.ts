@@ -314,3 +314,16 @@ describe("a Jam's Now playing (#275)", () => {
     expect(host.querySelector('.pill-title')!.textContent).toBe('Live song')
   })
 })
+
+describe('who shared it (#335)', () => {
+  it("right-click the 'Shared by' line opens the sharer's person menu", () => {
+    const host = show(share(), 'top')
+    const sub = host.querySelector('.sp-strip .sub')!
+    expect(sub.textContent).toContain('Shared by sam')
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    sub.dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for sam')
+  })
+})

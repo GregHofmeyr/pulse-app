@@ -4,6 +4,7 @@
   // name you see them by, in the order you added them, each with Remove.
   // + Add person opens the people picker; their right-click menu does it too. Kept on your account (every device), and
   // enforced by the server: they see you online with no game, and are never told.
+  import PersonZone from './PersonZone.svelte'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
   import PeoplePicker from './PeoplePicker.svelte'
@@ -46,9 +47,11 @@
     <ul class="settings-list">
       {#each hidden as p (p.id)}
         <li class="settings-list-item">
+          <PersonZone userId={p.id} serverId={null} row>
           <Avatar id={p.id} name={p.name} size={28} />
           <span class="who">{p.name}</span>
           <button type="button" class="btn btn-secondary" aria-label="Show {p.name} what you're playing" onclick={() => void run(() => setActivityHidden(p.id, false))}>Remove</button>
+          </PersonZone>
         </li>
       {/each}
     </ul>

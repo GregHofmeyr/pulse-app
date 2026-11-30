@@ -106,6 +106,15 @@ const actNames = () => lineActs().map((b) => b.getAttribute('aria-label'))
 const act = (name: string) => lineActs().find((b) => b.getAttribute('aria-label') === name)!
 
 describe('a spin seen later (#273: the mini result card)', () => {
+  it("right-click the spinner's name opens their person menu (#335)", () => {
+    show(line())
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    document.querySelector('.wheel-line .sub button.name')!.dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for alex')
+  })
+
   it('is the settled line straight away: the winner with its colour, then who spun what, the count and the time', () => {
     show(line())
     expect(document.querySelector('.wheel-card')).toBeNull()

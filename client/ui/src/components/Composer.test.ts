@@ -998,3 +998,17 @@ describe('Composer typing signal after a send', () => {
     }
   })
 })
+
+describe('Composer: the reply bar (#335)', () => {
+  it("right-click 'Replying to <name>' opens that person's menu", () => {
+    show(undefined, { replyingTo: 'kim', replyingToId: 'U3', serverId: 'S1' })
+    const kim = { id: 'U3', username: 'kim', display_name: 'kim', avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }
+    app.state = { ...app.state, members: { ...app.state.members, S1: [...app.state.members.S1, { user: kim, nickname: null }] } }
+    flushSync()
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    document.querySelector('.replying strong')!.dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for kim')
+  })
+})

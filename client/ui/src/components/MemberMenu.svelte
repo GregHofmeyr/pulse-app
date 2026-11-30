@@ -29,7 +29,7 @@
   import MuteFlyout from './MuteFlyout.svelte'
   import PersonDndItem from './PersonDndItem.svelte'
 
-  let { serverId, userId, x, y, opener, onClose, onMessage, onRemove, onUnban, onViewProfile, fromCard = false, muteChannelId = null }: {
+  let { serverId, userId, x, y, opener, onClose, onMessage, onRemove, onUnban, onViewProfile, onPicked, fromCard = false, muteChannelId = null }: {
     /** The server it opens in, or null (a card opened outside servers). */
     serverId: string | null
     userId: string
@@ -49,6 +49,9 @@
     onViewProfile?: (userId: string) => void
     /** Opened on a message in your DM with them: Mute conversation mutes that DM. */
     muteChannelId?: string | null
+    /** After any entry acts (#335): opened inside a modal an entry's next step can't sit under (the quick switcher),
+     *  which then closes. */
+    onPicked?: () => void
   } = $props()
 
   const self = $derived(userId === app.state.me?.id)
@@ -116,6 +119,7 @@
     if (opener.isConnected) opener.focus()
     void action()
     close(false)
+    onPicked?.()
   }
   function keydown(e: KeyboardEvent) {
     const list = items()

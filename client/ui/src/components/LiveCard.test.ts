@@ -121,3 +121,32 @@ describe('LiveCard hide preview in the call band', () => {
     expect(document.querySelector('video')).not.toBeNull()
   })
 })
+
+describe("LiveCard's viewers (#335)", () => {
+  afterEach(() => {
+    if (c) unmount(c)
+    c = null
+    stream.live = null
+    document.body.innerHTML = ''
+  })
+
+  it("right-click a name in 'Watching:' opens that viewer's person menu", async () => {
+    globalThis.MediaStream ??= class {} as never
+    invoke.mockReset()
+    invoke.mockResolvedValue(undefined)
+    const { app } = await import('../lib/store.svelte')
+    const { emptyState } = await import('../lib/state')
+    const person = (id: string, name: string) => ({ user: { id, username: name, display_name: name, avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }, online: true, last_seen_at: null })
+    app.state = { ...emptyState(), me: person('U1', 'alex').user, people: { U2: person('U2', 'sam'), U3: person('U3', 'kim') },
+      streams: { V1: { U1: { viewers: ['U2', 'U3'], ghosts: 0 } } } } as never
+    stream.live = live()
+    open()
+    expect(document.querySelector('.viewers')!.textContent).toContain('Watching: sam, kim')
+    const names = [...document.querySelectorAll('.viewers .viewer')]
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    names[1].dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for kim')
+  })
+})
