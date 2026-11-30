@@ -45,6 +45,11 @@ dev-server:
 dev-s3:
     cargo run -p pulse-server --features testing --example fake-s3 -- 127.0.0.1:7895 data/fake-s3
 
+# the visual harness (#727): the profile editor, its popovers and the full profile in a browser with fixture data and
+# worst-case name styles (fonts, effects, themes, WebKit-style clipping), at http://localhost:14727/visual/
+visual:
+    cd client/ui && pnpm exec vite -c visual/vite.config.ts
+
 ui-check:
     cd client/ui && pnpm install --frozen-lockfile && pnpm check && pnpm test
 

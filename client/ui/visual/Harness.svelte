@@ -1,0 +1,125 @@
+<script lang="ts">
+  // The visual harness's page (#727): one view at a time, picked by the query string, with a small control bar (bottom
+  // left; `shot` in the query hides it for screenshots). Every choice reloads the page with the new query, so a view
+  // can be linked and screenshotted as it is.
+  //   view:   looks | badges | stats | typing | namestyle | ring | showup | matrix | full | full-server
+  //   theme:  any theme key;  font, effect: a name font / effect key or none;  colors: none | solid | gradient
+  //   name:   short | long;   ring: a speaking ring style key;   webkit: clip as WebKitGTK does (no overflow-clip-margin)
+  import { tick } from 'svelte'
+  import ProfileEditor from '../src/components/profileEditor/ProfileEditor.svelte'
+  import ShowUp from '../src/components/profileEditor/ShowUp.svelte'
+  import FullProfile from '../src/components/FullProfile.svelte'
+  import { profileEditor, ProfileEditorState, type EditorSection } from '../src/lib/profileEditor.svelte'
+  import { app } from '../src/lib/store.svelte'
+  import { emptyState } from '../src/lib/state'
+  import { setTheme } from '../src/lib/theme.svelte'
+  import { THEMES, type ThemeKey } from '../src/lib/themes'
+  import { NAME_FONTS } from '../src/lib/nameFonts'
+  import { NAME_EFFECTS } from '../src/lib/nameEffects'
+  import { RING_STYLES } from '../src/lib/speakingRing'
+  import { me, people, profile, servers } from './fixtures'
+
+  const q = new URLSearchParams(location.search)
+  const view = q.get('view') ?? 'looks'
+  const shot = q.has('shot')
+  // `webkit`: clip as WebKitGTK does, which has no overflow-clip-margin (a name gets only the room inside its box)
+  if (q.has('webkit')) {
+    const css = document.createElement('style')
+    css.textContent = '*, *::before, *::after { overflow-clip-margin: 0px !important; }'
+    document.head.append(css)
+  }
+  const themeKey = (q.get('theme') ?? 'dark') as ThemeKey
+  setTheme(themeKey)
+
+  app.state = { ...emptyState(), me, servers, people, profiles: { [me.id]: profile } } as never
+
+  const EDITOR: Record<string, EditorSection> = { looks: 'looks', badges: 'badges', stats: 'stats', typing: 'typing', namestyle: 'looks', ring: 'looks' }
+  const section = EDITOR[view]
+  if (section) {
+    profileEditor.section = section
+    profileEditor.open = true
+  }
+  const st = new ProfileEditorState(profile)
+  // the plain pages scroll as a page (the app's html and body never do), so a full-page screenshot takes them whole
+  if (view === 'showup' || view === 'matrix') document.documentElement.classList.add('page')
+
+  // the worst cases for "matrix": tall and wide fonts, each with every effect
+  const MATRIX_FONTS = ['pacifico', 'kaushan-script', 'caveat', 'cormorant-garamond', 'press-start-2p', 'bungee', 'orbitron']
+  const matrix = view === 'matrix'
+    ? MATRIX_FONTS.flatMap((font) => [null, ...NAME_EFFECTS.map((e) => e.key)].map((effect) => {
+        const s = new ProfileEditorState(profile)
+        s.draft.font = font
+        s.draft.effect = effect
+        return { font, effect, s }
+      }))
+    : []
+
+  // the popovers open from their Looks tile
+  $effect(() => {
+    const label = view === 'namestyle' ? 'Name style' : view === 'ring' ? 'Ring style' : null
+    if (!label) return
+    void tick().then(() => setTimeout(() => document.querySelector<HTMLElement>(`[aria-label="${label}"]`)?.click(), 50))
+  })
+
+  function go(k: string, v: string) {
+    const next = new URLSearchParams(location.search)
+    next.set(k, v)
+    location.search = next.toString()
+  }
+  const sel = (k: string, d: string) => q.get(k) ?? d
+</script>
+
+{#if section}
+  <ProfileEditor state={st} />
+{:else if view === 'showup'}
+  <div class="pad"><div class="col"><ShowUp state={st} /></div></div>
+{:else if view === 'matrix'}
+  <div class="pad matrix">
+    {#each matrix as m (`${m.font}-${m.effect}`)}
+      <figure><figcaption>{m.font} · {m.effect ?? 'none'}</figcaption><ShowUp state={m.s} /></figure>
+    {/each}
+  </div>
+{:else if view === 'full' || view === 'full-server'}
+  <FullProfile userId={me.id} serverId={view === 'full-server' ? 'S1' : null} onClose={() => {}} />
+{/if}
+
+{#if !shot}
+  <div class="bar">
+    <select aria-label="View" value={view} onchange={(e) => go('view', e.currentTarget.value)}>
+      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server'] as v (v)}<option>{v}</option>{/each}
+    </select>
+    <select aria-label="Theme" value={themeKey} onchange={(e) => go('theme', e.currentTarget.value)}>
+      {#each THEMES as t (t.key)}<option value={t.key}>{t.label}</option>{/each}
+    </select>
+    <select aria-label="Font" value={sel('font', 'none')} onchange={(e) => go('font', e.currentTarget.value)}>
+      <option value="none">default font</option>
+      {#each NAME_FONTS as f (f.key)}<option value={f.key}>{f.key}</option>{/each}
+    </select>
+    <select aria-label="Effect" value={sel('effect', 'none')} onchange={(e) => go('effect', e.currentTarget.value)}>
+      <option value="none">no effect</option>
+      {#each NAME_EFFECTS as e (e.key)}<option value={e.key}>{e.key}</option>{/each}
+    </select>
+    <select aria-label="Colours" value={sel('colors', 'gradient')} onchange={(e) => go('colors', e.currentTarget.value)}>
+      {#each ['none', 'solid', 'gradient'] as c (c)}<option>{c}</option>{/each}
+    </select>
+    <select aria-label="Name" value={sel('name', 'long')} onchange={(e) => go('name', e.currentTarget.value)}>
+      {#each ['short', 'long'] as n (n)}<option>{n}</option>{/each}
+    </select>
+    <label><input type="checkbox" checked={q.has('webkit')} onchange={(e) => { const n = new URLSearchParams(location.search); if (e.currentTarget.checked) n.set('webkit', ''); else n.delete('webkit'); location.search = n.toString() }} /> WebKit clip</label>
+    <select aria-label="Ring" value={sel('ring', 'classic')} onchange={(e) => go('ring', e.currentTarget.value)}>
+      {#each RING_STYLES as r (r.key)}<option value={r.key}>{r.label}</option>{/each}
+    </select>
+  </div>
+{/if}
+
+<style>
+  :global(body) { background: var(--bg-0); }
+  :global(html.page), :global(html.page body), :global(html.page #app) { height: auto; overflow: visible; }
+  .pad { padding: 24px; }
+  .col { width: 420px; padding: 16px; background: var(--bg-1); }
+  .matrix { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
+  figure { margin: 0; padding: 12px; border-radius: var(--radius-md); background: var(--bg-1); }
+  figcaption { margin-bottom: 8px; font-size: 11px; color: var(--text-3); }
+  .bar { position: fixed; left: 8px; bottom: 8px; z-index: 1000; display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(100vw - 16px); padding: 6px; border-radius: 8px; background: var(--bg-3); box-shadow: var(--shadow-2); font-size: 12px; }
+  select { font-size: 12px; }
+</style>
