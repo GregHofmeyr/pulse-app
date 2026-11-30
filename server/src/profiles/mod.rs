@@ -120,7 +120,19 @@ pub async fn load_profile(
     let chosen = stored_card_stats(row.card_stats.as_deref());
     let visible =
         |key: &str| viewer == user || chosen.as_ref().is_none_or(|c| c.iter().any(|k| k == key));
-    let shown = chosen.clone();
+    // For someone else, a Steam stat that is on but not shared is dropped: its switch is the owner's business.
+    let shown = chosen.clone().map(|keys| {
+        keys.into_iter()
+            .filter(|k| {
+                viewer == user
+                    || match k.as_str() {
+                        "steam_completion" => steam_completion.is_some(),
+                        "steam_recent" => steam_recent_minutes.is_some(),
+                        _ => true,
+                    }
+            })
+            .collect()
+    });
     let hidden_from_viewer = crate::blocks::has_blocked(db, user, viewer).await?;
     let profile = Profile {
         user: row.user.into_user()?,
@@ -169,14 +181,24 @@ pub async fn load_profile(
 /// all four, in this order). A literal copy is in the client test.
 pub const CARD_STATS: [&str; 4] = ["member_since", "voice", "steam_completion", "steam_recent"];
 
-/// The saved card stats, if any: keys this server knows, as stored (a newer server's key is dropped).
+/// The saved card stats, if any: keys this server knows, once each, in stored order (a newer server's key is
+/// dropped). Malformed JSON is logged and read as the default, never as "show everything it holds".
 fn stored_card_stats(raw: Option<&str>) -> Option<Vec<String>> {
-    let keys: Vec<String> = serde_json::from_str(raw?).ok()?;
-    Some(
-        keys.into_iter()
-            .filter(|k| CARD_STATS.contains(&k.as_str()))
-            .collect(),
-    )
+    let raw = raw?;
+    let keys: Vec<String> = match serde_json::from_str(raw) {
+        Ok(keys) => keys,
+        Err(e) => {
+            tracing::warn!("users.card_stats is not a JSON list, using the default: {e}");
+            return None;
+        }
+    };
+    let mut seen: Vec<String> = Vec::new();
+    for k in keys {
+        if CARD_STATS.contains(&k.as_str()) && !seen.contains(&k) {
+            seen.push(k);
+        }
+    }
+    Some(seen)
 }
 
 /// The bundled name fonts (plan reconciliation 9; the last six from #142).
