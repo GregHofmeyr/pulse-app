@@ -49,8 +49,8 @@ mod platform {
 
     use crate::bindmatch::{Matcher, key_code};
     use crate::hookwatch::{
-        Check, Emit, Episode, Gate, HookStep, HookWatch, Hooks, LATE_INPUT_MS, MaxMeter, MouseStep,
-        OWN_SLOW_US, Seen, Stall, StallLog, held_key_input_ms, hook_step, hooks_wanted,
+        Check, Emit, Episode, Gate, HookStep, HookWatch, Hooks, KeyLiveness, LATE_INPUT_MS,
+        MaxMeter, MouseStep, OWN_SLOW_US, Seen, Stall, StallLog, hook_step, hooks_wanted,
         mouse_hook_wanted, mouse_step, overslept_ms, retry_wait, settled, switch_problem,
         tick_delay, watch_gate,
     };
@@ -325,6 +325,11 @@ mod platform {
             MouseStep::Install => match hook_mouse() {
                 Ok(m) => {
                     held.mouse = Some(m);
+                    // The watchdog now judges by the system's last input, which moved on mouse
+                    // input the keyboard hook never saw: the hooks' tick starts over here, before
+                    // MOUSE_IN says so (SeqCst), or its first check would read them as dead.
+                    // SAFETY: GetTickCount has no preconditions.
+                    LAST_HOOK_TICK.store(unsafe { GetTickCount() }, Ordering::Relaxed);
                     MOUSE_IN.store(true, Ordering::SeqCst);
                     tracing::info!("keybinds: mouse hook installed (a bind uses a mouse button)");
                 }
@@ -667,10 +672,9 @@ mod platform {
             }
         };
         let mut stalls = StallLog::default();
-        // Keyboard-only hooks: the last tick a held key counted as input (`held_key_input_ms`),
-        // and which liveness source the last check used, so a switch between them starts a
-        // fresh watch.
-        let mut keys_input_ms: Option<u32> = None;
+        // Keyboard-only hooks: what held keys say (`KeyLiveness`); also which liveness source
+        // the last check used, so a switch between them starts a fresh watch.
+        let mut keys: Option<KeyLiveness> = None;
         loop {
             let slept_from = Instant::now();
             std::thread::sleep(WATCH_EVERY);
@@ -709,22 +713,21 @@ mod platform {
                 Gate::Wait => continue,
             }
             let mouse_in = MOUSE_IN.load(Ordering::SeqCst);
-            if mouse_in == keys_input_ms.is_some() {
+            if mouse_in == keys.is_some() {
                 // the mouse hook came or went: the other source's ticks mean something else
                 watch.reset();
-                // SAFETY: GetTickCount has no preconditions.
-                keys_input_ms = (!mouse_in).then(|| unsafe { GetTickCount() });
+                keys =
+                    (!mouse_in).then(|| KeyLiveness::new(LAST_HOOK_TICK.load(Ordering::Relaxed)));
             }
             if !hooks_can_see_input(self_elevated) {
                 continue;
             }
-            let input_ms = if let Some(prev) = keys_input_ms {
+            let input_ms = if let Some(k) = keys.as_mut() {
                 // Keyboard hook alone: GetLastInputInfo moves on mouse input it never sees, so
                 // only a held key counts as input (it auto-repeats into a live hook).
                 // SAFETY: GetTickCount has no preconditions.
-                let now = held_key_input_ms(any_key_down(), unsafe { GetTickCount() }, prev);
-                keys_input_ms = Some(now);
-                now
+                let now = unsafe { GetTickCount() };
+                k.tick(any_key_down(), now, LAST_HOOK_TICK.load(Ordering::Relaxed))
             } else {
                 let mut info = LASTINPUTINFO {
                     cbSize: size_of::<LASTINPUTINFO>() as u32,
@@ -833,11 +836,12 @@ mod platform {
         send_switch()
     }
 
-    /// After ENABLED, HAS_BINDS or MOUSE_BINDS changed: tell the hook thread, which reads both when it gets to
-    /// the message, so a burst of changes ends where the last one left them. If hooks are now
-    /// wanted this retries a failed install, so the old failure is cleared. A post that fails is
-    /// retried briefly here, and after that by the watchdog (`watch_gate`) until the hooks match.
-    /// Then waits (up to SETTLE) for the hook thread, so the reply says what happened.
+    /// After ENABLED, HAS_BINDS or MOUSE_BINDS changed: tell the hook thread, which reads all
+    /// three when it gets to the message, so a burst of changes ends where the last one left
+    /// them. If hooks are now wanted this retries a failed install, so the old failure is
+    /// cleared. A post that fails is retried briefly here, and after that by the watchdog
+    /// (`watch_gate`) until the hooks match. Then waits (up to SETTLE) for the hook thread, so
+    /// the reply says what happened.
     fn send_switch() -> Vec<String> {
         if wanted() {
             set_broken(None);

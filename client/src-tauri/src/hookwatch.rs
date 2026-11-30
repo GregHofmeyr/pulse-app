@@ -81,9 +81,14 @@ pub fn mouse_step(keys_in: bool, mouse_wanted: bool, mouse_in: bool) -> MouseSte
 /// How far before "now" a held key says the system last saw keyboard input. Windows auto-repeats a
 /// held key (delay at most 1 s, then 2.5–30 a second) and every repeat reaches a live keyboard
 /// hook, so a hook that's seen nothing for this plus the watchdog's margin while a key is down is
-/// gone. A key held without repeats (a remapper's injected hold) costs one reinstall, then the
-/// backoff waits for a hook event, as for any input the hooks can't see.
+/// gone. A key held without repeats (a remapper's injected hold, a key Windows still reports
+/// down) costs at most one reinstall: see `KeyLiveness`.
 pub const HELD_KEY_SLACK_MS: u32 = 1000;
+
+/// Watchdog ticks a key may stay down with no hook event at all before it counts as stuck (a
+/// key Windows still reports down that isn't repeating): a live hook sees a held key's repeats
+/// within a second, so this is several ticks past any real hold.
+pub const STUCK_KEY_TICKS: u32 = 3;
 
 /// The watchdog's last-input tick for a keyboard-only hook (no mouse hook, so `GetLastInputInfo`,
 /// which mouse moves update too, can't be compared). A key down on a tick counts as keyboard input
@@ -94,6 +99,53 @@ pub fn held_key_input_ms(any_key_down: bool, now_ms: u32, prev_ms: u32) -> u32 {
         now_ms.wrapping_sub(HELD_KEY_SLACK_MS)
     } else {
         prev_ms
+    }
+}
+
+/// The watchdog's keyboard-only input source (`held_key_input_ms`), from the moment the mouse
+/// hook is out until it's back.
+#[derive(Debug, Clone, Copy)]
+pub struct KeyLiveness {
+    input_ms: u32,
+    /// The current run of ticks with a key down: the hook's tick when it began, how many ticks
+    /// it has lasted with that tick unchanged, and whether it has been judged stuck.
+    held: Option<(u32, u32, bool)>,
+}
+
+impl KeyLiveness {
+    /// Seeded with the hooks' own last tick, so the first check after the switch (at startup
+    /// with keyboard-only binds, or when the last mouse bind goes) finds them alive: nothing the
+    /// hooks missed has been seen yet.
+    pub fn new(last_hook_ms: u32) -> Self {
+        Self {
+            input_ms: last_hook_ms,
+            held: None,
+        }
+    }
+
+    /// One watchdog tick: the last-input tick to judge the hooks by. A key that stays down for
+    /// `STUCK_KEY_TICKS` ticks while the hook sees nothing at all is stuck (no repeats reach a
+    /// live hook from it), and stops counting until no key is down, so it can't force a reinstall
+    /// every time the hooks see something else.
+    pub fn tick(&mut self, any_key_down: bool, now_ms: u32, last_hook_ms: u32) -> u32 {
+        if !any_key_down {
+            self.held = None;
+            return self.input_ms;
+        }
+        let held = match self.held {
+            Some((_, _, true)) => return self.input_ms,
+            Some((hook, n, false)) if hook == last_hook_ms => {
+                (hook, n + 1, n + 1 > STUCK_KEY_TICKS)
+            }
+            // a new run, or the hook saw something since (a live hold's repeats)
+            _ => (last_hook_ms, 1, false),
+        };
+        self.held = Some(held);
+        if held.2 {
+            return self.input_ms;
+        }
+        self.input_ms = held_key_input_ms(true, now_ms, self.input_ms);
+        self.input_ms
     }
 }
 
@@ -1044,6 +1096,79 @@ mod tests {
         assert_eq!(w.check(input, 204_970, t0 + GAP), Check::GaveUp);
         // the tick count wraps after ~49.7 days
         assert_eq!(held_key_input_ms(true, 300, 7), u32::MAX - 699);
+    }
+
+    /// Review of #743: the first check after each switch of liveness source finds the hooks
+    /// alive, however long ago they last saw input (no reinstall, no key-up lost in its gap).
+    #[test]
+    fn the_first_check_after_a_source_switch_is_fine() {
+        let t0 = Instant::now();
+        // the hooks last saw input ten minutes ago
+        let (hook, now) = (1_000_000, 1_600_000);
+        // startup with keyboard-only binds, or the last mouse bind removed: seeded from the hooks
+        for key_down in [false, true] {
+            let mut w = HookWatch::new(MARGIN, GAP);
+            let mut keys = KeyLiveness::new(hook);
+            let input = keys.tick(key_down, now, if key_down { now - 200 } else { hook });
+            let hook_now = if key_down { now - 200 } else { hook };
+            assert_eq!(
+                w.check(input, hook_now, t0),
+                Check::Fine,
+                "key down {key_down}"
+            );
+        }
+        // a mouse hook added: the system's last input moved on mouse moves the keyboard hook
+        // never saw, so the hooks' tick is restarted with it (`LAST_HOOK_TICK` = now)
+        let mut w = HookWatch::new(MARGIN, GAP);
+        let system_input = now - 300;
+        assert_eq!(w.check(system_input, now, t0), Check::Fine);
+        // (without that restart the same check would reinstall)
+        assert_eq!(
+            HookWatch::new(MARGIN, GAP).check(system_input, hook, t0),
+            Check::Reinstall
+        );
+    }
+
+    /// A key Windows keeps reporting down without repeats: one reinstall at most, then it stops
+    /// counting, even when the hooks see other keys; released, it counts again.
+    #[test]
+    fn a_stuck_key_stops_counting() {
+        let t0 = Instant::now();
+        let mut w = HookWatch::new(MARGIN, GAP);
+        let mut hook = 100_000;
+        let mut keys = KeyLiveness::new(hook);
+        let mut reinstalls = 0;
+        let mut now = 103_000;
+        for tick in 0..40u32 {
+            // now and then the user types something else, which the live hook sees
+            if tick % 5 == 4 {
+                hook = now - 2_500;
+            }
+            let input = keys.tick(true, now, hook);
+            if w.check(input, hook, t0 + GAP * tick) == Check::Reinstall {
+                reinstalls += 1;
+            }
+            now += 3_000;
+        }
+        assert!(reinstalls <= 1, "{reinstalls} reinstalls for one stuck key");
+        // released: a fresh hold counts again, and a dead hook under it is caught
+        keys.tick(false, now, hook);
+        let input = keys.tick(true, now + 10_000, hook);
+        assert_eq!(input, now + 10_000 - HELD_KEY_SLACK_MS);
+    }
+
+    /// A real hold keeps counting: its repeats move the hooks' tick every tick.
+    #[test]
+    fn a_held_key_with_repeats_never_counts_as_stuck() {
+        let mut keys = KeyLiveness::new(0);
+        for i in 1..=20u32 {
+            let now = i * 3_000;
+            assert_eq!(
+                keys.tick(true, now, now - 30),
+                now - HELD_KEY_SLACK_MS,
+                "{i}"
+            );
+        }
     }
 
     #[test]
