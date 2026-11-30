@@ -236,3 +236,24 @@ export function portal(node: HTMLElement, on = true) {
     },
   }
 }
+
+/** Whether this Tab press would take the focus out of `node` (off its last control, or Shift+Tab off its first). A
+ *  popover moved out to the page (`portal`) sits at the end of the page, so Tab off it would land nowhere near what it
+ *  hangs off (#775): it closes back on its button, or (a form) keeps the focus in itself. */
+export function tabLeaves(e: KeyboardEvent, node: HTMLElement): boolean {
+  if (e.key !== 'Tab') return false
+  const list = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  if (list.length === 0) return true
+  const at = document.activeElement
+  return e.shiftKey ? at === list[0] || at === node : at === list[list.length - 1]
+}
+
+/** Keeps a Tab press inside `node`, wrapping round its controls, as a modal's Tab does (a popover form moved out to
+ *  the page, #775). Returns whether it took the press. */
+export function tabWrap(e: KeyboardEvent, node: HTMLElement): boolean {
+  if (!tabLeaves(e, node)) return false
+  e.preventDefault()
+  const list = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  ;(e.shiftKey ? list[list.length - 1] : list[0])?.focus()
+  return true
+}

@@ -4,7 +4,7 @@
   // Enter confirms, Escape or a press outside closes it.
   import { onMount, tick, untrack } from 'svelte'
   import DateField from './DateField.svelte'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal, tabWrap } from '../lib/actions'
   import { toDay } from '../lib/calendar'
   import { defaultStart, fieldsToIso, isoToFields } from '../lib/plan'
   import { popoverStyle } from '../lib/reactions'
@@ -12,7 +12,7 @@
   import { clock } from '../lib/store.svelte'
   import { errorText } from '../lib/tauri'
 
-  let { anchor, title, confirm, initial = null, onPick, onClose }: {
+  let { anchor, title, confirm, initial = null, portalled = false, onPick, onClose }: {
     anchor: HTMLElement
     /** Its heading, e.g. "Send later". */
     title: string
@@ -20,6 +20,9 @@
     confirm: string
     /** The time it starts at (an instant); none: the next whole hour after an hour from now. */
     initial?: string | null
+    /** Drawn out at the page (Send later's, #775), Tab kept inside it: at the end of the page, Tab off it would land
+     *  nowhere near where it opened. */
+    portalled?: boolean
     /** The time picked (an instant); a rejection's words show and it stays open. */
     onPick: (at: string) => Promise<unknown> | unknown
     onClose: () => void
@@ -33,6 +36,7 @@
   let busy = $state(false)
   let error = $state('')
   let first: HTMLButtonElement | undefined = $state()
+  let el: HTMLElement | undefined = $state()
   onMount(() => void tick().then(() => first?.focus()))
 
   const at = $derived(fieldsToIso(date, time))
@@ -54,10 +58,13 @@
     }
   }
   function key(e: KeyboardEvent) {
+    if (portalled && el && tabWrap(e, el)) return
     if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
       onClose()
+      // drawn out at the page, nothing near takes the focus back: its button does
+      if (portalled && anchor.isConnected) anchor.focus()
     } else if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault()
       void go()
@@ -65,7 +72,7 @@
   }
 </script>
 
-<div class="when menu-surface pop-in" role="dialog" aria-label={title} tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
+<div use:portal={portalled} bind:this={el} class="when menu-surface pop-in" role="dialog" aria-label={title} tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
   <h3 class="menu-label">{title}</h3>
   <div class="row">
     <div class="field"><span class="menu-label" aria-hidden="true">Day</span><DateField bind:button={first} bind:value={date} label="Day" min={toDay(new Date())} /></div>
