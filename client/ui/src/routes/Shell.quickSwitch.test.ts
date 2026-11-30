@@ -2,6 +2,7 @@
 // The quick switcher in the shell (#309): which keys open it, where it takes you, its actions, and the recents.
 import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { serverRow } from '../lib/testServers'
 
 const invoke = vi.fn()
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invoke(...a), convertFileSrc: (s: string) => s }))
@@ -62,7 +63,7 @@ const typeThenSearch = async (text: string) => {
     vi.useRealTimers()
   }
 }
-const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('nav .tab')].find((b) => b.textContent?.includes(name))!
+const tab = serverRow
 
 describe('the quick switcher in the shell', () => {
   it('Ctrl+K opens it and Ctrl+K again closes it; the key is taken (not the webview\'s)', () => {
@@ -110,7 +111,7 @@ describe('the quick switcher in the shell', () => {
     await nextTask()
     flushSync()
     expect(switcher()).toBeNull()
-    expect(tab('Main').classList.contains('active')).toBe(true)
+    expect(document.querySelector('.tab.current')!.textContent).toContain('Main')
     expect(document.querySelector('.panel-head')!.textContent).toContain('Main')
     expect(JSON.parse(localStorage.getItem(RECENTS_KEY)!)[0]).toBe('c:T2')
     // next time, with nothing typed: the recents, without where you are

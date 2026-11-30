@@ -37,10 +37,15 @@ export const channels: Channel[] = [...channelsFor('S1', 40), ...channelsFor('S2
 const people: Person[] = users.map((user, i) => ({ user, online: i % 3 !== 0, last_seen_at: null, status: i % 3 === 0 ? 'offline' : i % 5 === 0 ? 'idle' : 'online' }) as Person)
 const members = (from: number, to: number): Member[] => users.slice(from, to).map((user) => ({ user, nickname: null }))
 
+// `servers` in the query (#629): more servers, to see the switcher full (the extra ones have no channels)
+const EXTRA = ['Friday Night Raiders', 'Book club', 'Speedrun Practice Room', 'Kitchen', 'Weekend Football League', 'Art', 'Homework help', 'The Late Show', 'LAN party 2027', 'Board games', 'Music', 'Retro']
+const serverCount = Math.max(2, Number(new URLSearchParams(globalThis.location?.search ?? '').get('servers') ?? 2))
+const extraServers = Array.from({ length: serverCount - 2 }, (_, i) => ({ id: `S${i + 3}`, name: EXTRA[i % EXTRA.length], icon_hash: null }))
+
 export const ready: Ready = testReady(channels, {
   me,
-  servers: [{ id: 'S1', name: 'Main', icon_hash: null }, { id: 'S2', name: 'Games', icon_hash: null }],
-  members: [{ server_id: 'S1', members: members(0, 300) }, { server_id: 'S2', members: members(0, 150) }],
+  servers: [{ id: 'S1', name: 'Main', icon_hash: null }, { id: 'S2', name: 'Games', icon_hash: null }, ...extraServers],
+  members: [{ server_id: 'S1', members: members(0, 300) }, { server_id: 'S2', members: members(0, 150) }, ...extraServers.map((x) => ({ server_id: x.id, members: members(0, 5) }))],
   people,
   read_states: channels.map((c) => ({ channel_id: c.id, last_read_message_id: msgId(c.id, 190), unread: 10, mentions: 0 })),
 })

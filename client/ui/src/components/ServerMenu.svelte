@@ -1,7 +1,7 @@
 <script lang="ts">
   // The right-click menu on a server tab (#161): Invite people (#80, its members), Server settings (as the sidebar header's menu opens them), Rename (#55, anyone in it), Mute
   // server as a durations flyout, the channel menu's (#131), or Unmute server, and Notifications: the server's level
-  // as a flyout with yours ticked (#195), and Move left / Move right in your rail (#185: dragging's keyboard and menu
+  // as a flyout with yours ticked (#195), and Move up / Move down in your server list (#185, #629: dragging's keyboard and menu
   // way), and Leave server (#371, asked first; not its owner's). Arrange channels just for me / Reset to server order
   // (#304): your own order of its channel list. My status here (#154): a flyout of your status in it alone. Keyboard as
   // in the channel menu.
@@ -20,7 +20,7 @@
   import { orderOf, sidebarLayout } from '../lib/layout'
   import { hasPersonalOrder, resetPersonalOrder, savePersonalOrder } from '../lib/channelOrder.svelte'
 
-  let { serverId, name, x, y, opener, onClose, onSettings, onRename, onCreateCategory, onMoveLeft, onMoveRight, onError }: {
+  let { serverId, name, x, y, opener, onClose, onSettings, onRename, onCreateCategory, onMoveUp, onMoveDown, onError }: {
     serverId: string
     name: string
     x: number
@@ -33,9 +33,9 @@
     onRename?: () => void
     /** Create category (#54): members of a server with categories; the channel list opens the field. */
     onCreateCategory?: () => void
-    /** Move it one place in your rail (#185): given only when it can go that way. */
-    onMoveLeft?: () => void
-    onMoveRight?: () => void
+    /** Move it one place in your server list (#185): given only when it can go that way. */
+    onMoveUp?: () => void
+    onMoveDown?: () => void
     /** An action failed after the menu had gone. */
     onError: (message: string) => void
   } = $props()
@@ -154,10 +154,10 @@
     <span class="menu-sep" role="separator"></span>
     <button type="button" class="menu-item danger" role="menuitem" data-item="leave" onclick={() => pick(() => (ui.serverAction = { kind: 'leave', serverId }))}>Leave server</button>
   {/if}
-  {#if onMoveLeft || onMoveRight}
+  {#if onMoveUp || onMoveDown}
     <span class="menu-sep" role="separator"></span>
-    {#if onMoveLeft}<button type="button" class="menu-item" role="menuitem" data-item="move-left" onclick={() => pick(onMoveLeft)}>Move left</button>{/if}
-    {#if onMoveRight}<button type="button" class="menu-item" role="menuitem" data-item="move-right" onclick={() => pick(onMoveRight)}>Move right</button>{/if}
+    {#if onMoveUp}<button type="button" class="menu-item" role="menuitem" data-item="move-up" onclick={() => pick(onMoveUp)}>Move up</button>{/if}
+    {#if onMoveDown}<button type="button" class="menu-item" role="menuitem" data-item="move-down" onclick={() => pick(onMoveDown)}>Move down</button>{/if}
   {/if}
 </div>
 

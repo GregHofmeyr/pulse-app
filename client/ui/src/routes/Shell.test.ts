@@ -52,6 +52,7 @@ import { reloadPatchNotesSeen } from '../lib/patchNotesSeen.svelte'
 import { patchNotes, previousPatchNotes } from '../patchNotes'
 import { startUpdateListening, updates, UPDATE_READY_TIP } from '../lib/updates.svelte'
 import { nextTask, settleTask } from '../lib/testSettle'
+import { openServerList, serverNames, serverRow } from '../lib/testServers'
 
 let cmp: ReturnType<typeof mount> | undefined
 let offs: (() => void)[] = []
@@ -106,7 +107,7 @@ describe('Shell', () => {
     app.state = { ...emptyState(), servers: [{ id: 'S1', name: 'Alpha', icon_hash: null }] }
     cmp = mount(Shell, { target: document.body, props: { user: { id: 'U1', username: 'alex', display_name: 'alex', avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }, onLogout: () => {} } })
     flushSync()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes('Alpha'))!.click()
+    serverRow('Alpha').click()
     flushSync()
     const toggle = document.querySelector<HTMLButtonElement>('.head-btn')!
     toggle.click()
@@ -123,7 +124,7 @@ describe('Shell', () => {
     app.state = { ...emptyState(), servers: [{ id: 'S1', name: 'Alpha', icon_hash: null }, { id: 'S2', name: 'Beta', icon_hash: null }] }
     cmp = mount(Shell, { target: document.body, props: { user: { id: 'U1', username: 'alex', display_name: 'alex', avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }, onLogout: () => {} } })
     flushSync()
-    const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes(name))!
+    const tab = serverRow
     tab('Alpha').click()
     flushSync()
     document.querySelector<HTMLButtonElement>('.head-btn[data-menu-toggle]')!.click()
@@ -143,7 +144,7 @@ describe('Shell', () => {
     app.state = { ...emptyState(), me, servers: [{ id: 'S1', name: 'Alpha', icon_hash: null }, { id: 'S2', name: 'Beta', icon_hash: null }], members: { S1: [member], S2: [member] } }
     cmp = mount(Shell, { target: document.body, props: { user: me, onLogout: () => {} } })
     flushSync()
-    const tabs = () => [...document.querySelectorAll<HTMLButtonElement>('.tab')].map((t) => t.textContent!.trim())
+    const tabs = serverNames
     expect(tabs().some((t) => t.includes('Alpha'))).toBe(true)
     app.state = applyEvent(app.state, { t: 'MemberLeft', d: { server_id: 'S1', user_id: 'U1', removed_by: 'U2' } }, 0)
     flushSync()
@@ -535,7 +536,7 @@ describe('account menu', () => {
     app.state = { ...emptyState(), servers: [{ id: 'S1', name: 'Alpha', icon_hash: null }] }
     cmp = mount(Shell, { target: document.body, props: { user: { id: 'U1', username: 'alex', display_name: 'alex', avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }, onLogout: () => {} } })
     flushSync()
-    const tab = [...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes('Alpha'))!
+    const tab = serverRow('Alpha')
     tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
     flushSync()
     expect(document.querySelector('[role=menu][aria-label="Actions for Alpha"]')).not.toBeNull()
@@ -549,11 +550,11 @@ describe('account menu', () => {
     app.state = { ...emptyState(), servers: [{ id: 'S1', name: 'Alpha', icon_hash: null }, { id: 'S2', name: 'Beta', icon_hash: null }] }
     cmp = mount(Shell, { target: document.body, props: { user: { id: 'U1', username: 'alex', display_name: 'alex', avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }, onLogout: () => {} } })
     flushSync()
-    const tab = [...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes('Beta'))!
+    const tab = serverRow('Beta')
     tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
     flushSync()
     const menu = document.querySelector<HTMLElement>('[role=menu][aria-label="Actions for Beta"]')!
-    expect([...menu.querySelectorAll(':scope > [role=menuitem]')].map((b) => b.textContent?.trim())).toEqual(['Server settings', 'Mute server', 'Notifications', 'Move left'])
+    expect([...menu.querySelectorAll(':scope > [role=menuitem]')].map((b) => b.textContent?.trim())).toEqual(['Server settings', 'Mute server', 'Notifications', 'Move up'])
     ;[...menu.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find((b) => b.textContent?.trim() === 'Server settings')!.click()
     flushSync()
     expect(document.querySelector('[role=menu][aria-label="Actions for Beta"]')).toBeNull()
@@ -561,30 +562,130 @@ describe('account menu', () => {
     expect(document.querySelector('[role=dialog][aria-label="Server settings"]')!.textContent).toContain('Beta')
   })
 
-  it('server rail order (#185): your order, Move left / right in the tab menu, and Alt+Left / Alt+Right on a tab', async () => {
+  it('server order (#185): your order, Move up / down in its menu, and Alt+Up / Alt+Down on it in the list (#629)', async () => {
     invoke.mockImplementation(async () => undefined)
     app.state = { ...emptyState(), servers: [{ id: 'S1', name: 'Alpha', icon_hash: null }, { id: 'S2', name: 'Beta', icon_hash: null }, { id: 'S3', name: 'Gamma', icon_hash: null }], serverOrder: ['S3'] }
     cmp = mount(Shell, { target: document.body, props: { user: { id: 'U1', username: 'alex', display_name: 'alex', avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }, onLogout: () => {} } })
     flushSync()
-    const names = () => [...document.querySelectorAll<HTMLButtonElement>('.tab[data-server]')].map((t) => t.textContent!.trim())
-    const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.tab[data-server]')].find((t) => t.textContent!.includes(name))!
-    expect(names()).toEqual(['GGamma', 'AAlpha', 'BBeta'])
-    // the first one can only go right
-    tab('Gamma').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
+    expect(serverNames()).toEqual(['Gamma', 'Alpha', 'Beta'])
+    await new Promise((r) => setTimeout(r, 0)) // clickOutside listens from the next tick
+    // the first one can only go down
+    serverRow('Gamma').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
     flushSync()
     const items = () => [...document.querySelectorAll<HTMLButtonElement>('[role=menu] [data-item^="move-"]')].map((b) => b.textContent!.trim())
-    expect(items()).toEqual(['Move right'])
-    document.querySelector<HTMLButtonElement>('[data-item="move-right"]')!.click()
+    expect(items()).toEqual(['Move down'])
+    // a press in the server's menu leaves the list open under it
+    const down = document.querySelector<HTMLButtonElement>('[data-item="move-down"]')!
+    down.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    down.click()
     flushSync()
-    expect(names()).toEqual(['AAlpha', 'GGamma', 'BBeta'])
+    expect(document.querySelector('.server-list')).not.toBeNull()
+    expect(serverNames()).toEqual(['Alpha', 'Gamma', 'Beta'])
     expect(invoke).toHaveBeenCalledWith('set_server_order', { serverIds: ['S1', 'S3', 'S2'] })
-    tab('Beta').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }))
+    const beta = serverRow('Beta')
+    beta.focus()
+    beta.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }))
+    await tick()
     flushSync()
-    expect(names()).toEqual(['AAlpha', 'BBeta', 'GGamma'])
-    // without Alt, an arrow does nothing to the order
-    tab('Beta').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    expect(serverNames()).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(document.activeElement).toBe(serverRow('Beta'))
+    // without Alt, an arrow moves the focus, not the server
+    serverRow('Beta').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))
     flushSync()
-    expect(names()).toEqual(['AAlpha', 'BBeta', 'GGamma'])
+    expect(serverNames()).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(document.activeElement).toBe(serverRow('Alpha'))
+  })
+
+  describe('the server switcher (#629)', () => {
+    const me = { id: 'U1', username: 'alex', display_name: 'alex', avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }
+    function world() {
+      app.state = {
+        ...emptyState(), me,
+        servers: [{ id: 'S1', name: 'Alpha', icon_hash: null }, { id: 'S2', name: 'Beta', icon_hash: null }, { id: 'S3', name: 'Gamma', icon_hash: null }],
+        channels: {
+          T1: { id: 'T1', server_id: 'S1', kind: 'text', name: 'general', position: 0 },
+          T2: { id: 'T2', server_id: 'S2', kind: 'text', name: 'general', position: 0 },
+        },
+        members: { S1: [{ user: me, nickname: null }], S2: [{ user: me, nickname: null }], S3: [{ user: me, nickname: null }] },
+        reads: { T2: { channel_id: 'T2', last_read_message_id: null, unread: 4, mentions: 2 } },
+      } as never
+      cmp = mount(Shell, { target: document.body, props: { user: me, onLogout: () => {} } })
+      flushSync()
+    }
+    const button = () => document.querySelector<HTMLButtonElement>('.tab.servers')!
+
+    it('the top row holds Home and the Servers button, not a tab per server; the button says what is new elsewhere', () => {
+      world()
+      const nav = document.querySelector('nav[aria-label="Servers"]')!
+      expect(nav.querySelectorAll('[data-server]')).toHaveLength(0)
+      expect(document.querySelector('.tab.current')).toBeNull()
+      expect(button().getAttribute('aria-label')).toBe('Servers, 2 mentions')
+      expect(button().querySelector('.corner.pill')!.textContent).toBe('2')
+    })
+
+    it('picking a server goes there, closes the list and keeps it as a label; its own count leaves the button', async () => {
+      world()
+      serverRow('Beta').click()
+      flushSync()
+      expect(document.querySelector('.server-list')).toBeNull()
+      expect(document.querySelector('.tab.current')!.textContent).toContain('Beta')
+      expect(document.querySelector('.panel-head')!.textContent).toContain('Beta')
+      expect(button().getAttribute('aria-label')).toBe('Servers')
+      expect(button().querySelector('.corner')).toBeNull()
+      // the label opens the list, with the current server marked and focused
+      document.querySelector<HTMLButtonElement>('.tab.current')!.click()
+      flushSync()
+      await new Promise((r) => setTimeout(r, 0))
+      expect(document.activeElement).toBe(serverRow('Beta'))
+      expect(serverRow('Beta').getAttribute('aria-current')).toBe('true')
+    })
+
+    it('Esc closes the list and puts the focus back on the button; Create a server opens its dialog', async () => {
+      world()
+      openServerList()
+      await new Promise((r) => setTimeout(r, 0))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      flushSync()
+      expect(document.querySelector('.server-list')).toBeNull()
+      expect(document.activeElement).toBe(button())
+      ;[...openServerList().querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find((b) => b.textContent?.includes('Create a server'))!.click()
+      flushSync()
+      expect(document.querySelector('.server-list')).toBeNull()
+      expect(document.querySelector('[role=dialog][aria-label="Create a server"]')).not.toBeNull()
+    })
+
+    it('the button and the label each toggle the list: a press on one while it is open shuts it', async () => {
+      world()
+      serverRow('Alpha').click()
+      flushSync()
+      const label = document.querySelector<HTMLButtonElement>('.tab.current')!
+      for (const opener of [button(), label]) {
+        opener.click()
+        flushSync()
+        await new Promise((r) => setTimeout(r, 0))
+        for (const other of [label, button()]) {
+          other.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+          other.click()
+          flushSync()
+          expect(document.querySelector('.server-list')).toBeNull()
+          other.click()
+          flushSync()
+          await new Promise((r) => setTimeout(r, 0))
+        }
+        opener.click()
+        flushSync()
+        expect(document.querySelector('.server-list')).toBeNull()
+      }
+    })
+
+    it('right-click on the label opens the current server\'s menu', () => {
+      world()
+      serverRow('Alpha').click()
+      flushSync()
+      document.querySelector('.tab.current')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
+      flushSync()
+      expect(document.querySelector('[role=menu][aria-label="Actions for Alpha"]')).not.toBeNull()
+    })
   })
 
   describe('Create category (#54)', () => {
@@ -600,7 +701,7 @@ describe('account menu', () => {
       cmp = mount(Shell, { target: document.body, props: { user: alex, onLogout: () => {} } })
       flushSync()
     }
-    const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes(name))!
+    const tab = serverRow
     const field = () => document.querySelector<HTMLInputElement>('.list input[aria-label="New category name"]')
 
     it('the sidebar header menu opens the new category field in the list', () => {
@@ -1166,7 +1267,7 @@ describe('a deleted server (#184)', () => {
     app.state = applyEvent(app.state, { t: 'ServerDeleted', d: { server_id: 'S1' } }, Date.now())
     flushSync()
     expect(document.querySelector('.chan .head .title')).toBeNull()
-    expect([...document.querySelectorAll('nav[aria-label="Servers"] .tab')].map((t) => t.textContent?.trim())).not.toContain('Main')
+    expect(serverNames()).not.toContain('Main')
     expect(document.querySelector('.panel-head')?.textContent).toContain('Direct messages')
     expect(document.querySelector('.notice')?.textContent).toBe('Main was deleted.')
   })
@@ -1346,7 +1447,7 @@ describe('signing out with a channel open', () => {
     app.state = applyReady(emptyState(), ready)
     cmp = mount(Shell, { target: document.body, props: { user: me, onLogout: () => {} } })
     flushSync()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes('Main'))!.click()
+    serverRow('Main').click()
     flushSync()
     open('raven-builds')
     await tick()
@@ -1358,7 +1459,7 @@ describe('signing out with a channel open', () => {
     app.state = applyReady(emptyState(), ready)
     cmp = mount(Shell, { target: document.body, props: { user: me, onLogout: () => {} } })
     flushSync()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes('Main'))!.click()
+    serverRow('Main').click()
     flushSync()
     if (name !== 'general') open(name)
     await tick()
@@ -1390,7 +1491,7 @@ describe('resizable columns (#160)', () => {
     app.state = { ...emptyState(), me: alex, servers: [{ id: 'S1', name: 'Alpha', icon_hash: null }] }
     cmp = mount(Shell, { target: document.body, props: { user: alex, onLogout: () => {} } })
     flushSync()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes('Alpha'))!.click()
+    serverRow('Alpha').click()
     flushSync()
   }
   beforeEach(() => {
@@ -1451,7 +1552,7 @@ describe('voice channel chat (#226)', () => {
     ]))
     cmp = mount(Shell, { target: document.body, props: { user: testMe, onLogout: () => {} } })
     flushSync()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes('Main'))!.click()
+    serverRow('Main').click()
     flushSync()
   }
   beforeEach(() => {
@@ -1594,7 +1695,7 @@ describe('the call you are in', () => {
     cmp = mount(Shell, { target: document.body, props: { user: { id: 'U1', username: 'alex', display_name: 'alex', avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }, onLogout: () => {} } })
     flushSync()
   }
-  const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes(name))!
+  const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.right-panel .tab')].find((t) => t.textContent!.includes(name)) ?? serverRow(name)
   afterEach(() => {
     voice.channelId = null
     voice.connection = 'disconnected'
@@ -1643,7 +1744,7 @@ describe('pin to side (#619)', () => {
   const mountShell = async () => {
     cmp = mount(Shell, { target: document.body, props: { user: testMe, onLogout: () => {} } })
     flushSync()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes('Main'))!.click()
+    serverRow('Main').click()
     await settleTask()
   }
   beforeEach(async () => {
@@ -1794,7 +1895,7 @@ describe('right panel switcher (#638)', () => {
     app.state = applyReady(emptyState(), testReady(channels))
     cmp = mount(Shell, { target: document.body, props: { user: testMe, onLogout: () => {} } })
     flushSync()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes('Main'))!.click()
+    serverRow('Main').click()
     await settleTask()
   })
   afterEach(async () => {
@@ -1892,7 +1993,7 @@ describe('right panel switcher, hidden views (#638)', () => {
   const mountShell = async () => {
     cmp = mount(Shell, { target: document.body, props: { user: testMe, onLogout: () => {} } })
     flushSync()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.tab')].find((t) => t.textContent!.includes('Main'))!.click()
+    serverRow('Main').click()
     await settleTask()
   }
   beforeEach(async () => {
