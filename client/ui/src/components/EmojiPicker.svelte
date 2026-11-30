@@ -5,6 +5,7 @@
   import { app } from '../lib/store.svelte'
   import { canonicalKey, groups, mediaUrl, reactionKey, savedTone, saveTone, search, standard, twemojiUrl, withSkin, type Std, type Tone } from '../lib/emoji'
   import { animatedEmoji, stillSrc } from '../lib/animate.svelte'
+  import { installSpriteCss, spriteOf } from '../lib/emojiSprites'
   import Icon from './Icon.svelte'
   import type { Snippet } from 'svelte'
 
@@ -130,6 +131,9 @@
 
   // A custom emoji starts on its still frame; `animatedEmoji` plays it when the rule allows.
   const imgSrc = (e: Item) => (isCustom(e) ? stillSrc(e) : twemojiUrl(withSkin(e, tone)))
+  // A standard emoji's cell is drawn from the sprite sheets (B3): a few PNGs instead of ~2,000 SVG documents.
+  const sprite = (e: Item) => (isCustom(e) ? undefined : spriteOf(withSkin(e, tone)))
+  installSpriteCss()
   const nameOf = (e: Item) => (isCustom(e) ? e.name : e.n)
   const picked = (e: Item): Item => (isCustom(e) ? e : { ...e, u: withSkin(e, tone) })
 
@@ -208,7 +212,12 @@
     onmousedown={(ev) => { if (ev.shiftKey) ev.preventDefault() /* a Shift pick must not extend a text selection */ }}
     onmouseenter={() => { hovered = e; active = idx }} onmouseleave={() => (hovered = null)}
   >
-    <img src={imgSrc(e)} alt="" loading="lazy" draggable="false" {@attach isCustom(e) && animatedEmoji(e)} />
+    {#if sprite(e)}
+      {@const sp = sprite(e)!}
+      <span class="sprite es-{sp.sheet}" style:background-position="-{sp.x}px -{sp.y}px"></span>
+    {:else}
+      <img src={imgSrc(e)} alt="" loading="lazy" draggable="false" {@attach isCustom(e) && animatedEmoji(e)} />
+    {/if}
   </button>
 {/snippet}
 
@@ -311,6 +320,8 @@
   .cells.lazy { content-visibility: auto; }
   .cell { aspect-ratio: 1; display: grid; place-items: center; border: 0; border-radius: var(--radius-xs); background: transparent; padding: 0; cursor: pointer; }
   .cell img { width: 24px; height: 24px; object-fit: contain; }
+  /* a sheet is 32 cells of 24 px across (lib/emojiSprites.ts); the 2x sheet's 48 px cells are drawn at 24 */
+  .sprite { width: 24px; height: 24px; background-size: 768px auto; background-repeat: no-repeat; }
   .cell:hover, .cell.active { background: var(--bg-4); }
   .none { color: var(--text-3); font-size: 13px; text-align: center; margin: 24px 0; }
   .foot { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--bg-1); }

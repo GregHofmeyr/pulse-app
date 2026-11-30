@@ -10,6 +10,7 @@ import EmojiPicker from './EmojiPicker.svelte'
 import { app } from '../lib/store.svelte'
 import { emptyState } from '../lib/state'
 import { byShortcode, standard } from '../lib/emoji'
+import { spriteOf } from '../lib/emojiSprites'
 
 const servers: Server[] = [
   { id: 'S1', name: 'Main', icon_hash: null },
@@ -146,7 +147,11 @@ describe('EmojiPicker', () => {
     const first = document.querySelector('[data-section="frequent"]')!
     const cells = [...first.querySelectorAll('.cell')]
     expect(cells.map((c) => c.getAttribute('data-key'))).toEqual(['❤', '👍'])
-    expect(cells[0].querySelector('img')!.getAttribute('src')).toBe('/emoji/2764.svg')
+    // drawn from its sprite sheet (B3), at the place the sheets give it
+    const sp = cells[0].querySelector<HTMLElement>('.sprite')!
+    const where = spriteOf('❤')!
+    expect(sp.classList.contains(`es-${where.sheet}`)).toBe(true)
+    expect(sp.style.backgroundPosition).toBe(`-${where.x}px -${where.y}px`)
   })
 
   it('frequent_fills_to_27_past_unusable_keys', () => {
@@ -319,10 +324,24 @@ describe('EmojiPicker', () => {
     expect(rejections).toEqual([])
   })
 
-  it('renders_every_standard_emoji_with_lazy_images', () => {
+  it('renders_every_standard_emoji_from_sprite_sheets_not_images', () => {
     open()
     expect(cells().length).toBe(standard.length)
-    const imgs = [...document.querySelectorAll('.cell img')]
-    expect(imgs.every((i) => i.getAttribute('loading') === 'lazy')).toBe(true)
+    // B3: no per-emoji image documents; every standard cell is a sprite with its accessible name on the button
+    expect(document.querySelectorAll('.cell img')).toHaveLength(0)
+    expect(document.querySelectorAll('.cell .sprite')).toHaveLength(standard.length)
+    expect(cells().every((c) => /^:.+:$/.test(c.getAttribute('aria-label') ?? ''))).toBe(true)
+    // the sheets' classes are on the page once
+    expect(document.querySelectorAll('style[data-emoji-sprites]')).toHaveLength(1)
+  })
+
+  it('a skin tone moves toned emoji to that tone\'s sheet', () => {
+    open()
+    ;(document.querySelector('[aria-label="Skin tone 2"]') as HTMLElement).click()
+    flushSync()
+    const thumb = document.querySelector<HTMLElement>(`.cell[aria-label=":${byShortcode('thumbsup')!.n}:"] .sprite`)!
+    const toned = spriteOf(byShortcode('thumbsup')!.s![1])!
+    expect(thumb.classList.contains(`es-${toned.sheet}`)).toBe(true)
+    expect(toned.sheet.endsWith('-2')).toBe(true)
   })
 })
