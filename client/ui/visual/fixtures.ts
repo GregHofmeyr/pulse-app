@@ -15,7 +15,7 @@ const opt = (k: string) => {
   return v && v !== 'none' ? v : null
 }
 
-const NAMES = { short: 'jo', long: 'jo the Magnificent Wanderer', swash: 'Jeff Wolff' } as const
+const NAMES = { short: 'jo', long: 'jo the Magnificent Wanderer', swash: 'Jo the Gruff' } as const
 const COLORS = { solid: ['#ff8a6b'], gradient: ['#ff5f6d', '#4fa8ff'] } as const
 
 export const me: User = {
