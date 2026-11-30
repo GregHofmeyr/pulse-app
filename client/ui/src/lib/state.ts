@@ -232,8 +232,12 @@ export const MISSED_CAP = 200
 export const TYPING_TTL_MS = 6000
 export { TYPING_STOP_GUARD_MS }
 
+/** A layout as the server sent it, with what an older server leaves out filled in (#185: no pinned order). */
+export const fullDmLayout = (l: DmLayout | null | undefined): DmLayout =>
+  l ? { ...l, pinned_order: l.pinned_order ?? [] } : { categories: [], placements: [], pinned_order: [] }
+
 export function emptyState(): AppState {
-  return { me: null, servers: [], channels: {}, members: {}, dmMembers: {}, voice: {}, messages: {}, pending: {}, typing: {}, typingStops: {}, history: {}, conn: 'connecting', people: {}, myStatus: { status: 'online', dnd_until: null }, myCustomStatus: { current: null, until: null, recent: [] }, appearOfflineTo: [], liveNotify: [], serverOrder: [], dmLayout: { categories: [], placements: [] }, personDnd: [], activityHidden: [], myServerStatuses: [], blocks: [], invitesRev: {}, bansRev: {}, inboxFilters: [], channelOrders: {}, planReminders: true, calls: {}, profiles: {}, roleColors: {}, privateNicks: {}, reads: {}, mutes: [], notifyLevels: [], hidden: {}, latest: {}, streams: {}, customEmoji: {}, frequentEmoji: [], sounds: {}, soundFavourites: [], frequentSounds: [], serverVoice: {}, threads: {}, threadStart: {}, threadSeen: {}, goneReplies: {}, openRoot: null, qoty: {}, speakerLinks: {}, games: {}, clipViews: {}, clipFeeds: {}, clipFacets: {}, buildFeeds: {}, buildFacets: {}, clipJobs: {}, layouts: {}, pins: {}, stageShares: {}, watchParties: {} }
+  return { me: null, servers: [], channels: {}, members: {}, dmMembers: {}, voice: {}, messages: {}, pending: {}, typing: {}, typingStops: {}, history: {}, conn: 'connecting', people: {}, myStatus: { status: 'online', dnd_until: null }, myCustomStatus: { current: null, until: null, recent: [] }, appearOfflineTo: [], liveNotify: [], serverOrder: [], dmLayout: { categories: [], placements: [], pinned_order: [] }, personDnd: [], activityHidden: [], myServerStatuses: [], blocks: [], invitesRev: {}, bansRev: {}, inboxFilters: [], channelOrders: {}, planReminders: true, calls: {}, profiles: {}, roleColors: {}, privateNicks: {}, reads: {}, mutes: [], notifyLevels: [], hidden: {}, latest: {}, streams: {}, customEmoji: {}, frequentEmoji: [], sounds: {}, soundFavourites: [], frequentSounds: [], serverVoice: {}, threads: {}, threadStart: {}, threadSeen: {}, goneReplies: {}, openRoot: null, qoty: {}, speakerLinks: {}, games: {}, clipViews: {}, clipFeeds: {}, clipFacets: {}, buildFeeds: {}, buildFacets: {}, clipJobs: {}, layouts: {}, pins: {}, stageShares: {}, watchParties: {} }
 }
 
 /** `all` with `m` in force, or without that person's entry once neither is (#140). */
@@ -308,7 +312,7 @@ function readyState(s: AppState, r: Ready): AppState {
     // absent from older servers: the usual order
     serverOrder: r.server_order ?? [],
     // absent from older servers: nothing pinned, no categories
-    dmLayout: r.dm_layout ?? { categories: [], placements: [] },
+    dmLayout: fullDmLayout(r.dm_layout),
     // absent from older servers: nobody
     personDnd: r.person_dnd ?? [],
     // absent from older servers: nobody
@@ -1473,7 +1477,7 @@ export function applyEvent(s: AppState, e: Event, now: number): AppState {
     case 'ServerOrderChanged':
       return { ...s, serverOrder: e.d.server_ids }
     case 'DmLayoutChanged':
-      return { ...s, dmLayout: e.d.layout }
+      return { ...s, dmLayout: fullDmLayout(e.d.layout) }
     case 'PersonDndChanged':
       return e.d.user_id === s.me?.id ? { ...s, personDnd: e.d.list } : s
     case 'ActivityHiddenChanged':

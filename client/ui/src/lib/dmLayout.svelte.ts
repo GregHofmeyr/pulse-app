@@ -2,7 +2,7 @@
 // with your whole layout (and tells your other devices with DmLayoutChanged); the answer replaces ours. Folding a
 // category shows at once and is put back if the server refuses.
 import type { DmLayout } from './protocol/DmLayout'
-import { placementOf } from './dmLayout'
+import { movePinned, placementOf } from './dmLayout'
 import { app } from './store.svelte'
 import { dmLayoutCmd } from './tauri'
 
@@ -27,6 +27,35 @@ export const moveConversation = async (channelId: string, categoryId: string | n
 /** Put a conversation where a drag dropped it (#419): pinned or not, and in which category, in one change. */
 export const placeConversation = async (channelId: string, placement: { pinned: boolean; category_id: string | null }): Promise<DmLayout> =>
   put(await dmLayoutCmd.place(channelId, placement))
+
+/** Put a conversation at `index` among your pinned ones (#185: a drag, Alt+Up / Alt+Down or Move up / Move down),
+ *  pinning it first if it isn't (its category stays). `shown` is your pinned ones as your list shows them. Shown at
+ *  once, saved to your account (your other devices follow), and put back if the save is refused. */
+export async function pinAt(channelId: string, index: number, shown: string[]): Promise<void> {
+  const was = app.state.dmLayout
+  const order = movePinned(shown, channelId, index)
+  const { pinned, category_id } = current(channelId)
+  if (pinned && order.length === shown.length && order.every((x, i) => x === shown[i])) return
+  const next = put({
+    ...was,
+    placements: [...was.placements.filter((p) => p.channel_id !== channelId), { channel_id: channelId, pinned: true, category_id }],
+    pinned_order: order,
+  })
+  try {
+    put(await dmLayoutCmd.place(channelId, { pinned: true, category_id, pin_order: order }))
+  } catch (e) {
+    // only if nothing newer (another move, or the echo from another device) has landed since
+    if (app.state.dmLayout === next) put(was)
+    throw e
+  }
+}
+
+/** One place up (-1) or down (1) among your pinned conversations (#185). */
+export function stepPinned(channelId: string, by: -1 | 1, shown: string[]): Promise<void> {
+  const at = shown.indexOf(channelId)
+  const to = at + by
+  return at < 0 || to < 0 || to >= shown.length ? Promise.resolve() : pinAt(channelId, to, shown)
+}
 
 /** A new category, last; resolves with its id. */
 export async function createCategory(name: string): Promise<string> {

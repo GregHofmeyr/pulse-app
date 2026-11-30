@@ -186,7 +186,9 @@ pub async fn meta(app: &AppHandle, server: &str, ui: Option<diag::ReportUi>) -> 
         "mic_sample": crate::voice::micsample::RECORDER.report_meta(),
         "voice_settings": diag::voice_report(&view),
         "audio_devices": devices,
-        "streams": ui.and_then(|u| u.stream),
+        "streams": ui.as_ref().and_then(|u| u.stream.clone()),
+        // #607: the page's JS heap and DOM size (its processes' memory is `system.process_tree`)
+        "page": ui.and_then(|u| u.page),
         "system": system,
         "network": network,
         "warnings": tally::warnings(),

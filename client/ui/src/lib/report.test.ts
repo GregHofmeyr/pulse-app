@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reportUi, saveFlow, submitFlow } from './report'
+import { pageUi, reportUi, saveFlow, submitFlow } from './report'
 
 describe('report flow', () => {
   it('sent: thanks with the short id', async () => {
@@ -50,5 +50,15 @@ describe('report flow', () => {
       height: 720, fps: 30, audio: false, sound: null, source: null, reconnecting: false,
     })
     expect(reportUi(null, [], null)).toEqual({ stream: { live: null, watching: 0, watching_ghost: 0 } })
+  })
+
+  it("the page's memory for a report (#607): the JS heap where the engine says, and the DOM's size", () => {
+    const MB = 1024 * 1024
+    const perf = { memory: { usedJSHeapSize: 120.4 * MB, totalJSHeapSize: 180 * MB, jsHeapSizeLimit: 4096 * MB } }
+    const doc = { getElementsByTagName: () => ({ length: 5321 }) }
+    expect(pageUi(perf, doc)).toEqual({ js_heap_used_mb: 120, js_heap_total_mb: 180, js_heap_limit_mb: 4096, dom_nodes: 5321 })
+    // WebKit has no performance.memory
+    expect(pageUi({}, doc)).toEqual({ js_heap_used_mb: null, js_heap_total_mb: null, js_heap_limit_mb: null, dom_nodes: 5321 })
+    expect(pageUi(undefined, undefined).dom_nodes).toBeNull()
   })
 })

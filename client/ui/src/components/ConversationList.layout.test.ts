@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeMatchMedia, FakeIntersectionObserver } from '../lib/testMotion'
 import type { DmLayout } from '../lib/protocol/DmLayout'
 
-let answer: DmLayout = { categories: [], placements: [] }
+// as an older server sends it (no pinned order, #185) unless a test gives one
+type Layout = Omit<DmLayout, 'pinned_order'> & { pinned_order?: string[] }
+let answer: Layout = { categories: [], placements: [] }
 const invoke = vi.fn(async (_cmd: string, _args?: unknown): Promise<unknown> => answer)
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: never) => invoke(cmd, args) }))
 vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
@@ -23,7 +25,7 @@ const user = (id: string, name: string) => ({ id, username: name, display_name: 
 const [alex, sam, kim, jo] = [user('U1', 'alex'), user('U2', 'sam'), user('U3', 'kim'), user('U4', 'jo')]
 
 let cmp: ReturnType<typeof mount> | undefined
-function show(layout: DmLayout, activeId: string | null = null) {
+function show(layout: Layout, activeId: string | null = null) {
   app.state = {
     ...emptyState(), me: alex,
     people: Object.fromEntries([alex, sam, kim, jo].map((u) => [u.id, { user: u, online: true, last_seen_at: null }])),
@@ -178,7 +180,7 @@ describe('pins and categories (#305)', () => {
 
   it("another device's change shows at once", () => {
     show({ categories: [], placements: [] })
-    app.state = applyEvent(app.state, { t: 'DmLayoutChanged', d: { user_id: 'U1', layout: { categories: [], placements: [{ channel_id: 'G1', pinned: true, category_id: null }] } } }, Date.now())
+    app.state = applyEvent(app.state, { t: 'DmLayoutChanged', d: { user_id: 'U1', layout: { categories: [], placements: [{ channel_id: 'G1', pinned: true, category_id: null }], pinned_order: [] } } }, Date.now())
     flushSync()
     expect(outline().slice(0, 2)).toEqual(['# Pinned', 'squad'])
   })
@@ -190,6 +192,7 @@ describe('dmSections', () => {
     const s = dmSections([c('N', true), c('A'), c('B'), c('C')], {
       categories: [{ id: 'K', name: 'k', collapsed: false }],
       placements: [{ channel_id: 'A', pinned: true, category_id: 'K' }, { channel_id: 'B', pinned: false, category_id: 'K' }, { channel_id: 'C', pinned: false, category_id: 'GONE' }, { channel_id: 'N', pinned: true, category_id: null }],
+      pinned_order: [],
     })
     expect(s.notes.map((x) => x.channel.id)).toEqual(['N'])
     expect(s.pinned.map((x) => x.channel.id)).toEqual(['A'])
@@ -277,5 +280,103 @@ describe('drag onto a section (#419)', () => {
     ev(row, 'pointerdown', 10, 100)
     ev(row, 'pointermove', 10, 200)
     expect(row.classList.contains('lifted')).toBe(false)
+  })
+})
+
+describe('pinned in your order (#185)', () => {
+  const pins = (ids: string[], order: string[] = []): Layout => ({
+    categories: [FRIENDS],
+    placements: ids.map((id) => ({ channel_id: id, pinned: true, category_id: null })),
+    pinned_order: order,
+  })
+  const pinnedNames = () => [...document.querySelectorAll<HTMLElement>('[data-drop="pinned"] .row .meta > .name')].map((n) => n.textContent!.trim())
+  const ev = (el: Element, type: string, x: number, y: number) => {
+    el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: x, clientY: y }))
+    flushSync()
+  }
+  // the rows' boxes, 40px each from the top, in the order they're drawn
+  const lay = () => document.querySelectorAll<HTMLElement>('.list .row').forEach((r, i) => {
+    r.getBoundingClientRect = () => ({ top: i * 40, height: 40, bottom: i * 40 + 40, left: 0, right: 200, width: 200, x: 0, y: i * 40, toJSON: () => ({}) })
+  })
+  let under: Element | null = null
+  beforeEach(() => {
+    under = null
+    document.elementsFromPoint = () => [document.querySelector('.row.lifted'), under].filter((x): x is Element => !!x)
+  })
+
+  it('pinned ones go in your order; any never moved follow, newest first', () => {
+    show(pins(['D1', 'D2', 'G1'], ['G1', 'D1']))
+    expect(pinnedNames()).toEqual(['squad', 'sam', 'jo'])
+    // an older server (no order): as before
+    unmount(cmp!)
+    show(pins(['D1']))
+    expect(pinnedNames()).toEqual(['sam'])
+  })
+
+  it('a drag inside Pinned picks its place, with a line where it goes, and saves the order', async () => {
+    show(pins(['D1', 'D2', 'G1'], ['D1', 'D2', 'G1']))
+    lay()
+    const row = rowFor('squad')
+    ev(row, 'pointerdown', 10, 150)
+    under = rowFor('sam')
+    // above sam's middle (sam is the first pinned row)
+    const samTop = rowFor('sam').getBoundingClientRect().top
+    ev(row, 'pointermove', 10, samTop + 5)
+    expect(rowFor('sam').classList.contains('insert-before')).toBe(true)
+    answer = pins(['D1', 'D2', 'G1'], ['G1', 'D1', 'D2'])
+    ev(row, 'pointerup', 10, samTop + 5)
+    await flushMicrotasks(6)
+    expect(invoke).toHaveBeenCalledWith('place_dm', { channelId: 'G1', request: { pinned: true, category_id: null, pin_order: ['G1', 'D1', 'D2'] } })
+    expect(pinnedNames()).toEqual(['squad', 'sam', 'jo'])
+    expect(document.querySelector('.insert-before, .insert-after')).toBeNull()
+  })
+
+  it('a conversation dropped onto Pinned below the last goes last, pinned', async () => {
+    show({ categories: [FRIENDS], placements: [{ channel_id: 'D1', pinned: true, category_id: null }], pinned_order: [] })
+    lay()
+    const row = rowFor('squad')
+    ev(row, 'pointerdown', 10, 300)
+    under = rowFor('sam')
+    ev(row, 'pointermove', 10, 500)
+    expect(rowFor('sam').classList.contains('insert-after')).toBe(true)
+    ev(row, 'pointerup', 10, 500)
+    await flushMicrotasks(6)
+    expect(invoke).toHaveBeenCalledWith('place_dm', { channelId: 'G1', request: { pinned: true, category_id: null, pin_order: ['D1', 'G1'] } })
+  })
+
+  it('Alt+Up / Alt+Down and Move up / Move down move a pinned one a place, only where it can go', async () => {
+    show(pins(['D1', 'D2', 'G1'], ['D1', 'D2', 'G1']))
+    answer = pins(['D1', 'D2', 'G1'], ['D2', 'D1', 'G1'])
+    rowFor('jo').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }))
+    await flushMicrotasks(6)
+    flushSync()
+    expect(invoke).toHaveBeenLastCalledWith('place_dm', { channelId: 'D2', request: { pinned: true, category_id: null, pin_order: ['D2', 'D1', 'G1'] } })
+    expect(pinnedNames()).toEqual(['jo', 'sam', 'squad'])
+    // the first: Move down only
+    rightClick(rowFor('jo'))
+    expect(item('Move up')).toBeUndefined()
+    answer = pins(['D1', 'D2', 'G1'], ['D1', 'D2', 'G1'])
+    item('Move down')!.click()
+    await flushMicrotasks(6)
+    flushSync()
+    expect(invoke).toHaveBeenLastCalledWith('place_dm', { channelId: 'D2', request: { pinned: true, category_id: null, pin_order: ['D1', 'D2', 'G1'] } })
+    // the last: Move up only; one that isn't pinned: neither
+    rightClick(rowFor('squad'))
+    expect(item('Move down')).toBeUndefined()
+    expect(item('Move up')).toBeDefined()
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    flushSync()
+  })
+
+  it('a refused move is put back, and says why', async () => {
+    show(pins(['D1', 'D2'], ['D1', 'D2']))
+    invoke.mockRejectedValueOnce({ message: 'nope' })
+    rowFor('jo').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }))
+    flushSync()
+    expect(pinnedNames()).toEqual(['jo', 'sam'])
+    await flushMicrotasks(6)
+    flushSync()
+    expect(pinnedNames()).toEqual(['sam', 'jo'])
+    expect(document.querySelector('.err[role=alert]')).not.toBeNull()
   })
 })

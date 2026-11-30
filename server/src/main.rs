@@ -217,6 +217,11 @@ async fn main() -> anyhow::Result<()> {
                     &r.text
                 }
             );
+            // #607: the performance figures first, then everything
+            let summary = pulse_server::reports::summary::lines(&r.meta);
+            if !summary.is_empty() {
+                println!("{}\n", summary.join("\n"));
+            }
             println!("{}", serde_json::to_string_pretty(&r.meta)?);
             if log {
                 println!("\n----- app log -----\n{}", r.log);

@@ -54,7 +54,11 @@ describe('Report a bug / Suggest an idea (#218)', () => {
     // with the page's stream state (#605): nothing live or watched here
     expect(invoke).toHaveBeenCalledWith('submit_report', {
       text: 'voice cut out',
-      ui: { stream: { live: null, watching: 0, watching_ghost: 0 } },
+      ui: {
+        stream: { live: null, watching: 0, watching_ghost: 0 },
+        // and the page's memory (#607)
+        page: expect.objectContaining({ dom_nodes: expect.any(Number) }),
+      },
     })
     expect(dialog().textContent).toContain('Thanks! Report #TVWXYZ sent.')
   })

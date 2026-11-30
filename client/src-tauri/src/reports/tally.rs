@@ -166,6 +166,9 @@ pub struct NetEvents {
     recent: VecDeque<(Instant, &'static str, Option<String>)>,
     /// (when, resumed, the network after it), newest last.
     recent_changes: VecDeque<(Instant, bool, Option<String>)>,
+    voice_drops: u32,
+    /// (when, why, rejoining, on which network), newest last (#607).
+    recent_voice_drops: VecDeque<(Instant, &'static str, bool, Option<String>)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -173,6 +176,16 @@ pub struct Reconnect {
     pub ago_s: u64,
     pub reason: &'static str,
     /// The masked network label it happened on (`network xxxx`), if known.
+    pub network: Option<String>,
+}
+
+/// A call voice lost by itself (#607): LiveKit dropped it, or we gave up on LiveKit's reconnect, or a rejoin gave up.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct VoiceDrop {
+    pub ago_s: u64,
+    pub reason: &'static str,
+    /// Handed to the rejoin loop (false: the call ended there).
+    pub rejoin: bool,
     pub network: Option<String>,
 }
 
@@ -194,6 +207,10 @@ pub struct NetSummary {
     pub gateway_reconnects: u32,
     /// The last few, newest last.
     pub recent_gateway_reconnects: Vec<Reconnect>,
+    /// Calls voice lost by itself this session (#607).
+    pub voice_drops: u32,
+    /// The last few, newest last.
+    pub recent_voice_drops: Vec<VoiceDrop>,
 }
 
 impl NetEvents {
@@ -221,6 +238,21 @@ impl NetEvents {
         self.recent.push_back((now, reason, network));
     }
 
+    pub fn voice_drop(
+        &mut self,
+        reason: &'static str,
+        rejoin: bool,
+        network: Option<String>,
+        now: Instant,
+    ) {
+        self.voice_drops = self.voice_drops.saturating_add(1);
+        if self.recent_voice_drops.len() == RECONNECTS_KEPT {
+            self.recent_voice_drops.pop_front();
+        }
+        self.recent_voice_drops
+            .push_back((now, reason, rejoin, network));
+    }
+
     pub fn summary(&self, now: Instant) -> NetSummary {
         let ago = |t: Instant| now.saturating_duration_since(t).as_secs();
         NetSummary {
@@ -245,6 +277,17 @@ impl NetEvents {
                     network: network.clone(),
                 })
                 .collect(),
+            voice_drops: self.voice_drops,
+            recent_voice_drops: self
+                .recent_voice_drops
+                .iter()
+                .map(|(t, reason, rejoin, network)| VoiceDrop {
+                    ago_s: ago(*t),
+                    reason,
+                    rejoin: *rejoin,
+                    network: network.clone(),
+                })
+                .collect(),
         }
     }
 }
@@ -266,6 +309,13 @@ pub fn network_change(resumed: bool, network: Option<String>) {
 pub fn gateway_reconnect(reason: &'static str) {
     let network = crate::netwatch::path::current_network();
     with_net(|n| n.gateway_reconnect(reason, network, Instant::now()));
+}
+
+/// Voice lost a call by itself, and why (a fixed word); `rejoin`: it's being rejoined. Tagged like
+/// [`gateway_reconnect`].
+pub fn voice_drop(reason: &'static str, rejoin: bool) {
+    let network = crate::netwatch::path::current_network();
+    with_net(|n| n.voice_drop(reason, rejoin, network, Instant::now()));
 }
 
 pub fn net() -> NetSummary {
@@ -382,5 +432,39 @@ mod tests {
         assert_eq!(last.reason, "server_restart");
         assert_eq!(last.network.as_deref(), Some("network 07c2"));
         assert_eq!(last.ago_s, 60 - (RECONNECTS_KEPT as u64 + 1));
+        assert_eq!(s.voice_drops, 0);
+        assert!(s.recent_voice_drops.is_empty());
+    }
+
+    /// #607: why voice lost each call, beside the count, capped like the gateway's.
+    #[test]
+    fn voice_drops_keep_the_last_few_reasons() {
+        let t0 = Instant::now();
+        let mut n = NetEvents::default();
+        for i in 0..RECONNECTS_KEPT + 3 {
+            n.voice_drop(
+                "signal_close",
+                true,
+                None,
+                t0 + Duration::from_secs(i as u64),
+            );
+        }
+        n.voice_drop(
+            "rejoin_failed",
+            false,
+            Some("network a3f9".into()),
+            t0 + Duration::from_secs(30),
+        );
+        let s = n.summary(t0 + Duration::from_secs(40));
+        assert_eq!(s.voice_drops, (RECONNECTS_KEPT + 4) as u32);
+        assert_eq!(s.recent_voice_drops.len(), RECONNECTS_KEPT);
+        let last = s.recent_voice_drops.last().unwrap();
+        assert_eq!(
+            serde_json::to_value(last).unwrap(),
+            serde_json::json!({ "ago_s": 10, "reason": "rejoin_failed", "rejoin": false,
+                                "network": "network a3f9" })
+        );
+        assert_eq!(s.recent_voice_drops[0].reason, "signal_close");
+        assert!(s.recent_voice_drops[0].rejoin);
     }
 }
