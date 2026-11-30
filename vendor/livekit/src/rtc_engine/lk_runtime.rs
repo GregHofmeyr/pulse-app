@@ -112,6 +112,12 @@ impl LkRuntime {
         new_runtime
     }
 
+    /// Pulse (#217): makes `runtime` the instance again (a heal whose new room failed goes on
+    /// with the call on the old runtime, and nothing new may start on the other one).
+    pub fn reinstate(runtime: &Arc<LkRuntime>) {
+        LK_RUNTIME.lock().runtime = Arc::downgrade(runtime);
+    }
+
     pub fn pc_factory(&self) -> &PeerConnectionFactory {
         &self.pc_factory
     }

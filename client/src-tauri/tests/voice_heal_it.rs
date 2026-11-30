@@ -295,6 +295,42 @@ async fn a_stalled_track_heals_on_a_new_runtime() {
     call.end().await;
 }
 
+/// A heal whose new connection fails before LiveKit takes it leaves the call as it was: the old
+/// room was never closed, so the call goes on (here sam is heard again on it, as the simulated
+/// stall ends with the rebuild), with no reconnecting shown.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs dev LiveKit: just voice-it"]
+async fn a_heal_that_cant_connect_leaves_the_call_as_it_was() {
+    let _turn = livekit_turn().await;
+    trace();
+    let call = HealCall::new().await;
+    let vm = call.vm.clone();
+    call.join().await;
+    assert!(
+        call.heard_within(Duration::from_secs(20)).await,
+        "sam isn't heard"
+    );
+    let states_before = call.states.lock().unwrap().len();
+    vm.fail_next_heal_connect();
+    vm.simulate_dead_receive(false);
+    assert!(
+        eventually(Duration::from_secs(40), || async { vm.heals() == 1 }).await,
+        "no heal"
+    );
+    assert!(
+        call.heard_within(Duration::from_secs(10)).await,
+        "the old call didn't go on"
+    );
+    assert!(vm.in_voice());
+    assert_eq!(vm.pipelines_built(), 1);
+    let states: Vec<_> = call.states.lock().unwrap()[states_before..].to_vec();
+    assert!(
+        states.is_empty(),
+        "the failed heal wasn't quiet: {states:?}"
+    );
+    call.end().await;
+}
+
 /// A rebuild that doesn't bring sam back (his frames are dropped on every runtime): the stall
 /// on the new runtime is recognised, logged, and not healed again. The call goes on; no loop.
 #[tokio::test(flavor = "multi_thread")]

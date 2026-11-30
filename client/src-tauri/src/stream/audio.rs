@@ -808,6 +808,15 @@ impl StreamAudio {
                 Self::leave_locked(&mut st).await;
             }
             st.pending = Some(channel);
+            // A voice self-heal rebuilding WebRTC's runtime (#217): this connection could straddle
+            // the old and the new one. Checked after `pending` is set (under the lock the heal's
+            // `in_use` takes), so either the heal sees this connect or this sees the heal.
+            if crate::voice::rebuilding_runtime() {
+                st.pending = None;
+                return Err("voice is reconnecting; try again in a moment"
+                    .to_string()
+                    .into());
+            }
             st.epoch
         };
         // without the state lock: stopping, muting and leaving don't wait for the ticket's

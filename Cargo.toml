@@ -175,7 +175,8 @@ strip = false
 # both with any upgrade unless upstream scopes the munge per track and marks stereo tracks.
 # Fourth, `LkRuntime::fresh` (src/rtc_engine/lk_runtime.rs) builds a new WebRTC runtime and makes
 # it the instance while the old one is still held: the voice self-heal (#217) rejoins on a new
-# factory and audio device before closing the stalled call's Room, so the mic gap is one publish
+# factory and audio device before closing the stalled call's Room, so the mic gap is one publish;
+# `LkRuntime::reinstate` puts the old one back when that rejoin fails
 # (client/src-tauri/tests/voice_heal_it.rs). Not in 0.10.0: re-apply it there, or drop it with
 # the self-heal. Its Cargo.toml also allows warnings, which a path crate's aren't capped like a
 # crates.io one's.

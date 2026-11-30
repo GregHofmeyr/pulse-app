@@ -183,21 +183,32 @@ impl<T: Clone> Stalls<T> {
         out
     }
 
-    /// `track` was counted at `now`: `reported` if it went to the heal (no more counting for this
-    /// stall), else it is counted again after `PROBE_AGAIN`. False if its stall ended meanwhile.
-    pub fn counted(&mut self, track: &str, reported: bool, now: Instant) -> bool {
+    /// `track` was counted: `reported` if it went to the heal (no more counting for this stall),
+    /// else it is counted again from `again` on. False if its stall ended meanwhile.
+    pub fn counted(&mut self, track: &str, reported: bool, again: Instant) -> bool {
         let Some(s) = self.map.get_mut(track) else {
             return false;
         };
         s.probing = false;
         s.reported |= reported;
-        s.next_probe = now + PROBE_AGAIN;
+        s.next_probe = again;
         true
     }
 
     pub fn is_empty(&self) -> bool {
         self.map.is_empty()
     }
+}
+
+/// What the room loop does with a stall that qualifies (`Healer::peek`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Peek {
+    /// Ask for the heal (the heal's own `request` decides, and logs a heal that didn't help).
+    Send,
+    /// Rate limited: count it again then.
+    RetryIn(Duration),
+    /// This run heals no more.
+    Stop,
 }
 
 /// Whether a heal may go ahead now.
@@ -271,6 +282,27 @@ impl Healer {
             at: now,
         });
         Gate::Go
+    }
+
+    /// What `request` would answer for `peer` at `now`, without recording anything: a stall the
+    /// rate limit holds back stays armed for when the window ends.
+    pub fn peek(&self, peer: &str, now: Instant) -> Peek {
+        if self.given_up {
+            return Peek::Stop;
+        }
+        if self
+            .verifying
+            .as_ref()
+            .is_some_and(|v| v.peer == peer && now.saturating_duration_since(v.at) < self.every)
+        {
+            return Peek::Send; // didn't help: `request` says so and gives up
+        }
+        match self.last {
+            Some(last) if now.saturating_duration_since(last) < self.every => {
+                Peek::RetryIn(self.every - now.saturating_duration_since(last))
+            }
+            _ => Peek::Send,
+        }
     }
 
     /// The heal's rejoin didn't get a call back: nothing to verify, the rate limit stands.
@@ -351,11 +383,11 @@ mod tests {
         s.stalled("TR_a", "sam", 1, t0);
         assert_eq!(s.due(t0 + AFTER, AFTER).len(), 1);
         let t1 = t0 + AFTER + W;
-        assert!(s.counted("TR_a", false, t1));
+        assert!(s.counted("TR_a", false, t1 + PROBE_AGAIN));
         assert!(s.due(t1, AFTER).is_empty());
         assert_eq!(s.due(t1 + PROBE_AGAIN, AFTER).len(), 1);
         // reported: never due again in this stall
-        assert!(s.counted("TR_a", true, t1 + PROBE_AGAIN));
+        assert!(s.counted("TR_a", true, t1 + PROBE_AGAIN * 2));
         assert!(s.due(t1 + PROBE_AGAIN * 10, AFTER).is_empty());
     }
 
@@ -472,6 +504,28 @@ mod tests {
         assert_eq!(h.request("sam", t0), Gate::Go);
         assert_eq!(h.request("sam", t0 + EVERY), Gate::Go);
         assert!(!h.given_up());
+    }
+
+    /// The room loop's look: a stall within the window waits for its end instead of being dropped.
+    #[test]
+    fn peek_holds_a_stall_until_the_window_ends() {
+        let t0 = Instant::now();
+        let mut h = Healer::new(EVERY);
+        assert_eq!(h.peek("sam", t0), Peek::Send);
+        assert_eq!(h.request("sam", t0), Gate::Go);
+        let later = t0 + Duration::from_secs(60);
+        assert_eq!(
+            h.peek("kim", later),
+            Peek::RetryIn(EVERY - Duration::from_secs(60))
+        );
+        assert_eq!(
+            h.peek("sam", later),
+            Peek::Send,
+            "the didn't-help check is the heal's"
+        );
+        assert_eq!(h.peek("kim", t0 + EVERY), Peek::Send);
+        assert_eq!(h.request("sam", later), Gate::DidntHelp);
+        assert_eq!(h.peek("kim", t0 + EVERY), Peek::Stop);
     }
 
     /// A heal whose rejoin failed has nothing to verify; the rate limit still holds.
