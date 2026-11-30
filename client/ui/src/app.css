@@ -1106,6 +1106,10 @@ textarea.input { height: auto; padding: 8px 10px; line-height: 1.4; }
 /* a pane's fields in short groups, each under a .settings-section-title; a helper line's detail is its data-tip */
 .settings-group { display: flex; flex-direction: column; gap: 16px; }
 .settings-group > .settings-section-title { margin: 0; }
+/* a heading's intro, cut to a tooltip (#756): a small (i) after its text */
+.settings-section-title:has(> .info-tip) { display: flex; align-items: center; gap: 4px; }
+.info-tip { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: help; }
+.info-tip:hover { color: var(--text); }
 .settings-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .settings-list-item { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: var(--radius-md); background: var(--bg-2); }
 

@@ -47,8 +47,7 @@
   }
 </script>
 
-<h3 class="settings-section-title">Volume mixer</h3>
-<p class="lede">Each section's top slider turns everything under it up or down together. 0% is off.</p>
+<h3 class="settings-section-title">Volume mixer<button type="button" class="info-tip" aria-label="About the volume mixer" data-tip="Each section's top slider turns everything under it up or down together. 0% is off."><Icon name="info" size={14} /></button></h3>
 
 <div class="sections">
   {#each MIXER_SECTIONS as s (s.id)}
@@ -90,7 +89,6 @@
 </div>
 
 <style>
-  .lede { margin: -8px 0 0; font-size: 12px; color: var(--text-3); }
   .sections { display: flex; flex-direction: column; gap: 12px; }
   .mix-section { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: var(--bg-2); border-radius: var(--radius-lg); }
   /* the name column (10rem, the rows' too, so the sliders line up) has room for the longest title, "Stream sounds",

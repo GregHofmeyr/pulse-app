@@ -160,11 +160,19 @@
       {/each}
     </div>
   {:else}
+    <!-- #756: this line (award, image, name), then the whole quote (copy, pin, remind) after a line; app.css hides a
+         line left at an edge -->
     {#if award}
       <button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onAward)}>{award === 'give' ? 'Give quote award' : 'Take back award'}</button>
     {/if}
-    {#if onCopy}<button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onCopy)}>Copy quote</button>{/if}
     {#if onSave}<button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onSave)}>Save image</button>{/if}
+    {#if link === 'link'}
+      <button type="button" class="menu-item" role="menuitem" data-item onclick={startPicking}>Link to a member…</button>
+    {:else if link === 'unlink'}
+      <button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onUnlink)}>Unlink</button>
+    {/if}
+    <span class="menu-sep" role="separator"></span>
+    {#if onCopy}<button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onCopy)}>Copy quote</button>{/if}
     {#if pin === 'pin'}
       <MenuFlyout bind:this={flyout} label="Pin quote" flyoutLabel="Pin quote for" menuLeft={left} menuTop={top} item="pin"
         choices={PIN_FOR} onPick={(i) => pick(() => onPin(PIN_FOR[i].duration))} />
@@ -174,11 +182,6 @@
     {#if onRemind}
       <MenuFlyout bind:this={remindFlyout} label="Remind me" flyoutLabel="Remind me about this" menuLeft={left} menuTop={top} item="remind"
         choices={[...remindChoices, { label: 'Custom…' }]} onPick={(i) => pick(() => onRemind?.(remindChoices[i]?.at ?? null))} />
-    {/if}
-    {#if link === 'link'}
-      <button type="button" class="menu-item" role="menuitem" data-item onclick={startPicking}>Link to a member…</button>
-    {:else if link === 'unlink'}
-      <button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onUnlink)}>Unlink</button>
     {/if}
   {/if}
 </div>
