@@ -25,8 +25,11 @@
     { key: 'looping', label: 'Still or looping', styles: RING_STYLES.filter((r) => !r.reactive) },
     { key: 'voice', label: 'Follows your voice', styles: RING_STYLES.filter((r) => r.reactive) },
   ]
-  /** A style tile's avatar; its ring box is 1.32 times this, so the tile leaves room round it. */
+  /** A style tile's avatar; its ring box is 1.32 times this, so the tile leaves room round it (.16 D a side, in whole
+   *  px so the ring lands on the pixel grid). */
   const TILE_D = 40
+  const TILE_ROOM = Math.round(TILE_D * 0.16)
+  const STAGE_ROOM = Math.round(PREVIEW_D * 0.16)
 
   const me = $derived(app.state.me)
   const pu = $derived(me ? previewUser(me, st.draft) : null)
@@ -87,7 +90,7 @@
           <div class="grid">
             {#each g.styles as r (r.key)}
               <button type="button" role="radio" class="tile" aria-label={r.label} aria-checked={st.draft.ringStyle === r.key} tabindex={st.draft.ringStyle === r.key ? 0 : -1} onclick={() => (st.draft.ringStyle = r.key)}>
-                <span class="face" style:--d="{TILE_D}px">
+                <span class="face" style:--d="{TILE_D}px" style:--room="{TILE_ROOM}px">
                   <Avatar id={me.id} name={pu.display_name} user={pu} size={TILE_D} />
                   <SpeakingRing userId={me.id} d={TILE_D} speaking place="list" own style={r.key} color={st.draft.ringColor} user={pu} />
                 </span>
@@ -113,7 +116,7 @@
 {#snippet preview()}
   {#if me && pu}
     <div class="big">
-      <div class="ring-stage" bind:this={stage}>
+      <div class="ring-stage" bind:this={stage} style:--d="{PREVIEW_D}px" style:--room="{STAGE_ROOM}px">
         <Avatar id={me.id} name={pu.display_name} user={pu} size={PREVIEW_D} />
         <SpeakingRing userId={me.id} d={PREVIEW_D} speaking place="preview" style={st.draft.ringStyle} color={st.draft.ringColor} user={pu} />
       </div>
@@ -133,21 +136,25 @@
   .group { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-bottom: 20px; }
   .styles .group { margin-bottom: 0; }
   .group:last-child { margin-bottom: 0; }
-  h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  h3 { margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; min-width: 0; }
-  .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 8px; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--bg-3); color: var(--text); font: inherit; cursor: pointer; }
-  .tile:hover { background: var(--bg-4); }
+  /* --ring: Classic's gap ring is the surface it sits on (as in the app's lists), not a dark halo on the tile */
+  .tile { --ring: var(--bg-3); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 8px; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--bg-3); color: var(--text); font: inherit; line-height: 16px; cursor: pointer; }
+  .tile:hover { --ring: var(--bg-4); background: var(--bg-4); }
   .tile:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .tile[aria-checked='true'] { border-color: var(--focus-ring); }
   /* the avatar, with the room its 1.32 D ring box needs (.16 D each side) so the ring never reaches the tile's edge */
-  .face { position: relative; flex: none; display: block; width: var(--d); height: var(--d); margin: calc(var(--d) * .16); }
+  /* isolate: Halo and Liquid draw behind the avatar (z-index -1), which must stay in front of the tile */
+  .face { position: relative; flex: none; display: block; width: var(--d); height: var(--d); margin: var(--room); isolation: isolate; }
   .label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--text-2); }
   .swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
-  .swatch { flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid transparent; background: var(--swatch); outline: 1px solid var(--line-strong); outline-offset: -1px; cursor: pointer; }
+  /* a flat disc with a 1px inset edge; the chosen one gets a 2px ring 2px outside it. Whole px only, no layered
+     border-and-shadow rings, so each edge is one crisp line */
+  .swatch { flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; }
+  .swatch[aria-checked='true'] { outline: 2px solid var(--text); outline-offset: 2px; }
   .swatch:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-  .swatch[aria-checked='true'] { outline: none; border-color: var(--text); box-shadow: 0 0 0 2px var(--focus-ring) inset; }
   .big { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
-  .ring-stage { position: relative; flex: none; width: 96px; height: 96px; margin: calc(96px * .16); isolation: isolate; border-radius: 50%; }
+  .ring-stage { position: relative; flex: none; width: var(--d); height: var(--d); margin: var(--room); isolation: isolate; border-radius: 50%; }
   .cap { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; max-width: 100%; }
   .caption { margin: 0; min-width: 0; text-align: center; font-size: 12px; color: var(--text-3); }
   .info { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: help; }

@@ -74,7 +74,7 @@ describe('the Speaking ring popover never spills (#651)', () => {
     expect(rule(ring, '.swatches')).toMatch(/flex-wrap:\s*wrap/)
     // the caption may wrap inside its panel; the stage keeps a fixed box and reserves its ring's outset by margin
     expect(rule(ring, '.big')).toMatch(/max-width:\s*100%/)
-    expect(rule(ring, '.ring-stage')).toMatch(/margin:\s*calc\(/)
+    expect(rule(ring, '.ring-stage')).toMatch(/margin:\s*var\(--room\)/)
     expect(rule(ring, '.cap')).toMatch(/max-width:\s*100%/)
     expect(rule(ring, '.caption')).toMatch(/min-width:\s*0/)
     expect(rule(ring, '.info')).toMatch(/flex:\s*none/)

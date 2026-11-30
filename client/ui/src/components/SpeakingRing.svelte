@@ -146,6 +146,9 @@
   /* Exactly the avatar's box: the §4 insets are relative to it. No z-index, opacity, transform or overflow here, so
      the root neither forms a stacking context nor clips; the host's avatar button is the stacking context. */
   .ring-box { position: absolute; inset: 0; pointer-events: none; }
+  /* Every inset, width and border is a fraction of --d, then rounded to a whole px (#727): a ring 2.92px out with a
+     2.98px border lands between pixels and draws soft, worst at 1.25x / 1.5x. The unrounded line before each stays
+     for an engine without round(). */
   .layer { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-sizing: border-box; }
   .front { z-index: 1; }
   .back { z-index: -1; }
@@ -160,16 +163,16 @@
   .ring-box[data-place='stage'] .classic, .ring-box[data-place='preview'] .classic { box-shadow: 0 0 0 4px var(--ring), 0 0 0 7px var(--speak); }
 
   /* Soft glow (§4.2): painted once, only opacity changes. */
-  .glow { inset: calc(var(--d) * -.104); background: radial-gradient(circle closest-side, transparent 73%, var(--speak) 82%, transparent 100%); opacity: .9; }
+  .glow { inset: calc(var(--d) * -.104); inset: round(calc(var(--d) * -.104), 1px); background: radial-gradient(circle closest-side, transparent 73%, var(--speak) 82%, transparent 100%); opacity: .9; }
   .ring-box[data-ring='on'] .glow { transition: opacity .15s; }
 
   /* Pulse (§4.3) */
-  .pulse { inset: calc(var(--d) * -.073); border: max(2px, calc(var(--d) * .031)) solid var(--speak); opacity: .95; }
+  .pulse { inset: calc(var(--d) * -.073); inset: round(calc(var(--d) * -.073), 1px); border: max(2px, calc(var(--d) * .031)) solid var(--speak); border-width: round(max(2px, calc(var(--d) * .031)), 1px); opacity: .95; }
   .ring-box[data-ring='on'] .pulse { animation: ring-pulse 1.1s ease-in-out infinite; }
   @keyframes ring-pulse { 0%, 100% { transform: scale(1); opacity: .95; } 50% { transform: scale(1.07); opacity: .55; } }
 
   /* Ripple (§4.4): two sonar rings, the second half a cycle on. */
-  .ripple { inset: calc(var(--d) * -.042); border: max(1.5px, calc(var(--d) * .021)) solid var(--speak); opacity: .9; }
+  .ripple { inset: calc(var(--d) * -.042); inset: round(calc(var(--d) * -.042), 1px); border: max(2px, calc(var(--d) * .021)) solid var(--speak); border-width: round(max(2px, calc(var(--d) * .021)), 1px); opacity: .9; }
   .ring-box[data-ring='still'] .r2 { opacity: 0; }
   .ring-box[data-ring='on'] .ripple { animation: ring-ripple 1.6s ease-out infinite; }
   .ring-box[data-ring='on'] .r2 { animation-delay: -.8s; }
@@ -177,10 +180,13 @@
 
   /* Sweep (§4.5): a static, radially symmetric mask leaves a thin band, and rotates with the layer for free. */
   .sweep {
-    inset: calc(var(--d) * -.0625);
+    inset: calc(var(--d) * -.0625); inset: round(calc(var(--d) * -.0625), 1px);
     background: conic-gradient(from 0deg, transparent 0 55%, var(--speak) 85%, transparent 100%);
     -webkit-mask: radial-gradient(circle closest-side, transparent 92%, var(--speak) 93%);
     mask: radial-gradient(circle closest-side, transparent 92%, var(--speak) 93%);
+    /* a band of whole px with one soft px inside it: 7% of a small ring is under 2px, which draws as a blur */
+    -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - max(3px, var(--d) * .07)), var(--speak) calc(100% - max(2px, var(--d) * .06)));
+    mask: radial-gradient(circle closest-side, transparent calc(100% - max(3px, var(--d) * .07)), var(--speak) calc(100% - max(2px, var(--d) * .06)));
   }
   .ring-box[data-ring='still'] .sweep, .ring-box[data-ring='off'] .sweep { background: var(--speak); }
   .ring-box[data-ring='still'] .sweep { opacity: .9; }
@@ -188,27 +194,27 @@
   @keyframes ring-spin { to { transform: rotate(360deg); } }
 
   /* Orbit (§4.6): one rotating layer carries five static dots. */
-  .orbit { inset: calc(var(--d) * -.125); }
-  .orbit .dot { position: absolute; top: 0; left: 50%; width: max(4px, calc(var(--d) * .094)); aspect-ratio: 1; translate: -50% 0; border-radius: 50%; background: var(--speak); }
+  .orbit { inset: calc(var(--d) * -.125); inset: round(calc(var(--d) * -.125), 1px); }
+  .orbit .dot { position: absolute; top: 0; left: 50%; width: max(4px, calc(var(--d) * .094)); width: round(max(4px, calc(var(--d) * .094)), 1px); aspect-ratio: 1; translate: -50% 0; border-radius: 50%; background: var(--speak); }
   .ring-box[data-ring='on'] .orbit { animation: ring-spin 2.6s linear infinite; }
 
   /* Halo (§4.7): behind the avatar; the soft edge is the gradient, never a blur. */
-  .halo { inset: calc(var(--d) * -.15); background: radial-gradient(circle closest-side, var(--speak) 70%, transparent 100%); transform: scale(.96); opacity: .5; }
+  .halo { inset: calc(var(--d) * -.15); inset: round(calc(var(--d) * -.15), 1px); background: radial-gradient(circle closest-side, var(--speak) 70%, transparent 100%); transform: scale(.96); opacity: .5; }
   .ring-box[data-ring='on'] .halo { animation: ring-halo 1.4s ease-in-out infinite; }
   @keyframes ring-halo { 0%, 100% { transform: scale(.92); opacity: .35; } 50% { transform: scale(1); opacity: .7; } }
 
   /* Viewfinder (§4.8): four corner brackets, snapping in once each time they start. */
-  .vf { inset: calc(var(--d) * -.115); border-radius: 0; }
-  .corner { position: absolute; width: calc(var(--d) * .167); height: calc(var(--d) * .167); border: 0 solid var(--speak); }
-  .tl { top: 0; left: 0; border-top-width: max(2px, calc(var(--d) * .031)); border-left-width: max(2px, calc(var(--d) * .031)); }
-  .tr { top: 0; right: 0; border-top-width: max(2px, calc(var(--d) * .031)); border-right-width: max(2px, calc(var(--d) * .031)); }
-  .bl { bottom: 0; left: 0; border-bottom-width: max(2px, calc(var(--d) * .031)); border-left-width: max(2px, calc(var(--d) * .031)); }
-  .br { bottom: 0; right: 0; border-bottom-width: max(2px, calc(var(--d) * .031)); border-right-width: max(2px, calc(var(--d) * .031)); }
+  .vf { inset: calc(var(--d) * -.115); inset: round(calc(var(--d) * -.115), 1px); border-radius: 0; }
+  .corner { position: absolute; width: calc(var(--d) * .167); width: round(calc(var(--d) * .167), 1px); height: calc(var(--d) * .167); height: round(calc(var(--d) * .167), 1px); border: 0 solid var(--speak); }
+  .tl { top: 0; left: 0; border-top-width: max(2px, calc(var(--d) * .031)); border-top-width: round(max(2px, calc(var(--d) * .031)), 1px); border-left-width: max(2px, calc(var(--d) * .031)); border-left-width: round(max(2px, calc(var(--d) * .031)), 1px); }
+  .tr { top: 0; right: 0; border-top-width: max(2px, calc(var(--d) * .031)); border-top-width: round(max(2px, calc(var(--d) * .031)), 1px); border-right-width: max(2px, calc(var(--d) * .031)); border-right-width: round(max(2px, calc(var(--d) * .031)), 1px); }
+  .bl { bottom: 0; left: 0; border-bottom-width: max(2px, calc(var(--d) * .031)); border-bottom-width: round(max(2px, calc(var(--d) * .031)), 1px); border-left-width: max(2px, calc(var(--d) * .031)); border-left-width: round(max(2px, calc(var(--d) * .031)), 1px); }
+  .br { bottom: 0; right: 0; border-bottom-width: max(2px, calc(var(--d) * .031)); border-bottom-width: round(max(2px, calc(var(--d) * .031)), 1px); border-right-width: max(2px, calc(var(--d) * .031)); border-right-width: round(max(2px, calc(var(--d) * .031)), 1px); }
   .ring-box[data-ring='on'] .vf { animation: ring-snap .18s ease-out; }
   @keyframes ring-snap { from { transform: scale(1.06); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
   /* Liquid (§4.9): three soft blobs behind the avatar, swelling with the level and drifting. */
-  .liquid { inset: calc(var(--d) * -.05); opacity: .85; scale: calc(.88 + .12 * var(--lvl, .5)); transition: scale .1s linear; }
+  .liquid { inset: calc(var(--d) * -.05); inset: round(calc(var(--d) * -.05), 1px); opacity: .85; scale: calc(.88 + .12 * var(--lvl, .5)); transition: scale .1s linear; }
   .ring-box[data-ring='still'] .liquid { scale: 1; }
   .ring-box[data-ring='off'] .layer.liquid { transition: opacity .2s, scale .1s linear; }
   .blob { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle closest-side, var(--speak) 55%, transparent 100%); }
@@ -220,9 +226,9 @@
   @keyframes ring-b3 { 0%, 100% { transform: none; } 50% { transform: translate(calc(var(--d) * .021), calc(var(--d) * .073)) scale(1.03); } }
 
   /* Wave of dots (§4.10): a wave travels round; taller with the level (and faster: lib/ringLevels' playback rate). */
-  .dots { inset: calc(var(--d) * -.16); }
+  .dots { inset: calc(var(--d) * -.16); inset: round(calc(var(--d) * -.16), 1px); }
   .dots .dot {
-    position: absolute; top: calc(var(--d) * .056); left: 50%; width: max(3px, calc(var(--d) * .052)); aspect-ratio: 1; translate: -50% 0; border-radius: 50%;
+    position: absolute; top: calc(var(--d) * .056); top: round(calc(var(--d) * .056), 1px); left: 50%; width: max(3px, calc(var(--d) * .052)); width: round(max(3px, calc(var(--d) * .052)), 1px); aspect-ratio: 1; translate: -50% 0; border-radius: 50%;
     background: var(--speak); scale: calc(.8 + .6 * var(--lvl, .5)); transition: scale .1s linear;
   }
   .ring-box[data-ring='still'] .dots .dot { scale: 1; }
@@ -230,9 +236,9 @@
   @keyframes ring-dot { 0%, 100% { transform: scale(.6); } 50% { transform: scale(1); } }
 
   /* Bars round the ring (§4.11): neighbours in near phase read as a radial equaliser; they grow from their inner end. */
-  .bars { inset: calc(var(--d) * -.16); }
+  .bars { inset: calc(var(--d) * -.16); inset: round(calc(var(--d) * -.16), 1px); }
   .bars .bar {
-    position: absolute; top: 0; left: 50%; width: max(1px, calc(var(--d) * .031)); height: calc(var(--d) * .13); translate: -50% 0; border-radius: 999px;
+    position: absolute; top: 0; left: 50%; width: max(1px, calc(var(--d) * .031)); width: round(max(1px, calc(var(--d) * .031)), 1px); height: calc(var(--d) * .13); height: round(calc(var(--d) * .13), 1px); translate: -50% 0; border-radius: 999px;
     background: var(--speak); transform-origin: 50% 100%; transform: scaleY(var(--rest, .55)); scale: 1 calc(.5 + .5 * var(--lvl, .5)); transition: scale .1s linear;
   }
   .ring-box[data-ring='still'] .bars .bar { scale: 1; }
