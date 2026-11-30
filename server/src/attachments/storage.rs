@@ -28,7 +28,7 @@ pub async fn usage(db: &SqlitePool) -> AppResult<Vec<Kind>> {
     let rows = [
         (
             "attachments",
-            "SELECT COUNT(*), COALESCE(SUM(size), 0) FROM attachments
+            "SELECT COUNT(*), COALESCE(SUM(size + COALESCE(display_size, 0)), 0) FROM attachments
              WHERE expires_at IS NULL AND message_id IS NOT NULL",
             true,
         ),
@@ -42,7 +42,7 @@ pub async fn usage(db: &SqlitePool) -> AppResult<Vec<Kind>> {
             // started and not sent (normal and temporary), until sent or swept; for a big file
             // its declared size, whatever of it is stored so far (#297)
             "unsent",
-            "SELECT COUNT(*), COALESCE(SUM(size), 0) FROM attachments
+            "SELECT COUNT(*), COALESCE(SUM(size + COALESCE(display_size, 0)), 0) FROM attachments
              WHERE message_id IS NULL AND purged_at IS NULL",
             true,
         ),

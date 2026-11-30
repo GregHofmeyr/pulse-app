@@ -1031,6 +1031,9 @@ async fn edit_reorders_adds_and_removes_screenshots() {
         .unwrap();
     let object = pulse_server::attachments::object_key(&key, false);
     assert!(w.app.s3.as_ref().unwrap().object(&object).is_some());
+    // a display copy (B1) beside it goes with it
+    let copy = pulse_server::attachments::display_key(&key);
+    w.app.s3.as_ref().unwrap().put_raw(&copy, webp(20));
     let c = shot(&w.app, &w.alex.1, w.ch.id).await;
     let e = edit_ok(
         &w.app,
@@ -1050,6 +1053,10 @@ async fn edit_reorders_adds_and_removes_screenshots() {
     assert!(
         w.app.s3.as_ref().unwrap().object(&object).is_none(),
         "and its object"
+    );
+    assert!(
+        w.app.s3.as_ref().unwrap().object(&copy).is_none(),
+        "and its display copy"
     );
     // someone else's file, or one from another message, isn't taken
     let theirs = shot(&w.app, &w.sam.1, w.ch.id).await;

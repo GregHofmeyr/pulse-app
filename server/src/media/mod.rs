@@ -160,7 +160,12 @@ pub fn small_path_for(dir: &Path, hash: &str) -> Option<PathBuf> {
 /// Made lazily rather than backfilled: no migration or startup job, every avatar ever stored (and any stored later)
 /// gets one the first time a list asks, under the same two processing slots as uploads; a burst of first requests
 /// costs one 256 px decode and resize each. Two at once both write the same bytes; the rename makes that harmless.
-pub async fn avatar_small(db: &SqlitePool, dir: &Path, hash: &str) -> AppResult<Option<Vec<u8>>> {
+pub async fn avatar_small(
+    db: &SqlitePool,
+    cfg: &crate::config::Config,
+    hash: &str,
+) -> AppResult<Option<Vec<u8>>> {
+    let dir = cfg.media_dir.as_path();
     let (Some(small), Some(original)) = (small_path_for(dir, hash), path_for(dir, hash)) else {
         return Ok(None);
     };
@@ -178,13 +183,20 @@ pub async fn avatar_small(db: &SqlitePool, dir: &Path, hash: &str) -> AppResult<
     let Ok(stored) = tokio::fs::read(&original).await else {
         return Ok(None);
     };
-    let Some(bytes) = routes::run_processing(move || process::avatar_small(&stored)).await? else {
+    // its own slots, so a burst of first requests (a big server's member list) never queues uploads; a job that fails
+    // or panics serves the original
+    let Ok(Some(bytes)) = routes::run_small_avatar(move || process::avatar_small(&stored)).await
+    else {
         tracing::warn!(
             hash,
             "an avatar's small copy couldn't be made; serving the original"
         );
         return Ok(None);
     };
+    // on a nearly full disk it is served but not kept (the next request makes it again)
+    if disk_ok(dir, cfg.media_min_free_bytes).is_err() {
+        return Ok(Some(bytes));
+    }
     if let Err(e) = ensure_file(&small, hash, &bytes).await {
         // still served: only the next request pays for it again
         tracing::warn!(error = %e, hash, "an avatar's small copy couldn't be kept");

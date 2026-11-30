@@ -50,11 +50,14 @@
   // whole to fill 400 px; the viewer and saving use the original. Only where the copy is as sharp at its shown size (a
   // 3x screen, or a panorama cropped into a square tile, keeps the original); older images have none and show the
   // original anyway.
+  // images asked for by their display link, and those whose display link failed twice (the original from then on)
+  const viaCopy = new Set<string>()
+  const plain = new Set<string>()
   function shownLink(a: Attachment, fresh = false) {
     const box = parts.images.length === 1 ? singleBox(a.width, a.height) : tileBox(gridColumns(parts.images.length))
-    return a.kind === 'image' && displayCopySharp(a.width, a.height, box, globalThis.devicePixelRatio ?? 1)
-      ? displayLink(message.id, a.id, api.attachmentUrls, { fresh })
-      : link(a, fresh)
+    const copy = a.kind === 'image' && !plain.has(a.id) && displayCopySharp(a.width, a.height, box, globalThis.devicePixelRatio ?? 1)
+    if (copy) viaCopy.add(a.id)
+    return copy ? displayLink(message.id, a.id, api.attachmentUrls, { fresh }) : link(a, fresh)
   }
 
   function load(a: Attachment, fresh = false) {
@@ -70,7 +73,11 @@
 
   // A link that stopped working (it expired while the app slept) gets one fresh try.
   function failed(a: Attachment) {
-    if (retried.has(a.id)) broken[a.id] = true
+    if (retried.has(a.id) && viaCopy.has(a.id) && !plain.has(a.id)) {
+      // the display copy (or the link to it) won't load: the original before giving up on the image
+      plain.add(a.id)
+      load(a, true)
+    } else if (retried.has(a.id)) broken[a.id] = true
     else {
       retried.add(a.id)
       load(a, true)

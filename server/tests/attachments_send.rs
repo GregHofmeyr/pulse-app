@@ -535,6 +535,7 @@ async fn purging_a_channel_deletes_its_attachments() {
     send_ok(app, t, ch.id, "", &[sent]).await;
     upload(app, t, ch.id, "pending.txt", "text/plain", b"y").await;
     assert_eq!(s3(app).keys().len(), 2);
+    add_display_copies(app).await;
     let r = app
         .http
         .delete(app.url(&format!("/channels/{}", ch.id)))
@@ -567,6 +568,18 @@ async fn purging_a_channel_deletes_its_attachments() {
     }
     assert!(s3(app).keys().is_empty(), "{:?}", s3(app).keys());
     assert_eq!(rows().await, 0);
+}
+
+/// A display copy (B1) beside every kept file's object, as a client could PUT one: purging must take them too.
+async fn add_display_copies(app: &TestApp) {
+    let keys: Vec<String> =
+        sqlx::query_scalar("SELECT key FROM attachments WHERE expires_at IS NULL")
+            .fetch_all(&app.db)
+            .await
+            .unwrap();
+    for key in keys {
+        s3(app).put_raw(&pulse_server::attachments::display_key(&key), webp(20));
+    }
 }
 
 async fn age(app: &TestApp, hours: i64) {
@@ -700,6 +713,7 @@ async fn purging_a_deleted_server_deletes_its_files() {
     send_ok(app, t, ch, "", &[a]).await;
     upload(app, t, ch, "pending.txt", "text/plain", b"y").await;
     assert_eq!(s3(app).keys().len(), 2);
+    add_display_copies(app).await;
     let r = app
         .http
         .delete(app.url(&format!("/servers/{}", w.server)))
@@ -709,8 +723,8 @@ async fn purging_a_deleted_server_deletes_its_files() {
         .await
         .unwrap();
     assert!(r.status().is_success(), "delete server {}", r.status());
-    // Recently deleted: the files are kept (a restore brings them back)
-    assert_eq!(s3(app).keys().len(), 2);
+    // Recently deleted: the files (and their display copies) are kept (a restore brings them back)
+    assert_eq!(s3(app).keys().len(), 4);
     let purged = pulse_server::servers::deleted::purge_expired_batched(
         &app.state(),
         jiff::Timestamp::now() + pulse_server::times::days(30),

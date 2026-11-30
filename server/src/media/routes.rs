@@ -3,7 +3,7 @@ use std::sync::Arc;
 use axum::Json;
 use axum::Router;
 use axum::body::Bytes;
-use axum::extract::rejection::BytesRejection;
+use axum::extract::rejection::{BytesRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
@@ -30,6 +30,19 @@ const SOUND_BODY_LIMIT: usize = pulse_protocol::sound::MAX_BYTES + 4096;
 const PROCESS_PARALLELISM: usize = 2;
 static PROCESS_SLOTS: std::sync::LazyLock<Arc<Semaphore>> =
     std::sync::LazyLock::new(|| Arc::new(Semaphore::new(PROCESS_PARALLELISM)));
+
+/// Small avatar copies (`?size=96`) get slots of their own: a list's first requests come in bursts, and must neither
+/// wait behind uploads nor make uploads wait behind them.
+const SMALL_AVATAR_PARALLELISM: usize = 2;
+static SMALL_AVATAR_SLOTS: std::sync::LazyLock<Arc<Semaphore>> =
+    std::sync::LazyLock::new(|| Arc::new(Semaphore::new(SMALL_AVATAR_PARALLELISM)));
+
+/// [`run_processing`] for a small avatar copy, on [`SMALL_AVATAR_SLOTS`]. A panic is an `Err`.
+pub(crate) async fn run_small_avatar<T: Send + 'static>(
+    job: impl FnOnce() -> T + Send + 'static,
+) -> AppResult<T> {
+    run_in_slot(SMALL_AVATAR_SLOTS.clone(), job).await
+}
 
 /// Run CPU-bound image work (emoji uploads, Go Live previews) on the blocking pool, sharing the
 /// same [`PROCESS_PARALLELISM`] slots.
@@ -260,11 +273,13 @@ async fn fetch(
     State(s): State<AppState>,
     AuthUser(_): AuthUser,
     Path(hash): Path<String>,
-    Query(q): Query<FetchQuery>,
+    q: Result<Query<FetchQuery>, QueryRejection>,
 ) -> AppResult<impl IntoResponse> {
     let path = super::path_for(&s.cfg.media_dir, &hash).ok_or(AppError::NotFound)?;
-    if q.size.as_deref() == Some(process::AVATAR_SMALL_SIDE.to_string().as_str())
-        && let Some(bytes) = super::avatar_small(&s.db, &s.cfg.media_dir, &hash).await?
+    // a query that doesn't parse is ignored: the original, never a 400
+    let size = q.ok().and_then(|Query(q)| q.size);
+    if size.as_deref() == Some(process::AVATAR_SMALL_SIDE.to_string().as_str())
+        && let Some(bytes) = super::avatar_small(&s.db, &s.cfg, &hash).await?
     {
         return Ok(media_response(CONTENT_TYPE.to_string(), bytes));
     }

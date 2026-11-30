@@ -81,6 +81,24 @@ describe('MessageFiles', () => {
     expect(calls.filter((c) => c.cmd === 'attachment_urls')).toHaveLength(1)
   })
 
+  it('a display copy that fails twice falls back to the original before the file card', async () => {
+    show([att('big1', 'shot.webp', 'image', { width: 4096, height: 2048 })])
+    await settle()
+    const img = () => document.querySelector<HTMLImageElement>('.single img')
+    expect(img()!.getAttribute('src')).toBe('https://store.test/big1.display?X-Amz-Expires=3600')
+    img()!.dispatchEvent(new Event('error'))
+    await settle()
+    expect(img()!.getAttribute('src')).toBe('https://store.test/big1.display?X-Amz-Expires=3600')
+    img()!.dispatchEvent(new Event('error'))
+    await settle()
+    expect(img()!.getAttribute('src')).toBe('https://store.test/big1?X-Amz-Expires=3600')
+    img()!.dispatchEvent(new Event('error'))
+    await settle()
+    // now the original failed too: a file card
+    expect(img()).toBeNull()
+    expect(document.body.textContent).toContain('shot.webp')
+  })
+
   it('grid tiles show display copies where there are some', async () => {
     show([att('big1', '1.webp', 'image', { width: 3000, height: 2000 }), att('b', '2.webp', 'image', { width: 3000, height: 2000 })])
     await settle()

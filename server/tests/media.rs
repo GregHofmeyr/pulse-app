@@ -1039,3 +1039,56 @@ async fn a_small_copy_needs_login_and_goes_with_its_avatar() {
     assert!(!media::path_for(dir, &av.hash).unwrap().exists());
     assert!(!small.exists());
 }
+
+#[tokio::test]
+async fn concurrent_first_requests_for_a_small_copy_all_get_it() {
+    let app = spawn().await;
+    let (_, token) = register(&app, "alex").await;
+    let av: MediaInfo = upload_to(&app, "/media/avatar", &token, png())
+        .await
+        .json()
+        .await
+        .unwrap();
+    let path = format!("/media/{}?size=96", av.hash);
+    let all = futures::future::join_all((0..8).map(|_| async {
+        let r = fetch_media(&app, &token, &path).await;
+        assert_eq!(r.status(), 200);
+        r.bytes().await.unwrap()
+    }))
+    .await;
+    // every one the same 96 px picture, one file on disk, no temporary file left behind
+    assert!(all.iter().all(|b| b == &all[0]));
+    assert_eq!(webp_dims(&all[0]), (96, 96));
+    let small = media::small_path_for(&app.cfg.media_dir, &av.hash).unwrap();
+    assert_eq!(std::fs::read(&small).unwrap(), all[0]);
+    let leftovers: Vec<_> = std::fs::read_dir(small.parent().unwrap())
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+}
+
+#[tokio::test]
+async fn a_malformed_query_serves_the_original() {
+    let app = spawn().await;
+    let (_, token) = register(&app, "alex").await;
+    let av: MediaInfo = upload_to(&app, "/media/avatar", &token, png())
+        .await
+        .json()
+        .await
+        .unwrap();
+    let plain = fetch_media(&app, &token, &format!("/media/{}", av.hash))
+        .await
+        .bytes()
+        .await
+        .unwrap();
+    let r = fetch_media(
+        &app,
+        &token,
+        &format!("/media/{}?size=%FF&size=96", av.hash),
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    assert_eq!(r.bytes().await.unwrap(), plain);
+}

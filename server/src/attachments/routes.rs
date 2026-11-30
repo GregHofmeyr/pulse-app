@@ -241,18 +241,16 @@ async fn cancel(
     AuthUser(me): AuthUser,
     Path(id): Path<AttachmentId>,
 ) -> AppResult<StatusCode> {
-    /// key, expires_at, upload_id, display_size
-    type CancelRow = (String, Option<String>, Option<String>, Option<i64>);
-    let row: Option<CancelRow> = sqlx::query_as(
-        "SELECT key, expires_at, upload_id, display_size FROM attachments
+    let row: Option<(String, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT key, expires_at, upload_id FROM attachments
          WHERE id = ? AND user_id = ? AND message_id IS NULL",
     )
     .bind(id.to_string())
     .bind(me.to_string())
     .fetch_optional(&s.db)
     .await?;
-    let (key, expires_at, upload_id, display) = row.ok_or(AppError::NotFound)?;
-    let stored = super::stored_row((key, expires_at, display));
+    let (key, expires_at, upload_id) = row.ok_or(AppError::NotFound)?;
+    let stored = super::stored_row((key, expires_at));
     let object = stored.object_key();
     let gone = match (&s.r2, &upload_id) {
         (None, _) => Ok(()),
@@ -396,8 +394,6 @@ async fn my_multipart(
         Stored {
             key,
             temp: expires_at.is_some(),
-            // a big file is temporary: never a display copy
-            display: false,
         },
         upload,
         size as u64,

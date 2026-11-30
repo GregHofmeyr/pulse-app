@@ -29,11 +29,26 @@ async fn world() -> World {
     }
 }
 
-/// A WebP header padded out (the server checks only the signature).
+/// A WebP header padded out (the server checks only the signature and, for a copy, its canvas size).
 fn webp(len: usize, fill: u8) -> Vec<u8> {
     let mut b = b"RIFF\0\0\0\0WEBPVP8 ".to_vec();
     b.resize(len.max(16), fill);
     b
+}
+
+/// An extended (VP8X) WebP header for a `w`×`h` canvas, padded out to `len`.
+fn sized(len: usize, w: u32, h: u32) -> Vec<u8> {
+    let mut b = b"RIFF\0\0\0\0WEBPVP8X".to_vec();
+    b.extend_from_slice(&[10, 0, 0, 0, 0, 0, 0, 0]);
+    b.extend_from_slice(&(w - 1).to_le_bytes()[..3]);
+    b.extend_from_slice(&(h - 1).to_le_bytes()[..3]);
+    b.resize(len.max(30), 2);
+    b
+}
+
+/// The copy of a 3000×2000 image, as the client makes it.
+fn copy(len: usize) -> Vec<u8> {
+    sized(len, 864, 576)
 }
 
 async fn start(app: &TestApp, token: &str, channel: ChannelId, body: Value) -> AttachmentUpload {
@@ -140,7 +155,7 @@ async fn image_with_copy(w: &World, original: &[u8], copy: &[u8]) -> AttachmentI
 #[tokio::test]
 async fn the_display_copy_is_signed_beside_the_original() {
     let w = world().await;
-    let (original, copy) = (webp(4000, 1), webp(900, 2));
+    let (original, copy) = (webp(4000, 1), copy(900));
     let id = image_with_copy(&w, &original, &copy).await;
     let key = key_of(&w.app, id).await;
     assert_eq!(
@@ -204,7 +219,8 @@ async fn a_copy_that_never_arrived_is_forgotten_and_the_send_goes_through() {
         &w.app,
         &w.alex,
         w.text.id,
-        json!({ "name": "a.webp", "size": original.len(), "content_type": "image/webp", "display_size": 500 }),
+        json!({ "name": "a.webp", "size": original.len(), "content_type": "image/webp",
+                "width": 3000, "height": 2000, "display_size": 500 }),
     )
     .await;
     assert!(up.display_url.is_some());
@@ -213,13 +229,19 @@ async fn a_copy_that_never_arrived_is_forgotten_and_the_send_goes_through() {
     assert_eq!(display_size(&w.app, up.id).await, None);
     assert_eq!(urls(&w.app, &w.sam, m).await[0].display_url, None);
 
-    // the wrong size, or not a WebP: forgotten too, and its object deleted
-    for bad in [webp(400, 2), vec![9u8; 500]] {
+    // the wrong byte size, not a WebP, too big a picture, or another shape: forgotten too, and its object deleted
+    for bad in [
+        copy(400),
+        vec![9u8; 500],
+        sized(500, 1200, 800),
+        sized(500, 864, 700),
+    ] {
         let up = start(
             &w.app,
             &w.alex,
             w.text.id,
-            json!({ "name": "b.webp", "size": original.len(), "content_type": "image/webp", "display_size": 500 }),
+            json!({ "name": "b.webp", "size": original.len(), "content_type": "image/webp",
+                    "width": 3000, "height": 2000, "display_size": 500 }),
         )
         .await;
         put(up.url.as_deref().unwrap(), &up.content_type, &original).await;
@@ -247,6 +269,8 @@ async fn only_kept_images_take_a_copy() {
         json!({ "name": "a.txt", "size": 4000, "content_type": "text/plain", "display_size": 500 }),
         // view-once: nobody may keep a second copy of it
         json!({ "name": "a.webp", "size": 4000, "content_type": "image/webp", "display_size": 500, "view_once": true }),
+        // a temporary send (big, goes up in parts, expires)
+        json!({ "name": "big.webp", "size": 60u64 * 1024 * 1024, "content_type": "image/webp", "display_size": 500, "temp_days": 1 }),
         // bigger than the image, or empty
         json!({ "name": "a.webp", "size": 4000, "content_type": "image/webp", "display_size": 4001 }),
         json!({ "name": "a.webp", "size": 4000, "content_type": "image/webp", "display_size": 0 }),
@@ -261,7 +285,7 @@ async fn only_kept_images_take_a_copy() {
 #[tokio::test]
 async fn deleting_cancelling_and_sweeping_take_the_copy_too() {
     let w = world().await;
-    let (original, copy) = (webp(4000, 1), webp(900, 2));
+    let (original, copy) = (webp(4000, 1), copy(900));
     let all_gone = |app: &TestApp, key: &str| {
         s3(app).object(&format!("attachments/{key}")).is_none()
             && s3(app)
@@ -313,4 +337,87 @@ async fn deleting_cancelling_and_sweeping_take_the_copy_too() {
         .unwrap();
     assert_eq!(r.pending, 1);
     assert!(all_gone(&w.app, &key));
+}
+
+#[tokio::test]
+async fn a_copy_put_after_the_send_still_goes_with_the_message() {
+    let w = world().await;
+    let original = webp(4000, 1);
+    // announce a copy, send without it (forgotten at the send), then PUT it while its link still works
+    let up = start(
+        &w.app,
+        &w.alex,
+        w.text.id,
+        json!({ "name": "a.webp", "size": original.len(), "content_type": "image/webp",
+                "width": 3000, "height": 2000, "display_size": 900 }),
+    )
+    .await;
+    put(up.url.as_deref().unwrap(), &up.content_type, &original).await;
+    let m = send(&w.app, &w.alex, w.text.id, &[up.id]).await;
+    assert_eq!(display_size(&w.app, up.id).await, None);
+    let key = key_of(&w.app, up.id).await;
+    put(
+        up.display_url.as_deref().unwrap(),
+        &up.content_type,
+        &copy(900),
+    )
+    .await;
+    assert!(
+        s3(&w.app)
+            .object(&format!("attachments/{key}.display"))
+            .is_some()
+    );
+    // deleting the message takes it too, though the row never counted it
+    let r = w
+        .app
+        .http
+        .delete(w.app.url(&format!("/messages/{m}")))
+        .bearer_auth(&w.alex)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 204);
+    assert!(
+        s3(&w.app)
+            .object(&format!("attachments/{key}.display"))
+            .is_none()
+    );
+    assert!(s3(&w.app).object(&format!("attachments/{key}")).is_none());
+}
+
+#[tokio::test]
+async fn a_forward_shows_the_originals_display_copy() {
+    let w = world().await;
+    let id = image_with_copy(&w, &webp(4000, 1), &copy(900)).await;
+    let m = send(&w.app, &w.alex, w.text.id, &[id]).await;
+    let (kim_id, kim) = register(&w.app, "kim").await;
+    let dm = create_dm(&w.app, &w.sam, &[kim_id]).await;
+    let r = post_json(
+        &w.app,
+        &w.sam,
+        &format!("/messages/{m}/forward"),
+        json!({ "channel_id": dm.id }),
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    let fwd: MessageId = r.json::<Value>().await.unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let got = urls(&w.app, &kim, fwd).await;
+    assert_eq!(got.len(), 1);
+    assert_eq!(get(got[0].display_url.as_deref().unwrap()).await, copy(900));
+}
+
+#[tokio::test]
+async fn the_storage_report_counts_display_copies() {
+    let w = world().await;
+    let id = image_with_copy(&w, &webp(4000, 1), &copy(900)).await;
+    send(&w.app, &w.alex, w.text.id, &[id]).await;
+    let usage = pulse_server::attachments::storage::usage(&w.app.db)
+        .await
+        .unwrap();
+    let kept = usage.iter().find(|k| k.label == "attachments").unwrap();
+    assert_eq!((kept.count, kept.bytes), (1, 4900));
 }

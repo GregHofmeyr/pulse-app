@@ -173,13 +173,11 @@ pub fn part_len(size: u64, part: u16, part_size: u64) -> u64 {
     part_size.min(size.saturating_sub(start))
 }
 
-/// An attachment's stored object, for deleting it: the row's key, which prefix it lives under, and whether an image's
-/// display copy (B1) lies beside it.
+/// An attachment's stored object, for deleting it: the row's key and which prefix it lives under.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stored {
     pub key: String,
     pub temp: bool,
-    pub display: bool,
 }
 
 impl Stored {
@@ -187,10 +185,11 @@ impl Stored {
         object_key(&self.key, self.temp)
     }
 
-    /// Delete the display copy (if any), then the object. An error leaves the row for the sweep, which tries both
-    /// again (deleting what is already gone succeeds).
+    /// Delete a kept file's display copy key (B1), then the object. Always, not only when the row says a copy was
+    /// verified: a copy announced at start can be PUT to its signed URL until that expires, whatever the send decided,
+    /// and deleting a key that isn't there succeeds. An error leaves the row for the sweep, which tries both again.
     pub async fn delete(&self, r2: &crate::media::r2::R2) -> AppResult<()> {
-        if self.display && !self.temp {
+        if !self.temp {
             r2.delete(&display_key(&self.key)).await?;
         }
         r2.delete(&self.object_key()).await
@@ -395,7 +394,6 @@ pub async fn claim(
         let stored = Stored {
             key,
             temp: att.expires_at.is_some(),
-            display: display_size.is_some(),
         };
         let size = r2
             .head(&stored.object_key())
@@ -418,26 +416,81 @@ pub async fn claim(
             }
         }
         if let Some(expected) = display_size {
-            check_display(s, r2, *id, &stored, expected).await?;
+            check_display(s, r2, *id, &stored, expected, (att.width, att.height)).await?;
         }
         out.push(att);
     }
     Ok(out)
 }
 
-/// An image's display copy (B1) is only a nicety: one that didn't arrive whole (missing, another size, not WebP) is
-/// forgotten, and the message shows the original as before, rather than the send failing over it.
+/// The canvas size in a WebP file's first [`WEBP_HEAD`] bytes: simple lossy (`VP8 `), lossless (`VP8L`) or extended
+/// (`VP8X`). A header read, never a decode. `None` for anything else.
+pub fn webp_size(head: &[u8]) -> Option<(u32, u32)> {
+    if head.len() < WEBP_HEAD || !is_webp(head) {
+        return None;
+    }
+    let u16le = |i: usize| u32::from(u16::from_le_bytes([head[i], head[i + 1]]));
+    let u24le = |i: usize| u32::from_le_bytes([head[i], head[i + 1], head[i + 2], 0]);
+    match &head[12..16] {
+        // frame tag (3 bytes), start code 9d 01 2a, then 14-bit width and height
+        b"VP8 " if head[23..26] == [0x9d, 0x01, 0x2a] => {
+            Some((u16le(26) & 0x3fff, u16le(28) & 0x3fff))
+        }
+        // signature 0x2f, then 14 bits of width - 1 and 14 of height - 1
+        b"VP8L" if head[20] == 0x2f => {
+            let bits = u32::from_le_bytes([head[21], head[22], head[23], head[24]]);
+            Some((1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff)))
+        }
+        // flags (4 bytes), then 24-bit canvas width - 1 and height - 1
+        b"VP8X" => Some((1 + u24le(24), 1 + u24le(27))),
+        _ => None,
+    }
+}
+
+/// Bytes of a WebP file's start [`webp_size`] reads.
+pub const WEBP_HEAD: usize = 30;
+
+/// Whether a `copy`-sized display copy fits an image of `original` size: at most [`DISPLAY_SIDE`] on its long side and
+/// the image's shape, to within a pixel of rounding.
+pub fn display_fits(copy: (u32, u32), original: (Option<u32>, Option<u32>)) -> bool {
+    let (Some(w), Some(h)) = original else {
+        return false;
+    };
+    let (cw, ch) = copy;
+    if cw == 0 || ch == 0 || w == 0 || h == 0 || cw.max(ch) > DISPLAY_SIDE {
+        return false;
+    }
+    // the image scaled to the copy's long side (as the client scales it, never below 1 px), each side within 1 px
+    let long = f64::from(w.max(h));
+    let side = f64::from(cw.max(ch));
+    let scaled = |v: u32| (f64::from(v) * side / long).round().max(1.0);
+    (f64::from(cw) - scaled(w)).abs() <= 1.0 && (f64::from(ch) - scaled(h)).abs() <= 1.0
+}
+
+/// An image's display copy (B1) is only a nicety: one that didn't arrive whole (missing, another size, not a WebP of
+/// the image's shape within 864 px), or that can't be checked, is forgotten, and the message shows the original as
+/// before, rather than the send failing over it.
 async fn check_display(
     s: &crate::AppState,
     r2: &crate::media::r2::R2,
     id: AttachmentId,
     stored: &Stored,
     expected: i64,
+    original: (Option<u32>, Option<u32>),
 ) -> AppResult<()> {
     let object = display_key(&stored.key);
     let whole = match r2.head(&object).await {
         Ok(Some(size)) if size == expected as u64 => {
-            is_webp(&r2.get_range(&object, 12).await?.unwrap_or_default())
+            match r2.get_range(&object, WEBP_HEAD as u64).await {
+                Ok(head) => head
+                    .as_deref()
+                    .and_then(webp_size)
+                    .is_some_and(|copy| display_fits(copy, original)),
+                Err(e) => {
+                    tracing::warn!(error = ?e, "couldn't read an image's display copy; showing the original");
+                    false
+                }
+            }
         }
         Ok(_) => false,
         Err(e) => {
@@ -450,7 +503,7 @@ async fn check_display(
             .bind(id.to_string())
             .execute(&s.db)
             .await?;
-        // a part-written one is no use to anyone (best effort: the key is never signed again)
+        // a part-written one is no use to anyone (best effort: deleting the file deletes this key anyway)
         if let Err(e) = r2.delete(&object).await {
             tracing::warn!(error = ?e, "couldn't delete a broken display copy");
         }
@@ -557,15 +610,14 @@ pub async fn set_message_files(
             return Err(AppError::NotFound);
         }
     }
-    let had: Vec<(String, String, Option<String>, Option<i64>)> = sqlx::query_as(
-        "SELECT id, key, expires_at, display_size FROM attachments WHERE message_id = ?",
-    )
-    .bind(message.to_string())
-    .fetch_all(&mut *tx)
-    .await?;
+    let had: Vec<(String, String, Option<String>)> =
+        sqlx::query_as("SELECT id, key, expires_at FROM attachments WHERE message_id = ?")
+            .bind(message.to_string())
+            .fetch_all(&mut *tx)
+            .await?;
     let keep: std::collections::HashSet<String> = ordered.iter().map(|i| i.to_string()).collect();
     let mut gone = vec![];
-    for (id, key, expires, display) in had {
+    for (id, key, expires) in had {
         if keep.contains(&id) {
             continue;
         }
@@ -576,7 +628,6 @@ pub async fn set_message_files(
         gone.push(Stored {
             key,
             temp: expires.is_some(),
-            display: display.is_some(),
         });
     }
     Ok(gone)
@@ -587,12 +638,11 @@ pub async fn stored_of_message(
     c: &mut SqliteConnection,
     message: MessageId,
 ) -> AppResult<Vec<Stored>> {
-    let rows: Vec<(String, Option<String>, Option<i64>)> = sqlx::query_as(
-        "SELECT key, expires_at, display_size FROM attachments WHERE message_id = ?",
-    )
-    .bind(message.to_string())
-    .fetch_all(c)
-    .await?;
+    let rows: Vec<(String, Option<String>)> =
+        sqlx::query_as("SELECT key, expires_at FROM attachments WHERE message_id = ?")
+            .bind(message.to_string())
+            .fetch_all(c)
+            .await?;
     Ok(rows.into_iter().map(stored_row).collect())
 }
 
@@ -606,26 +656,22 @@ pub async fn stored_in_channels(
     if channels.is_empty() {
         return Ok(vec![]);
     }
-    let mut q = sqlx::QueryBuilder::new(
-        "SELECT key, expires_at, display_size FROM attachments WHERE channel_id IN (",
-    );
+    let mut q =
+        sqlx::QueryBuilder::new("SELECT key, expires_at FROM attachments WHERE channel_id IN (");
     let mut list = q.separated(", ");
     for ch in channels {
         list.push_bind(ch.to_string());
     }
     q.push(")");
-    let rows: Vec<(String, Option<String>, Option<i64>)> = q.build_query_as().fetch_all(c).await?;
+    let rows: Vec<(String, Option<String>)> = q.build_query_as().fetch_all(c).await?;
     Ok(rows.into_iter().map(stored_row).collect())
 }
 
-/// A `(key, expires_at, display_size)` row as a [`Stored`].
-pub fn stored_row(
-    (key, expires_at, display_size): (String, Option<String>, Option<i64>),
-) -> Stored {
+/// A `(key, expires_at)` row as a [`Stored`].
+pub fn stored_row((key, expires_at): (String, Option<String>)) -> Stored {
     Stored {
         key,
         temp: expires_at.is_some(),
-        display: display_size.is_some(),
     }
 }
 
@@ -712,6 +758,53 @@ mod tests {
                 other => panic!("{t}: {other:?}"),
             }
         }
+    }
+
+    /// A minimal VP8X header for a `w`×`h` canvas, padded to [`WEBP_HEAD`].
+    fn vp8x(w: u32, h: u32) -> Vec<u8> {
+        let mut b = b"RIFF\0\0\0\0WEBPVP8X".to_vec();
+        b.extend_from_slice(&[10, 0, 0, 0, 0, 0, 0, 0]);
+        b.extend_from_slice(&(w - 1).to_le_bytes()[..3]);
+        b.extend_from_slice(&(h - 1).to_le_bytes()[..3]);
+        b
+    }
+
+    #[test]
+    fn webp_sizes_come_from_each_header_kind() {
+        assert_eq!(webp_size(&vp8x(864, 432)), Some((864, 432)));
+        // lossy: frame tag, start code, 14-bit sizes
+        let mut lossy = b"RIFF\0\0\0\0WEBPVP8 \0\0\0\0\0\0\0\x9d\x01\x2a".to_vec();
+        lossy.extend_from_slice(&864u16.to_le_bytes());
+        lossy.extend_from_slice(&576u16.to_le_bytes());
+        assert_eq!(webp_size(&lossy), Some((864, 576)));
+        // lossless: 0x2f, then (w-1) | (h-1) << 14
+        let bits: u32 = (300 - 1) | ((200 - 1) << 14);
+        let mut lossless = b"RIFF\0\0\0\0WEBPVP8L\0\0\0\0\x2f".to_vec();
+        lossless.extend_from_slice(&bits.to_le_bytes());
+        lossless.resize(WEBP_HEAD, 0);
+        assert_eq!(webp_size(&lossless), Some((300, 200)));
+        // short, not WebP, or an unknown chunk
+        assert_eq!(webp_size(&vp8x(10, 10)[..20]), None);
+        assert_eq!(webp_size(&[7u8; 40]), None);
+        let mut odd = vp8x(10, 10);
+        odd[12..16].copy_from_slice(b"ALPH");
+        assert_eq!(webp_size(&odd), None);
+    }
+
+    #[test]
+    fn a_display_copy_must_be_small_and_the_images_shape() {
+        let orig = (Some(3000), Some(2000));
+        assert!(display_fits((864, 576), orig));
+        assert!(display_fits((864, 577), orig), "a pixel of rounding");
+        assert!(display_fits((216, 864), (Some(500), Some(2000))));
+        assert!(!display_fits((864, 600), orig), "another shape");
+        assert!(!display_fits((1200, 800), orig), "too big");
+        assert!(
+            !display_fits((864, 576), (None, Some(2000))),
+            "no known shape"
+        );
+        assert!(display_fits((864, 1), (Some(100_000), Some(1))));
+        assert!(!display_fits((0, 0), orig));
     }
 
     #[test]
