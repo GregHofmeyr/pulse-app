@@ -399,6 +399,10 @@ pub struct DmPlacement {
 pub struct DmLayout {
     pub categories: Vec<DmCategory>,
     pub placements: Vec<DmPlacement>,
+    /// Your pinned conversations in the order you put them (#185), first to last. Pinned ones not in it (never moved,
+    /// or pinned since) follow these, newest first. Older servers leave it out.
+    #[serde(default)]
+    pub pinned_order: Vec<ChannelId>,
 }
 
 /// `POST /me/dm-categories` (#305): a new category, last in your list.
@@ -430,6 +434,12 @@ pub struct DmPlacementRequest {
     pub pinned: bool,
     #[serde(default)]
     pub category_id: Option<DmCategoryId>,
+    /// While pinned: your pinned conversations in the order you want them, this one included (#185, a drag or Move
+    /// up / Move down). Absent: a pinned conversation keeps its place (a new pin follows the placed ones). Ids that
+    /// aren't pinned conversations of yours are skipped; pinned ones left out lose their place.
+    #[serde(default)]
+    #[ts(optional)]
+    pub pin_order: Option<Vec<ChannelId>>,
 }
 
 /// Limits on DM categories (#305).
