@@ -87,7 +87,31 @@ function topModal(): HTMLElement | undefined {
   for (let i = openModals.length - 1; i >= 0; i--) if (openModals[i].isConnected) return openModals[i]
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE =
+  'a[href], button, input:not([type=hidden]), select, textarea, [contenteditable]:not([contenteditable=false]), [tabindex]'
+
+/** Whether `el` shows (no `display: none` / `visibility: hidden` on it or up to `root`). The browser's own check where
+ *  there is one, a walk of the computed styles where there isn't (jsdom). */
+function shown(el: HTMLElement, root: HTMLElement): boolean {
+  if (el.checkVisibility) return el.checkVisibility({ visibilityProperty: true })
+  if (getComputedStyle(el).visibility === 'hidden') return false
+  for (let n: HTMLElement | null = el; n && n !== root.parentElement; n = n.parentElement) {
+    if (getComputedStyle(n).display === 'none') return false
+  }
+  return true
+}
+
+/** The controls in `node` that plain Tab reaches, in order (#792): not `tabindex="-1"` (e.g. Segmented's unselected
+ *  options), disabled, hidden or inert. */
+function focusables(node: HTMLElement): HTMLElement[] {
+  return [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (el) =>
+      el.tabIndex >= 0 &&
+      !el.matches(':disabled') &&
+      !el.closest('[hidden], [inert]') &&
+      shown(el, node),
+  )
+}
 
 /**
  * Dialog behaviour for a modal's root (give it tabindex="-1"): focus moves in on open, Tab wraps
@@ -100,7 +124,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
 export function modal(node: HTMLElement, onClose: () => void) {
   let cb = onClose
   const before = document.activeElement as HTMLElement | null
-  const items = () => [...node.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  const items = () => focusables(node)
   ;(items()[0] ?? node).focus()
   // Inert lands just after the modal's first frame (#238): it restyles everything behind it, a whole-app style
   // recalc that made the open frame long. Until then the focus is already inside and the backdrop takes the pointer.
@@ -242,7 +266,7 @@ export function portal(node: HTMLElement, on = true) {
  *  hangs off (#775): it closes back on its button, or (a form) keeps the focus in itself. */
 export function tabLeaves(e: KeyboardEvent, node: HTMLElement): boolean {
   if (e.key !== 'Tab') return false
-  const list = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  const list = focusables(node)
   if (list.length === 0) return true
   const at = document.activeElement
   return e.shiftKey ? at === list[0] || at === node : at === list[list.length - 1]
@@ -253,7 +277,7 @@ export function tabLeaves(e: KeyboardEvent, node: HTMLElement): boolean {
 export function tabWrap(e: KeyboardEvent, node: HTMLElement): boolean {
   if (!tabLeaves(e, node)) return false
   e.preventDefault()
-  const list = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  const list = focusables(node)
   ;(e.shiftKey ? list[list.length - 1] : list[0])?.focus()
   return true
 }
