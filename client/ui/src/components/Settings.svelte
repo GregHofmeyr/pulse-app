@@ -88,8 +88,10 @@
   .close { position: absolute; top: 20px; right: 20px; z-index: 1; }
   @media (max-width: 640px) {
     .modal { flex-direction: column; }
-    nav { width: auto; flex-direction: row; padding: 12px; }
+    /* a row that scrolls sideways: every section stays reachable, each label on one line */
+    nav { width: auto; flex-direction: row; flex-shrink: 0; padding: 12px; overflow-x: auto; }
+    nav button { flex-shrink: 0; white-space: nowrap; }
     h1 { display: none; }
-    .nav-sep { width: 1px; height: auto; margin: 4px; }
+    .nav-sep { width: 1px; height: auto; flex-shrink: 0; margin: 4px; }
   }
 </style>

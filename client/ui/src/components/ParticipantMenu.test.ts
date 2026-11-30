@@ -134,7 +134,7 @@ describe('ParticipantMenu', () => {
     opener.focus()
     key(opener, 'ContextMenu')
     const list = items()
-    expect(list.map((i) => i.dataset.item)).toEqual(['profile', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'message', 'server-mute', 'server-deafen', 'disconnect', 'nick', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
+    expect(list.map((i) => i.dataset.item)).toEqual(['profile', 'message', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'server-mute', 'server-deafen', 'disconnect', 'nick', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
     expect(document.activeElement).toBe(list[0])
     for (let i = 1; i < list.length; i++) {
       key(document.activeElement!, 'ArrowDown')
@@ -209,7 +209,7 @@ describe('ParticipantMenu', () => {
     app.state = applyReady(emptyState(), { ...ready, streams: [{ channel_id: 'V1', user_id: 'U2', settings: { height: 720, fps: 60, audio: false, allow_ghosts: true }, status: 'live', viewers: [], ghosts: 0, started_at: '2026-10-26T10:00:00Z' }] })
     mountPanel()
     rightClick(q('[data-stream="U2"]')!)
-    expect(items().map((i) => i.dataset.item)).toEqual(['profile', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'message', 'watch', 'server-mute', 'server-deafen', 'disconnect', 'nick', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
+    expect(items().map((i) => i.dataset.item)).toEqual(['profile', 'message', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'watch', 'server-mute', 'server-deafen', 'disconnect', 'nick', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
     document.querySelector<HTMLElement>('[data-item="watch"]')!.click()
     await settleTask()
     expect(invoke).toHaveBeenCalledWith('stream_watch', { channelId: 'V1', streamer: 'U2' })
@@ -224,7 +224,7 @@ describe('ParticipantMenu', () => {
     const occ = [...document.querySelectorAll<HTMLElement>('.occupant')].find((o) => o.textContent?.includes('sam'))!
     expect(occ.tabIndex).toBe(0)
     rightClick(occ)
-    expect(items().map((i) => i.dataset.item)).toEqual(['profile', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'message', 'server-mute', 'server-deafen', 'disconnect', 'nick', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
+    expect(items().map((i) => i.dataset.item)).toEqual(['profile', 'message', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'server-mute', 'server-deafen', 'disconnect', 'nick', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
     key(menu()!, 'Escape')
     expect(document.activeElement).toBe(occ)
     key(occ, 'F10', { shiftKey: true })
@@ -338,7 +338,7 @@ describe('ParticipantMenu', () => {
   it('the_stream_volume_slider_uses_the_shared_stream_volumes', async () => {
     await watchSam()
     rightClick(q('[data-stream="U2"]')!)
-    expect(items().map((i) => i.dataset.item)).toEqual(['profile', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'message', 'stream-volume', 'stop-watching', 'full-view', 'server-mute', 'server-deafen', 'disconnect', 'nick', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
+    expect(items().map((i) => i.dataset.item)).toEqual(['profile', 'message', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'stream-volume', 'stop-watching', 'full-view', 'server-mute', 'server-deafen', 'disconnect', 'nick', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
     const slider = q('[role=menu] input[aria-label="Stream volume"]') as HTMLInputElement
     slider.focus()
     key(slider, 'ArrowRight')
@@ -535,7 +535,7 @@ describe('ParticipantMenu nicknames (#113, #137)', () => {
       privateNicks: { U2: 'Bestie' },
     }
     openFor('U2')
-    expect(items().map((i) => i.dataset.item)).toEqual(['profile', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'message', 'server-mute', 'server-deafen', 'disconnect', 'nick', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
+    expect(items().map((i) => i.dataset.item)).toEqual(['profile', 'message', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'server-mute', 'server-deafen', 'disconnect', 'nick', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
     expect(labels()).toMatchObject({ nick: 'Change server nickname', 'private-nick': 'Change private nickname' })
     q('[data-item="private-nick"]')!.click()
     flushSync()
@@ -562,7 +562,7 @@ describe('ParticipantMenu nicknames (#113, #137)', () => {
     cmp = mount(VoicePanel, { target: document.body, props: { channelId: 'V1', serverId: null, onMessage, onVoiceSettings } })
     flushSync()
     rightClick(q('[data-user="U2"]')!)
-    expect(items().map((i) => i.dataset.item)).toEqual(['profile', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'message', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
+    expect(items().map((i) => i.dataset.item)).toEqual(['profile', 'message', 'invite-server', 'volume', 'local-mute', 'sound-mute', 'message-sound', 'private-nick', 'live-notify', 'person-dnd', 'appear-offline', 'hide-game', 'block'])
     expect(labels()).toMatchObject({ 'private-nick': 'Change nickname' })
     q('[data-item="private-nick"]')!.click()
     flushSync()

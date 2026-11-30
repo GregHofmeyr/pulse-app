@@ -1028,6 +1028,9 @@ input.switch:disabled { cursor: default; }
 .menu-item.danger { color: var(--danger-text); }
 .menu-label { padding: 6px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--line-menu); }
+/* A menu's groups each start with a line, and an item that shows only sometimes may leave two lines together or
+   one at the end: only the last of a run shows, and never one at an edge. */
+.menu-surface > .menu-sep:first-child, .menu-surface > .menu-sep:last-child, .menu-surface > .menu-sep:has(+ .menu-sep) { display: none; }
 
 /* Text fields: 36px, or -sm 32px. Keyboard focus is the global outline ring above (owner pick 6),
    the same on every field: no accent border, and no field turns the ring off. */
@@ -1100,6 +1103,9 @@ textarea.input { height: auto; padding: 8px 10px; line-height: 1.4; }
 
 /* Settings: a heading inside a pane (above a group of fields), and a list of items (emoji, sounds, people, links). */
 .settings-section-title { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: 0; }
+/* a pane's fields in short groups, each under a .settings-section-title; a helper line's detail is its data-tip */
+.settings-group { display: flex; flex-direction: column; gap: 16px; }
+.settings-group > .settings-section-title { margin: 0; }
 .settings-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .settings-list-item { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: var(--radius-md); background: var(--bg-2); }
 

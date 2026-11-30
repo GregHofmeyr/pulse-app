@@ -33,39 +33,52 @@
 
 <section class="settings-pane">
   <h2>Chat</h2>
-  <div class="settings-field"><span class="settings-label">ANIMATE EMOJI</span>
-    <Segmented label="Animate emoji" options={modes} value={motion.mode} onchange={setAnimateMode} />
-    <small>{modes.find((m) => m.value === motion.mode)?.help} Your system's reduce-motion setting always stops them.</small>
+  <!-- in short groups: each helper is one line, its detail in the line's tooltip -->
+  <div class="settings-group">
+    <h3 class="settings-section-title">Messages</h3>
+    <div class="settings-field"><span class="settings-label">ANIMATE EMOJI</span>
+      <Segmented label="Animate emoji" options={modes} value={motion.mode} onchange={setAnimateMode} />
+      <small data-tip="Your system's reduce-motion setting always stops them.">{modes.find((m) => m.value === motion.mode)?.help}</small>
+    </div>
+    <div class="settings-field"><span class="settings-label">SHOW LINK PREVIEWS</span>
+      <Segmented label="Show link previews" options={onOff} value={previews.show} onchange={setShowPreviews} />
+      <small data-tip={previews.show ? 'Videos and music play when you click them.' : null}>{previews.show ? 'Links show a preview card.' : 'Links show as plain links.'} This device only.</small>
+    </div>
   </div>
-  <div class="settings-field"><span class="settings-label">SHOW LINK PREVIEWS</span>
-    <Segmented label="Show link previews" options={onOff} value={previews.show} onchange={setShowPreviews} />
-    <small>{previews.show ? 'Links in messages show a preview card; videos and music play when you click them.' : 'Links show as plain links.'} This device only.</small>
+  <div class="settings-group">
+    <h3 class="settings-section-title">Calls</h3>
+    <div class="settings-field"><span class="settings-label">WATCH PARTIES</span>
+      <Segmented label="Watch parties" options={onOff} value={watchPrefs.on} onchange={setWatchParties} />
+      <small data-tip={watchPrefs.on ? 'In a voice channel, a YouTube card can start a watch party: everyone in the call who joins it watches the same video at the same moment.' : 'A party handed to you is passed on. The channel list still shows when one is on.'}>{watchPrefs.on ? 'Watch YouTube together in a call.' : 'No Start or Join watch party.'} This device only.</small>
+    </div>
   </div>
-  <div class="settings-field"><span class="settings-label">WATCH PARTIES</span>
-    <Segmented label="Watch parties" options={onOff} value={watchPrefs.on} onchange={setWatchParties} />
-    <small>{watchPrefs.on ? 'In a voice channel, a YouTube card can start a watch party: everyone in the call who joins it watches the same video at the same moment.' : 'No Start or Join watch party, and a party handed to you is passed on. The channel list still shows when one is on.'} This device only.</small>
+  <div class="settings-group">
+    <h3 class="settings-section-title">Plans</h3>
+    <div class="settings-field"><span class="settings-label">PLAN SOMETHING</span>
+      <Segmented label="Plan something" options={onOff} value={planPrefs.on} onchange={setPlanSomething} />
+      <small data-tip={planPrefs.on ? 'The Plan button and /plan post invites with RSVPs. Plans show the forecast for their place, and you get a notification an hour before one you said Going or Maybe to.' : 'Plans others post still show, and reminders still reach your inbox (unless Plan reminders is off).'}>{planPrefs.on ? 'Invites with RSVPs, forecasts and reminders.' : 'No Plan button, forecasts or reminder notifications.'} This device only.</small>
+    </div>
+    <div class="settings-field"><span class="settings-label">PLAN REMINDERS</span>
+      <Segmented label="Plan reminders" options={onOff} value={app.state.planReminders} onchange={(v) => void changeReminders(v)} />
+      <small data-tip={app.state.planReminders ? 'An hour before a plan you said Going or Maybe to, its reminder line pings you: your inbox, and a notification while Plan something is on.' : 'Nothing in your inbox, no notification.'}>{app.state.planReminders ? 'A ping an hour before plans you said yes to.' : "Plans' reminder lines don't ping you."} Every device.</small>
+      {#if remindersError}<small class="err" role="alert">{remindersError}</small>{/if}
+    </div>
   </div>
-  <div class="settings-field"><span class="settings-label">PLAN SOMETHING</span>
-    <Segmented label="Plan something" options={onOff} value={planPrefs.on} onchange={setPlanSomething} />
-    <small>{planPrefs.on ? 'The Plan button and /plan post invites with RSVPs. Plans show the forecast for their place, and you get a notification an hour before one you said Going or Maybe to.' : "No Plan button, forecasts or reminder notifications. Plans others post still show, and reminders still reach your inbox (unless Plan reminders is off)."} This device only.</small>
-  </div>
-  <div class="settings-field"><span class="settings-label">PLAN REMINDERS</span>
-    <Segmented label="Plan reminders" options={onOff} value={app.state.planReminders} onchange={(v) => void changeReminders(v)} />
-    <small>{app.state.planReminders ? "An hour before a plan you said Going or Maybe to, its reminder line pings you (your inbox, and a notification while Plan something is on)." : "Plans' reminder lines don't ping you: nothing in your inbox, no notification."} Every device.</small>
-    {#if remindersError}<small class="err" role="alert">{remindersError}</small>{/if}
-  </div>
-  <div class="settings-field"><span class="settings-label">F1 RACE WEEKENDS</span>
-    <Segmented label="F1 race weekends" options={onOff} value={f1Prefs.on} onchange={setF1RaceWeekends} />
-    <small>{f1Prefs.on ? "A server's F1 channel shows a countdown to the next race, and F1 cards open in full: the race weekend with podium predictions, the results and the scores. You get a notification when your predictions are scored." : 'No countdown, F1 cards fold to one line (click one to open it), and no notification when your predictions are scored (it still reaches your inbox).'} This device only.</small>
-  </div>
-  <!-- the countdown strip on its own (#456): right-click the strip to turn it off or hide it for a weekend; back here -->
-  <div class="settings-field"><span class="settings-label">F1 COUNTDOWN STRIP</span>
-    <Segmented label="F1 countdown strip" options={onOff} value={f1Prefs.strip} onchange={setF1Strip} />
-    <small>{f1Prefs.strip ? "The strip atop a server's F1 channel with the countdown to lights out, the next session and the prediction leaders. Right-click it to hide it." : 'No strip atop the F1 channel. F1 cards are unchanged.'}{f1Prefs.on ? '' : ' (F1 race weekends is off, so it\'s hidden anyway.)'} This device only.</small>
-    {#if f1Prefs.hidden}
-      <div class="hidden-weekend"><small>Hidden for the {f1Prefs.hidden.name} weekend.</small>
-        <button type="button" class="btn btn-secondary" onclick={showF1WeekendAgain}>Show it again</button></div>
-    {/if}
+  <div class="settings-group">
+    <h3 class="settings-section-title">F1</h3>
+    <div class="settings-field"><span class="settings-label">F1 RACE WEEKENDS</span>
+      <Segmented label="F1 race weekends" options={onOff} value={f1Prefs.on} onchange={setF1RaceWeekends} />
+      <small data-tip={f1Prefs.on ? "A server's F1 channel shows a countdown to the next race, and F1 cards open in full: the race weekend with podium predictions, the results and the scores. You get a notification when your predictions are scored." : 'F1 cards fold to one line (click one to open it), and no notification when your predictions are scored (it still reaches your inbox).'}>{f1Prefs.on ? 'Countdowns, predictions and scores.' : 'No countdown, and F1 cards fold to one line.'} This device only.</small>
+    </div>
+    <!-- the countdown strip on its own (#456): right-click the strip to turn it off or hide it for a weekend; back here -->
+    <div class="settings-field"><span class="settings-label">F1 COUNTDOWN STRIP</span>
+      <Segmented label="F1 countdown strip" options={onOff} value={f1Prefs.strip} onchange={setF1Strip} />
+      <small data-tip={f1Prefs.strip ? 'The countdown to lights out, the next session and the prediction leaders. Right-click it to hide it.' : 'F1 cards are unchanged.'}>{f1Prefs.strip ? "A strip atop a server's F1 channel." : 'No strip atop the F1 channel.'}{f1Prefs.on ? '' : ' (F1 race weekends is off, so it\'s hidden anyway.)'} This device only.</small>
+      {#if f1Prefs.hidden}
+        <div class="hidden-weekend"><small>Hidden for the {f1Prefs.hidden.name} weekend.</small>
+          <button type="button" class="btn btn-secondary" onclick={showF1WeekendAgain}>Show it again</button></div>
+      {/if}
+    </div>
   </div>
   <!-- Clip drop (#382): its own feature (Windows only), apart from Game activity -->
   <ClipDropSettings />

@@ -27,10 +27,10 @@
 
   // Deadlock (#390): three switches on the linked account, on unless the server says off (an older server never says).
   // They need no game detection: the server reads deadlock-api with the Steam account.
-  const deadlockSwitches: { key: 'matches' | 'rank' | 'squad'; field: 'deadlock_matches' | 'deadlock_rank' | 'deadlock_squad'; label: string; help: string }[] = [
-    { key: 'matches', field: 'deadlock_matches', label: 'Post-match cards', help: 'After each match: hero, K/D/A, win or loss, length and rank change in the Deadlock channel of servers that have one, and your last match on your profile.' },
-    { key: 'rank', field: 'deadlock_rank', label: 'Show my rank', help: 'Your rank badge on your profile and in member lists, and you in the weekly rank movers.' },
-    { key: 'squad', field: 'deadlock_squad', label: 'Squad stats', help: 'Your most-played heroes on your profile, and your games and win rate with people in your servers.' },
+  const deadlockSwitches: { key: 'matches' | 'rank' | 'squad'; field: 'deadlock_matches' | 'deadlock_rank' | 'deadlock_squad'; label: string; help: string; tip: string }[] = [
+    { key: 'matches', field: 'deadlock_matches', label: 'Post-match cards', help: 'A card in the Deadlock channel after each match.', tip: 'Hero, K/D/A, win or loss, length and rank change in the Deadlock channel of servers that have one, and your last match on your profile.' },
+    { key: 'rank', field: 'deadlock_rank', label: 'Show my rank', help: 'Your rank badge on your profile and in member lists.', tip: 'Also puts you in the weekly rank movers.' },
+    { key: 'squad', field: 'deadlock_squad', label: 'Squad stats', help: 'Your most-played heroes and win rates with friends.', tip: 'Your most-played heroes on your profile, and your games and win rate with people in your servers.' },
   ]
   const deadlockOff = $derived(!steamLink || steam.busy)
   const deadlockDown = $derived(!!steamLink && steam.status?.deadlock_available === false)
@@ -73,7 +73,7 @@
       onchange={(e) => setGameSwitch('enabled', e.currentTarget.checked)} />
     <span>Game activity</span>
   </label>
-  <small id="{uid}-on-help">Everyone who can see you online sees "Playing" with the game you're in. Works on Windows. Off, Pulse doesn't look at all and sends nothing.</small>
+  <small id="{uid}-on-help" data-tip="Everyone who can see you online sees it. Off, Pulse doesn't look at all and sends nothing.">Shows "Playing" with your game. Windows only.</small>
   {#each finer as f (f.key)}
     <label class="row sub">
       <input type="checkbox" role="switch" class="switch" data-switch={f.key} checked={gamePrefs[f.key]} disabled={!gamePrefs.enabled} aria-describedby="{uid}-{f.key}-help"
@@ -101,7 +101,7 @@
           onchange={(e) => void setSteamShare(e.currentTarget.checked)} />
         <span>Share Steam achievements</span>
       </label>
-      <small class="sub" id="{uid}-steam-help">While you play, new unlocks and 100 % completions post in the Achievements channel of servers that have one, and your completion rate shows on your profile. Off, your Pulse server stops reading them.</small>
+      <small class="sub" id="{uid}-steam-help" data-tip="New unlocks and 100 % completions post in the Achievements channel of servers that have one, and your completion rate shows on your profile. Off, your Pulse server stops reading them.">Unlocks post in Achievements channels.</small>
       {#if steamHint}<p class="note sub" role="status">{steamHint}</p>{/if}
       {#if steamRate}<p class="seen sub">{steamRate}</p>{/if}
       <label class="row sub">
@@ -109,14 +109,14 @@
           disabled={steamOff} onchange={(e) => void setSteamHours(e.currentTarget.checked)} />
         <span>Share Steam hours</span>
       </label>
-      <small class="sub" id="{uid}-steam-hours-help">Your hours in Steam games over the last two weeks show on your profile and your servers' leaderboards, and count toward Touch Grass. Off, your Pulse server stops reading them.</small>
+      <small class="sub" id="{uid}-steam-hours-help" data-tip="Your hours in Steam games over the last two weeks show on your profile and your servers' leaderboards, and count toward Touch Grass. Off, your Pulse server stops reading them.">Your last two weeks' hours on your profile.</small>
       {#if steamHours}<p class="seen sub" data-steam-hours>{steamHours}</p>{/if}
       <label class="row sub">
         <input type="checkbox" role="switch" class="switch" data-switch="steam-join" checked={shareJoin} aria-describedby="{uid}-steam-join-help"
           disabled={steamOff} onchange={(e) => void setSteamJoin(e.currentTarget.checked)} />
         <span>Let friends join your game</span>
       </label>
-      <small class="sub" id="{uid}-steam-join-help">When Steam shows your lobby or game server publicly, people who can see you playing get Join on your profile card and in your right-click menu. That shares the lobby or the server's address with them. Off, your Pulse server stops looking.</small>
+      <small class="sub" id="{uid}-steam-join-help" data-tip="When Steam shows your lobby or game server publicly, people who can see you playing get Join on your profile card and in your right-click menu. Off, your Pulse server stops looking.">Shares a public lobby or server address.</small>
       <div class="deadlock" data-deadlock>
         <h4 class="games-title">Deadlock</h4>
         <p class="hint">Read from deadlock-api.com (unofficial) with your linked Steam account, never from your PC.</p>
@@ -126,7 +126,7 @@
               aria-describedby="{uid}-deadlock-{d.key}-help" disabled={deadlockOff} onchange={(e) => void setDeadlockSwitch(d.key, e.currentTarget.checked)} />
             <span>{d.label}</span>
           </label>
-          <small class="sub" id="{uid}-deadlock-{d.key}-help">{d.help}</small>
+          <small class="sub" id="{uid}-deadlock-{d.key}-help" data-tip={d.tip}>{d.help}</small>
         {/each}
         {#if deadlockDown}<p class="seen sub" data-deadlock-down>deadlock-api isn't answering right now: Deadlock cards and stats are paused.</p>{/if}
         <p class="hint sub">For your newest matches, add deadlock-api's bot as a Steam friend once: its invite is on <a href={DEADLOCK_BOT_PAGE} target="_blank" rel="noopener noreferrer">deadlock-api.com</a>. Without it your matches still show, just later.</p>
@@ -140,7 +140,7 @@
   {/if}
 
   <h4 class="games-title">Games added by hand</h4>
-  <p class="hint">Steam games are found on their own. For anything else, pick its .exe: Pulse spots it running and shows the name you give it. The file's location stays on this computer.</p>
+  <p class="hint" data-tip="Pulse spots it running and shows the name you give it. The file's location stays on this computer.">Steam games are found on their own. For anything else, pick its .exe.</p>
   {#if gamePrefs.games.length}
     <ul class="settings-list">
       {#each gamePrefs.games as g (g.exe)}

@@ -65,13 +65,13 @@
         onchange={(e) => setReadMedia(e.currentTarget.checked)} />
       <span>Read media activity</span>
     </label>
-    <small id="{uid}-read-help">Lets Pulse see what the Spotify app (and the players below) on this computer is playing. Off, Pulse doesn't look at all.</small>
+    <small id="{uid}-read-help" data-tip="What the Spotify app (and the players below) on this computer is playing. Off, Pulse doesn't look at all.">Lets Pulse see what's playing on this computer.</small>
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={activityPrefs.show} disabled={!activityPrefs.read} aria-describedby="{uid}-show-help"
         onchange={(e) => setShowActivity(e.currentTarget.checked)} />
       <span>Show my activity</span>
     </label>
-    <small id="{uid}-show-help">Everyone who can see you online sees "Listening to" on your profile. Off, it only updates a Jam you share to the stage.</small>
+    <small id="{uid}-show-help" data-tip="Everyone who can see you online sees it. Off, it only updates a Jam you share to the stage.">"Listening to" on your profile.</small>
     <!-- other players (#322): each group on until turned off, only while reading -->
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={activityPrefs.players} disabled={!activityPrefs.read} aria-describedby="{uid}-players-help"
@@ -84,7 +84,7 @@
         onchange={(e) => setShareBrowsers(e.currentTarget.checked)} />
       <span>Share music from a browser</span>
     </label>
-    <small id="{uid}-browsers-help">YouTube Music and other music sites in Chrome, Edge, Brave, Firefox, Vivaldi or Opera, only when it's clearly a song (it has an artist and an album). Videos never show.</small>
+    <small id="{uid}-browsers-help" data-tip="YouTube Music and other music sites in Chrome, Edge, Brave, Firefox, Vivaldi or Opera, only when it's clearly a song (it has an artist and an album).">Music sites in your browser. Videos never show.</small>
     {#if activityPrefs.read}
       <p class="reading" aria-live="polite">{mediaActivity.playing ? `${readingName(mediaActivity.playing.player)} is playing ${songLine(mediaActivity.playing)}` : 'Nothing playing right now.'}</p>
     {/if}
@@ -92,7 +92,7 @@
   <GameActivitySettings />
   <div class="settings-field">
     <h3 class="settings-section-title">Appear offline to</h3>
-    <p class="hint">They see you offline, whatever your status, with your last seen frozen at when you hid. They're never told.</p>
+    <p class="hint" data-tip="Whatever your status, with your last seen frozen at when you hid.">They see you offline. They're never told.</p>
     <button type="button" class="btn btn-secondary add" onclick={() => (picking = true)}><Icon name="plus" size={14} /> Add person</button>
     {#if hidden.length}
       <ul class="hidden-list settings-list">
