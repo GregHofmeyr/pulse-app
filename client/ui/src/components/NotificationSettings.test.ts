@@ -8,6 +8,8 @@ import NotificationSettings from './NotificationSettings.svelte'
 import Settings from './Settings.svelte'
 import { notifyPrefs, setNotificationsEnabled, setNotificationText } from '../lib/notifyPrefs.svelte'
 import { reloadToastPrefs, toastPrefs } from '../lib/toastPrefs.svelte'
+import { app } from '../lib/store.svelte'
+import { emptyState } from '../lib/state'
 
 let cmp: ReturnType<typeof mount> | undefined
 beforeEach(() => {
@@ -110,5 +112,43 @@ describe('Settings → Notifications → in-app toasts (#166)', () => {
     for (const l of ['Someone goes live', 'Badge unlocked', 'Stream updates']) expect(toggle(l).disabled, l).toBe(true)
     expect(toggle('Someone goes live').checked).toBe(false)
     expect(toggle('Badge unlocked').checked).toBe(true)
+  })
+})
+
+describe('Settings → Notifications: people lists open the person menu (#335)', () => {
+  const user = (id: string, name: string) => ({ id, username: name, display_name: name, avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } })
+  const menus = () => [...document.querySelectorAll('[role=menu]')].map((m) => m.getAttribute('aria-label'))
+  const escape = () => {
+    document.querySelector('[role=menu]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    flushSync()
+  }
+  it("right-click a live-notify or Do Not Disturb row, or Shift+F10 on its Remove, opens that person's menu", () => {
+    app.state = {
+      ...emptyState(), me: user('U1', 'alex'),
+      people: {
+        U2: { user: user('U2', 'sam'), online: true, last_seen_at: null, status: 'online' },
+        U3: { user: user('U3', 'kim'), online: true, last_seen_at: null, status: 'online' },
+      },
+      liveNotify: ['U2'],
+      personDnd: [{ user_id: 'U3', dms_only: false, until: null }],
+    } as never
+    cmp = mount(NotificationSettings, { target: document.body })
+    flushSync()
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    document.querySelector('.follow-list li .who')!.dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(menus()).toEqual(['Actions for sam'])
+    escape()
+    document.querySelector('.quiet-list li .who')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
+    flushSync()
+    expect(menus()).toEqual(['Actions for kim'])
+    escape()
+    const remove = document.querySelector<HTMLButtonElement>('.follow-list li button')!
+    remove.focus()
+    remove.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }))
+    flushSync()
+    expect(menus()).toEqual(['Actions for sam'])
+    app.state = emptyState()
   })
 })

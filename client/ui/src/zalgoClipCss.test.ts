@@ -32,10 +32,10 @@ describe('Zalgo names are clipped to their own line (#209)', () => {
   // Names written as plain text (not through Name.svelte) carry the utility.
   const plain: [string, RegExp][] = [
     ['components/MemberList.svelte', /<small class="name-clip">\{base\}<\/small>/],
-    ['components/TypingIndicator.svelte', /<strong class="name-clip">\{l\.names\}<\/strong>/],
+    ['components/TypingIndicator.svelte', /<strong class="name-clip">\{#each l\.people as p/],
     ['components/profileEditor/TypingSection.svelte', /<span class="typing-who name-clip">\{name\}<\/span>/],
     ['components/profileEditor/TypingSection.svelte', /<strong class="name-clip">\{name\}<\/strong><span class="said">/],
-    ['components/Composer.svelte', /Replying to <strong class="name-clip">\{replyingTo\}<\/strong>/],
+    ['components/Composer.svelte', /<strong class="name-clip">\{replyingTo\}<\/strong>/],
     ['components/CallRingPopover.svelte', /<strong class="name-clip">\{caller\}<\/strong>/],
     ['components/CallRingPopover.svelte', /<span class="name-clip">\{caller\}<\/span> is calling/],
     ['components/ConversationList.svelte', /<span class="name-clip">\{c\.name\}<\/span>/],

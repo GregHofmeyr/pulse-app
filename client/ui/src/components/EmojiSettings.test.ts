@@ -378,3 +378,15 @@ describe('EmojiSettings', () => {
     expect((text('Save') as HTMLButtonElement).disabled).toBe(false)
   })
 })
+
+describe('EmojiSettings: who added it (#335)', () => {
+  it("right-click the 'added by' line opens that person's menu", () => {
+    show([emoji('1', 'pog')])
+    const line = [...document.querySelectorAll('small')].find((s) => s.textContent?.startsWith('sam'))!
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    line.dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for sam')
+  })
+})

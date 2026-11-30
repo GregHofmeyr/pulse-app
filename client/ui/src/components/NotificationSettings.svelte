@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PersonZone from './PersonZone.svelte'
   import Select from './Select.svelte'
   import { notifyPrefs, setNotificationsEnabled, setNotificationText } from '../lib/notifyPrefs.svelte'
   import { reminderPrefs, setReminderAlerts } from '../lib/reminderPrefs.svelte'
@@ -114,9 +115,11 @@
       <ul class="follow-list settings-list">
         {#each following as p (p.id)}
           <li class="settings-list-item">
+            <PersonZone userId={p.id} serverId={null} row>
             <Avatar id={p.id} name={p.name} size={28} />
             <span class="who">{p.name}</span>
             <button type="button" class="btn btn-secondary" aria-label="Stop notifying me when {p.name} goes live" onclick={() => unfollow(p.id)}>Remove</button>
+            </PersonZone>
           </li>
         {/each}
       </ul>
@@ -134,11 +137,13 @@
       <ul class="quiet-list settings-list">
         {#each quiet as p (p.user_id)}
           <li class="settings-list-item">
+            <PersonZone userId={p.user_id} serverId={null} row>
             <Avatar id={p.user_id} name={p.name} size={28} />
             <span class="who-col"><span class="who">{p.name}</span><span class="until">{personDndUntilLabel(p.until, Date.parse(clock.nowIso))}</span></span>
             <span class="where"><Select size="sm" label="Where Do Not Disturb applies for {p.name}" value={p.dms_only ? 'dms' : 'all'}
               options={[{ value: 'all', label: 'Everywhere' }, { value: 'dms', label: 'Only in DMs' }]} onchange={(v) => void setWhere(p, v === 'dms')} /></span>
             <button type="button" class="btn btn-secondary" aria-label="Turn off Do Not Disturb for {p.name}" onclick={() => void quietDo(() => setPersonDnd(p.user_id, null))}>Remove</button>
+            </PersonZone>
           </li>
         {/each}
       </ul>

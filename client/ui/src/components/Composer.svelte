@@ -19,6 +19,7 @@
 </script>
 
 <script lang="ts">
+  import PersonZone from './PersonZone.svelte'
   import { onDestroy, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import EmojiBox, { type Snap } from './EmojiBox.svelte'
@@ -53,6 +54,7 @@
     placeholder,
     draftKey,
     replyingTo,
+    replyingToId = null,
     onCancelReply,
     onSend,
     onTyping,
@@ -73,6 +75,8 @@
     placeholder: string
     draftKey: string
     replyingTo: string | null
+    /** Who it replies to, for their person menu on the name (#335). */
+    replyingToId?: string | null
     onCancelReply: () => void
     /** `files`: what was queued with it (#57), empty for a plain message; `tempDays`: how long its big files last. */
     onSend: (text: string, files: StagedFile[], tempDays: number | null) => void
@@ -614,7 +618,7 @@
     </div>
   {/if}
   {#if replyingTo}
-    <div class="replying">Replying to <strong class="name-clip">{replyingTo}</strong>
+    <div class="replying">Replying to <PersonZone userId={replyingToId} {serverId}><strong class="name-clip">{replyingTo}</strong></PersonZone>
       <button class="icon-btn icon-btn-xs" aria-label="Cancel reply" onclick={onCancelReply}><Icon name="x" size={14} /></button></div>
   {/if}
   <EmojiBox bind:this={box} bind:text class="composer-input" label={placeholder} {placeholder} mention={mentionName}

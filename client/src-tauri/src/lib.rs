@@ -726,6 +726,9 @@ pub fn run() {
                     let _ = handle.emit("voice://event", &e);
                 },
             )));
+            // deafened, watched stream audio is paused at the SFU too (#761)
+            app.state::<stream::audio::StreamAudio>()
+                .follow_playout(app.state::<voice::VoiceManager>().playout());
             // voice comes back by itself after LiveKit gives up reconnecting
             let h = app.handle().clone();
             tauri::async_runtime::spawn(async move {

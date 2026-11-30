@@ -3,6 +3,7 @@
   // it; joining opens the player (our embed page in party mode, YouTube's player driven from here), which follows the
   // party: `position + (server now - set_at)` while playing, seeked back when it drifts more than DRIFT_S. The video's
   // sound is each viewer's own (it never goes into the call). Leaving it closes the player and keeps you in voice.
+  import PersonZone from './PersonZone.svelte'
   import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import WatchQueue from './WatchQueue.svelte'
@@ -296,12 +297,12 @@
     <span class="ico" aria-hidden="true"><Icon name="film" size={16} /></span>
     <div class="what">
       <span class="title" data-tip={title}>{title}</span>
-      <span class="sub">Watch party · {host ? 'you’re hosting' : `${nameOf(party.host_id)} is hosting`}{others ? ` · ${others} watching` : ''}</span>
+      <PersonZone userId={party.host_id} {serverId}><span class="sub">Watch party · {host ? 'you’re hosting' : `${nameOf(party.host_id)} is hosting`}{others ? ` · ${others} watching` : ''}</span></PersonZone>
     </div>
     {#if inCall}
       <button bind:this={pill} type="button" class="btn btn-quiet sm pill" aria-expanded={queueOpen} aria-haspopup="dialog" data-tip="What plays next. Anyone in the call can add to it."
         onclick={() => (queueOpen = !queueOpen)}><Icon name="list" size={14} />Queue{party.queue.length ? ` · ${party.queue.length}` : ''}</button>
-      {#if queueOpen}<WatchQueue {party} {me} {nameOf} opener={pill} onClose={() => (queueOpen = false)} />{/if}
+      {#if queueOpen}<WatchQueue {party} {me} {nameOf} {serverId} opener={pill} onClose={() => (queueOpen = false)} />{/if}
     {/if}
     {#if open}
       {#if host}
@@ -381,7 +382,7 @@
         <span class="un-text">
           <span class="un-label">{upNext !== null ? `Up next · in ${upNext}s` : 'Up next · when this is skipped'}</span>
           <span class="un-title"><span class="badge" class:live={nextItem.source === 'twitch_channel'}>{sourceLabel(nextItem.source)}</span> {nextItem.title ?? untitled(nextItem.source)}</span>
-          <span class="un-by">added by {nextItem.added_by === me ? 'you' : nameOf(nextItem.added_by)}</span>
+          <PersonZone userId={nextItem.added_by} {serverId}><span class="un-by">added by {nextItem.added_by === me ? 'you' : nameOf(nextItem.added_by)}</span></PersonZone>
         </span>
         {#if skip}<button type="button" class="btn btn-secondary sm" onclick={skipNow}>Skip</button>{/if}
       </div>

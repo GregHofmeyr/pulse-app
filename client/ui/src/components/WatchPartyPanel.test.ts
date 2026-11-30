@@ -420,3 +420,35 @@ describe('the Watch parties setting (#384)', () => {
     setWatchParties(true)
   })
 })
+
+describe("the people a watch party names (#335)", () => {
+  const menuOf = () => document.querySelector('[role=menu]')?.getAttribute('aria-label')
+  const rc = (el: Element) => {
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    el.dispatchEvent(e)
+    flushSync()
+    return e
+  }
+
+  it("right-click the host line opens the host's person menu", () => {
+    const host = show(party())
+    const sub = host.querySelector('.bar .sub')!
+    expect(sub.textContent).toContain('sam is hosting')
+    expect(rc(sub).defaultPrevented).toBe(true)
+    expect(menuOf()).toBe('Actions for sam')
+  })
+
+  it("right-click 'added by' in the queue opens the adder's menu, not the video's", async () => {
+    const queue = [{ source: 'youtube' as const, video_id: 'video0abcde', title: 'Video 0', added_by: 'U2' }]
+    const host = show(party({ host_id: 'U1', viewers: ['U1'], queue }))
+    await flushMicrotasks(6)
+    btn(host, 'Queue · 1')!.click()
+    flushSync()
+    const by = host.querySelector('.rows li .by')!
+    expect(by.textContent).toBe('added by sam')
+    rc(by)
+    await flushMicrotasks(6)
+    expect(menuOf()).toBe('Actions for sam')
+    expect(document.querySelectorAll('[role=menu]')).toHaveLength(1)
+  })
+})

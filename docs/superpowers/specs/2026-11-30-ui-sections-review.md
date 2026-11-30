@@ -52,3 +52,13 @@ reuses `.settings-section-title`, `.menu-sep`, `.nav-sep` and the app's `data-ti
 - **Quote line menu (LineMenu)**: up to 7 entries and no lines (award, copy, save, pin, remind, link). It is short,
   but it could split into "this line" and "the whole quote".
 - **Volume mixer intro and Sounds footer lines**: these could be cut to tooltips like the others.
+
+## Follow-up (#754, #756)
+
+- Sounds and Ringtone are one-line picks, as many to a row as fit (one or two at the narrowest), the ▶ preview first in
+  each; a pick's description is its tooltip (and still read out to a screen reader).
+- The Settings nav is in three groups: You (Profile, Privacy, Notifications), App (Voice & Audio, Keybinds, Chat,
+  Wheels, Sports) and System (Recently deleted, Advanced, About), labelled as Server settings' nav.
+- The quote line menu: this line (award, Save image, link a name), a line, then the whole quote (Copy, Pin, Remind me).
+- The Volume mixer intro and the Sounds footer are an (i) after their heading, the text in its tooltip (`.info-tip`).
+- The harness has `view=menu&menu=line`.

@@ -4,6 +4,7 @@
   // qualifying by the server's choice, #403) you pick P1, P2
   // and P3 from the field (or let the dice pick), and change or clear your picks; everyone's picks show below, with
   // their points once the race is scored. Picks from everyone land live (F1PredictionsChanged).
+  import PersonZone from './PersonZone.svelte'
   import Select from './Select.svelte'
   import Avatar from './Avatar.svelte'
   import { SESSION_LABELS, closesEarly, countdown, driverById, driverShort, flagOf, picksOpen, picksReady, placeLine, pointsText, predictionOf, randomPodium, sessionWhen } from '../lib/f1'
@@ -97,8 +98,10 @@
         <ul class="who">
           {#each card.predictions as p (p.user_id)}
             <li class:me={p.user_id === me}>
-              <Avatar id={p.user_id} name={nameOf(p.user_id)} size={18} />
-              <span class="name">{nameOf(p.user_id)}</span>
+              <PersonZone userId={p.user_id} channelId={message.channel_id}>
+                <Avatar id={p.user_id} name={nameOf(p.user_id)} size={18} />
+                <span class="name">{nameOf(p.user_id)}</span>
+              </PersonZone>
               <span class="their" aria-label={p.picks.map((id, i) => `P${i + 1} ${fullName(id)}`).join(', ')}>{#each p.picks as id, i (i)}<span class="code" data-tip={fullName(id)}>{label(id)}</span>{/each}</span>
               {#if p.points != null}<span class="pts">{pointsText(p.points)}</span>{/if}
             </li>

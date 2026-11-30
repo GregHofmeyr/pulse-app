@@ -84,7 +84,13 @@
   })
 
   $effect(() => {
-    if (video) video.srcObject = new MediaStream([picked.track.mediaStreamTrack])
+    const v = video
+    if (!v) return
+    v.srcObject = new MediaStream([picked.track.mediaStreamTrack])
+    // the capture outlives the dialog (Go Live hands it over): don't leave this element holding it (#766)
+    return () => {
+      v.srcObject = null
+    }
   })
 
   async function changeSource() {

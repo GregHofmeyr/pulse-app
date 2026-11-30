@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PersonZone from './PersonZone.svelte'
   import Icon from './Icon.svelte'
   import LinkStatsPanel from './LinkStatsPanel.svelte'
   import CallActions from './CallActions.svelte'
@@ -68,7 +69,7 @@
 
 {#if kicked}
   <p class="vc-note vc-kicked" role="status">
-    <span>{kickedText} You can join again.</span>
+    <PersonZone userId={kicked.by} channelId={kicked.channelId}><span>{kickedText} You can join again.</span></PersonZone>
     <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissDisconnected()}><Icon name="x" size={14} /></button>
   </p>
 {/if}
@@ -84,7 +85,7 @@
   {#if serverNotice && voice.channelId}
     <p class="vc-note vc-server" role="status">
       <Icon name={held?.deafened_by ? 'headphonesOff' : 'micOff'} size={14} />
-      <span><strong>{serverNotice}</strong> Someone else in the server can undo it.</span>
+      <PersonZone userId={held?.deafened_by ?? held?.muted_by} serverId={callServer}><span><strong>{serverNotice}</strong> Someone else in the server can undo it.</span></PersonZone>
     </p>
   {/if}
   {#if voice.micSilent && voice.channelId}

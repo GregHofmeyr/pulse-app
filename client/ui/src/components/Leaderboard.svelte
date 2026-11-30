@@ -377,7 +377,7 @@
                     </button>
                   {/if}
                   <div class="votes">
-                    <VoterStack userIds={w.voters} {nameOf} />
+                    <VoterStack userIds={w.voters} {nameOf} {serverId} />
                     <span class="vn">{plural(w.votes, 'vote', 'votes')}</span>
                   </div>
                 </div>

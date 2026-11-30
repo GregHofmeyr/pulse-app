@@ -3,6 +3,7 @@
   // from #general in Main", or just "a DM" / "a group"), who said it and when, then what it said: its text as it was
   // forwarded, its GIF, its files (the original's, by reference) and its link previews. The header opens the original
   // when it's somewhere you can see; one deleted shows only that it's gone.
+  import PersonZone from './PersonZone.svelte'
   import { canOpenOriginal, forwardedFrom } from '../lib/forward'
   import { gifOnly, gifsOf } from '../lib/giphy'
   import { renderMessage } from '../lib/markdown'
@@ -46,7 +47,7 @@
     data-tip={openable ? 'Open the original' : undefined}>
     <Icon name="reply" size={12} />
     <span class="from">Forwarded from {from}</span>
-    {#if !f.unavailable}<span class="by">· {nameOf(f.author_id)} · <time datetime={f.created_at}>{when}</time></span>{/if}
+    {#if !f.unavailable}<span class="by">· <PersonZone userId={f.author_id} channelId={f.channel_id}><span class="who">{nameOf(f.author_id)}</span></PersonZone> · <time datetime={f.created_at}>{when}</time></span>{/if}
   </button>
   {#if f.unavailable}
     <p class="unavailable">The original message is no longer available.</p>
