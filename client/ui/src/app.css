@@ -841,6 +841,10 @@
 
 /* Not colours: the same in every theme. */
 :root {
+  /* The profile card's scale and width (#729): the card is 12% bigger than the old 300px quick card (#330). ProfileCard,
+     the editor's ShowUp and error line and the full profile's column all read these two. */
+  --card-k: 1.12;
+  --card-w: calc(300px * var(--card-k));
   /* Corner radii (#173): 6 small chips and pills' insides, 8 buttons, fields and menu rows, 10 large fields and
      cards, 12 menus and popovers, 16 dialogs. --radius (14) is the big panels and frames. */
   --radius-xs: 6px;

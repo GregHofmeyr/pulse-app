@@ -76,11 +76,20 @@ describe('#156: the glow is a choice, the quick card a little bigger', () => {
   })
   it('the card is 10–15% bigger than the old 300px quick card, every size from one scale; the full profile draws it the same (#330)', () => {
     const base = rule(/\.card\.svelte-test/)!
-    const k = Number(base.match(/--k:\s*([\d.]+)/)?.[1])
+    const tokens = readFileSync(resolve(__dirname, '../app.css'), 'utf8')
+    const k = Number(tokens.match(/--card-k:\s*([\d.]+)/)?.[1])
     expect(k).toBeGreaterThanOrEqual(1.1)
     expect(k).toBeLessThanOrEqual(1.15)
-    expect(base).toMatch(/width:\s*calc\(300px \* var\(--k\)\)/)
+    expect(tokens).toMatch(/--card-w:\s*calc\(300px \* var\(--card-k\)\)/)
+    expect(base).toMatch(/--k:\s*var\(--card-k\)/)
+    expect(base).toMatch(/width:\s*var\(--card-w\)/)
     expect(css).not.toMatch(/\.card\.full/)
+  })
+  it('nothing else repeats the card width literal (#729)', () => {
+    for (const f of ['FullProfile.svelte', 'profileEditor/CardEditor.svelte', 'profileEditor/ShowUp.svelte', 'ProfileCard.svelte']) {
+      const text = readFileSync(resolve(__dirname, f), 'utf8')
+      expect(text, f).not.toMatch(/300px\s*\*\s*1\.12|336px/)
+    }
   })
   it('the gradient is drawn in OKLab (no grey, dark middle between saturated ends), after a plain one for an older engine (#330)', () => {
     const base = rule(/\.card\.svelte-test/)!
