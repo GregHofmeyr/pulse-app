@@ -11,6 +11,8 @@
   import { api } from '../lib/tauri'
   import { tipIsWarm, tipTiming } from '../lib/tooltip'
   import EmojiPopover from './EmojiPopover.svelte'
+  import PeoplePopover from './PeoplePopover.svelte'
+  import { isMenuKey, menuPoint } from '../lib/participantMenu'
   import Icon from './Icon.svelte'
 
   let { message, meId, nameOf, onError = () => {}, onePerPerson = false, suggest = [], alwaysAdd = false }: {
@@ -129,6 +131,32 @@
   const tipId = (key: string) =>
     `reactors-${message.id}-${key.startsWith('custom:') ? 'custom-' + key.slice(7) : [...key].map((c) => c.codePointAt(0)!.toString(16)).join('-')}`
 
+  // Who reacted (#335): a right-click on a chip (or ContextMenu / Shift+F10 on it) lists its reactors, each opening
+  // their person menu. Fetched fresh, as the tip is; someone you've blocked is counted, never named.
+  let who = $state<{ key: string; label: string; people: string[] | null; note: string; x: number; y: number; opener: HTMLElement } | null>(null)
+  let whoReq = 0
+  async function openWho(e: MouseEvent | KeyboardEvent, key: string, count: number) {
+    if (e instanceof KeyboardEvent && !isMenuKey(e)) return
+    e.preventDefault()
+    e.stopPropagation()
+    const opener = e.currentTarget as HTMLElement
+    const c = key.startsWith('custom:') ? customOf(key) : undefined
+    const label = `Reacted with ${key.startsWith('custom:') ? `:${c?.name ?? key.slice(7)}:` : key}`
+    const req = ++whoReq
+    who = { key, label, people: null, note: '', ...menuPoint(e, opener), opener }
+    try {
+      const ids = await api.listReactors(message.id, key)
+      const hidden = ids.filter((id) => isHidden(app.state, id)).length
+      const named = ids.filter((id) => !isBlocked(app.state, id))
+      const rest = count - hidden - named.length
+      if (req === whoReq && who) who = { ...who, people: named, note: rest > 0 ? `and ${rest} other${rest === 1 ? '' : 's'}` : '' }
+    } catch (err) {
+      console.warn('could not load reactors', err)
+      if (req === whoReq && who) who = { ...who, people: [], note: "Couldn't load reactors" }
+    }
+  }
+  const serverId = $derived(app.state.channels[message.channel_id]?.server_id ?? null)
+
   function pick(e: Std | CustomEmoji, { keep }: { keep: boolean }) {
     if (!keep) picking = false
     const key = reactionKey(e)
@@ -153,6 +181,8 @@
           onpointerleave={() => leave(r.emoji, 'hover')}
           onfocus={() => enter(r.emoji, r.count, 'focus')}
           onblur={() => leave(r.emoji, 'focus')}
+          oncontextmenu={(e) => void openWho(e, r.emoji, r.count)}
+          onkeydown={(e) => void openWho(e, r.emoji, r.count)}
         >
           {#if !custom}
             <img src={twemojiUrl(r.emoji)} alt={r.emoji} draggable="false" />
@@ -188,6 +218,11 @@
 {/if}
 {#if picking && anchor}
   <EmojiPopover {anchor} onPick={pick} onClose={() => (picking = false)} />
+{/if}
+{#if who}
+  {#key who.key + who.x + who.y}
+    <PeoplePopover label={who.label} people={who.people} note={who.note} {serverId} x={who.x} y={who.y} opener={who.opener} onClose={() => { whoReq++; who = null }} />
+  {/key}
 {/if}
 
 <style>

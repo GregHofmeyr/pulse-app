@@ -195,3 +195,25 @@ describe('PrivacySettings', () => {
     expect(document.querySelector('.content h2')!.textContent).toBe('Privacy')
   })
 })
+
+describe('PrivacySettings → Appear offline to: the person menu (#335)', () => {
+  const menuOf = () => [...document.querySelectorAll('[role=menu]')].at(-1)?.getAttribute('aria-label')
+  it("right-click a row (or Shift+F10 on its Remove) opens that person's menu", () => {
+    cmp = mount(PrivacySettings, { target: document.body })
+    flushSync()
+    const row = rows().find((r) => r.querySelector('.who')?.textContent === 'sam')!
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    row.querySelector('.who')!.dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(menuOf()).toBe('Actions for sam')
+    document.querySelector('[role=menu]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    flushSync()
+    const kim = rows().find((r) => r.querySelector('.who')?.textContent === 'Kimmy')!
+    const remove = kim.querySelector<HTMLButtonElement>('button')!
+    remove.focus()
+    remove.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }))
+    flushSync()
+    expect(menuOf()).toBe('Actions for Kimmy')
+  })
+})

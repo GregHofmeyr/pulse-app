@@ -3,6 +3,7 @@
   // who and where, a few lines of it and your note. A click opens it where it lives; Note edits the note in place (Save,
   // or Escape to leave it); Remove drops it. One whose message is deleted or out of your reach says so, with your note,
   // and nothing of the message.
+  import PersonZone from './PersonZone.svelte'
   import { relativeTime } from '../lib/conversations'
   import { placeLabel } from '../lib/inbox'
   import { closeInbox } from '../lib/inbox.svelte'
@@ -80,9 +81,9 @@
         {#if b.message}
           <button type="button" class="open" onclick={() => open(b)}
             aria-label="Saved message from {who} in {placeLabel(app.state, b.message.channel_id, b.message.thread_root_id)}">
-            <span class="av" aria-hidden="true"><Avatar id={b.message.author_id ?? ''} name={who} size={32} /></span>
+            <PersonZone userId={b.message.author_id} channelId={b.message.channel_id}><span class="av" aria-hidden="true"><Avatar id={b.message.author_id ?? ''} name={who} size={32} /></span></PersonZone>
             <span class="text" aria-hidden="true">
-              <span class="top"><span class="author">{who}</span><span class="where">{placeLabel(app.state, b.message.channel_id, b.message.thread_root_id)}</span><time datetime={b.message.created_at} data-tip={new Date(b.message.created_at).toLocaleString()}>{relativeTime(b.message.created_at, nowMs)}</time></span>
+              <span class="top"><PersonZone userId={b.message.author_id} channelId={b.message.channel_id}><span class="author">{who}</span></PersonZone><span class="where">{placeLabel(app.state, b.message.channel_id, b.message.thread_root_id)}</span><time datetime={b.message.created_at} data-tip={new Date(b.message.created_at).toLocaleString()}>{relativeTime(b.message.created_at, nowMs)}</time></span>
               <span class="said">{said(b)}</span>
             </span>
           </button>

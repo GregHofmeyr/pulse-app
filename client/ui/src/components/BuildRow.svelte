@@ -1,5 +1,6 @@
 <script lang="ts">
   // One build in the list (#617): thumbnail, game caption, title, "who · when · N comments" and a notes snippet.
+  import PersonZone from './PersonZone.svelte'
   import BuildPeek from './BuildPeek.svelte'
   import BuildThumb from './BuildThumb.svelte'
   import Icon from './Icon.svelte'
@@ -103,7 +104,7 @@
         {#if isQuickDrop(message)}<span class="badge">QUICK DROP</span>{/if}
         {#if isArchived(message)}<span class="badge">ARCHIVED</span>{/if}
       </span>
-      <span class="meta">{meta}</span>
+      <PersonZone userId={message.author_id} channelId={message.channel_id}><span class="meta">{meta}</span></PersonZone>
     </div>
     {#if b.notes}<span class="notes">{b.notes}</span>{/if}
   </svelte:element>

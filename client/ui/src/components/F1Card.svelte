@@ -3,6 +3,7 @@
   // in 1 hour" line, a sprint's results (#403), the podium and results card (the top 10, the fastest lap, the drivers'
   // and constructors' standings after the round), or the predictions' scores with the season's table. With "F1 race weekends" off (Settings › Chat, this device), each
   // folds to one line that opens on a click.
+  import PersonZone from './PersonZone.svelte'
   import F1WeekendCard from './F1WeekendCard.svelte'
   import { driverById, driverShort, flagOf, ordinal, pointsText, sessionWhen } from '../lib/f1'
   import { f1Prefs } from '../lib/f1Prefs.svelte'
@@ -127,7 +128,7 @@
     <ul class="scores">
       {#each card.scores as sc (sc.user_id)}
         <li>
-          <span class="name">{nameOf(sc.user_id)}</span>
+          <PersonZone userId={sc.user_id} channelId={message.channel_id}><span class="name">{nameOf(sc.user_id)}</span></PersonZone>
           <span class="their">{#each sc.picks as id, i (i)}<span class="code" class:hit={card.podium[i]?.id === id} class:near={card.podium[i]?.id !== id && card.podium.some((d) => d.id === id)} data-tip={nameIn(id)}>{driverShort(driverById([...card.podium, ...card.drivers], id), id)}</span>{/each}</span>
           <span class="pts">{pointsText(sc.points)}</span>
         </li>
@@ -137,7 +138,7 @@
       <p class="sub">Season {card.season}</p>
       <ol class="season">
         {#each card.season_table as row, i (row.user_id)}
-          <li><span class="rank">{i + 1}</span><span class="name">{nameOf(row.user_id)}</span><span class="races">{row.races} {row.races === 1 ? 'race' : 'races'}</span><span class="pts">{pointsText(row.points)}</span></li>
+          <li><span class="rank">{i + 1}</span><PersonZone userId={row.user_id} channelId={message.channel_id}><span class="name">{nameOf(row.user_id)}</span></PersonZone><span class="races">{row.races} {row.races === 1 ? 'race' : 'races'}</span><span class="pts">{pointsText(row.points)}</span></li>
         {/each}
       </ol>
     {/if}

@@ -8,6 +8,7 @@
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import SpotifyIcon from './SpotifyIcon.svelte'
+  import PersonZone from './PersonZone.svelte'
   import { isMediaHash, mediaUrl } from '../lib/emoji'
   import { growFromCorner } from '../lib/flip'
   import { closeTimer, PILL_CLOSE_GRACE, PILL_OPEN_DELAY } from '../lib/hoverIntent'
@@ -193,7 +194,8 @@
 {#snippet words()}
   <span class="words">
     <span class="title" data-tip={card.title}>{card.title}</span>
-    <span class="sub" data-tip={card.subtitle}>{card.subtitle}</span>
+    <!-- the line naming who shared it: right-click opens their person menu (#335) -->
+    <PersonZone userId={share.shared_by} {serverId}><span class="sub" data-tip={card.subtitle}>{card.subtitle}</span></PersonZone>
     {#if card.nowPlaying}<span class="sub now" data-tip={card.nowPlaying}>{card.nowPlaying}</span>{/if}
   </span>
 {/snippet}

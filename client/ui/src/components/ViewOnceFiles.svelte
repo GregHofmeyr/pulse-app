@@ -3,6 +3,7 @@
   // line saying who has opened them. For anyone else: no preview, just a card ("View once: photo", Open); opening
   // shows them in a dialog that says plainly it isn't screenshot-proof, and once it's closed they're gone for you: the
   // server signs no other link to them for you, on any device. Opened, the card says so.
+  import PersonZone from './PersonZone.svelte'
   import type { Attachment } from '../lib/protocol/Attachment'
   import type { Message } from '../lib/protocol/Message'
   import type { AttachmentUrl } from '../lib/protocol/AttachmentUrl'
@@ -18,7 +19,7 @@
   $effect(() => loadViewOnce(message.id))
   const st = $derived(viewOnce.states[message.id])
   const serverId = $derived(app.state.channels[message.channel_id]?.server_id ?? null)
-  const viewers = $derived((st?.viewers ?? []).map((v) => displayName(app.state, serverId, v.user_id)))
+  const viewers = $derived((st?.viewers ?? []).map((v) => ({ id: v.user_id, name: displayName(app.state, serverId, v.user_id) })))
   const what = $derived.by(() => {
     if (files.length > 1) return `${files.length} files`
     const k = files[0]?.kind
@@ -45,7 +46,7 @@
 </script>
 
 {#if mine}
-  <p class="once-line" data-view-once-status><Icon name="eyeOff" size={12} />View once · {viewers.length ? `Opened by ${viewers.join(', ')}` : 'Not opened yet'}</p>
+  <p class="once-line" data-view-once-status><Icon name="eyeOff" size={12} />View once · {#if viewers.length}Opened by {#each viewers as v, i (v.id)}{i ? ', ' : ''}<PersonZone userId={v.id} {serverId}><span class="viewer">{v.name}</span></PersonZone>{/each}{:else}Not opened yet{/if}</p>
 {:else if st?.opened && !open}
   <div class="once-card opened" data-view-once><Icon name="eyeOff" size={16} /><span>View once {what} · Opened</span></div>
 {:else if !open}

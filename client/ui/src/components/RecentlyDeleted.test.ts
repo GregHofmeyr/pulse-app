@@ -58,6 +58,15 @@ describe('RecentlyDeleted', () => {
     expect(rows[1]).toContain('Deleted by alex')
   })
 
+  it("right-click the 'Deleted by' name opens that person's menu (#335)", async () => {
+    await show([gone('T1', 'old-stuff', 'text')])
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    document.querySelector('li .by')!.dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for sam')
+  })
+
   it('names a builds channel and leaves out a kind it does not know', async () => {
     await show([gone('B1', 'raven-builds', 'builds'), gone('X1', 'later', 'unknown')])
     const rows = [...document.querySelectorAll('li')].map((li) => li.textContent ?? '')

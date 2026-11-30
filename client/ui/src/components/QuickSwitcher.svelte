@@ -11,6 +11,10 @@
   import Avatar from './Avatar.svelte'
   import BuildPeek from './BuildPeek.svelte'
   import GroupIcon from './GroupIcon.svelte'
+  import PersonMenu from './PersonMenu.svelte'
+  import { isMenuKey, menuPoint, type PersonMenuAt } from '../lib/participantMenu'
+  import { messagePerson } from '../lib/messagePerson'
+  import { openFull } from '../lib/profileCard.svelte'
   import { modal } from '../lib/actions'
   import { app } from '../lib/store.svelte'
   import { avatarColor, initial } from '../lib/avatar'
@@ -163,7 +167,43 @@
     else row.action.run(c)
   }
 
+  // ---- a person's menu (#335): a message row's author, a DM row's other person. Drawn inside the switcher (so it
+  // isn't inert); the focus stays in the field (it's handed back there). Anything picked closes the switcher, as what it
+  // opens (a dialog, a DM, a profile) can't sit under it; View profile opens their full profile once it's gone.
+  let field = $state<HTMLInputElement>()
+  let menu = $state<PersonMenuAt | null>(null)
+  function personOf(r: Row | undefined): { userId: string; serverId: string | null } | null {
+    if (r?.type === 'message' && r.hit.message.author_id) {
+      const sid = r.everywhere ? (app.state.channels[r.hit.message.channel_id]?.server_id ?? null) : (messages?.serverId ?? null)
+      return { userId: r.hit.message.author_id, serverId: sid }
+    }
+    if (r?.type === 'place' && r.place.kind === 'dm') {
+      const other = otherIn(r.place.id)
+      return other ? { userId: other, serverId: null } : null
+    }
+    return null
+  }
+  function openPersonMenu(e: MouseEvent | KeyboardEvent, i: number, row: HTMLElement | null): boolean {
+    const who = personOf(flat[i])
+    if (!who || !row || !field) return false
+    e.preventDefault()
+    e.stopPropagation()
+    active = i
+    menu = { ...who, ...menuPoint(e, row), opener: field }
+    return true
+  }
+  async function viewProfile(userId: string) {
+    const sid = menu?.serverId ?? null
+    onClose()
+    await tick()
+    openFull(userId, sid)
+  }
+
   function keys(e: KeyboardEvent) {
+    if (isMenuKey(e)) {
+      openPersonMenu(e, active, document.getElementById(optId(active)))
+      return
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab') {
       e.preventDefault()
       // the list moves, not the focus: the dialog's own Tab wrap mustn't take it out of the field
@@ -255,7 +295,7 @@
     <div class="bar">
       <Icon name="search" size={18} />
       <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={raw} class="field" type="text" role="combobox" autofocus autocomplete="off" spellcheck="false"
+      <input bind:this={field} bind:value={raw} class="field" type="text" role="combobox" autofocus autocomplete="off" spellcheck="false"
         aria-label="Jump to" aria-autocomplete="list" aria-expanded={flat.length > 0} aria-controls={peeked ? 'qs-list qs-peek' : 'qs-list'}
         aria-activedescendant={flat.length ? optId(active) : undefined}
         placeholder="Jump to a server, channel or person, > for actions, builds: for builds" onkeydown={keys} />
@@ -269,7 +309,7 @@
             <!-- an option of the listbox the field drives (aria-activedescendant): the keys stay in the field -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <div class="menu-item row" class:hi={i === active} id={optId(i)} role="option" tabindex="-1" aria-selected={i === active}
-              onmousedown={(e) => e.preventDefault()} onpointermove={() => { if (active !== i) active = i }} onclick={() => void choose(i)}>
+              onmousedown={(e) => e.preventDefault()} onpointermove={() => { if (active !== i) active = i }} onclick={() => void choose(i)} oncontextmenu={(e) => openPersonMenu(e, i, e.currentTarget)}>
               {@render lead(r)}
               {#if r.type === 'message'}
                 <!-- the line with the match, its matched words marked (text nodes only: never HTML) -->
@@ -307,6 +347,7 @@
       <p class="empty">{bareBuilds ? 'Type a game or words to find builds' : typed ? `Nothing matches “${raw.trim()}”` : 'Type to jump anywhere. Start with > for actions.'}</p>
     {/if}
     <p class="sr-only" role="status" aria-live="polite">{count}</p>
+    <PersonMenu {menu} onMessage={messagePerson} onViewProfile={(id) => void viewProfile(id)} onPicked={onClose} onClose={() => (menu = null)} />
   </div>
 </div>
 

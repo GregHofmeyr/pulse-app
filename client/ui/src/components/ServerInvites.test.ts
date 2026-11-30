@@ -524,6 +524,22 @@ describe('Server settings', () => {
     expect(calls('revoke_invite')).toEqual([{ code: CODE }])
   })
 
+  it("Invites: right-click who made one (or who it's for) opens their person menu (#335)", async () => {
+    invoke.mockImplementation(async (cmd: string) => (cmd === 'list_server_invites' ? [invite({ created_by: 'U2', for_user: 'U1' })] : undefined))
+    await open('Invites')
+    const row = document.querySelector<HTMLElement>('[data-invite]')!
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    row.querySelector('.who .name')!.dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for sam')
+    document.querySelector('[role=menu]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    flushSync()
+    row.querySelector('.who small')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
+    flushSync()
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for alex')
+  })
+
   it('Bans is the owner\'s: lists them, follows BansChanged, Unban on the right-click menu', async () => {
     let bans = [{ user_id: 'U4', banned_by: 'U1', banned_at: '2026-11-15T08:00:00.000Z' }]
     invoke.mockImplementation(async (cmd: string) => (cmd === 'list_server_bans' ? bans : undefined))

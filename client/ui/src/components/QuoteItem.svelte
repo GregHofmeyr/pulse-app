@@ -208,7 +208,7 @@
                   <span class="speaker" role="presentation" oncontextmenu={(e) => openPersonMenu(who.userId, e, e.currentTarget)} onkeydown={(e) => openPersonMenu(who.userId, e, e.currentTarget)}>{#if who.userId}<Name userId={who.userId} serverId={sid} text={who.name} />{:else}<span class="name-clip">{who.name}</span>{/if}</span>
                   {#if line.awards > 0}
                     <span class="trophy" aria-hidden="true">🏆 {line.awards}</span>
-                    <VoterStack userIds={line.awarders} {nameOf} />
+                    <VoterStack userIds={line.awarders} {nameOf} serverId={sid} label="Awarded by" />
                   {/if}
                   <!-- the award, one click to give or take back (#244); none on your own line -->
                   {#if awardOf(line)}
