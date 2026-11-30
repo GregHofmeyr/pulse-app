@@ -149,14 +149,14 @@ describe('BuildsPanel', () => {
   it('sections: shared headers, a divider between each, nothing loose', async () => {
     await show()
     const kids = [...panel()!.children]
-    // Games | Show archived | Archive old builds, each its own section, a separator between each
-    expect(kids.map((k) => (k.matches('[role=separator]') ? 'sep' : k.tagName.toLowerCase()))).toEqual(['section', 'sep', 'section', 'sep', 'section'])
+    // Games | Sort | Show archived | Archive old builds, each its own section, a separator between each
+    expect(kids.map((k) => (k.matches('[role=separator]') ? 'sep' : k.tagName.toLowerCase()))).toEqual(['section', 'sep', 'section', 'sep', 'section', 'sep', 'section'])
     for (const s of kids.filter((k) => k.matches('[role=separator]'))) expect(s.classList.contains('sep')).toBe(true)
     // section headers are the app's shared .menu-label, the MemberList group-header look
-    expect([...panel()!.querySelectorAll('h3')].map((h) => [h.textContent, h.classList.contains('menu-label')])).toEqual([['Games', true], ['Archive old builds', true]])
-    expect(kids[2].querySelector('input.switch')).not.toBeNull()
+    expect([...panel()!.querySelectorAll('h3')].map((h) => [h.textContent, h.classList.contains('menu-label')])).toEqual([['Games', true], ['Sort', true], ['Archive old builds', true]])
+    expect(kids[4].querySelector('input.switch')).not.toBeNull()
     // Archive old builds: each control labelled, stacked, full width
-    const bulk = kids[4]
+    const bulk = kids[6]
     expect([...bulk.querySelectorAll('.field-label')].map((l) => l.textContent)).toEqual(['Game', 'Saved before'])
   })
 

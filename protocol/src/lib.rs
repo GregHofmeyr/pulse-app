@@ -168,6 +168,7 @@ pub fn export_all(dir: &Path) -> Result<(), ExportError> {
     rest::FavouriteBuildsRequest::export_all(&cfg)?;
     rest::BuildBrief::export_all(&cfg)?;
     rest::BuildFacets::export_all(&cfg)?;
+    rest::BuildSort::export_all(&cfg)?;
     rest::NameStyle::export_all(&cfg)?;
     rest::CardProfile::export_all(&cfg)?;
     rest::ProfileStats::export_all(&cfg)?;

@@ -71,7 +71,8 @@ creating any channel.
 - **Gallery**: a grid of cards. Each card: first screenshot (else the video thumbnail, else a neutral tile), a "▶
   video" tag if it has a link, the game caption, the title, two lines of notes, and "who · when · N comments".
 - **List**: one row per build. Thumbnail, game caption, title, "who · when · N comments", and a notes snippet.
-- Sort: newest first, by when the build was saved. Updating a build does not reorder it.
+- Sort: newest first, by when the build was saved. Updating a build does not reorder it. The right panel's **Sort**
+  (#623) also offers Recently updated, Most comments and Title A–Z, remembered per channel on this device.
 - Quick drops (no details added yet) show a small "QUICK DROP" badge so they're easy to tidy.
 - Archived builds (when shown) are greyed with an ARCHIVED badge.
 - The Gallery/List choice and panel open/closed are remembered per channel on this device.

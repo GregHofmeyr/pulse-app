@@ -6,7 +6,7 @@ use axum::{Json, Router};
 use pulse_protocol::gateway::Event;
 use pulse_protocol::ids::{ChannelId, GameId, MessageId, UserId};
 use pulse_protocol::rest::{AttachmentKind, Channel, ChannelKind, CreateBuildRequest, Message};
-use pulse_protocol::rest::{BuildGameEdit, UpdateBuildRequest};
+use pulse_protocol::rest::{BuildGameEdit, BuildSort, UpdateBuildRequest};
 use serde::Deserialize;
 
 use super::{
@@ -258,6 +258,25 @@ struct ListQuery {
     /// Only the builds you have starred (#617).
     #[serde(default)]
     favourite: bool,
+    /// The order (#623); `before` pages on in it.
+    #[serde(default)]
+    sort: BuildSort,
+}
+
+/// A build's sort key for `sort` as SQL over `builds {b}` joined to its message `{m}`, and whether it goes down (`None`
+/// for newest first, which is the id itself).
+fn sort_key(sort: BuildSort, b: &str, m: &str) -> Option<(String, bool)> {
+    match sort {
+        BuildSort::Newest => None,
+        BuildSort::Updated => Some((format!("COALESCE({b}.updated_at, {m}.created_at)"), true)),
+        BuildSort::Comments => Some((
+            format!(
+                "(SELECT COUNT(*) FROM messages r WHERE r.thread_root_id = {b}.message_id AND r.deleted_at IS NULL)"
+            ),
+            true,
+        )),
+        BuildSort::Title => Some((format!("{b}.title COLLATE NOCASE"), false)),
+    }
 }
 
 /// The search index's query for `q`'s words (`None`: no words, nothing to narrow by).
@@ -276,8 +295,10 @@ pub(super) fn push_match(qb: &mut sqlx::QueryBuilder<sqlx::Sqlite>, fts: String)
 }
 
 /// `GET /channels/{id}/builds`: a page of a builds channel's live builds, newest first by when they were saved (an
-/// edit never moves one). Archived builds only with `archived=true`; `game` narrows it to one game, `q` to builds
-/// matching its words and `favourite=true` to the ones you have starred.
+/// edit never moves one), or in another `sort` (#623). Archived builds only with `archived=true`; `game` narrows it to
+/// one game, `q` to builds matching its words and `favourite=true` to the ones you have starred. `before` is the last
+/// build of the page before: the next page starts after it in the same order (a build that's gone since ends the
+/// list).
 async fn list(
     State(s): State<AppState>,
     AuthUser(me): AuthUser,
@@ -299,9 +320,29 @@ async fn list(
     if !q.archived {
         qb.push(" AND b.archived_at IS NULL");
     }
+    let key = sort_key(q.sort, "b", "m");
     if let Some(before) = q.before {
-        qb.push(" AND b.message_id < ")
-            .push_bind(before.to_string());
+        match &key {
+            None => {
+                qb.push(" AND b.message_id < ")
+                    .push_bind(before.to_string());
+            }
+            // after the cursor in the order: a lower (or higher) key, or the same key and an older build
+            Some((expr, down)) => {
+                let (cursor, _) = sort_key(q.sort, "cb", "cm").expect("a key");
+                let cursor = format!(
+                    "(SELECT {cursor} FROM builds cb JOIN messages cm ON cm.id = cb.message_id WHERE cb.message_id = "
+                );
+                let op = if *down { "<" } else { ">" };
+                qb.push(format!(" AND ({expr} {op} {cursor}"))
+                    .push_bind(before.to_string())
+                    .push(format!(") OR ({expr} = {cursor}"))
+                    .push_bind(before.to_string())
+                    .push(") AND b.message_id < ")
+                    .push_bind(before.to_string())
+                    .push("))");
+            }
+        }
     }
     if let Some(game) = q.game {
         qb.push(" AND b.game_id = ").push_bind(game.to_string());
@@ -316,8 +357,11 @@ async fn list(
         .push_bind(me.to_string())
         .push(")");
     }
-    qb.push(" ORDER BY b.message_id DESC LIMIT ")
-        .push_bind(limit);
+    qb.push(" ORDER BY ");
+    if let Some((expr, down)) = &key {
+        qb.push(format!("{expr} {}, ", if *down { "DESC" } else { "ASC" }));
+    }
+    qb.push("b.message_id DESC LIMIT ").push_bind(limit);
     let rows: Vec<crate::messages::routes::Row> = qb.build_query_as().fetch_all(&s.db).await?;
     Ok(Json(
         crate::messages::routes::fill(&s.db, Some(me), rows).await?,

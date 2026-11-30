@@ -3441,6 +3441,19 @@ pub struct BuildBrief {
     pub created_at: String,
 }
 
+/// The order of `GET /channels/{id}/builds` (#623, its `sort`): newest saved first (the default, also for a server
+/// or client from before sorting), most recently changed first (an edit, else when saved), most comments first, or by
+/// title A–Z (ignoring case). Ties go newest saved first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum BuildSort {
+    #[default]
+    Newest,
+    Updated,
+    Comments,
+    Title,
+}
+
 /// `GET /channels/{id}/builds/facets`: a builds channel's build counts per game (`total` counts those with no game
 /// too).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]

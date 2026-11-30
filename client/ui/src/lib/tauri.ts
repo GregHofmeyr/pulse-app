@@ -20,6 +20,7 @@ import type { CropRect } from './crop'
 import type { ReportUi } from './report'
 import type { Server } from './protocol/Server'
 import type { Channel } from './protocol/Channel'
+import type { BuildSort } from './protocol/BuildSort'
 import type { BuildFacets } from './protocol/BuildFacets'
 import type { BuildSnapshot } from './buildSnapshot'
 import type { CreateBuildRequest } from './protocol/CreateBuildRequest'
@@ -662,11 +663,11 @@ export const api = {
   /** A clips channel's counts, each side narrowed by the other side's pick (#664): `author` the games, `game` the people. */
   clipFacets: (channelId: string, game?: string, author?: string) => invoke<ClipFacets>('clip_facets', { channelId, game, author }),
   setClipView: (channelId: string, view: ClipView) => invoke<void>('set_clip_view', { channelId, view }),
-  /** A page of a builds channel's builds (30), newest first by when saved; `before` pages back; `favourite`: only your
-   *  starred ones (#617). */
+  /** A page of a builds channel's builds (30), newest first by when saved or in `sort` (#623); `before` (the last one
+   *  before) pages on; `favourite`: only your starred ones (#617). */
   listBuilds: (
     channelId: string,
-    f: { game?: string; archived?: boolean; q?: string; favourite?: boolean } = {},
+    f: { game?: string; archived?: boolean; q?: string; favourite?: boolean; sort?: BuildSort } = {},
     before?: string,
   ) =>
     invoke<Message[]>('list_builds', {
@@ -675,6 +676,7 @@ export const api = {
       archived: f.archived ?? false,
       favourite: f.favourite ?? false,
       q: f.q ?? null,
+      sort: f.sort ?? null,
       before: before ?? null,
     }),
   getBuild: (messageId: string) => invoke<Message>('get_build', { messageId }),

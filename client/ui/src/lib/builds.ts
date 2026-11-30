@@ -3,6 +3,7 @@
 import type { AppState } from './state'
 import type { Attachment } from './protocol/Attachment'
 import type { BuildFacets } from './protocol/BuildFacets'
+import type { BuildSort } from './protocol/BuildSort'
 import type { EmbedThumb } from './protocol/EmbedThumb'
 import type { Event } from './protocol/Event'
 import type { Message } from './protocol/Message'
@@ -18,13 +19,25 @@ export const BUILD_LIMITS = {
 } as const
 
 /** Which builds of a channel a feed shows: one game (id), archived ones too, ones with these words, and/or only the ones
- *  you starred (the Favourites section's own feed, #617). */
-export type BuildFilter = { game?: string; archived?: boolean; q?: string; favourite?: boolean }
+ *  you starred (the Favourites section's own feed, #617); and in which order (#623; unset: newest saved first). */
+export type BuildFilter = { game?: string; archived?: boolean; q?: string; favourite?: boolean; sort?: BuildSort }
+
+/** The browse view's orders (#623), as the right panel lists them. */
+export const BUILD_SORTS: readonly { value: BuildSort; label: string }[] = [
+  { value: 'newest', label: 'Newest' },
+  { value: 'updated', label: 'Recently updated' },
+  { value: 'comments', label: 'Most comments' },
+  { value: 'title', label: 'Title A–Z' },
+]
+
+/** A feed the server orders some other way than newest first, or narrows by words: events can't place a build in it,
+ *  so it's fetched again on a change rather than joined here (its copies are still kept fresh). */
+export const refetchedFeed = (f: BuildFilter): boolean => !!f.q || !!f.sort
 
 export type BuildFeed = {
   channelId: string
   filter: BuildFilter
-  items: Message[] /* newest first by when saved */
+  items: Message[] /* newest first by when saved, or in the server's order for a sorted feed (#623) */
   start: boolean
   loading: boolean
   /** Builds deleted while a page was being fetched (it may still carry them). */
@@ -40,13 +53,14 @@ export const BUILD_PAGE = 30
 /** The filter with empty parts unset (the one shape every key and comparison uses). */
 export function buildFilter(f: BuildFilter): BuildFilter {
   const q = f.q?.trim()
-  return { ...(f.game ? { game: f.game } : {}), ...(f.archived ? { archived: true } : {}), ...(q ? { q } : {}), ...(f.favourite ? { favourite: true } : {}) }
+  const sort = f.sort && f.sort !== 'newest' ? { sort: f.sort } : {}
+  return { ...(f.game ? { game: f.game } : {}), ...(f.archived ? { archived: true } : {}), ...(q ? { q } : {}), ...(f.favourite ? { favourite: true } : {}), ...sort }
 }
 
 /** The key of a channel's feed for a filter; every feed lookup goes through it. */
 export function buildFeedKey(channelId: string, f: BuildFilter): string {
   const n = buildFilter(f)
-  return JSON.stringify([channelId, n.game ?? '', n.archived ? 1 : 0, n.q ?? '', ...(n.favourite ? [1] : [])])
+  return JSON.stringify([channelId, n.game ?? '', n.archived ? 1 : 0, n.q ?? '', ...(n.favourite || n.sort ? [n.favourite ? 1 : 0] : []), ...(n.sort ? [n.sort] : [])])
 }
 
 /** Whether a build belongs in a feed with this filter, by its game, archived state and your star (a feed with words is
@@ -88,7 +102,9 @@ export function loadBuildPage(s: AppState, key: string, page: Message[]): AppSta
   if (!feed) return s
   const seen = new Set(feed.items.map((m) => m.id))
   const gone = new Set(feed.gone)
-  const items = [...feed.items, ...page.filter((m) => !seen.has(m.id) && !gone.has(m.id))].sort(newestFirst)
+  const added = [...feed.items, ...page.filter((m) => !seen.has(m.id) && !gone.has(m.id))]
+  // a sorted feed keeps the server's order: pages follow on from each other
+  const items = feed.filter.sort ? added : added.sort(newestFirst)
   return { ...s, buildFeeds: { ...s.buildFeeds, [key]: { ...feed, items, start: page.length < BUILD_PAGE, loading: false, gone: undefined } } }
 }
 
@@ -167,7 +183,7 @@ function mapFeeds(s: AppState, channel: string, f: (feed: BuildFeed) => BuildFee
 
 function created(s: AppState, m: Message): AppState {
   return mapFeeds(s, m.channel_id, (feed) =>
-    feed.filter.q || !matchesBuildFilter(m, feed.filter) || feed.items.some((x) => x.id === m.id)
+    refetchedFeed(feed.filter) || !matchesBuildFilter(m, feed.filter) || feed.items.some((x) => x.id === m.id)
       ? feed
       : { ...feed, items: [...feed.items, m].sort(newestFirst) },
   )
@@ -183,7 +199,7 @@ function updated(s: AppState, m: Message): AppState {
   return mapFeeds(s, m.channel_id, (feed) => {
     const old = feed.items.find((x) => x.id === m.id)
     if (!old) {
-      const join = matchesBuildFilter(mine, feed.filter) && reaches(feed, m.id) && !feed.filter.q
+      const join = matchesBuildFilter(mine, feed.filter) && reaches(feed, m.id) && !refetchedFeed(feed.filter)
       if (!join) return feed
       return { ...feed, items: [...feed.items, mine].sort(newestFirst), ...(held ? {} : { unsure: [...(feed.unsure ?? []), m.id] }) }
     }
@@ -261,7 +277,7 @@ function starred(s: AppState, channel: string, ids: string[], favourite: boolean
     let items = feed.items.some((m) => listed.has(m.id)) ? feed.items.map((m) => (listed.has(m.id) ? star(m) : m)) : feed.items
     if (feed.filter.favourite) {
       if (!favourite) items = items.filter((m) => !listed.has(m.id))
-      else if (!feed.filter.q) {
+      else if (!refetchedFeed(feed.filter)) {
         const have = new Set(items.map((m) => m.id))
         const join = [...copies.values()].filter((m) => !have.has(m.id) && matchesBuildFilter(m, feed.filter) && reaches(feed, m.id))
         if (join.length) items = [...items, ...join].sort(newestFirst)
