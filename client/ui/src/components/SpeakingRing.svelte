@@ -29,6 +29,7 @@
     style,
     color,
     user: draftUser,
+    own = false,
   }: {
     userId: string
     /** The avatar's diameter in px. */
@@ -41,11 +42,14 @@
     color?: RingColor
     /** The preview's draft you, so "Profile colour" follows a name colour not saved yet. */
     user?: User
+    /** An editor face (#727): draws the style as given, ignoring the viewer's "Show everyone's rings as Classic", and
+     *  stays as still as its `place` makes it (use `list`). Unlike `preview`, it never animates. */
+    own?: boolean
   } = $props()
 
   const user = $derived(draftUser ?? userOf(app.state, userId))
   const preview = $derived(place === 'preview')
-  const eff = $derived(preview ? (style ?? ringStyleOf(user)) : effectiveStyle(style ?? ringStyleOf(user), { classicForAll: ringPrefs.classic }))
+  const eff = $derived(preview || own ? (style ?? ringStyleOf(user)) : effectiveStyle(style ?? ringStyleOf(user), { classicForAll: ringPrefs.classic }))
   const css = $derived(speakCss(user, color ?? ringColorOf(user), nameBg('side')))
   const ringNow = $derived(ringState({ lit: speaking, place, style: eff, reducedMotion: motion.reducedMotion, streaming: motion.streaming, animating: preview || isAnimating(userId) }))
   const watches = $derived(watchesLevels(eff, { reducedMotion: motion.reducedMotion, streaming: motion.streaming, place }))
@@ -142,6 +146,8 @@
   /* Exactly the avatar's box: the §4 insets are relative to it. No z-index, opacity, transform or overflow here, so
      the root neither forms a stacking context nor clips; the host's avatar button is the stacking context. */
   .ring-box { position: absolute; inset: 0; pointer-events: none; }
+  /* Every inset, width and border is a fraction of --d; the @supports block at the end rounds each to a whole px (#727):
+     a ring 2.92px out with a 2.98px border lands between pixels and draws soft, worst at 1.25x / 1.5x. */
   .layer { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-sizing: border-box; }
   .front { z-index: 1; }
   .back { z-index: -1; }
@@ -165,7 +171,7 @@
   @keyframes ring-pulse { 0%, 100% { transform: scale(1); opacity: .95; } 50% { transform: scale(1.07); opacity: .55; } }
 
   /* Ripple (§4.4): two sonar rings, the second half a cycle on. */
-  .ripple { inset: calc(var(--d) * -.042); border: max(1.5px, calc(var(--d) * .021)) solid var(--speak); opacity: .9; }
+  .ripple { inset: calc(var(--d) * -.042); border: max(2px, calc(var(--d) * .021)) solid var(--speak); opacity: .9; }
   .ring-box[data-ring='still'] .r2 { opacity: 0; }
   .ring-box[data-ring='on'] .ripple { animation: ring-ripple 1.6s ease-out infinite; }
   .ring-box[data-ring='on'] .r2 { animation-delay: -.8s; }
@@ -177,6 +183,9 @@
     background: conic-gradient(from 0deg, transparent 0 55%, var(--speak) 85%, transparent 100%);
     -webkit-mask: radial-gradient(circle closest-side, transparent 92%, var(--speak) 93%);
     mask: radial-gradient(circle closest-side, transparent 92%, var(--speak) 93%);
+    /* a band of whole px with one soft px inside it: 7% of a small ring is under 2px, which draws as a blur */
+    -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - max(3px, var(--d) * .07)), var(--speak) calc(100% - max(2px, var(--d) * .06)));
+    mask: radial-gradient(circle closest-side, transparent calc(100% - max(3px, var(--d) * .07)), var(--speak) calc(100% - max(2px, var(--d) * .06)));
   }
   .ring-box[data-ring='still'] .sweep, .ring-box[data-ring='off'] .sweep { background: var(--speak); }
   .ring-box[data-ring='still'] .sweep { opacity: .9; }
@@ -235,4 +244,29 @@
   .ring-box[data-ring='still'] .bars .bar { scale: 1; }
   .ring-box[data-ring='on'] .bars .bar { animation: ring-bar .5s ease-in-out var(--delay, 0s) infinite alternate; }
   @keyframes ring-bar { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+
+  /* The rounded sizes (#727): each fraction of --d above, to a whole px, so a ring lands on the pixel grid and draws
+     crisp at 1x, 1.25x and 1.5x. Only where round() is known: an engine without it drops a declaration it can't
+     parse at computed time and leaves the property unset (a collapsed ring), so the unrounded lines above stay the
+     real fallback. */
+  @supports (width: round(1.5px, 1px)) {
+    .glow { inset: round(calc(var(--d) * -.104), 1px); }
+    .pulse { inset: round(calc(var(--d) * -.073), 1px); border-width: round(max(2px, calc(var(--d) * .031)), 1px); }
+    .ripple { inset: round(calc(var(--d) * -.042), 1px); border-width: round(max(2px, calc(var(--d) * .021)), 1px); }
+    .sweep { inset: round(calc(var(--d) * -.0625), 1px); }
+    .orbit { inset: round(calc(var(--d) * -.125), 1px); }
+    .orbit .dot { width: round(max(4px, calc(var(--d) * .094)), 1px); }
+    .halo { inset: round(calc(var(--d) * -.15), 1px); }
+    .vf { inset: round(calc(var(--d) * -.115), 1px); }
+    .corner { width: round(calc(var(--d) * .167), 1px); height: round(calc(var(--d) * .167), 1px); }
+    .tl { border-top-width: round(max(2px, calc(var(--d) * .031)), 1px); border-left-width: round(max(2px, calc(var(--d) * .031)), 1px); }
+    .tr { border-top-width: round(max(2px, calc(var(--d) * .031)), 1px); border-right-width: round(max(2px, calc(var(--d) * .031)), 1px); }
+    .bl { border-bottom-width: round(max(2px, calc(var(--d) * .031)), 1px); border-left-width: round(max(2px, calc(var(--d) * .031)), 1px); }
+    .br { border-bottom-width: round(max(2px, calc(var(--d) * .031)), 1px); border-right-width: round(max(2px, calc(var(--d) * .031)), 1px); }
+    .liquid { inset: round(calc(var(--d) * -.05), 1px); }
+    .dots { inset: round(calc(var(--d) * -.16), 1px); }
+    .dots .dot { top: round(calc(var(--d) * .056), 1px); width: round(max(3px, calc(var(--d) * .052)), 1px); }
+    .bars { inset: round(calc(var(--d) * -.16), 1px); }
+    .bars .bar { width: round(max(1px, calc(var(--d) * .031)), 1px); height: round(calc(var(--d) * .13), 1px); }
+  }
 </style>

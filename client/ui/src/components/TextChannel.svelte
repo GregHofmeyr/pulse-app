@@ -878,7 +878,7 @@
       <Icon name="pencil" size={16} /><span class="title">{title}</span>
     {:else if isPrivate && channel?.kind === 'dm' && others[0]}
       <Avatar id={others[0]} name={title} size={26} presence={presenceOf(app.state, others[0], clock.nowIso)} interactive serverId={null} />
-      <span class="title"><Name userId={others[0]} serverId={null} text={title} /></span>
+      <span class="title name-room"><Name userId={others[0]} serverId={null} text={title} /></span>
       <!-- the game they're playing (#392), else what they're listening to -->
       {@const playing = playingOf(app.state, others[0])}
       {@const listening = playing ? null : listeningOf(app.state, others[0])}
