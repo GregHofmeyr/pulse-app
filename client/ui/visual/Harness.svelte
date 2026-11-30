@@ -7,7 +7,7 @@
   //   theme:  any theme key;  font, effect: a name font / effect key or none;  colors: none | solid | gradient
   //   name:   short | long | swash (capitals and f's that reach past their letter);   ring: a speaking ring style key;   webkit: clip as WebKitGTK does (no overflow-clip-margin)
   //   settings: Settings on `section` (voice, chat, notifications, ...);   server: Server settings (you own it) on `section`
-  //   (its nav label, e.g. Overview, Emoji);   menu: a right-click menu, `menu` = participant | member | message | conversation
+  //   (its nav label, e.g. Overview, Emoji);   menu: a right-click menu, `menu` = participant | member | message | conversation | line
   //   mixer: Settings' Volume mixer on its own (#755: its section titles must fit at every width)
   //   (`transformed`: opened inside a transformed box, as a grid tile or a popover mid-entrance; the cross is the cursor, #763)
   import { tick } from 'svelte'
@@ -24,6 +24,7 @@
   import ParticipantMenu from '../src/components/ParticipantMenu.svelte'
   import MemberMenu from '../src/components/MemberMenu.svelte'
   import MessageMenu from '../src/components/MessageMenu.svelte'
+  import LineMenu from '../src/components/LineMenu.svelte'
   import ConversationMenu from '../src/components/ConversationMenu.svelte'
   import VolumeMixer from '../src/components/VolumeMixer.svelte'
   import { profileEditor, ProfileEditorState, type EditorSection } from '../src/lib/profileEditor.svelte'
@@ -148,6 +149,9 @@
     <MemberMenu serverId="S1" userId="U2" x={24} y={24} {opener} onClose={noop} onMessage={noop} onViewProfile={noop} />
   {:else if menu === 'message'}
     <MessageMenu pinned={false} x={24} y={24} {opener} onPin={noop} onRemind={noop} onSave={noop} onForward={noop} onEditHistory={noop} onEditPoll={noop} onEndPoll={noop} onShowPreviews={noop} onQuote={noop} quotesChannels={[{ id: 'Q1' }] as never} onClose={noop} />
+  {:else if menu === 'line'}
+    <!-- a quote line's menu with every entry: a picture by someone else, with a name to link -->
+    <LineMenu x={24} y={24} {opener} award="give" link="link" pin="pin" onAward={noop} onCopy={noop} onSave={noop} onRemind={noop} onLink={noop} onUnlink={noop} onClose={noop} />
   {:else if menu === 'conversation'}
     <ConversationMenu channel={{ id: 'D1', server_id: null, kind: 'dm', name: null, position: 0 } as never} muted={false} show="all" at={{ x: 24, y: 24 }} onClose={noop} onLeft={noop} />
   {/if}

@@ -125,7 +125,7 @@ pub async fn revoke(db: &SqlitePool, user: UserId, key: &str, tier: Option<u8>) 
 }
 
 /// Every badge `user` holds, unmasked, oldest first. `first_earner` and `first_tiers` come from
-/// `badge_firsts` (the old `user_badges.first_earner` column is no longer read).
+/// `badge_firsts` (`user_badges.first_earner` from 0001 was never read and went in 0090).
 pub async fn held(conn: &mut SqliteConnection, user: UserId) -> AppResult<Vec<Badge>> {
     let id = user.to_string();
     let rows: Vec<(String, String, i64, bool)> = sqlx::query_as(

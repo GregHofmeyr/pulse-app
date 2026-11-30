@@ -72,7 +72,9 @@ describe('SoundSettings', () => {
     show()
     expect(document.querySelector('input[type=range]')).toBeNull()
     expect(document.querySelector('button.switch')).toBeNull()
-    expect(document.body.textContent).toContain('Volume mixer')
+    // the pointer to the mixer is the heading's tooltip (#756), not a footer line
+    expect(document.querySelector('button[aria-label="About sound volumes"]')?.getAttribute('data-tip')).toContain('Volume mixer')
+    expect(document.querySelector('.hint')).toBeNull()
   })
 
   it('unmounting stops a running preview', () => {
@@ -147,6 +149,9 @@ describe('SoundSettings', () => {
     const desc = document.getElementById(r.getAttribute('aria-describedby')!)
     expect(desc?.textContent).toBe(SOUND_SETS.find((s) => s.id === 'goofy')!.blurb)
     expect(new Set(radios().map((x) => x.getAttribute('aria-describedby'))).size).toBe(8)
+    // one line each (#754): the blurb is read out, and on hover it's the pick's tooltip, not a second line
+    expect(desc?.classList.contains('sr-only')).toBe(true)
+    expect(r.getAttribute('data-tip')).toBe(desc?.textContent)
   })
 })
 

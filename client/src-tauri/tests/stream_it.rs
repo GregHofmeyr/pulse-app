@@ -36,7 +36,7 @@ struct ToneBot(String);
 
 impl ToneBot {
     fn start(room: &str) -> Self {
-        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../spikes/voice");
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
         let name = format!("pulse-stream-it-bot-{}", std::process::id());
         let st = Command::new("docker")
             .args([
@@ -491,6 +491,116 @@ async fn published_stream_audio_reaches_a_watcher() {
     drop(feeder);
     kim.leave().await;
     kim_vm.leave().await;
+    alex.leave().await;
+}
+
+/// Audible stream-audio frames `audio` receives over `window`.
+async fn heard_over(audio: &StreamAudio, window: Duration) -> u64 {
+    let before = audio.heard_frames().await;
+    tokio::time::sleep(window).await;
+    audio.heard_frames().await.saturating_sub(before)
+}
+
+/// Polls until no audible frame arrives for a whole `quiet` window (or `secs` pass).
+async fn goes_quiet(audio: &StreamAudio, quiet: Duration, secs: u64) -> bool {
+    let end = tokio::time::Instant::now() + Duration::from_secs(secs);
+    while tokio::time::Instant::now() < end {
+        if heard_over(audio, quiet).await == 0 {
+            return true;
+        }
+    }
+    false
+}
+
+/// Deafened, watched stream audio stops arriving (#761): its track is paused at the SFU like the
+/// call's voices (#744), not just left unmixed, whether you or the server deafened you and for a
+/// track that arrives while deafened. Undeafening resumes it on the same subscription.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs dev LiveKit: just voice-it"]
+async fn deafened_stream_audio_is_paused_at_the_sfu() {
+    let _turn = livekit_turn().await;
+    let f = fixture().await;
+    let (_, sam_token) = member(&f, "sam").await;
+
+    let alex = StreamAudio::default();
+    alex.ensure_connected(&f.api, &f.token, f.channel, false, no_mixer())
+        .await
+        .unwrap();
+    let feeder = Feeder::start(alex.start_publishing_raw().await.unwrap());
+
+    let sam_vm = voice_call(&f, &sam_token).await;
+    let sam = StreamAudio::default();
+    sam.follow_playout(sam_vm.playout());
+    sam.ensure_connected(&f.api, &sam_token, f.channel, false, mixer_of(&sam_vm))
+        .await
+        .unwrap();
+    wait_for("sam to hear alex's stream audio", 20, || async {
+        sam.watch(f.uid, true).await.unwrap();
+        sam.heard_frames().await > 50
+    })
+    .await;
+
+    // your own deafen, then the server's: nothing arrives, the track stays subscribed
+    for server in [false, true] {
+        let c = if server {
+            sam_vm.set_server(false, true).await
+        } else {
+            sam_vm.toggle_deafen().await
+        };
+        assert!(!c.playout_on());
+        assert!(
+            goes_quiet(&sam, Duration::from_millis(500), 5).await,
+            "stream audio still arrives while deafened (server: {server})"
+        );
+        assert_eq!(sam.playing_tracks().await, (1, 1), "subscribed and paused");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(
+            heard_over(&sam, Duration::from_secs(1)).await,
+            0,
+            "stream audio arrived again while deafened (server: {server})"
+        );
+
+        let c = if server {
+            sam_vm.set_server(false, false).await
+        } else {
+            sam_vm.toggle_deafen().await
+        };
+        assert!(c.playout_on());
+        let t = std::time::Instant::now();
+        wait_for("stream audio after undeafening", 5, || async {
+            heard_over(&sam, Duration::from_millis(100)).await > 0
+        })
+        .await;
+        println!(
+            "stream audio back {} ms after undeafening (server: {server})",
+            t.elapsed().as_millis()
+        );
+        assert_eq!(sam.playing_tracks().await, (1, 0));
+    }
+
+    // a track arriving while deafened: alex publishes again (a new track) while sam is deafened
+    drop(feeder);
+    alex.stop_publishing().await;
+    assert!(sam_vm.toggle_deafen().await.deafened);
+    let feeder = Feeder::start(alex.start_publishing_raw().await.unwrap());
+    wait_for("the new track to arrive paused", 20, || async {
+        sam.playing_tracks().await == (1, 1)
+    })
+    .await;
+    assert!(
+        goes_quiet(&sam, Duration::from_millis(500), 5).await,
+        "a track arriving while deafened plays"
+    );
+    assert!(!sam_vm.toggle_deafen().await.deafened);
+    wait_for("the new track after undeafening", 5, || async {
+        heard_over(&sam, Duration::from_millis(100)).await > 0
+    })
+    .await;
+    assert_eq!(sam.playing_tracks().await, (1, 0));
+
+    drop(feeder);
+    sam.leave().await;
+    sam_vm.leave().await;
     alex.leave().await;
 }
 
