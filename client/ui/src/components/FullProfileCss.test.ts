@@ -54,10 +54,16 @@ describe('the full profile right column', () => {
     expect(rule(`.right.${scope}`)).not.toBeNull()
     // the card column scrolls without a bar: its bar would sit in the glow's room, over the boards' edge
     const src = readFileSync(resolve(__dirname, 'FullProfile.svelte'), 'utf8')
-    expect(src).toMatch(/<div class="left scroll-quiet">/)
+    expect(src).toMatch(/<div class="left scroll-quiet"[ >]/)
     const app = readFileSync(resolve(__dirname, '../app.css'), 'utf8')
     expect(app).toMatch(/@supports not selector\(::-webkit-scrollbar\) \{[^}]*\}\s*\.scroll-quiet \{ scrollbar-width: none; \}/)
     expect(app).toMatch(/\.scroll-quiet::-webkit-scrollbar \{ display: none; \}/)
+  })
+
+  it('the_quiet_card_column_fades_its_foot_with_an_alpha_mask_while_more_lies_below (#727)', () => {
+    const r = rule(`.left[data-more].${scope}`) ?? rule(`.left.${scope}[data-more]`)!
+    expect(r).toMatch(/-webkit-mask:\s*linear-gradient\(#000 calc\(100% - \d+px\), transparent\)/)
+    expect(r).toMatch(/(^|;)\s*mask:\s*linear-gradient\(#000 calc\(100% - \d+px\), transparent\)/)
   })
 
   it('name_archive_rows_are_a_clean_grid_name_and_date_then_muted_meta (#727)', () => {

@@ -61,6 +61,24 @@ afterEach(() => {
 })
 
 describe('FullProfile', () => {
+  it('the card column fades at its foot only while more of it lies below (#727)', () => {
+    show()
+    const left = document.querySelector<HTMLElement>('.left')!
+    expect(left.classList.contains('scroll-quiet')).toBe(true)
+    expect(left.hasAttribute('data-more')).toBe(false) // jsdom: nothing overflows
+    let top = 0
+    Object.defineProperty(left, 'scrollHeight', { configurable: true, get: () => 900 })
+    Object.defineProperty(left, 'clientHeight', { configurable: true, get: () => 500 })
+    Object.defineProperty(left, 'scrollTop', { configurable: true, get: () => top })
+    left.dispatchEvent(new Event('scroll'))
+    flushSync()
+    expect(left.hasAttribute('data-more')).toBe(true)
+    top = 400
+    left.dispatchEvent(new Event('scroll'))
+    flushSync()
+    expect(left.hasAttribute('data-more')).toBe(false)
+  })
+
   it('shows stats totals', () => {
     show()
     const s = panel('Stats')!.textContent!

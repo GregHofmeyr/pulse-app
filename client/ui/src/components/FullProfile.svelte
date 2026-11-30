@@ -87,6 +87,24 @@
     if (sid) untrack(() => loadArchive(sid, uid, null))
     else serverArchive = null
   })
+  // The card column scrolls without a bar (.scroll-quiet): while more of it lies below, its foot fades out, a cue that
+  // there's more to scroll to. Checked on scroll and when the column or the card changes size.
+  let leftCol = $state<HTMLElement>()
+  let more = $state(false)
+  $effect(() => {
+    const el = leftCol
+    if (!el) return
+    const check = () => (more = el.scrollTop + el.clientHeight < el.scrollHeight - 1)
+    check()
+    el.addEventListener('scroll', check, { passive: true })
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check)
+    ro?.observe(el)
+    for (const c of el.children) ro?.observe(c)
+    return () => {
+      el.removeEventListener('scroll', check)
+      ro?.disconnect()
+    }
+  })
   const serverName = (id: string) => app.state.servers.find((s) => s.id === id)?.name ?? 'a server'
   const customOf = (key: string) => app.state.customEmoji[key.slice(7)]
 
@@ -122,7 +140,7 @@
   <div class="backdrop modal-backdrop" role="presentation" data-backdrop onclick={onClose}></div>
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Profile of {user ? displayName(app.state, serverId, user.id) : 'user'}" tabindex="-1" use:modal={onClose} style={vars}>
     <button class="close icon-btn round modal-close" aria-label="Close profile" onclick={onClose}><Icon name="x" size={16} /></button>
-    <div class="left scroll-quiet">
+    <div class="left scroll-quiet" bind:this={leftCol} data-more={more || undefined}>
       {#if user}
         <ProfileCard {user} {card} badges={cached?.badges ?? []} showcase={cached?.showcase ?? []} {stats} {serverId} size="full" loading={!cached && !failed} {onClose} />
       {/if}
@@ -202,6 +220,8 @@
      window) without a bar (.scroll-quiet, app.css): the bar would sit in the glow's room, over the boards' edge, since that room reaches past
      the gap into the boards' column */
   .left { flex: 0 0 calc(var(--card-w) + 52px); overflow-y: auto; padding: 26px; margin: -26px; }
+  /* more below: the column's foot fades out (an alpha mask, so it reads the same on every theme and card) */
+  .left[data-more] { -webkit-mask: linear-gradient(#000 calc(100% - 48px), transparent); mask: linear-gradient(#000 calc(100% - 48px), transparent); }
   /* A board scrolled half out of view (the trophy case, mostly) keeps its round corners (#131): the column's
      edge is cut with the boards' 12px radius, over the boards' area only (left of the 4px gap and the 10px
      scrollbar, whose room is kept even when nothing scrolls); the strip at the right stays whole for the bar.
