@@ -1,12 +1,20 @@
 //! On Linux the clip editor plays local videos from a loopback HTTP server (src/video.rs), so the
-//! Linux configs allow `http://127.0.0.1:*` as a media source. Tauri merges `tauri.linux.conf.json`
-//! over `tauri.conf.json` (a JSON merge patch: the CSP string is replaced whole), and `just
-//! dev-client` adds `tauri.dev.linux.conf.json` over `tauri.dev.conf.json` the same way. So each
-//! Linux CSP is a full copy: it must stay its base plus that one source, and nothing else.
+//! Linux configs allow its ports (`video::PORTS`, #574) as media sources: those, not every port.
+//! Tauri merges `tauri.linux.conf.json` over `tauri.conf.json` (a JSON merge patch: the CSP string
+//! is replaced whole), and `just dev-client` adds `tauri.dev.linux.conf.json` over
+//! `tauri.dev.conf.json` the same way. So each Linux CSP is a full copy: it must stay its base plus
+//! those sources, and nothing else.
 
 use std::{fs, path::Path};
 
-const LOOPBACK: &str = "http://127.0.0.1:*";
+/// The video server's sources, as the Linux CSPs list them.
+fn loopback() -> String {
+    pulse_client::video::PORTS
+        .iter()
+        .map(|p| format!("http://127.0.0.1:{p}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
 
 fn config(name: &str) -> serde_json::Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(name);
@@ -49,7 +57,7 @@ fn media_src(csp: &str) -> Vec<&str> {
 fn the_linux_csp_is_the_base_csp_plus_loopback_media() {
     assert_eq!(
         csp("tauri.linux.conf.json"),
-        with_media_source(&csp("tauri.conf.json"), LOOPBACK)
+        with_media_source(&csp("tauri.conf.json"), &loopback())
     );
 }
 
@@ -57,7 +65,7 @@ fn the_linux_csp_is_the_base_csp_plus_loopback_media() {
 fn the_linux_dev_csp_is_the_dev_csp_plus_loopback_media() {
     assert_eq!(
         csp("tauri.dev.linux.conf.json"),
-        with_media_source(&csp("tauri.dev.conf.json"), LOOPBACK)
+        with_media_source(&csp("tauri.dev.conf.json"), &loopback())
     );
 }
 
@@ -82,7 +90,20 @@ fn the_linux_configs_change_nothing_but_the_csp() {
 #[test]
 fn the_base_csps_allow_no_loopback_media() {
     for name in ["tauri.conf.json", "tauri.dev.conf.json"] {
-        assert!(!media_src(&csp(name)).contains(&LOOPBACK), "{name}");
+        let csp = csp(name);
+        let media = media_src(&csp);
+        for source in loopback().split(' ') {
+            assert!(!media.contains(&source), "{name}");
+        }
+    }
+}
+
+/// No config lets anything load from every loopback port (#574).
+#[test]
+fn no_csp_allows_any_loopback_port() {
+    for name in ALL {
+        assert!(!csp(name).contains("127.0.0.1:*"), "{name}");
+        assert!(!csp(name).contains("localhost:*"), "{name}");
     }
 }
 

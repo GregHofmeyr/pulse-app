@@ -648,9 +648,10 @@ and the app frames it, so the player gets an HTTPS parent with a real origin.
   - `connect-src` limited to the app's own IPC and the voice server;
   - `frame-src https://pulsechat.co.za` only: the app may frame nothing but the server's link-embed page (section 4),
     which frames the provider's player in turn;
-  - on Linux only, `media-src` also allows `http://127.0.0.1:*`. The Linux webview (WebKitGTK) will not play video from
-    the asset protocol, so the clip editor plays the local file from a server in the Rust core instead. It listens on
-    `127.0.0.1` at a random port and serves only `GET` and `HEAD` of `/<token>`, and only with a `Host` of
+  - on Linux only, `media-src` also allows four fixed loopback ports, `http://127.0.0.1:27490` to `27493`. The Linux
+    webview (WebKitGTK) will not play video from the asset protocol, so the clip editor plays the local file from a
+    server in the Rust core instead. It listens on `127.0.0.1` at the first of those ports that is free (a second Pulse,
+    such as another profile, takes the next; with all four taken the editor's video doesn't play) and serves only `GET` and `HEAD` of `/<token>`, and only with a `Host` of
     `127.0.0.1:<port>` or `localhost:<port>` (against DNS rebinding). A token is 32 random bytes and names one file
     for one open editor source: only that source's own file or its preview, compared by canonical path, so aliases of
     a file share one token. Tokens are only given for files the webview may already load through the asset protocol,
@@ -661,7 +662,8 @@ and the app frames it, so the player gets an HTTPS parent with a real origin.
     machine can hold all 32, which stops the editor's video from playing (voice and chat are untouched); that is
     accepted, because a local process can already do that and worse to the app, so it is outside what this server
     defends against. Nothing in a request is used as a file path. A test (`client/src-tauri/tests/csp.rs`) keeps the
-    Linux CSP equal to the base CSP plus that one source.
+    Linux CSP equal to the base CSP plus exactly those ports (the server's own list), and no CSP allows every loopback
+    port.
 - **Frozen prototype.** Tauri's `freezePrototype` is on: `Object.prototype` is frozen before any page script runs, so a
   script that got into the page cannot pollute it. It applies to the top frame of every window (the provider players
   inside the embed page are frames of their own). A test (`client/src-tauri/tests/csp.rs`) fails if any config turns

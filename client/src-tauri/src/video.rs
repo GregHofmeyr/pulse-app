@@ -3,6 +3,9 @@
 //! work and the same file plays from `http://`. So on Linux the clip editor's `<video>` gets
 //! `http://127.0.0.1:<port>/<token>` (`commands::video_url`); Windows keeps the asset protocol.
 //!
+//! - The port is the first free one of [`PORTS`] (#574): the Linux CSPs allow media from those
+//!   alone, not from every loopback port. Several are tried so a second Pulse (another profile, a
+//!   dev build) still gets one; with all of them taken the editor's video doesn't load.
 //! - A token is 32 random bytes (64 hex digits) naming exactly one file, for one owner: an open
 //!   editor source (`Core::video_url` gives one only for that source's own file or preview, by
 //!   canonical path). Tokens are given only for paths the webview may load through the asset
@@ -43,18 +46,27 @@ const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_CONNS: usize = 32;
 const CHUNK: usize = 64 * 1024;
 
+/// The ports the server tries, in order: each is in `media-src` of the Linux CSPs
+/// (`tauri.linux.conf.json`, `tauri.dev.linux.conf.json`; tests/csp.rs checks they match). Below
+/// Linux's ephemeral range (32768 and up), so an outgoing connection never holds one.
+pub const PORTS: [u16; 4] = [27490, 27491, 27492, 27493];
+
 /// The server's limits (tests shorten them).
 #[derive(Clone, Copy)]
 struct Limits {
     head_timeout: Duration,
     write_timeout: Duration,
     max_conns: usize,
+    /// The ports to try, in order.
+    ports: &'static [u16],
 }
 
 const LIMITS: Limits = Limits {
     head_timeout: HEAD_TIMEOUT,
     write_timeout: WRITE_TIMEOUT,
     max_conns: MAX_CONNS,
+    // unit tests run many servers at once: any free port
+    ports: if cfg!(test) { &[0] } else { &PORTS },
 };
 
 /// Whether the webview may load this file (the asset scope).
@@ -179,14 +191,27 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Bind `127.0.0.1:0` and serve from a task of its own. The task holds the `Videos` weakly: once
-/// it is dropped the next connection ends the task (and closes the port); until then it waits.
+/// Bind the first free one of `127.0.0.1:<ports>` and serve from a task of its own. The task holds
+/// the `Videos` weakly: once it is dropped the next connection ends the task (and closes the port);
+/// until then it waits.
 async fn start(inner: &Arc<Inner>) -> std::io::Result<SocketAddr> {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+    let listener = bind(inner.limits.ports).await?;
     let addr = listener.local_addr()?;
     let inner = Arc::downgrade(inner);
     tokio::spawn(accept(listener, inner));
     Ok(addr)
+}
+
+/// The first of `ports` that binds on loopback; the last error if none does.
+async fn bind(ports: &[u16]) -> std::io::Result<TcpListener> {
+    let mut last = std::io::Error::new(std::io::ErrorKind::AddrNotAvailable, "no port to try");
+    for &port in ports {
+        match TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await {
+            Ok(l) => return Ok(l),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
 }
 
 async fn accept(listener: TcpListener, inner: Weak<Inner>) {
@@ -592,6 +617,37 @@ mod tests {
         let range = range.map(|r| format!("Range: {r}\r\n")).unwrap_or_default();
         let raw = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\n{range}\r\n");
         send(&host, raw.as_bytes()).await
+    }
+
+    #[tokio::test]
+    async fn the_server_takes_the_first_free_port_of_its_list() {
+        let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (a, b) = (
+            taken.local_addr().unwrap().port(),
+            free.local_addr().unwrap().port(),
+        );
+        drop(free);
+        let ports: &'static [u16] = Box::leak(vec![a, b].into_boxed_slice());
+        let v = Videos::with_limits(Box::new(|_| true), Limits { ports, ..LIMITS });
+        assert!(v.start().await);
+        let url = v.grant(OWNER, Path::new("/x.mp4")).unwrap();
+        assert!(url.starts_with(&format!("http://127.0.0.1:{b}/")), "{url}");
+    }
+
+    #[tokio::test]
+    async fn with_every_port_taken_there_is_no_server() {
+        let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let ports: &'static [u16] =
+            Box::leak(vec![taken.local_addr().unwrap().port()].into_boxed_slice());
+        let v = Videos::with_limits(Box::new(|_| true), Limits { ports, ..LIMITS });
+        assert!(!v.start().await);
+        assert_eq!(v.grant(OWNER, Path::new("/x.mp4")), None);
+    }
+
+    #[test]
+    fn the_production_ports_are_fixed_ones() {
+        assert!(PORTS.iter().all(|&p| p != 0 && p < 32768));
     }
 
     /// The editor source the tests' tokens are for.
