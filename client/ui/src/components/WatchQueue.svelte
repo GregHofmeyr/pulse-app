@@ -6,7 +6,7 @@
   import PersonZone from './PersonZone.svelte'
   import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import { isMediaHash, mediaUrl } from '../lib/emoji'
   import { placeMenu } from '../lib/menuPlace'
   import { errorText } from '../lib/tauri'
@@ -184,7 +184,7 @@
 {#if menu && menuItem}
   {@const i = menu.index}
   {@const editable = mayEdit(party, menuItem, me)}
-  <div bind:this={menuEl} class="menu menu-surface pop-in" role="menu" aria-label="Queued video" tabindex="-1" style:left="{menuPos.left}px" style:top="{menuPos.top}px"
+  <div use:portal bind:this={menuEl} class="menu menu-surface pop-in" role="menu" aria-label="Queued video" tabindex="-1" style:left="{menuPos.left}px" style:top="{menuPos.top}px"
     style:--pop-origin={menuPos.origin} onkeydown={menuKey} use:clickOutside={(e) => closeMenu(e.type === 'keydown')}>
     {#if control}<button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick({ action: 'play_now', index: i })}>Play now</button>{/if}
     {#if editable && i > 0}

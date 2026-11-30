@@ -10,7 +10,7 @@
   import { app, clock } from '../lib/store.svelte'
   import { placeMenu } from '../lib/menuPlace'
   import { api, errorText } from '../lib/tauri'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import { muteUntil } from '../lib/muteDurations'
   import { channelLevel } from '../lib/conversations'
   import { CHANNEL_LEVELS } from '../lib/notifyLevels'
@@ -137,7 +137,7 @@
   }
 </script>
 
-<div bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {label}" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
+<div use:portal bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {label}" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
   onkeydown={keydown} use:clickOutside={(e) => close(e.type === 'keydown')}
   onpointerover={(e) => {
     // another of the menu's own items under the pointer closes the flyout

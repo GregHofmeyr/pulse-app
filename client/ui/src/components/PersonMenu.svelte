@@ -24,12 +24,6 @@
 
 {#if menu}
   {#key menu}
-    <div class="person-menu" role="presentation" onkeydown={(e) => { if (e.key === 'Escape') e.stopPropagation() }}>
-      <MemberMenu serverId={menu.serverId} userId={menu.userId} x={menu.x} y={menu.y} opener={menu.opener} {onMessage} {onRemove} {onUnban} {onViewProfile} {onPicked} {muteChannelId} {onClose} />
-    </div>
+    <MemberMenu serverId={menu.serverId} userId={menu.userId} x={menu.x} y={menu.y} opener={menu.opener} {onMessage} {onRemove} {onUnban} {onViewProfile} {onPicked} {muteChannelId} {onClose} escapeStays />
   {/key}
 {/if}
-
-<style>
-  .person-menu { display: contents; }
-</style>

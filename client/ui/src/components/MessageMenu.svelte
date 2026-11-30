@@ -4,7 +4,7 @@
   // one; End poll on your own open poll (#157); Edit plan and Cancel plan on your own plan (#387); Show previews again on your own message with a removed one (#94); and Add to quotes (#316), a flyout of the server's quotes channels when
   // it has several; Remind me (#300), a flyout of times; and Save message (#315), or Remove from saved on one you saved; and Forward… (#302), which opens the chat picker; and Edit history (#415) on an edited message, which opens its versions (as "(edited)" does). Built like the channel menu: placed by placeMenu, arrows move, Escape closes a hover-opened flyout first.
   import { onMount, untrack } from 'svelte'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import { placeMenu } from '../lib/menuPlace'
   import { PIN_FOR } from '../lib/pins'
   import { remindPicks } from '../lib/schedule'
@@ -111,7 +111,7 @@
   }
 </script>
 
-<div bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Message actions" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
+<div use:portal bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Message actions" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
   onkeydown={keydown} use:clickOutside={(e) => close(e.type === 'keydown')}
   onpointerover={(e) => {
     // another of the menu's own items under the pointer closes the flyout
