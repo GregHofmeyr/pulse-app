@@ -118,7 +118,7 @@
       {#if failed && !cached}<p class="err" role="alert">{failed} <button type="button" class="retry" onclick={() => load(userId)}>Retry</button></p>{/if}
     </div>
     <div class="right">
-      {#if stats}
+      {#if stats && (statShown(stats.shown, 'voice') || statShown(stats.shown, 'member_since') || stats.top_reaction || stats.times_renamed > 0)}
         <section class="board">
           <h2>Stats</h2>
           <dl>
