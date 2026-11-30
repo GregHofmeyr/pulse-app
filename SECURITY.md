@@ -683,6 +683,12 @@ and the app frames it, so the player gets an HTTPS parent with a real origin.
 - **App commands by window.** An IPC gate (`client/src-tauri/src/ipc_gate.rs`) runs before every app command: `main`
   may call all of them, `build` only its three (section 1), any other label none. It fails closed, and a test checks it
   against every registered command.
+- **Local files by path.** The commands that read a local file the page names by path (queueing files to send, zipping a
+  folder, reading a quote's dropped image, opening a clip in the editor) take only files the person chose this session:
+  picked in a file dialog, dragged onto or dropped on the window, or offered by Clip drop. The core records those itself
+  as it hands them to the page, and refuses any other path, so a script that got into the page cannot stage, send or
+  open other files. A dropped folder is chosen as a whole (to zip it), not the files inside it. "Show in folder" takes
+  only files a download saved.
 - **DNS prefetch.** `index.html` sets `x-dns-prefetch-control: off`, so the webview does not resolve hostnames it has
   not been told to connect to.
 - **Where network access happens.**
