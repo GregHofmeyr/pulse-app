@@ -1214,6 +1214,8 @@ async fn steam_stat_shown_only_while_shared_even_if_on() {
 async fn damaged_or_repeated_stored_stats_read_safely() {
     let app = spawn().await;
     let (alex_id, alex) = register(&app, "alex").await;
+    let (_, sam) = register(&app, "sam").await;
+    acquaint(&app, &alex, &[&sam]).await;
     exec(
         &app,
         "UPDATE users SET card_stats = ? WHERE id = ?",
@@ -1230,9 +1232,15 @@ async fn damaged_or_repeated_stored_stats_read_safely() {
         &["{not json", &alex_id.to_string()],
     )
     .await;
+    // the owner gets the default, so the editor opens
     let p = profile_of(&app, &alex, alex_id).await;
     assert_eq!(p.stats.shown, None);
     assert!(!p.stats.member_since.is_empty());
+    // anyone else sees nothing: damaged data never shows more than the owner chose
+    let seen = profile_of(&app, &sam, alex_id).await;
+    assert_eq!(seen.stats.shown, Some(vec![]));
+    assert_eq!(seen.stats.voice_seconds, 0);
+    assert!(seen.stats.member_since.is_empty());
 }
 
 #[tokio::test]

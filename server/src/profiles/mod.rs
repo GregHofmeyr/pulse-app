@@ -117,7 +117,7 @@ pub async fn load_profile(
     tx.commit().await?;
 
     // What the card shows (#727). Someone else's view never carries a hidden stat's value; your own does.
-    let chosen = stored_card_stats(row.card_stats.as_deref());
+    let chosen = stored_card_stats(row.card_stats.as_deref(), user, viewer == user);
     let visible =
         |key: &str| viewer == user || chosen.as_ref().is_none_or(|c| c.iter().any(|k| k == key));
     // For someone else, a Steam stat that is on but not shared is dropped: its switch is the owner's business.
@@ -182,14 +182,15 @@ pub async fn load_profile(
 pub const CARD_STATS: [&str; 4] = ["member_since", "voice", "steam_completion", "steam_recent"];
 
 /// The saved card stats, if any: keys this server knows, once each, in stored order (a newer server's key is
-/// dropped). Malformed JSON is logged and read as the default, never as "show everything it holds".
-fn stored_card_stats(raw: Option<&str>) -> Option<Vec<String>> {
+/// dropped). Malformed JSON is logged and fails closed for anyone else (nothing shown); the owner gets the default
+/// list so their editor still opens and can save over it.
+fn stored_card_stats(raw: Option<&str>, user: UserId, owner: bool) -> Option<Vec<String>> {
     let raw = raw?;
     let keys: Vec<String> = match serde_json::from_str(raw) {
         Ok(keys) => keys,
         Err(e) => {
-            tracing::warn!("users.card_stats is not a JSON list, using the default: {e}");
-            return None;
+            tracing::warn!(%user, owner, "users.card_stats is not a JSON list: {e}");
+            return if owner { None } else { Some(Vec::new()) };
         }
     };
     let mut seen: Vec<String> = Vec::new();
