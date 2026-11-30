@@ -5,6 +5,7 @@ pub mod backoff;
 pub mod bindmatch;
 pub mod build_window;
 pub mod builds;
+pub mod chosen;
 pub mod clips;
 pub mod commands;
 pub mod embed_window;
@@ -668,6 +669,10 @@ pub fn run() {
             app.manage(games::clipdrop::ClipDrop::new(std::sync::Arc::new(
                 move |offer| {
                     use tauri::Emitter;
+                    // Share or Send opens this file by path: the user chose it by taking the offer (#574)
+                    if let Some(core) = h.try_state::<commands::Core>() {
+                        core.chosen.allow([&offer.path]);
+                    }
                     let _ = h.emit("pulse://clip-drop", offer);
                 },
             )));
@@ -806,6 +811,20 @@ pub fn run() {
                 use tauri::Manager;
                 if let Some(core) = window.try_state::<commands::Core>() {
                     core.probe_gateway();
+                }
+            }
+            if let tauri::WindowEvent::DragDrop(drag) = event {
+                use tauri::Manager;
+                if let Some(core) = window.try_state::<commands::Core>() {
+                    chosen::dragged(&core.chosen, drag);
+                }
+            }
+        })
+        .on_webview_event(|webview, event| {
+            if let tauri::WebviewEvent::DragDrop(drag) = event {
+                use tauri::Manager;
+                if let Some(core) = webview.try_state::<commands::Core>() {
+                    chosen::dragged(&core.chosen, drag);
                 }
             }
         })
