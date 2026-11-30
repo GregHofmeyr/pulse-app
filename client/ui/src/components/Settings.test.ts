@@ -112,8 +112,20 @@ describe('Settings sections', () => {
     cmp = mount(Settings, { target: document.body, props: { onClose: () => {} } })
     flushSync()
     const labels = [...document.querySelectorAll('nav button')].map((b) => b.textContent)
-    expect(labels.slice(0, 2)).toEqual(['Profile', 'Voice & Audio'])
+    expect(labels[0]).toBe('Profile')
     expect(document.querySelector('nav button[aria-current=page]')!.textContent).toBe('Voice & Audio')
+  })
+
+  it('groups the nav under You, App and System (#756), every section still there once', () => {
+    cmp = mount(Settings, { target: document.body, props: { onClose: () => {} } })
+    flushSync()
+    const nav = document.querySelector('nav')!
+    const run = [...nav.querySelectorAll('.nav-label, button')].map((e) => (e.classList.contains('nav-label') ? `# ${e.textContent}` : e.textContent))
+    expect(run).toEqual([
+      '# You', 'Profile', 'Privacy', 'Notifications',
+      '# App', 'Voice & Audio', 'Keybinds', 'Chat', 'Wheels', 'Sports',
+      '# System', 'Recently deleted', 'Advanced', 'About',
+    ])
   })
 })
 

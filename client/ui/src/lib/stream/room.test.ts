@@ -28,6 +28,7 @@ vi.mock('livekit-client', async (importOriginal) => {
         const mediaStreamTrack = { label: 'Screen 1', getSettings: () => ({ displaySurface: 'monitor', width: 2560, height: 1440 }) }
         return [{ kind: real.Track.Kind.Video, mediaStreamTrack, stop: () => {} }]
       },
+      publishTrack: vi.fn(async () => {}),
     }
     constructor() {
       super()
@@ -229,5 +230,21 @@ describe('StreamRoom watching', () => {
     const pub2 = publication(null)
     room.emit(RoomEvent.TrackPublished, pub2, join(room, 'other#v', pub2))
     expect(pub2.setSubscribed).not.toHaveBeenCalled()
+  })
+})
+
+describe('StreamRoom.publish', () => {
+  // the capture is narrowed to the chosen size and rate before publishing, and what it then delivers is logged (#766)
+  it('narrows_the_capture_to_the_chosen_layer_and_logs_what_it_delivers', async () => {
+    const sr = await StreamRoom.connect('c1')
+    const applied: unknown[] = []
+    const mediaStreamTrack = {
+      contentHint: '',
+      applyConstraints: async (c: unknown) => void applied.push(c),
+      getSettings: () => ({ width: 1920, height: 1080, frameRate: 30 }),
+    }
+    await sr.publish({ mediaStreamTrack } as never, 1080, 30)
+    expect(applied).toEqual([{ height: { max: 1080 }, frameRate: { max: 30 } }])
+    expect(logged.map((l) => JSON.parse(l)).find((l) => l.ev === 'capture')).toEqual({ ev: 'capture', res: 1080, fps: 30, w: 1920, h: 1080, rate: 30 })
   })
 })

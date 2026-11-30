@@ -19,6 +19,7 @@
   import { callRoster, displayName, liveIn } from '../lib/selectors'
   import { selfVoice } from '../lib/voice.svelte'
   import { volumeLabel } from '../lib/voiceui'
+  import { showOwnCapture } from '../lib/stream/ownCapture'
   import { findWatch, liveMediaTrack, stream, streamApi } from '../lib/stream/stream.svelte'
   import { hostVideo } from '../lib/stream/videoHost'
   import { callView, closeFull, closeOwnFull } from '../lib/stream/viewer.svelte'
@@ -60,11 +61,8 @@
   $effect(() => {
     const v = localVideo
     if (!v) return
-    const t = liveMediaTrack()
-    v.srcObject = t ? new MediaStream([t]) : null
-    return () => {
-      v.srcObject = null
-    }
+    // plays only while it can be seen (#766)
+    return showOwnCapture(v, liveMediaTrack())
   })
 
   // on screen: the shell hides its side panels for it (and shows them again when this goes)

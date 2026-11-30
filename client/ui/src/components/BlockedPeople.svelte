@@ -10,7 +10,7 @@
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import { displayName } from '../lib/selectors'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import { placeMenu } from '../lib/menuPlace'
   import { isMenuKey, menuPoint } from '../lib/participantMenu'
   import type { BlockMode } from '../lib/protocol/BlockMode'
@@ -107,7 +107,7 @@
 
 {#if menu}
   {@const m = menu}
-  <div bind:this={menuEl} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {m.name}" tabindex="-1"
+  <div use:portal bind:this={menuEl} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {m.name}" tabindex="-1"
     style:left="{place.left}px" style:top="{place.top}px" style:--pop-origin={place.origin}
     onkeydown={menuKey} use:clickOutside={(e) => close(e.type === 'keydown')}>
     <button type="button" class="menu-item" role="menuitemradio" aria-checked={m.mode === 'line'} data-item="line"

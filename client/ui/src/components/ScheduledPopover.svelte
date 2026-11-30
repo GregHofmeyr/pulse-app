@@ -1,8 +1,10 @@
 <script lang="ts">
   // This chat's scheduled messages (#299), from the line above its composer (or Send later's menu): the list, styled as
-  // the pins popover, just above where it opened from. Every chat's are in the inbox's Scheduled tab.
-  import { untrack } from 'svelte'
-  import { clickOutside } from '../lib/actions'
+  // the pins popover, just above where it opened from. Every chat's are in the inbox's Scheduled tab. Drawn out at the
+  // page (#775), so it takes the focus as it opens (Tab from its button would no longer reach it), and Escape, or Tab
+  // off either end, closes it back on its button.
+  import { onMount, tick, untrack } from 'svelte'
+  import { clickOutside, portal, tabLeaves } from '../lib/actions'
   import { scheduledIn } from '../lib/scheduled.svelte'
   import ScheduledList from './ScheduledList.svelte'
 
@@ -13,16 +15,19 @@
     const r = anchor.getBoundingClientRect()
     return `position: fixed; left: ${Math.max(6, Math.round(r.left))}px; bottom: ${Math.round(window.innerHeight - r.top + 6)}px; z-index: 50;`
   })
+  let el: HTMLElement | undefined = $state()
+  onMount(() => void tick().then(() => el?.focus()))
   function key(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' || (el && tabLeaves(e, el))) {
       e.preventDefault()
       e.stopPropagation()
       onClose()
+      if (anchor.isConnected) anchor.focus()
     }
   }
 </script>
 
-<div class="sched-pop menu-surface pop-in" role="dialog" aria-label="Scheduled messages" tabindex="-1" style={pos} use:clickOutside={onClose} onkeydown={key}>
+<div use:portal bind:this={el} class="sched-pop menu-surface pop-in" role="dialog" aria-label="Scheduled messages" tabindex="-1" style={pos} use:clickOutside={onClose} onkeydown={key}>
   <h2>Scheduled</h2>
   <div class="list"><ScheduledList {items} empty="Nothing scheduled here. Use the clock beside the message box to send one later." /></div>
 </div>

@@ -6,6 +6,8 @@ node_modules/
 client/ui/dist/
 spikes/**/*.wav
 *.ogg
+# the voice tests' lk-bot tone (#762), generated as tests/fixtures/README.md says
+!client/src-tauri/tests/fixtures/tone.ogg
 .superpowers/
 client/ui/public/emoji/
 /data/

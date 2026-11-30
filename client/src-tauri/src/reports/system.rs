@@ -70,6 +70,10 @@ pub struct ProcessTree {
 pub struct Child {
     /// The executable's file name (`msedgewebview2.exe`, `WebKitWebProcess`).
     pub name: String,
+    /// What it does for the page (#758), named as `scripts/perf/sample-windows.ps1` names it: `webview-renderer`,
+    /// `webview-gpu`, `webview-utility:NetworkService`, `webkit-web`. None for a process that isn't the webview's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
     pub memory_mb: u64,
     pub private_mb: u64,
 }
@@ -152,6 +156,8 @@ pub struct Proc {
     pub ppid: u32,
     pub start: u64,
     pub name: String,
+    /// See [`Child::role`].
+    pub role: Option<String>,
     pub cpu: Option<Duration>,
     pub memory: Option<u64>,
     pub private: Option<u64>,
@@ -205,6 +211,7 @@ pub fn summarize_tree(
         .skip(1)
         .map(|p| Child {
             name: p.name.clone(),
+            role: p.role.clone(),
             memory_mb: mb(p.memory.unwrap_or(0)),
             private_mb: mb(p.private.unwrap_or(0)),
         })
@@ -228,6 +235,64 @@ pub fn summarize_tree(
 fn exe_name(raw: &str) -> String {
     let base = raw.rsplit(['/', '\\']).next().unwrap_or(raw).trim();
     base.chars().take(40).collect()
+}
+
+/// The longest role a report carries (`webview-utility:` and a service name).
+#[cfg(any(windows, test))]
+const ROLE_MAX: usize = 48;
+
+/// A WebView2 process's role from its command line (#758), exactly as `scripts/perf/sample-windows.ps1` labels it:
+/// `--type=renderer` is `webview-renderer`, `--type=utility --utility-sub-type=network.mojom.NetworkService` is
+/// `webview-utility:NetworkService`, no `--type=` is the browser process. Only this label leaves the function: the
+/// command line itself holds paths (the user's folder) and never goes in a report.
+#[cfg(any(windows, test))]
+pub fn webview_role(cmdline: &str) -> String {
+    // a switch's value: the first token that starts with it, up to the first character the script's regex stops at
+    let switch = |name: &str, dots: bool| -> Option<String> {
+        cmdline
+            .split_whitespace()
+            .map(|t| t.trim_matches('"'))
+            .find_map(|t| t.strip_prefix(name))
+            .map(|v| {
+                v.chars()
+                    .take_while(|c| {
+                        c.is_alphanumeric()
+                            || *c == '_'
+                            || (*c == '-' && !dots)
+                            || (*c == '.' && dots)
+                    })
+                    .collect::<String>()
+            })
+            .filter(|v| !v.is_empty())
+    };
+    let role = match switch("--type=", false).as_deref() {
+        None => "webview-browser".to_string(),
+        Some("renderer") => "webview-renderer".to_string(),
+        Some("gpu-process") => "webview-gpu".to_string(),
+        Some("crashpad-handler") => "webview-crashpad".to_string(),
+        Some("utility") => match switch("--utility-sub-type=", true) {
+            Some(sub) => format!("webview-utility:{}", sub.rsplit('.').next().unwrap_or(&sub)),
+            None => "webview-utility".to_string(),
+        },
+        Some(other) => format!("webview-{other}"),
+    };
+    role.chars().take(ROLE_MAX).collect()
+}
+
+/// A WebKitGTK process's role from its name (#758). `/proc`'s comm stops at 15 characters, so the names arrive cut
+/// (`WebKitWebProces`, `WebKitNetworkPr`); the whole name works too.
+#[cfg(any(target_os = "linux", test))]
+pub fn webkit_role(name: &str) -> Option<String> {
+    let role = if name.starts_with("WebKitWebProces") {
+        "webkit-web"
+    } else if name.starts_with("WebKitNetworkPr") {
+        "webkit-network"
+    } else if name.starts_with("WebKitGPUProces") {
+        "webkit-gpu"
+    } else {
+        return None;
+    };
+    Some(role.to_string())
 }
 
 /// Linux's power profile on top of what [`power`] found; a machine with only a profile still reports one.
@@ -388,6 +453,7 @@ fn tree_now() -> Vec<Proc> {
             Proc {
                 memory,
                 private,
+                role: webkit_role(&p.name),
                 ..p.clone()
             }
         })
@@ -424,8 +490,7 @@ pub fn parse_stat_proc(pid: u32, stat: &str, ticks_per_sec: u64) -> Option<Proc>
         start: f.get(19)?.parse().ok()?,
         name,
         cpu: parse_stat_cpu(stat, ticks_per_sec),
-        memory: None,
-        private: None,
+        ..Default::default()
     })
 }
 
@@ -649,6 +714,11 @@ fn tree_now() -> Vec<Proc> {
         .into_iter()
         .map(|p| {
             let mut p = p.clone();
+            // a webview process whose command line can't be read is still the webview's (the perf script's label)
+            let webview = p.name.eq_ignore_ascii_case("msedgewebview2.exe");
+            if webview {
+                p.role = Some("webview-unknown".to_string());
+            }
             // SAFETY: a query-only handle, closed below; failure (gone, not ours) leaves the figures empty.
             if let Ok(h) = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, p.pid) } {
                 let (mut created, mut exited, mut kernel, mut user) = (
@@ -682,6 +752,10 @@ fn tree_now() -> Vec<Proc> {
                     p.memory = Some(c.WorkingSetSize as u64);
                     p.private = Some(c.PrivateUsage as u64);
                 }
+                // #758: the webview's processes say what they are in their command line (the label only is kept)
+                if webview && let Some(cl) = command_line(h) {
+                    p.role = Some(webview_role(&cl));
+                }
                 // SAFETY: opened above, closed once.
                 let _ = unsafe { CloseHandle(h) };
             }
@@ -689,6 +763,71 @@ fn tree_now() -> Vec<Proc> {
         })
         .collect();
     descendants(&filled, me).into_iter().cloned().collect()
+}
+
+/// The longest command line Windows allows (32,767 UTF-16 units) plus the `UNICODE_STRING` in front of it: the
+/// most [`command_line`] ever allocates.
+#[cfg(windows)]
+const CMDLINE_MAX_BYTES: usize = 32_768 * 2 + 16;
+
+/// Another process's command line (#758), through `NtQueryInformationProcess(ProcessCommandLineInformation)`:
+/// Windows 8.1+, no admin, a `PROCESS_QUERY_LIMITED_INFORMATION` handle to a process of the same user. The answer is
+/// a `UNICODE_STRING` whose text follows it in the same buffer; anything that doesn't fit that shape is refused.
+#[cfg(windows)]
+fn command_line(h: windows::Win32::Foundation::HANDLE) -> Option<String> {
+    use windows::Wdk::System::Threading::{
+        NtQueryInformationProcess, ProcessCommandLineInformation,
+    };
+    use windows::Win32::Foundation::UNICODE_STRING;
+    let header = size_of::<UNICODE_STRING>();
+    let mut need = 0u32;
+    // SAFETY: a zero-length ask with no buffer only reports the size needed in `need`.
+    let _ = unsafe {
+        NtQueryInformationProcess(
+            h,
+            ProcessCommandLineInformation,
+            std::ptr::null_mut(),
+            0,
+            &mut need,
+        )
+    };
+    let need = need as usize;
+    if need < header || need > CMDLINE_MAX_BYTES {
+        return None;
+    }
+    // u64s: aligned for the UNICODE_STRING (pointer-sized fields) at its start
+    let mut buf = vec![0u64; need.div_ceil(8)];
+    let len = buf.len() * 8;
+    let mut got = 0u32;
+    // SAFETY: `buf` is `len` writable bytes, 8-aligned; the call writes at most that much.
+    let status = unsafe {
+        NtQueryInformationProcess(
+            h,
+            ProcessCommandLineInformation,
+            buf.as_mut_ptr().cast(),
+            len as u32,
+            &mut got,
+        )
+    };
+    if status.is_err() {
+        return None;
+    }
+    // SAFETY: `buf` starts with the UNICODE_STRING the call filled, and is aligned and long enough for one.
+    let us: UNICODE_STRING = unsafe { std::ptr::read(buf.as_ptr().cast::<UNICODE_STRING>()) };
+    let bytes = usize::from(us.Length);
+    if bytes == 0 {
+        return Some(String::new());
+    }
+    // the text must lie inside our buffer, after the header, on a UTF-16 boundary
+    let offset = (us.Buffer.0 as usize).checked_sub(buf.as_ptr() as usize)?;
+    if offset < header || offset % 2 != 0 || bytes % 2 != 0 || offset.checked_add(bytes)? > len {
+        return None;
+    }
+    // SAFETY: the same `len` initialised bytes, viewed as u16s (u64 alignment covers u16's).
+    let units: &[u16] = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u16>(), len / 2) };
+    Some(String::from_utf16_lossy(
+        &units[offset / 2..(offset + bytes) / 2],
+    ))
 }
 
 #[cfg(windows)]
@@ -831,6 +970,7 @@ mod tests {
             ppid,
             start,
             name: name.into(),
+            role: None,
             cpu: Some(Duration::from_millis(cpu_ms)),
             memory: Some(mem_mb * 1024 * 1024),
             private: Some(mem_mb * 512 * 1024),
@@ -900,6 +1040,87 @@ mod tests {
         // the meta has a 12 KB budget: the tree stays a small part of it
         let len = serde_json::to_string(&t).unwrap().len();
         assert!(len < 1024, "{len}");
+        for p in &mut t1[1..] {
+            p.name = "msedgewebview2.exe".into();
+            p.memory = Some(9_999 * 1024 * 1024);
+            p.private = p.memory;
+            p.role = Some(webview_role(
+                "--type=utility --utility-sub-type=network.mojom.NetworkServiceWithAVeryLongName",
+            ));
+        }
+        // ... still, with every child at its longest role and biggest figures
+        let t = summarize_tree(&[], &t1, Duration::from_millis(250), 4).unwrap();
+        let len = serde_json::to_string(&t).unwrap().len();
+        assert!(len < 1536, "{len}");
+    }
+
+    /// #758: the same labels as `scripts/perf/sample-windows.ps1`, so a report and a perf run read alike.
+    #[test]
+    fn webview_roles_match_the_perf_script() {
+        let exe = r#""C:\Program Files (x86)\Microsoft\EdgeWebView\Application\131.0\msedgewebview2.exe""#;
+        let role = |args: &str| webview_role(&format!("{exe} {args}"));
+        assert_eq!(
+            role(
+                r#"--embedded-browser-webview=1 --user-data-dir="C:\Users\alex\AppData\Local\pulse\EBWebView""#
+            ),
+            "webview-browser"
+        );
+        assert_eq!(
+            role("--type=renderer --service-sandbox-type=none --lang=en-US"),
+            "webview-renderer"
+        );
+        assert_eq!(
+            role("--type=gpu-process --gpu-preferences=x"),
+            "webview-gpu"
+        );
+        assert_eq!(
+            role(r#"--type=crashpad-handler "--database=C:\Users\alex\x""#),
+            "webview-crashpad"
+        );
+        assert_eq!(
+            role("--type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US"),
+            "webview-utility:NetworkService"
+        );
+        assert_eq!(
+            role("--type=utility --utility-sub-type=audio.mojom.AudioService"),
+            "webview-utility:AudioService"
+        );
+        assert_eq!(
+            role("--type=utility --utility-sub-type=storage.mojom.StorageService"),
+            "webview-utility:StorageService"
+        );
+        assert_eq!(role("--type=utility"), "webview-utility");
+        assert_eq!(role("--type=ppapi-broker"), "webview-ppapi-broker");
+        // a lookalike switch isn't `--type=`; a quoted one still is
+        assert_eq!(role("--service-sandbox-type=utility"), "webview-browser");
+        assert_eq!(role(r#""--type=renderer""#), "webview-renderer");
+        // only the label comes out: never a path or a user folder, however the switch is written
+        let odd = webview_role(r#"--type=renderer\Users\alex --type=x"#);
+        assert_eq!(odd, "webview-renderer");
+        let long = webview_role(&format!("--type={}", "a".repeat(200)));
+        assert_eq!(long.len(), ROLE_MAX);
+        assert!(!role("--type=utility --utility-sub-type=C:\\Users\\alex").contains("alex"));
+    }
+
+    #[test]
+    fn webkit_roles_from_cut_names() {
+        assert_eq!(
+            webkit_role("WebKitWebProces").as_deref(),
+            Some("webkit-web")
+        );
+        assert_eq!(
+            webkit_role("WebKitWebProcess").as_deref(),
+            Some("webkit-web")
+        );
+        assert_eq!(
+            webkit_role("WebKitNetworkPr").as_deref(),
+            Some("webkit-network")
+        );
+        assert_eq!(
+            webkit_role("WebKitGPUProces").as_deref(),
+            Some("webkit-gpu")
+        );
+        assert_eq!(webkit_role("ffmpeg"), None);
     }
 
     #[test]

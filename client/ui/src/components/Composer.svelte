@@ -39,6 +39,7 @@
   import type { CustomEmoji } from '../lib/protocol/CustomEmoji'
   import type { Gif } from '../lib/protocol/Gif'
   import { memberServers } from '../lib/reactions'
+  import { containsOwned } from '../lib/actions'
   import { app, ui } from '../lib/store.svelte'
   import { inGame, sendGameInvite } from '../lib/gameInvites.svelte'
   import { displayName } from '../lib/selectors'
@@ -496,15 +497,25 @@
   $effect(() => {
     if (!shown) return
     const down = (e: PointerEvent) => {
-      if (!wrap?.contains(e.target as Node)) dismiss()
+      if (!wrap || !containsOwned(wrap, e.target as Node)) dismiss()
+    }
+    // focus going from one of its popovers drawn out at the page (#775) to elsewhere never leaves `wrap`, so its
+    // focusout can't tell: anything else taking the focus can
+    const into = (e: FocusEvent) => {
+      if (!wrap || !containsOwned(wrap, e.target as Node)) dismiss()
     }
     window.addEventListener('pointerdown', down, true)
-    return () => window.removeEventListener('pointerdown', down, true)
+    window.addEventListener('focusin', into, true)
+    return () => {
+      window.removeEventListener('pointerdown', down, true)
+      window.removeEventListener('focusin', into, true)
+    }
   })
   function focusOut(e: FocusEvent) {
     // the window losing focus (another app) isn't leaving the composer
     if (!document.hasFocus()) return
-    if (!wrap?.contains(e.relatedTarget as Node | null)) dismiss()
+    // a popover of its own drawn out at the page (the + menu, Send later: #775) is still inside it
+    if (!wrap || !containsOwned(wrap, e.relatedTarget as Node | null)) dismiss()
   }
 
   function input(now: number) {
