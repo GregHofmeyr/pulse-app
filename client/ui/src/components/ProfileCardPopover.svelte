@@ -17,10 +17,12 @@
   import { closeCard, openFull, profileUi } from '../lib/profileCard.svelte'
   import type { CardProfile } from '../lib/protocol/CardProfile'
 
-  /** The quick card's width: the --card-w token (app.css), read once; 336 if it can't be read. */
+  /** The card's width if the token can't be read: 300px x 1.12 (app.css --card-w). */
+  const FALLBACK_WIDTH = 336
+  /** The quick card's width: the --card-w token (a registered <length>, so it computes to px), read once. */
   const WIDTH = (() => {
     const w = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-w'))
-    return Number.isFinite(w) && w > 0 ? w : 336
+    return Number.isFinite(w) && w > 0 ? w : FALLBACK_WIDTH
   })()
   const GAP = 8
   /** Room round the card for its glow (the .pop padding): a scrolling box clips shadows at its edge. */

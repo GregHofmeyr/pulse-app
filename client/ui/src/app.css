@@ -840,6 +840,8 @@
 }
 
 /* Not colours: the same in every theme. */
+/* registered so getComputedStyle gives the width in px, not the calc() text (#729) */
+@property --card-w { syntax: '<length>'; inherits: true; initial-value: 336px; }
 :root {
   /* The profile card's scale and width (#729): the card is 12% bigger than the old 300px quick card (#330). ProfileCard,
      the editor's ShowUp and error line and the full profile's column all read these two. */

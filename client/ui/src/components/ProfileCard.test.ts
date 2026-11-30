@@ -596,6 +596,33 @@ describe('ProfileCardPopover', () => {
     expect(calls('get_profile')).toHaveLength(1)
   })
 
+  it('the popover places itself by the --card-w token (#729)', () => {
+    const place = (token: string) => {
+      const real = window.getComputedStyle
+      const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation(((el: Element, pseudo?: string | null) => {
+        const cs = real(el, pseudo)
+        return new Proxy(cs, { get: (t, k) => (k === 'getPropertyValue' ? (n: string) => (n === '--card-w' ? token : t.getPropertyValue(n)) : Reflect.get(t, k)) })
+      }) as never)
+      try {
+        vi.mocked(invoke).mockImplementation((() => new Promise(() => {})) as never)
+        cmp = mount(ProfileCardPopover, { target: document.body })
+        profileUi.card = { userId: 'U2', serverId: null, anchor: new DOMRect(600, 0, 100, 20), opener: document.body }
+        flushSync()
+        return (document.querySelector('.pop') as HTMLElement).style.left
+      } finally {
+        spy.mockRestore()
+        unmount(cmp!)
+        cmp = undefined
+        closeCard()
+        document.body.innerHTML = ''
+      }
+    }
+    // no room to the right of the anchor, so it sits left of it, by the card's width
+    expect(place('420px')).toBe(`${600 - 8 - 420}px`)
+    expect(place('336px')).toBe(`${600 - 8 - 336}px`)
+    expect(place('calc(300px * 1.12)')).toBe(`${600 - 8 - 336}px`) // unreadable: the fallback
+  })
+
   it('shows the user with a skeleton bio while loading', () => {
     vi.mocked(invoke).mockImplementation((() => new Promise(() => {})) as never)
     cmp = mount(ProfileCardPopover, { target: document.body })

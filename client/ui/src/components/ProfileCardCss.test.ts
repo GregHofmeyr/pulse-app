@@ -80,6 +80,7 @@ describe('#156: the glow is a choice, the quick card a little bigger', () => {
     const k = Number(tokens.match(/--card-k:\s*([\d.]+)/)?.[1])
     expect(k).toBeGreaterThanOrEqual(1.1)
     expect(k).toBeLessThanOrEqual(1.15)
+    expect(tokens).toMatch(/@property --card-w\s*\{[^}]*syntax:\s*'<length>'[^}]*initial-value:\s*336px/)
     expect(tokens).toMatch(/--card-w:\s*calc\(300px \* var\(--card-k\)\)/)
     expect(base).toMatch(/--k:\s*var\(--card-k\)/)
     expect(base).toMatch(/width:\s*var\(--card-w\)/)
@@ -88,7 +89,9 @@ describe('#156: the glow is a choice, the quick card a little bigger', () => {
   it('nothing else repeats the card width literal (#729)', () => {
     for (const f of ['FullProfile.svelte', 'ProfileCardPopover.svelte', 'profileEditor/CardEditor.svelte', 'profileEditor/ShowUp.svelte', 'ProfileCard.svelte']) {
       const text = readFileSync(resolve(__dirname, f), 'utf8')
-      expect(text, f).not.toMatch(/300px\s*\*\s*1\.12|336px/)
+      // a bare 336 anywhere is a copy of the token; the popover's FALLBACK_WIDTH is the one allowed
+      const bare = text.replace(/const FALLBACK_WIDTH = 336/, '')
+      expect(bare, f).not.toMatch(/300px\s*\*\s*1\.12|\b336\b/)
     }
   })
   it('the gradient is drawn in OKLab (no grey, dark middle between saturated ends), after a plain one for an older engine (#330)', () => {
