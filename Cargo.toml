@@ -133,10 +133,15 @@ strip = false
 # PeerConnection and inits it for the next, and upstream's no-op Init left the 10 ms playout pump
 # dead, so every call after the first was silent (#216, livekit/rust-sdks#1468;
 # tests/webrtc_adm_restart.rs). And its wrapper counts the PeerConnections alive in the process
-# (`live_peer_connections`, src/peer_connection.cpp), which only tests read (#227). Those are the
-# only five changes. Drop the log change when upstream makes the severity follow log::max_level(),
-# the close once upstream's destructor closes, the ADM change once upstream's Init restarts the pump
-# (#1468 fixed), the count along with vendor/livekit's patch; keep the verification while we patch.
+# (`live_peer_connections`, src/peer_connection.cpp), which only tests read (#227). And its
+# synthetic audio device runs the 10 ms pump only while playing (StartPlayout starts it, it stops
+# itself once playout stops): upstream started it with the factory, so a voice-channel hover woke
+# Pulse 100 times a second with nothing to play until the first call ended (#705, the same
+# tests/webrtc_adm_restart.rs counts the pump thread's wakeups on Linux). Those are the only six
+# changes. Drop the log change when upstream makes the severity follow log::max_level(), the close
+# once upstream's destructor closes, the ADM change once upstream's Init restarts the pump (#1468
+# fixed), the pump change once upstream pumps only while playing, the count along with
+# vendor/livekit's patch; keep the verification while we patch.
 # Side effects of the log change: libwebrtc's info/verbose lines are gone at the source, so seeing
 # them (a WebRTC deep-dive) needs a build with the stock severity in src/webrtc.cpp. And the
 # libwebrtc crate logs every line at debug whatever its severity, so even its warnings and errors

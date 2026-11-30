@@ -42,11 +42,11 @@ int32_t SyntheticAudioDevice::RegisterAudioCallback(webrtc::AudioTransport* tran
   return 0;
 }
 
-// Pulse (#216): Init after Terminate starts a fresh queue and pump. WebRTC
-// terminates the ADM when the last PeerConnection goes and inits it again for
-// the next one (AdmProxy::Init now forwards that here), so a device lives
-// through any number of Init/Terminate pairs. Init is idempotent: a second
-// Init without a Terminate keeps the running pump (no double start).
+// Pulse (#216): Init after Terminate starts a fresh queue. WebRTC terminates
+// the ADM when the last PeerConnection goes and inits it again for the next
+// one (AdmProxy::Init now forwards that here), so a device lives through any
+// number of Init/Terminate pairs. Init is idempotent: a second Init without a
+// Terminate keeps the queue (and any running pump).
 int32_t SyntheticAudioDevice::Init() {
   webrtc::MutexLock lock(&mutex_);
   if (initialized_)
@@ -55,17 +55,39 @@ int32_t SyntheticAudioDevice::Init() {
   audio_queue_ =
       env_.task_queue_factory().CreateTaskQueue(
           "SyntheticAudioDevice", webrtc::TaskQueueFactory::Priority::NORMAL);
+  initialized_ = true;
+  if (playing_)
+    StartPumpLocked();
+  return 0;
+}
 
+// Pulse (#705): the 10 ms pump runs only while playing. Upstream started it in
+// Init, i.e. when the factory was built (a voice-channel hover in Pulse), and
+// it woke 100 times a second doing nothing until the first call ended.
+// StartPlayout starts it; once playing_ is off the pump stops itself on its
+// next run (Stop from inside the closure is allowed and runs on its queue).
+void SyntheticAudioDevice::StartPumpLocked() {
+  if (!initialized_ || pumping_)
+    return;
+  pumping_ = true;
   // `this` outlives the task: Terminate (also run by the destructor) deletes
   // the queue, which waits out a running pump and drops the pending one.
   audio_task_ =
       webrtc::RepeatingTaskHandle::Start(audio_queue_.get(), [this]() {
         webrtc::MutexLock lock(&mutex_);
 
+        if (!playing_) {
+          // the handle is this task's: StartPumpLocked replaces it only once
+          // pumping_ is off, which only happens here and in Terminate
+          pumping_ = false;
+          audio_task_.Stop();
+          return webrtc::TimeDelta::Millis(10);
+        }
+
         // Pulse: also needs a transport. The voice engine unregisters it
         // (RegisterAudioCallback(nullptr)) before Terminate and registers its
         // new one only after Init, so either may be missing for a moment.
-        if (playing_ && audio_transport_) {
+        if (audio_transport_) {
           int64_t elapsed_time_ms = -1;
           int64_t ntp_time_ms = -1;
           size_t n_samples_out = 0;
@@ -80,9 +102,6 @@ int32_t SyntheticAudioDevice::Init() {
 
         return webrtc::TimeDelta::Millis(10);
       });
-
-  initialized_ = true;
-  return 0;
 }
 
 int32_t SyntheticAudioDevice::Terminate() {
@@ -97,6 +116,7 @@ int32_t SyntheticAudioDevice::Terminate() {
     // starts again with the next StartPlayout. The voice engine stops playout
     // before it terminates anyway.
     playing_ = false;
+    pumping_ = false;
     // Pulse: taken under the lock (upstream reset it unguarded, racing a
     // concurrent Init's new queue); the handle only refers to the old queue.
     queue = std::move(audio_queue_);
@@ -178,6 +198,7 @@ bool SyntheticAudioDevice::RecordingIsInitialized() const {
 int32_t SyntheticAudioDevice::StartPlayout() {
   webrtc::MutexLock lock(&mutex_);
   playing_ = true;
+  StartPumpLocked();
   return 0;
 }
 

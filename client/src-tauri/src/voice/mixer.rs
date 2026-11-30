@@ -799,6 +799,9 @@ struct Peer {
     held: bool,
     /// Ran dry: silent until the queue holds `Mixer::refill` again.
     rebuffering: bool,
+    /// The refill is the deliberate one after a deafen (`Mixer::discard`), not a gap: not counted
+    /// as underrun.
+    resuming: bool,
     /// The last sample played (before the peer's gain), faded to silence over `fade_out` samples when the peer
     /// runs dry instead of cut; samples of that fade still to play.
     last: f32,
@@ -841,6 +844,7 @@ impl Mixer {
                             adjust: 0,
                             held: false,
                             rebuffering: false,
+                            resuming: false,
                             last: 0.0,
                             fading_out: 0,
                             fading_in: 0,
@@ -924,6 +928,39 @@ impl Mixer {
         self.cushion.target() + self.pulls[0].max(self.pulls[1]).max(self.min_pull)
     }
 
+    /// Deafened (#705): the speakers play nothing, so nothing is mixed. Take in the network side's
+    /// changes, then throw away everything queued (the receive side keeps metering what arrives, so
+    /// speaking rings still light) and hold each peer silent in a refill, so undeafening plays
+    /// only what arrives from then on, once its cushion is back, faded in from silence (no stale
+    /// audio, no click, no dribble of gaps). Clips run on silently for `frames`, as if heard,
+    /// rather than playing late. Real-time: no allocation.
+    pub fn discard(&mut self, frames: usize) {
+        self.intake();
+        bury_where(&mut self.clips, &mut self.graveyard, |c| {
+            c.stop.as_ref().is_some_and(|s| s.load(Relaxed))
+        });
+        for c in &mut self.clips {
+            c.pos = c.pos.saturating_add(frames);
+        }
+        bury_where(&mut self.clips, &mut self.graveyard, |c| {
+            c.samples.finished(c.pos)
+        });
+        for p in self.peers.values_mut() {
+            p.queue.clear();
+            p.low = usize::MAX;
+            p.adjust = 0;
+            p.held = false;
+            // one that never sent anything stays waiting; the rest refill before playing on
+            p.rebuffering = !p.waiting;
+            p.resuming = p.rebuffering;
+            p.last = 0.0;
+            p.fading_out = 0;
+            p.fading_in = 0;
+            p.filled.store(p.ring.slots(), Relaxed);
+        }
+        self.limiter.reset();
+    }
+
     /// Fill interleaved `out` (`channels` per frame), one sample per peer per frame.
     pub fn mix_into(&mut self, out: &mut [f32], channels: usize, master: f32) {
         self.intake();
@@ -939,6 +976,7 @@ impl Mixer {
         for p in self.peers.values_mut() {
             if p.rebuffering && p.queue.len() >= refill {
                 p.rebuffering = false;
+                p.resuming = false;
                 p.fading_out = 0;
                 p.fading_in = self.fade_in; // back in from silence, not mid-waveform at once
             }
@@ -953,7 +991,7 @@ impl Mixer {
                     continue;
                 }
                 if p.rebuffering {
-                    underrun += 1;
+                    underrun += u64::from(!p.resuming);
                     acc += p.fade_step(fade_out);
                     continue;
                 }
@@ -2463,5 +2501,64 @@ mod tests {
         let mut mono = [0.0f32; 1];
         fill_front(&mut mono, 0.3);
         assert_eq!(mono, [0.3]);
+    }
+
+    /// Deafened (#705): nothing queued survives, and undeafening plays only new audio, after a
+    /// silent refill and faded in from silence (no stale words, no click).
+    #[test]
+    fn deafened_audio_is_dropped_and_undeafening_fades_in_new_audio() {
+        let (input, mut m) = mixer_with(48_000, 200, &["a"]);
+        steady(&input, &mut m, 300);
+        input.take_underrun_samples(); // start-up's own
+        // deafened: what arrives is dropped every callback
+        for _ in 0..10 {
+            input.push("a", &[3000; 480]);
+            m.discard(480);
+        }
+        assert_eq!(m.buffered("a"), 0, "nothing stale kept");
+        let (old, new) = (3000.0 / i16::MAX as f32, 2000.0 / i16::MAX as f32);
+        let mut played = Vec::new();
+        for _ in 0..40 {
+            input.push("a", &[2000; 480]);
+            let mut out = vec![0.0; 480];
+            m.mix_into(&mut out, 1, 1.0);
+            played.extend(out);
+        }
+        assert!(
+            played.iter().all(|v| (v - old).abs() > 1e-3),
+            "old audio played"
+        );
+        assert_eq!(played[0], 0.0, "refilling first, silent");
+        let start = played.iter().position(|v| *v != 0.0).expect("never played");
+        let ramp = &played[start..];
+        assert!(ramp[0] < new / 2.0, "jumped straight in: {}", ramp[0]);
+        assert!(
+            ramp.windows(2)
+                .take_while(|w| w[1] < new - 1e-4)
+                .all(|w| w[1] >= w[0]),
+            "the fade-in isn't smooth"
+        );
+        assert!((played.last().unwrap() - new).abs() < 1e-4);
+        assert_eq!(
+            input.take_underrun_samples(),
+            0,
+            "the refill after undeafening isn't a gap"
+        );
+    }
+
+    /// A sound that started while deafened runs on silently and is over by its end, never
+    /// played late on undeafen; a peer that never sent anything stays waiting (no underrun).
+    #[test]
+    fn deafened_clips_run_out_silently() {
+        let (input, mut m) = mixer_with(48_000, 200, &["quiet"]);
+        input.play_clip(vec![0.5; 960].into(), 1.0);
+        m.discard(480);
+        assert_eq!(m.clips.len(), 1, "half way");
+        m.discard(480);
+        assert!(m.clips.is_empty(), "over");
+        let mut out = vec![0.0; 480];
+        m.mix_into(&mut out, 1, 1.0);
+        assert!(out.iter().all(|v| *v == 0.0));
+        assert_eq!(input.take_underrun_samples(), 0);
     }
 }

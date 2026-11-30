@@ -37,8 +37,9 @@
   const swatchCss = (c: RingColor) => speakCss(pu, c, nameBg('side'))
   const profileTip = $derived(st.draft.colors.length ? 'Your name colour, from Name style' : "Your name colour, from Name style. You haven't set one, so it's green.")
 
-  // The big ring as SpeakingRing draws it: still under reduced motion or while you're live.
-  const previewRing = $derived(ringState({ lit: true, place: 'preview', style: st.draft.ringStyle, reducedMotion: motion.reducedMotion, streaming: motion.streaming, animating: true }))
+  // The big ring as SpeakingRing draws it: still under reduced motion or while you're live. Window focus is left out so
+  // the caption keeps describing what others see; the ring itself goes still unfocused, and the envelope checks focus.
+  const previewRing = $derived(ringState({ lit: true, place: 'preview', style: st.draft.ringStyle, reducedMotion: motion.reducedMotion, streaming: motion.streaming, focused: true, animating: true }))
   const CAPTION_TIP = 'How your avatar lights up when you talk. Everyone in the call sees it. With reduced motion on, everyone sees the still version of each ring. In big calls some rings show still to keep things smooth.'
   const caption = $derived(previewRing !== 'still' ? 'Preview · talking' : motion.reducedMotion ? 'Preview · still (reduced motion is on)' : "Preview · still (you're live)")
   let stage = $state<HTMLElement>()

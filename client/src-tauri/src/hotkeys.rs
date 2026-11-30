@@ -10,6 +10,11 @@
 //! saying no hooks were in), and at startup they're never installed. Recording a bind doesn't need them: Settings records it from the
 //! window's own key events. The hook thread (and the watchdog) still run, idle, so switching back
 //! on, or adding the first bind, is instant.
+//!
+//! The mouse hook goes in only while a bind uses a mouse button (Mouse 3/4/5), and comes out when
+//! the last one goes (#705): it wakes Pulse on every mouse move, system-wide. Keyboard-only binds
+//! run on the keyboard hook alone, and the watchdog then judges it by held keys
+//! (`hookwatch::held_key_input_ms`).
 
 #[cfg(windows)]
 mod platform {
@@ -44,9 +49,10 @@ mod platform {
 
     use crate::bindmatch::{Matcher, key_code};
     use crate::hookwatch::{
-        Check, Emit, Episode, Gate, HookStep, HookWatch, Hooks, LATE_INPUT_MS, MaxMeter,
-        OWN_SLOW_US, Seen, Stall, StallLog, hook_step, hooks_wanted, overslept_ms, retry_wait,
-        settled, switch_problem, tick_delay, watch_gate,
+        Check, Emit, Episode, Gate, HookStep, HookWatch, Hooks, KeyLiveness, LATE_INPUT_MS,
+        MaxMeter, MouseStep, OWN_SLOW_US, Seen, Stall, StallLog, hook_step, hooks_wanted,
+        mouse_hook_wanted, mouse_step, overslept_ms, retry_wait, settled, switch_problem,
+        tick_delay, watch_gate,
     };
     use crate::keybinds::{Action, Keybinds};
 
@@ -65,6 +71,12 @@ mod platform {
     /// Whether anything is bound. Written by `install`/`apply` (then a WM_SWITCH is posted), read
     /// like ENABLED: hooks are wanted only when both are set.
     static HAS_BINDS: AtomicBool = AtomicBool::new(false);
+    /// Whether a bind uses a mouse button (`Keybinds::uses_mouse`). Written and read like
+    /// HAS_BINDS: the mouse hook is wanted only when hooks are and this is set.
+    static MOUSE_BINDS: AtomicBool = AtomicBool::new(false);
+    /// Whether the hook thread holds the mouse hook (it alone writes this). The watchdog judges
+    /// liveness by the system's last input only while it does.
+    static MOUSE_IN: AtomicBool = AtomicBool::new(false);
     /// What the hook thread holds (`Hooks` as u8; it alone writes this). The watchdog only polls
     /// input while it's `In`, so never while hooks aren't wanted nor mid-reinstall.
     static HOOKS: AtomicU8 = AtomicU8::new(Hooks::None as u8);
@@ -106,6 +118,10 @@ mod platform {
         )
     }
 
+    fn mouse_wanted() -> bool {
+        mouse_hook_wanted(wanted(), MOUSE_BINDS.load(Ordering::SeqCst))
+    }
+
     fn hooks() -> Hooks {
         Hooks::from_u8(HOOKS.load(Ordering::SeqCst))
     }
@@ -124,6 +140,8 @@ mod platform {
             thread_alive: THREAD_ALIVE.load(Ordering::SeqCst),
             install_failed: broken.as_deref(),
             reinstall_failures: REINSTALL_FAILURES.load(Ordering::SeqCst),
+            mouse_matches: hooks() != Hooks::In
+                || MOUSE_IN.load(Ordering::SeqCst) == mouse_wanted(),
         })
     }
 
@@ -244,28 +262,93 @@ mod platform {
         unsafe { CallNextHookEx(None, n, w, l) }
     }
 
-    fn hook() -> Result<[HHOOK; 2], String> {
-        // SAFETY: plain Win32 calls; the procedures are 'static functions.
+    /// The hooks the hook thread holds: always the keyboard hook, the mouse hook only while a bind
+    /// uses a mouse button.
+    struct Held {
+        keys: HHOOK,
+        mouse: Option<HHOOK>,
+    }
+
+    fn hook_mouse() -> Result<HHOOK, String> {
+        // SAFETY: plain Win32 calls; the procedure is a 'static function.
         unsafe {
             let module = GetModuleHandleW(None).map_err(|e| e.to_string())?;
-            let keys = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard), Some(module.into()), 0)
-                .map_err(|e| e.to_string())?;
-            match SetWindowsHookExW(WH_MOUSE_LL, Some(mouse), Some(module.into()), 0) {
-                Ok(buttons) => Ok([keys, buttons]),
-                Err(e) => {
-                    let _ = UnhookWindowsHookEx(keys);
-                    Err(e.to_string())
-                }
-            }
+            SetWindowsHookExW(WH_MOUSE_LL, Some(mouse), Some(module.into()), 0)
+                .map_err(|e| e.to_string())
         }
     }
 
-    fn unhook(hooks: [HHOOK; 2]) {
-        for h in hooks {
-            // Windows may already have removed it; nothing to do if so.
-            // SAFETY: h came from SetWindowsHookExW on this thread and isn't used again.
-            let _ = unsafe { UnhookWindowsHookEx(h) };
+    /// The keyboard hook, and the mouse hook if a bind wants it (read now). MOUSE_IN follows.
+    fn hook() -> Result<Held, String> {
+        // SAFETY: plain Win32 calls; the procedure is a 'static function.
+        let keys = unsafe {
+            let module = GetModuleHandleW(None).map_err(|e| e.to_string())?;
+            SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard), Some(module.into()), 0)
+                .map_err(|e| e.to_string())?
+        };
+        let mouse = if mouse_wanted() {
+            match hook_mouse() {
+                Ok(m) => Some(m),
+                Err(e) => {
+                    // SAFETY: keys came from SetWindowsHookExW on this thread and isn't used again.
+                    let _ = unsafe { UnhookWindowsHookEx(keys) };
+                    return Err(e);
+                }
+            }
+        } else {
+            None
+        };
+        MOUSE_IN.store(mouse.is_some(), Ordering::SeqCst);
+        Ok(Held { keys, mouse })
+    }
+
+    fn unhook_one(h: HHOOK) {
+        // Windows may already have removed it; nothing to do if so.
+        // SAFETY: h came from SetWindowsHookExW on this thread and isn't used again.
+        let _ = unsafe { UnhookWindowsHookEx(h) };
+    }
+
+    fn unhook(held: Held) {
+        unhook_one(held.keys);
+        if let Some(m) = held.mouse {
+            unhook_one(m);
         }
+        MOUSE_IN.store(false, Ordering::SeqCst);
+    }
+
+    /// After `hook_step`: add or remove the mouse hook as mouse binds come and go, the keyboard
+    /// hook untouched (`hookwatch::mouse_step`).
+    fn sync_mouse(hooks: Option<Held>) -> Option<Held> {
+        let mut held = hooks?;
+        match mouse_step(true, mouse_wanted(), held.mouse.is_some()) {
+            MouseStep::Nothing => {}
+            MouseStep::Install => match hook_mouse() {
+                Ok(m) => {
+                    held.mouse = Some(m);
+                    // The watchdog now judges by the system's last input, which moved on mouse
+                    // input the keyboard hook never saw: the hooks' tick starts over here, before
+                    // MOUSE_IN says so (SeqCst), or its first check would read them as dead.
+                    // SAFETY: GetTickCount has no preconditions.
+                    LAST_HOOK_TICK.store(unsafe { GetTickCount() }, Ordering::Relaxed);
+                    MOUSE_IN.store(true, Ordering::SeqCst);
+                    tracing::info!("keybinds: mouse hook installed (a bind uses a mouse button)");
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "keybinds: mouse hook couldn't be installed");
+                    set_broken(Some(format!(
+                        "Mouse button binds couldn't start ({e}); change a bind, switch them off and on, or restart Pulse, to try again"
+                    )));
+                }
+            },
+            MouseStep::Unhook => {
+                if let Some(m) = held.mouse.take() {
+                    unhook_one(m);
+                }
+                MOUSE_IN.store(false, Ordering::SeqCst);
+                tracing::info!("keybinds: mouse hook removed (no bind uses a mouse button)");
+            }
+        }
+        Some(held)
     }
 
     /// Windows times a hook callback (LowLevelHooksTimeout) from the input event, waiting to be
@@ -340,8 +423,8 @@ mod platform {
 
     /// One message's worth of work on the hook thread: make the hooks match what's wanted, or
     /// reinstall them for the watchdog (`hookwatch::hook_step` decides which).
-    fn step(hooks: Option<[HHOOK; 2]>, reinstall_asked: bool) -> Option<[HHOOK; 2]> {
-        match hook_step(wanted(), hooks.is_some(), reinstall_asked) {
+    fn step(hooks: Option<Held>, reinstall_asked: bool) -> Option<Held> {
+        let hooks = match hook_step(wanted(), hooks.is_some(), reinstall_asked) {
             HookStep::Nothing => hooks,
             HookStep::Unhook => {
                 if let Some(h) = hooks {
@@ -374,13 +457,14 @@ mod platform {
                 }
             },
             HookStep::Reinstall => reinstall(hooks),
-        }
+        };
+        sync_mouse(hooks)
     }
 
     /// The watchdog's reinstall: unhook, then hook again until it works or hooks stop being
     /// wanted. Meanwhile HOOKS says `Retrying` (there are none), so the watchdog leaves input
     /// alone; it says `In` again only once new hooks really are.
-    fn reinstall(hooks: Option<[HHOOK; 2]>) -> Option<[HHOOK; 2]> {
+    fn reinstall(hooks: Option<Held>) -> Option<Held> {
         set_hooks(Hooks::Retrying);
         if let Some(h) = hooks {
             unhook(h);
@@ -484,6 +568,13 @@ mod platform {
         }
     }
 
+    /// Whether Windows says any keyboard key is down now (the mouse buttons, VK 1–6, skipped).
+    /// About 250 cheap calls, once per watchdog tick, only while there's no mouse hook.
+    fn any_key_down() -> bool {
+        // SAFETY: GetAsyncKeyState only reads its argument.
+        (0x08..=0xFE).any(|vk| unsafe { GetAsyncKeyState(vk) } < 0)
+    }
+
     /// Asks the hook thread to do something. Callers log a failure (once per run of them).
     fn post(thread: u32, message: u32) -> Result<(), String> {
         // SAFETY: posting a thread message with no pointers in it.
@@ -581,6 +672,9 @@ mod platform {
             }
         };
         let mut stalls = StallLog::default();
+        // Keyboard-only hooks: what held keys say (`KeyLiveness`); also which liveness source
+        // the last check used, so a switch between them starts a fresh watch.
+        let mut keys: Option<KeyLiveness> = None;
         loop {
             let slept_from = Instant::now();
             std::thread::sleep(WATCH_EVERY);
@@ -618,20 +712,36 @@ mod platform {
                 // mid-reinstall: no hooks to check, and the backoff must survive it
                 Gate::Wait => continue,
             }
+            let mouse_in = MOUSE_IN.load(Ordering::SeqCst);
+            if mouse_in == keys.is_some() {
+                // the mouse hook came or went: the other source's ticks mean something else
+                watch.reset();
+                keys =
+                    (!mouse_in).then(|| KeyLiveness::new(LAST_HOOK_TICK.load(Ordering::Relaxed)));
+            }
             if !hooks_can_see_input(self_elevated) {
                 continue;
             }
-            let mut info = LASTINPUTINFO {
-                cbSize: size_of::<LASTINPUTINFO>() as u32,
-                dwTime: 0,
+            let input_ms = if let Some(k) = keys.as_mut() {
+                // Keyboard hook alone: GetLastInputInfo moves on mouse input it never sees, so
+                // only a held key counts as input (it auto-repeats into a live hook).
+                // SAFETY: GetTickCount has no preconditions.
+                let now = unsafe { GetTickCount() };
+                k.tick(any_key_down(), now, LAST_HOOK_TICK.load(Ordering::Relaxed))
+            } else {
+                let mut info = LASTINPUTINFO {
+                    cbSize: size_of::<LASTINPUTINFO>() as u32,
+                    dwTime: 0,
+                };
+                // SAFETY: info is a valid LASTINPUTINFO with cbSize set.
+                if !unsafe { GetLastInputInfo(&mut info) }.as_bool() {
+                    continue;
+                }
+                info.dwTime
             };
-            // SAFETY: info is a valid LASTINPUTINFO with cbSize set.
-            if !unsafe { GetLastInputInfo(&mut info) }.as_bool() {
-                continue;
-            }
             let hook_ms = LAST_HOOK_TICK.load(Ordering::Relaxed);
-            let behind_ms = info.dwTime.wrapping_sub(hook_ms);
-            match watch.check(info.dwTime, hook_ms, Instant::now()) {
+            let behind_ms = input_ms.wrapping_sub(hook_ms);
+            match watch.check(input_ms, hook_ms, Instant::now()) {
                 Check::Fine => continue,
                 Check::GaveUp => {
                     tracing::debug!(
@@ -660,6 +770,7 @@ mod platform {
         matcher().set_binds(binds);
         ENABLED.store(enabled, Ordering::SeqCst);
         HAS_BINDS.store(!binds.bound().is_empty(), Ordering::SeqCst);
+        MOUSE_BINDS.store(binds.uses_mouse(), Ordering::SeqCst);
         let (tx, rx) = mpsc::channel::<Action>();
         let _ = FIRED.set(tx);
         let handle = app.handle().clone();
@@ -705,10 +816,12 @@ mod platform {
     }
 
     /// New binds: the matcher takes them at once, and the hook thread is told, as the first
-    /// bind installs the hooks and removing the last one removes them.
+    /// bind installs the hooks and removing the last one removes them (and the first or last
+    /// mouse button bind adds or removes the mouse hook).
     pub fn apply(_app: &AppHandle, binds: &Keybinds) -> Vec<String> {
         matcher().set_binds(binds);
         HAS_BINDS.store(!binds.bound().is_empty(), Ordering::SeqCst);
+        MOUSE_BINDS.store(binds.uses_mouse(), Ordering::SeqCst);
         send_switch()
     }
 
@@ -723,11 +836,12 @@ mod platform {
         send_switch()
     }
 
-    /// After ENABLED or HAS_BINDS changed: tell the hook thread, which reads both when it gets to
-    /// the message, so a burst of changes ends where the last one left them. If hooks are now
-    /// wanted this retries a failed install, so the old failure is cleared. A post that fails is
-    /// retried briefly here, and after that by the watchdog (`watch_gate`) until the hooks match.
-    /// Then waits (up to SETTLE) for the hook thread, so the reply says what happened.
+    /// After ENABLED, HAS_BINDS or MOUSE_BINDS changed: tell the hook thread, which reads all
+    /// three when it gets to the message, so a burst of changes ends where the last one left
+    /// them. If hooks are now wanted this retries a failed install, so the old failure is
+    /// cleared. A post that fails is retried briefly here, and after that by the watchdog
+    /// (`watch_gate`) until the hooks match. Then waits (up to SETTLE) for the hook thread, so
+    /// the reply says what happened.
     fn send_switch() -> Vec<String> {
         if wanted() {
             set_broken(None);
