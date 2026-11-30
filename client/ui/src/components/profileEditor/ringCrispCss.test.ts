@@ -10,15 +10,20 @@ const style = (f: string) => read(f).split('<style>')[1].replace(/\/\*[\s\S]*?\*
 const rule = (css: string, sel: string) => css.match(new RegExp(`(?:^|\\n|\\})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
 
 describe('crisp speaking rings (#727)', () => {
-  it('every_fractional_ring_size_is_rounded_to_a_whole_px_after_an_unrounded_fallback', () => {
+  it('every_fractional_ring_size_is_rounded_inside_a_supports_block_with_the_unrounded_line_as_the_fallback', () => {
     const css = style('../SpeakingRing.svelte')
-    const fractional = [...css.matchAll(/(inset|width|height|top|border(?:-\w+)?-width|border): ([^;]*calc\(var\(--d\) \* -?\.\d+\)[^;]*)/g)]
-      .filter((m) => !m[2].startsWith('round('))
+    const at = css.indexOf('@supports (width: round(1.5px, 1px))')
+    expect(at, 'the round() @supports block').toBeGreaterThan(0)
+    const outside = css.slice(0, at)
+    const inside = css.slice(at)
+    // never outside it: an engine without round() would drop a var() line it can't compute and leave the property unset
+    expect(outside).not.toMatch(/round\(/)
+    const fractional = [...outside.matchAll(/(?:^|\n|\})\s*([^{}]+?)\s*\{([^}]*)\}/g)].flatMap((r) =>
+      [...r[2].matchAll(/(inset|width|height|top|border(?:-\w+)?-width|border): ([^;]*calc\(var\(--d\) \* -?\.\d+\)[^;]*)/g)].map((m) => ({ sel: r[1].trim(), prop: m[1] === 'border' ? 'border-width' : m[1] })))
     expect(fractional.length).toBeGreaterThan(10)
-    for (const m of fractional) {
-      const prop = m[1] === 'border' ? 'border-width' : m[1]
-      const after = css.slice(m.index! + m[0].length, m.index! + m[0].length + 200)
-      expect(after, `${m[0]} is followed by its rounded line`).toMatch(new RegExp(`^;\\s*${prop}: round\\(`))
+    for (const { sel, prop } of fractional) {
+      const rule = inside.match(new RegExp(`(?:\\{|\\}|\\n)\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`))
+      expect(rule?.[1] ?? '', `${sel} ${prop} is rounded in the @supports block`).toMatch(new RegExp(`(^|;|\\s)${prop}: round\\(`))
     }
     // Ripple's thinnest border is a whole px (1.5px drew as a half-alpha blur at 1x)
     expect(css).not.toMatch(/max\(1\.5px/)
