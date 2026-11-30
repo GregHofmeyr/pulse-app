@@ -7,6 +7,7 @@ vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
 vi.stubGlobal('matchMedia', fakeMatchMedia(false).matchMedia)
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined) }))
 
+import source from './CardStatsSection.svelte?raw'
 import CardStatsSection from './CardStatsSection.svelte'
 import CardEditor from './CardEditor.svelte'
 import { ProfileEditorState } from '../../lib/profileEditor.svelte'
@@ -59,6 +60,22 @@ const rect = (left: number, top: number, w: number, h: number) => ({ left, top, 
 const layout = () => qa('[data-stat]').forEach((r, i) => (r.getBoundingClientRect = () => rect(0, i * 48, 300, 40)))
 
 describe('the Card stats section (#727)', () => {
+  it('a_re_sort_glides_not_jumps_and_stays_still_under_reduced_motion (#729)', () => {
+    expect(source).toMatch(/animate:flipMove=\{\{ duration: motion\.reducedMotion \? 0 : \d+ \}\}/)
+  })
+
+  it('the_refocus_after_an_arrow_move_looks_only_inside_its_own_list (#729)', () => {
+    show()
+    // a stranger elsewhere on the page with the same data attribute must not steal the focus
+    const other = document.createElement('div')
+    other.dataset.stat = 'voice'
+    other.innerHTML = '<button class="handle">x</button>'
+    document.body.prepend(other)
+    key(q('.stats [data-stat="voice"] .handle'), 'ArrowDown')
+    expect(document.activeElement).toBe(q('.stats [data-stat="voice"] .handle'))
+    expect(document.activeElement).not.toBe(other.querySelector('.handle'))
+  })
+
   it('rows_with_switch_and_drag_handle', () => {
     show()
     expect(rowKeys()).toEqual(['member_since', 'voice', 'steam_completion', 'steam_recent'])
