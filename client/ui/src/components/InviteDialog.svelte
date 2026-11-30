@@ -178,7 +178,7 @@
         {@const st = sent[p.id]}
         <li class="person hover-row" onpointerenter={() => (hovered = p.id)} onpointerleave={() => { if (hovered === p.id) hovered = null }} data-person={p.id}>
           <Avatar id={p.id} name={p.name} size={30} presence={presenceOf(app.state, p.id, clock.nowIso)} hovered={() => hovered === p.id} />
-          <span class="nm"><Name userId={p.id} serverId={null} text={p.name} interactive={false} /></span>
+          <span class="nm name-room"><Name userId={p.id} serverId={null} text={p.name} interactive={false} /></span>
           {#if st && typeof st === 'object'}<span class="why" data-tip={st.error}><Icon name="alert" size={14} /></span>{/if}
           <button type="button" class="btn invite" class:btn-secondary={st !== 'sent'} class:sent={st === 'sent'} disabled={st === 'sending' || st === 'sent'}
             onclick={() => void invite(p.id)}>{st === 'sent' ? 'Sent' : 'Invite'}</button>

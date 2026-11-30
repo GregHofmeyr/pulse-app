@@ -106,6 +106,57 @@ describe('Name CSS', () => {
     expect(css).not.toMatch(/will-change/)
   })
 
+  // A slanted font with Neon has .79em of room each side; on the whole box it covered the avatar, time or words beside
+  // it (#727). The room takes no pointer: only the letters do, and a click on them still bubbles to the button.
+  it('a_names_room_takes_no_clicks_only_its_letters_do (#727)', () => {
+    expect(body(css, '.name')).toMatch(/pointer-events:\s*none/)
+    const letters = rules(css).find((r) => r.sels.includes('.fx-t') && r.sels.includes('.fx-letters'))
+    expect(letters?.body).toMatch(/pointer-events:\s*auto/)
+    const src = readFileSync(resolve(__dirname, 'Name.svelte'), 'utf8')
+    expect(src).toMatch(/\{:else\}<span class="fx-t">\{label\}<\/span>\{\/if\}/)
+    expect(src).toMatch(/<span class="fx-letters" aria-hidden="true">/)
+    // the box itself stays the focusable button, so keyboard focus and its ring are unchanged
+    expect(src).toMatch(/<button type="button" class="name"[^>]*onclick=/)
+  })
+
+  // A box that clips round a Name for its own ellipsis (a voice row, a stage tile, a DM header) cut the name's room
+  // again (#727): each one carries .name-room, room on every side given back by margins (app.css).
+  it('every_clipping_box_round_a_name_gives_it_room (#727)', () => {
+    const files: string[] = []
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.isDirectory()) walk(join(dir, e.name))
+        else if (e.name.endsWith('.svelte') && e.name !== 'Name.svelte') files.push(join(dir, e.name))
+      }
+    }
+    walk(resolve(__dirname, '..'))
+    const bad: string[] = []
+    let found = 0
+    for (const f of files) {
+      const src = readFileSync(f, 'utf8')
+      const own = src.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? ''
+      const clips = (cls: string) => rules(own).some((r) => r.sels.some((sel) => new RegExp(`\\.${cls}$`).test(sel)) && /overflow(-x)?:\s*(hidden|clip)/.test(r.body))
+      // an element whose first child is a Name (or an {#if} that starts with one)
+      for (const m of src.matchAll(/<(span|div)\s+class="([^"{}]*)"[^>]*>\s*(?:\{#if [^}]*\}\s*)?<Name\b/g)) {
+        const classes = m[2].split(/\s+/)
+        if (!classes.some(clips)) continue
+        found++
+        if (!classes.includes('name-room')) bad.push(`${f.slice(f.indexOf('src/'))}: ${m[2]}`)
+      }
+    }
+    expect(found).toBeGreaterThanOrEqual(10)
+    expect(bad).toEqual([])
+    const app = readFileSync(resolve(__dirname, '../app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const room = app.match(/\.name-room \{([^}]*)\}/)![1]
+    const [ys, xs] = room.match(/padding:\s*([\d.]+)em ([\d.]+)em/)!.slice(1)
+    expect(room).toContain(`margin: -${ys}em -${xs}em`)
+    const px = Number(xs)
+    // the widest room a name draws past its box (a slant and Neon's glow) at the largest font scale
+    expect(px).toBeGreaterThanOrEqual((SLANT_NAME_PAD_X + 0.45) * 1.2)
+    expect(room).toMatch(/pointer-events:\s*none/)
+    expect(app).toMatch(/\.name-room > \* \{ pointer-events: auto; \}/)
+  })
+
   // every `<Name ...>` tag in a source, over several lines and with `>` inside an attribute's braces (`=>`) (#729)
   const nameTags = (src: string) => src.match(/<Name\b(?:[^>"'{}]|"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})*>/g) ?? []
 

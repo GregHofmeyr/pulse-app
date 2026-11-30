@@ -26,7 +26,7 @@ export function effectByKey(key: string | null | undefined): NameEffect | null {
   return NAME_EFFECTS.find((e) => e.key === key) ?? null
 }
 
-// The effects' own colours: the white core of a glow and a shimmer's light, Prism's rainbow, Ember's fire and ash.
+// The effects' own colours: a shimmer's light, Prism's rainbow, Ember's fire and ash.
 const HIGHLIGHT = '#ffffff'
 const PRISM = ['#ff5f6d', '#ffc371', '#47e6a0', '#4fa8ff', '#b16cff', '#ff5f6d']
 const FIRE = ['#ff3d00', '#ff9a1f', '#ffe08a']
@@ -72,7 +72,7 @@ export function popColors(paint: Paint, count: number): (string | null)[] {
  */
 export function effectCss(effect: NameEffect, paint: Paint): { css: string[]; replacesPaint: boolean } {
   const s = stops(paint)
-  const css: string[] = [`--fx-hi: ${HIGHLIGHT}`]
+  const css: string[] = []
   if (s) {
     const [a, b] = s
     const partner = paint.kind === 'gradient' ? b : turn(a, 150)

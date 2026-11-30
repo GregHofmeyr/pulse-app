@@ -640,7 +640,7 @@
       onpointerenter={() => (hoveredOccupant = p.userId)} onpointerleave={() => { if (hoveredOccupant === p.userId) hoveredOccupant = null }}>
       <span class="ring" class:speaking={speaking.has(p.userId)} style:--speak={speakOf(p.userId)}><Avatar id={p.userId} name={p.name} size={22} hovered={() => hoveredOccupant === p.userId} /></span>
       <!-- someone you've blocked (#474): not their name, and you can't hear them -->
-      <span class="grow">{#if isBlocked(app.state, p.userId)}<span class="blocked-name">Blocked person · can't hear</span>{:else}<Name userId={p.userId} {serverId} interactive={false} surface="side" />{/if}</span>
+      <span class="grow name-room">{#if isBlocked(app.state, p.userId)}<span class="blocked-name">Blocked person · can't hear</span>{:else}<Name userId={p.userId} {serverId} interactive={false} surface="side" />{/if}</span>
       {#if p.pending}
         <span class="joining">Joining…</span><span class="spinner" role="progressbar" aria-label="Joining"></span>
       {:else}

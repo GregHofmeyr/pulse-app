@@ -39,8 +39,12 @@ export const others: User[] = [
   person('U8', 'jo orbit', 'orbitron', ['#ffa94d'], 'gummy'),
 ]
 
+/** `view=rows`: someone else styled as you are (the query's font, effect, colours and name), so your look shows in
+ *  the places only other people's names sit: a voice row, a stage tile, a DM's header and list row. */
+export const twin: User = { ...me, id: 'U9', username: 'jotwin' }
+
 export const people: Record<string, Person> = Object.fromEntries(
-  [me, ...others].map((user) => [user.id, { user, online: true, last_seen_at: null, status: 'online' } as Person]),
+  [me, ...others, twin].map((user) => [user.id, { user, online: true, last_seen_at: null, status: 'online' } as Person]),
 )
 
 export const servers = [

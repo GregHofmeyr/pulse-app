@@ -40,7 +40,7 @@
 {#snippet content()}
   {#if fx === 'pop'}
     <span class="sr-only">{label}</span><span class="fx-letters" aria-hidden="true">{#each popLetters as l, i}<span class="fx-l" style:--i={i} style:color={popInk[i]}>{l}</span>{/each}</span>
-  {:else}{label}{/if}
+  {:else}<span class="fx-t">{label}</span>{/if}
 {/snippet}
 
 {#if interactive}
@@ -56,12 +56,15 @@
     /* never clips (#727): room inside the box on every side. Above and below, --name-pad (a tall font sets more) grows
        the row a few px; an effect's glow, stroke or bounce adds --fx-pad-x / --fx-pad-y, and a script font's swashes
        and slant --name-pad-x, given back by negative margins so they take no room. The side rooms add up: a slanted
-       letter's overhang and the glow or shadow drawn round it both reach past the box. WebKitGTK has no overflow-clip-margin, so this
-       padding is what keeps a name whole there; the margin is extra room where the engine has it. */
+       letter's overhang and the glow or shadow drawn round it both reach past the box. WebKitGTK has no
+       overflow-clip-margin, so this padding is what keeps a name whole there; the margin is extra room where the
+       engine has it. The room takes no clicks or hovers (pointer-events: none here, back on for the letters), so a
+       wide one never covers a neighbouring avatar, time or word: a click on the letters still reaches the button. */
     --name-px: calc(var(--name-pad-x, .08em) + var(--fx-pad-x, 0em)); --name-py: var(--fx-pad-y, 0em);
     padding-block: calc(var(--name-pad, .14em) + var(--name-py)); margin-block: calc(-1 * var(--name-py));
     padding-inline: var(--name-px); margin-inline: calc(-1 * var(--name-px)); max-width: calc(100% + 2 * var(--name-px));
-    overflow: clip; overflow-clip-margin: .35em; text-overflow: ellipsis; }
+    overflow: clip; overflow-clip-margin: .35em; text-overflow: ellipsis; pointer-events: none; }
+  .fx-t, .fx-letters { pointer-events: auto; }
   /* line height in the card's own em: still the parent's 1.4 */
   .name.flow { margin-block: calc(-1 * (var(--name-pad, .14em) + var(--name-py))); }
   .name.card { font-size: calc(1.15em * var(--name-scale, 1)); line-height: calc(1.4em / (1.15 * var(--name-scale, 1))); }
