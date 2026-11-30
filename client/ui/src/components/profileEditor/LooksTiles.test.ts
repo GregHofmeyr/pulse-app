@@ -143,12 +143,34 @@ describe('tile faces', () => {
     expect(box.dataset.ring).toBe('still')
     ringPrefs.classic = false
   })
-  it('glow_fits_inside_the_tile_padding', () => {
-    const src = readFileSync(resolve(__dirname, 'LooksTiles.svelte'), 'utf8')
-    const pad = Number(src.match(/\.tile\.mini \{ padding: (\d+)px/)![1])
-    const shadow = src.match(/\.glow-demo\.on \{ box-shadow: ([^;]*);/)![1]
-    const reach = shadow.split(/,\s*(?=\d)/).map((l) => { const [x, y, blur, spread] = l.trim().split(/\s+/).slice(0, 4).map((v) => parseInt(v)); return Math.max(Math.abs(x), Math.abs(y)) + blur + (spread || 0) })
-    expect(Math.max(...reach)).toBeLessThanOrEqual(pad)
+  // Glow read as a second Theme tile (#727): it is a plain chip with a halo and a switch, never a miniature card
+  it('glow_tile_is_a_haloed_chip_with_a_switch_not_a_second_card (#727)', () => {
+    show()
+    const g = tile('Glow')
+    expect(g.querySelector('.mc')).toBeNull()
+    expect(tile('Card theme').querySelector('.mc')).not.toBeNull()
+    expect(g.querySelector('.glow-chip')).not.toBeNull()
+    expect(g.querySelector('.sw')).not.toBeNull()
+    // the card's own colours reach it, for the chip and its halo
+    expect(g.getAttribute('style')).toContain('--glow-top')
+  })
+
+  it('glow_halo_fits_round_the_chip_and_shows_on_a_light_theme (#727)', () => {
+    const css = readFileSync(resolve(__dirname, 'LooksTiles.svelte'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const tileH = Number(css.match(/\.tile \{[^}]*\bheight: (\d+)px/)![1])
+    const border = Number(css.match(/\.tile \{[^}]*border: (\d+)px/)![1])
+    const chipH = Number(css.match(/\.glow-chip \{[^}]*\bheight: (\d+)px/)![1])
+    const halo = css.match(/\.tile\.glow\[aria-checked='true'\] \.glow-chip \{ box-shadow: ([^;]*);/)![1]
+    const reach = halo.split(/,\s*(?=inset|\d)/).filter((l) => !l.startsWith('inset')).map((l) => {
+      const [x, y, blur, spread] = l.trim().split(/\s+/).slice(0, 4).map((v) => parseInt(v))
+      return Math.max(Math.abs(x), Math.abs(y)) + blur + (spread || 0)
+    })
+    expect(Math.max(...reach)).toBeLessThanOrEqual((tileH - 2 * border - chipH) / 2)
+    // on, the tile itself takes a haze of the card's colour (a halo alone fades into a light theme's tile) ...
+    expect(css).toMatch(/\.tile\.glow\[aria-checked='true'\] \{ background: radial-gradient\([^)]*var\(--glow-top-a\)/)
+    // ... and the switch says on or off in theme colours either way
+    expect(css).toMatch(/\.tile\.glow\[aria-checked='true'\] \.sw \{ background: var\(--accent\)/)
+    expect(css).toMatch(/\.tile\.glow\[aria-checked='false'\] \.glow-chip \{[^}]*opacity/)
   })
 })
 

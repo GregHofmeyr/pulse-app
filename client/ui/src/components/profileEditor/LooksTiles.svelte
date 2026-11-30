@@ -1,7 +1,8 @@
 <script lang="ts">
   // The Looks section's right column (#727): picture tiles in four short groups. A tile's face is the current choice
   // as a picture, not a label: your avatar and banner, your name in its style, the theme as a miniature card, the glow
-  // on or off, your ring on a sample avatar, the ring colour. Avatar and banner open the card's own Change / Remove menu
+  // as a plain card chip haloed or flat with a switch in the corner (not a second miniature card, which read as Theme),
+  // your ring on a sample avatar, the ring colour. Avatar and banner open the card's own Change / Remove menu
   // (ImageMenu); Glow toggles; Theme opens its popover. Name style and both Speaking ring tiles open their popovers (`open` holds which).
   import Avatar from '../Avatar.svelte'
   import Name from '../Name.svelte'
@@ -92,8 +93,8 @@
       <button type="button" class="tile mini" aria-label="Card theme" aria-haspopup="dialog" onclick={() => (open = 'theme')}>
         <MiniCard top={st.draft.themeTop} bottom={st.draft.themeBottom} />
       </button>
-      <button type="button" role="switch" class="tile mini" aria-label="Glow" data-tip="A soft glow in your card's colours around it. Everyone sees your card as you set it." aria-checked={st.draft.glow} onclick={() => (st.draft.glow = !st.draft.glow)}>
-        <span class="glow-demo" class:on={st.draft.glow} style={glowVars}><MiniCard top={st.draft.themeTop} bottom={st.draft.themeBottom} /></span>
+      <button type="button" role="switch" class="tile glow" aria-label="Glow" data-tip="A soft glow in your card's colours around it. Everyone sees your card as you set it." aria-checked={st.draft.glow} style={glowVars} onclick={() => (st.draft.glow = !st.draft.glow)}>
+        <span class="glow-chip" aria-hidden="true"></span><span class="sw" aria-hidden="true"></span>
       </button>
     </div>
   </section>
@@ -140,8 +141,7 @@
   .cell > .tile { width: 100%; }
   .cell > .tile.square { width: 76px; }
   .tile.wide, .tile.banner { width: 100%; }
-  /* the glow reaches at most 8px (6px blur + 1px spread, 1px down), inside the 10px padding and the 8px row gap's half */
-  .tile.mini { padding: 10px; overflow: visible; }
+  .tile.mini, .tile.glow { padding: 10px; }
   .tile.mini :global(.mc) { border-radius: var(--radius-md); }
   .tile[aria-expanded='true'] { border-color: var(--focus-ring); }
   .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -149,10 +149,17 @@
   .face-name { display: block; max-width: 100%; padding: 0 14px; box-sizing: border-box; font-weight: 600; font-size: 16px; }
   /* the name ellipses itself (Name.svelte); the tile's padding is the room its glow reaches into */
   .face-name :global(.name) { display: block; max-width: 100%; margin-inline: auto; }
-  /* the glow, drawn from the card's own colours, when on; a flat card when off */
-  .glow-demo { display: block; width: 100%; height: 100%; border-radius: var(--radius-md); }
-  .glow-demo.on { box-shadow: 0 0 5px 1px var(--glow-top-a), 0 1px 6px 1px var(--glow-bottom-a); }
-  .tile.mini[aria-checked='false'] .glow-demo { filter: saturate(.4); opacity: .7; }
+  /* Glow (#727): a plain card chip in the card's colours, haloed in them when on (with their haze on the tile, so it
+     still shows on a light theme), flat and faded when off; the small switch in the corner says which either way */
+  .glow-chip { width: 46px; height: 30px; border-radius: var(--radius-sm); background: linear-gradient(to bottom, var(--card-top), var(--card-bottom)); box-shadow: inset 0 0 0 1px var(--card-edge); transition: opacity var(--dur) var(--ease); }
+  .tile.glow[aria-checked='true'] { background: radial-gradient(closest-side, var(--glow-top-a), transparent), var(--bg-3); }
+  .tile.glow[aria-checked='true']:hover { background: radial-gradient(closest-side, var(--glow-top-a), transparent), var(--bg-4); }
+  .tile.glow[aria-checked='true'] .glow-chip { box-shadow: inset 0 0 0 1px var(--card-edge), 0 0 0 2px var(--glow-top), 0 0 12px 4px var(--glow-top), 0 2px 15px 4px var(--glow-bottom-a); }
+  .tile.glow[aria-checked='false'] .glow-chip { opacity: .55; filter: saturate(.3); }
+  .sw { position: absolute; right: 8px; bottom: 8px; width: 24px; height: 14px; border-radius: 7px; background: var(--bg-4); box-shadow: inset 0 0 0 1px var(--line-strong); transition: background var(--dur-fast) var(--ease); }
+  .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--text-3); transition: transform var(--dur-fast) var(--ease); }
+  .tile.glow[aria-checked='true'] .sw { background: var(--accent); box-shadow: none; }
+  .tile.glow[aria-checked='true'] .sw::after { background: var(--on-accent); transform: translateX(10px); }
   /* isolate: Halo and Liquid draw behind the avatar (z-index -1), which must stay in front of the tile */
   .ring-stage { position: relative; display: block; width: var(--d); height: var(--d); isolation: isolate; }
   .swatch { width: 36px; height: 36px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px var(--line-strong); }
