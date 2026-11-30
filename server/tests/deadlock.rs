@@ -528,6 +528,90 @@ async fn squad_stats_show_heroes_games_together_and_the_best_duo() {
     assert_eq!(r.status(), 404);
 }
 
+async fn squad_win_tier(app: &TestApp, user: UserId) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COALESCE(MAX(tier), 0) FROM user_badges WHERE user_id = ? AND badge_key = 'squad_win'",
+    )
+    .bind(user.to_string())
+    .fetch_one(&app.db)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn squad_win_is_earned_by_both_once_both_wins_are_read() {
+    let w = world().await;
+    let (app, fake) = (&w.app, &w.fake);
+    // kim, linked but in no server with them, and jo, in the server but not sharing squad stats
+    let kim = register(app, "kim").await;
+    link(app, kim.0, KIM_STEAM).await;
+    let jo = register(app, "jo").await;
+    join(app, &jo.1, w.server).await;
+    link(app, jo.0, "76500000000000004").await;
+    set_steam(app, &jo.1, json!({ "deadlock_squad": false })).await;
+    let poll = |who: UserId, account: u32| async move {
+        pulse_server::deadlock::matches::poll_one(&app.state(), who, account)
+            .await
+            .unwrap();
+    };
+    for (who, acc) in [(w.alex.0, ALEX), (w.sam.0, SAM), (kim.0, KIM), (jo.0, 4)] {
+        poll(who, acc).await; // the baselines
+    }
+    // a match alex won and sam lost (opposite teams), and one kim and jo won with alex: no squad win
+    fake.add_match(
+        ALEX,
+        60_000_001,
+        INFERNUS,
+        (5, 5, 5),
+        true,
+        now() - 4000,
+        None,
+    );
+    fake.add_match(SAM, 60_000_001, HAZE, (5, 5, 5), false, now() - 4000, None);
+    fake.add_match(
+        ALEX,
+        60_000_002,
+        INFERNUS,
+        (5, 5, 5),
+        true,
+        now() - 3000,
+        None,
+    );
+    fake.add_match(KIM, 60_000_002, HAZE, (5, 5, 5), true, now() - 3000, None);
+    fake.add_match(4, 60_000_002, HAZE, (5, 5, 5), true, now() - 3000, None);
+    for (who, acc) in [(w.alex.0, ALEX), (w.sam.0, SAM), (kim.0, KIM), (jo.0, 4)] {
+        poll(who, acc).await;
+    }
+    for u in [w.alex.0, w.sam.0, kim.0, jo.0] {
+        assert_eq!(squad_win_tier(app, u).await, 0);
+    }
+    // alex and sam win one together: alex's read alone can't tell, sam's then gives it to both
+    fake.add_match(
+        ALEX,
+        60_000_003,
+        INFERNUS,
+        (9, 1, 9),
+        true,
+        now() - 2000,
+        None,
+    );
+    fake.add_match(SAM, 60_000_003, HAZE, (2, 2, 20), true, now() - 2000, None);
+    poll(w.alex.0, ALEX).await;
+    assert_eq!(squad_win_tier(app, w.alex.0).await, 0);
+    poll(w.sam.0, SAM).await;
+    assert_eq!(squad_win_tier(app, w.alex.0).await, 1);
+    assert_eq!(squad_win_tier(app, w.sam.0).await, 1);
+    let n: i64 = sqlx::query_scalar(
+        "SELECT value FROM badge_stats WHERE user_id = ? AND key = 'deadlock_squad_wins'",
+    )
+    .bind(w.alex.0.to_string())
+    .fetch_one(&app.db)
+    .await
+    .unwrap();
+    assert_eq!(n, 1, "the match counts once");
+    assert_eq!(squad_win_tier(app, kim.0).await, 0);
+}
+
 #[tokio::test]
 async fn patch_notes_post_once_after_a_quiet_first_look() {
     let w = world().await;
