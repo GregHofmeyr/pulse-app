@@ -2725,6 +2725,12 @@ pub struct StartAttachmentRequest {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub view_once: bool,
+    /// An image's display copy goes up too (at most 864 px on its long side, WebP), this many bytes: the message shows
+    /// it, and opening or saving the image uses the original. Ignored for anything but a kept (not temporary, not
+    /// view-once) image no bigger than the original.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub display_size: Option<u64>,
 }
 
 /// Where to put the bytes. `url` is `None` when the upload has no single PUT URL (big sends).
@@ -2738,6 +2744,10 @@ pub struct AttachmentUpload {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub multipart: Option<MultipartInfo>,
+    /// Where to PUT the display copy `display_size` announced (same content type), when the server takes one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub display_url: Option<String>,
 }
 
 /// How a big temporary send goes up (#57): in parts of `part_size` bytes (the last one shorter),
@@ -2776,6 +2786,11 @@ pub struct AttachmentUrl {
     pub id: AttachmentId,
     pub url: Option<String>,
     pub expires_at: Option<String>,
+    /// The image's display copy (at most 864 px on its long side), to show in the message; `url` stays the original,
+    /// for the viewer and saving. Signed with `url` and expiring with it; absent when the image has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub display_url: Option<String>,
 }
 
 /// Who has opened a message's view-once files (#311), `GET /messages/{id}/view-once`: for its sender, everyone who

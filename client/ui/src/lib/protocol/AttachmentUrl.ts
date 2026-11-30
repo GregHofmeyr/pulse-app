@@ -4,4 +4,9 @@ import type { AttachmentId } from "./AttachmentId";
 /**
  * A fresh link to download an attachment.
  */
-export type AttachmentUrl = { id: AttachmentId, url: string | null, expires_at: string | null, };
+export type AttachmentUrl = { id: AttachmentId, url: string | null, expires_at: string | null, 
+/**
+ * The image's display copy (at most 864 px on its long side), to show in the message; `url` stays the original,
+ * for the viewer and saving. Signed with `url` and expiring with it; absent when the image has none.
+ */
+display_url?: string, };

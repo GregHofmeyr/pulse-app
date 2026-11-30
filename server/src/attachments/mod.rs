@@ -43,6 +43,15 @@ pub fn object_key(key: &str, temp: bool) -> String {
     }
 }
 
+/// The R2 object of a kept image's display copy (B1): beside its original. Temporary sends have none.
+pub fn display_key(key: &str) -> String {
+    format!("{}.display", object_key(key, false))
+}
+
+/// The longest side of an image's display copy: twice the 432 px box a message shows it in. The client makes it; the
+/// server only checks its size and signature, as for the original.
+pub const DISPLAY_SIDE: u32 = 864;
+
 /// The storage, or the 503 that says it isn't set up.
 pub fn storage(s: &crate::AppState) -> AppResult<&crate::media::r2::R2> {
     s.r2.as_ref()
@@ -164,16 +173,27 @@ pub fn part_len(size: u64, part: u16, part_size: u64) -> u64 {
     part_size.min(size.saturating_sub(start))
 }
 
-/// An attachment's stored object, for deleting it: the row's key and which prefix it lives under.
+/// An attachment's stored object, for deleting it: the row's key, which prefix it lives under, and whether an image's
+/// display copy (B1) lies beside it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stored {
     pub key: String,
     pub temp: bool,
+    pub display: bool,
 }
 
 impl Stored {
     pub fn object_key(&self) -> String {
         object_key(&self.key, self.temp)
+    }
+
+    /// Delete the display copy (if any), then the object. An error leaves the row for the sweep, which tries both
+    /// again (deleting what is already gone succeeds).
+    pub async fn delete(&self, r2: &crate::media::r2::R2) -> AppResult<()> {
+        if self.display && !self.temp {
+            r2.delete(&display_key(&self.key)).await?;
+        }
+        r2.delete(&self.object_key()).await
     }
 }
 
@@ -343,15 +363,17 @@ pub async fn claim(
     let now = crate::db::now();
     let mut out = Vec::with_capacity(ids.len());
     for id in ids {
-        let row: Option<(String, Option<String>, Option<String>, String)> = sqlx::query_as(
-            "SELECT key, channel_id, upload_id, created_at FROM attachments
-             WHERE id = ? AND user_id = ? AND message_id IS NULL",
+        /// key, channel_id, upload_id, created_at, display_size
+        type ClaimRow = (String, Option<String>, Option<String>, String, Option<i64>);
+        let row: Option<ClaimRow> = sqlx::query_as(
+            "SELECT key, channel_id, upload_id, created_at, display_size FROM attachments
+                 WHERE id = ? AND user_id = ? AND message_id IS NULL",
         )
         .bind(id.to_string())
         .bind(me.to_string())
         .fetch_optional(&s.db)
         .await?;
-        let Some((key, ch, upload_id, created)) = row else {
+        let Some((key, ch, upload_id, created, display_size)) = row else {
             return Err(AppError::NotFound);
         };
         if ch.as_deref() != Some(channel.to_string().as_str()) || created < since {
@@ -373,6 +395,7 @@ pub async fn claim(
         let stored = Stored {
             key,
             temp: att.expires_at.is_some(),
+            display: display_size.is_some(),
         };
         let size = r2
             .head(&stored.object_key())
@@ -394,9 +417,45 @@ pub async fn claim(
                 ));
             }
         }
+        if let Some(expected) = display_size {
+            check_display(s, r2, *id, &stored, expected).await?;
+        }
         out.push(att);
     }
     Ok(out)
+}
+
+/// An image's display copy (B1) is only a nicety: one that didn't arrive whole (missing, another size, not WebP) is
+/// forgotten, and the message shows the original as before, rather than the send failing over it.
+async fn check_display(
+    s: &crate::AppState,
+    r2: &crate::media::r2::R2,
+    id: AttachmentId,
+    stored: &Stored,
+    expected: i64,
+) -> AppResult<()> {
+    let object = display_key(&stored.key);
+    let whole = match r2.head(&object).await {
+        Ok(Some(size)) if size == expected as u64 => {
+            is_webp(&r2.get_range(&object, 12).await?.unwrap_or_default())
+        }
+        Ok(_) => false,
+        Err(e) => {
+            tracing::warn!(error = ?e, "couldn't check an image's display copy; showing the original");
+            false
+        }
+    };
+    if !whole {
+        sqlx::query("UPDATE attachments SET display_size = NULL WHERE id = ?")
+            .bind(id.to_string())
+            .execute(&s.db)
+            .await?;
+        // a part-written one is no use to anyone (best effort: the key is never signed again)
+        if let Err(e) = r2.delete(&object).await {
+            tracing::warn!(error = ?e, "couldn't delete a broken display copy");
+        }
+    }
+    Ok(())
 }
 
 /// Inside the send's transaction: tie the claimed uploads to `message`, in order. One sent (or
@@ -498,14 +557,15 @@ pub async fn set_message_files(
             return Err(AppError::NotFound);
         }
     }
-    let had: Vec<(String, String, Option<String>)> =
-        sqlx::query_as("SELECT id, key, expires_at FROM attachments WHERE message_id = ?")
-            .bind(message.to_string())
-            .fetch_all(&mut *tx)
-            .await?;
+    let had: Vec<(String, String, Option<String>, Option<i64>)> = sqlx::query_as(
+        "SELECT id, key, expires_at, display_size FROM attachments WHERE message_id = ?",
+    )
+    .bind(message.to_string())
+    .fetch_all(&mut *tx)
+    .await?;
     let keep: std::collections::HashSet<String> = ordered.iter().map(|i| i.to_string()).collect();
     let mut gone = vec![];
-    for (id, key, expires) in had {
+    for (id, key, expires, display) in had {
         if keep.contains(&id) {
             continue;
         }
@@ -516,6 +576,7 @@ pub async fn set_message_files(
         gone.push(Stored {
             key,
             temp: expires.is_some(),
+            display: display.is_some(),
         });
     }
     Ok(gone)
@@ -526,18 +587,13 @@ pub async fn stored_of_message(
     c: &mut SqliteConnection,
     message: MessageId,
 ) -> AppResult<Vec<Stored>> {
-    let rows: Vec<(String, Option<String>)> =
-        sqlx::query_as("SELECT key, expires_at FROM attachments WHERE message_id = ?")
-            .bind(message.to_string())
-            .fetch_all(c)
-            .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(key, exp)| Stored {
-            key,
-            temp: exp.is_some(),
-        })
-        .collect())
+    let rows: Vec<(String, Option<String>, Option<i64>)> = sqlx::query_as(
+        "SELECT key, expires_at, display_size FROM attachments WHERE message_id = ?",
+    )
+    .bind(message.to_string())
+    .fetch_all(c)
+    .await?;
+    Ok(rows.into_iter().map(stored_row).collect())
 }
 
 /// Every object of files started in `channels`, sent or not: what purging those channels (or a
@@ -550,21 +606,27 @@ pub async fn stored_in_channels(
     if channels.is_empty() {
         return Ok(vec![]);
     }
-    let mut q =
-        sqlx::QueryBuilder::new("SELECT key, expires_at FROM attachments WHERE channel_id IN (");
+    let mut q = sqlx::QueryBuilder::new(
+        "SELECT key, expires_at, display_size FROM attachments WHERE channel_id IN (",
+    );
     let mut list = q.separated(", ");
     for ch in channels {
         list.push_bind(ch.to_string());
     }
     q.push(")");
-    let rows: Vec<(String, Option<String>)> = q.build_query_as().fetch_all(c).await?;
-    Ok(rows
-        .into_iter()
-        .map(|(key, exp)| Stored {
-            key,
-            temp: exp.is_some(),
-        })
-        .collect())
+    let rows: Vec<(String, Option<String>, Option<i64>)> = q.build_query_as().fetch_all(c).await?;
+    Ok(rows.into_iter().map(stored_row).collect())
+}
+
+/// A `(key, expires_at, display_size)` row as a [`Stored`].
+pub fn stored_row(
+    (key, expires_at, display_size): (String, Option<String>, Option<i64>),
+) -> Stored {
+    Stored {
+        key,
+        temp: expires_at.is_some(),
+        display: display_size.is_some(),
+    }
 }
 
 /// Delete each object, then its row. A failure is logged and its row kept: the sweep finds rows
@@ -572,7 +634,7 @@ pub async fn stored_in_channels(
 pub async fn remove_objects(s: &crate::AppState, stored: Vec<Stored>) {
     let Some(r2) = &s.r2 else { return };
     for st in stored {
-        if let Err(e) = r2.delete(&st.object_key()).await {
+        if let Err(e) = st.delete(r2).await {
             tracing::warn!(error = ?e, "couldn't delete a file's object; the sweeper will retry");
             continue;
         }
@@ -656,6 +718,7 @@ mod tests {
     fn object_keys_are_namespaced_by_lifetime() {
         assert_eq!(object_key("ab", false), "attachments/ab");
         assert_eq!(object_key("ab", true), "temp/ab");
+        assert_eq!(display_key("ab"), "attachments/ab.display");
     }
 
     #[test]

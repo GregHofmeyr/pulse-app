@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { attachmentLink, forgetAttachmentLinks, NoLink } from './attachmentLinks'
+import { attachmentLink, displayLink, forgetAttachmentLinks, NoLink } from './attachmentLinks'
 import { RENEW_MARGIN_MS } from './linkCache'
 import type { AttachmentUrl } from './protocol/AttachmentUrl'
 
@@ -39,8 +39,25 @@ describe('attachmentLink', () => {
     expect(fetch).toHaveBeenCalledTimes(3)
   })
 
+  it('an image shows from its display copy and opens from the original, from one request (B1)', async () => {
+    const fetch = vi.fn(async () => [
+      { ...signed('a', 1), display_url: 'https://store.test/attachments/a.display?X-Amz-Expires=3600&sig=1' },
+      signed('b', 1),
+    ])
+    expect(await displayLink('M1', 'a', fetch)).toContain('/a.display?')
+    expect(await attachmentLink('M1', 'a', fetch)).toContain('/a?')
+    // an older message's image (no copy) shows from the original
+    expect(await displayLink('M1', 'b', fetch)).toContain('/b?')
+    expect(await attachmentLink('M1', 'b', fetch)).toContain('/b?')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    // a fresh ask renews only the link asked for
+    expect(await displayLink('M1', 'a', fetch, { fresh: true })).toContain('/a.display?')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('an expired file has no link', async () => {
     const fetch = async () => [{ id: 'a', url: null, expires_at: null }]
     await expect(attachmentLink('M1', 'a', fetch)).rejects.toBeInstanceOf(NoLink)
+    await expect(displayLink('M1', 'a', fetch)).rejects.toBeInstanceOf(NoLink)
   })
 })

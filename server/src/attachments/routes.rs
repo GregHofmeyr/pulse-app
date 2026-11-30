@@ -14,8 +14,8 @@ use pulse_protocol::rest::{
 use sqlx::SqlitePool;
 
 use super::{
-    MAX_BYTES, MAX_DURATION_MS, MAX_SIDE, OPEN_PER_USER, Stored, URL_TTL, clean_name, kind_str,
-    object_key, part_count, part_len, storage, stored_type,
+    MAX_BYTES, MAX_DURATION_MS, MAX_SIDE, OPEN_PER_USER, Stored, URL_TTL, clean_name, display_key,
+    kind_str, object_key, part_count, part_len, storage, stored_type,
 };
 use crate::AppState;
 use crate::access::channel_for;
@@ -90,6 +90,14 @@ async fn start(
     let length = req.duration_ms.filter(|d| *d <= MAX_DURATION_MS);
     let (content_type, kind) = stored_type(&req.content_type)?;
     crate::media::writes_ok(&s.cfg)?;
+    // An image's display copy (B1): only for a kept image someone sees in the message (not a temporary or view-once
+    // file), and never bigger than the image itself. Anything else is ignored, not refused: the original still shows.
+    let display_size = req.display_size.filter(|d| {
+        kind == AttachmentKind::Image
+            && temp_days.is_none()
+            && !req.view_once
+            && (1..=req.size).contains(d)
+    });
 
     // Sizes and length are the client's word until send checks the stored object; a plain file
     // has none.
@@ -153,8 +161,8 @@ async fn start(
     sqlx::query(
         "INSERT INTO attachments
              (id, key, user_id, channel_id, name, content_type, kind, size, width, height,
-              duration_ms, expires_at, spoiler, view_once, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+              duration_ms, expires_at, spoiler, view_once, created_at, display_size)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(id.to_string())
     .bind(&key)
@@ -171,6 +179,7 @@ async fn start(
     .bind(req.spoiler)
     .bind(req.view_once)
     .bind(crate::db::stamp(now_at))
+    .bind(display_size.map(|d| d as i64))
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -205,16 +214,23 @@ async fn start(
                 part_size: s.cfg.part_size,
                 parts: part_count(req.size, s.cfg.part_size),
             }),
+            display_url: None,
         }));
     }
     let (url, expires_at) =
         r2.upload_url(&object_key(&key, false), req.size, content_type, URL_TTL);
+    let display_url = display_size.map(|d| {
+        r2.upload_url(&display_key(&key), d, content_type, URL_TTL)
+            .0
+            .to_string()
+    });
     Ok(Json(AttachmentUpload {
         id,
         url: Some(url.to_string()),
         content_type: content_type.into(),
         expires_at,
         multipart: None,
+        display_url,
     }))
 }
 
@@ -225,16 +241,19 @@ async fn cancel(
     AuthUser(me): AuthUser,
     Path(id): Path<AttachmentId>,
 ) -> AppResult<StatusCode> {
-    let row: Option<(String, Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT key, expires_at, upload_id FROM attachments
+    /// key, expires_at, upload_id, display_size
+    type CancelRow = (String, Option<String>, Option<String>, Option<i64>);
+    let row: Option<CancelRow> = sqlx::query_as(
+        "SELECT key, expires_at, upload_id, display_size FROM attachments
          WHERE id = ? AND user_id = ? AND message_id IS NULL",
     )
     .bind(id.to_string())
     .bind(me.to_string())
     .fetch_optional(&s.db)
     .await?;
-    let (key, expires_at, upload_id) = row.ok_or(AppError::NotFound)?;
-    let object = object_key(&key, expires_at.is_some());
+    let (key, expires_at, upload_id, display) = row.ok_or(AppError::NotFound)?;
+    let stored = super::stored_row((key, expires_at, display));
+    let object = stored.object_key();
     let gone = match (&s.r2, &upload_id) {
         (None, _) => Ok(()),
         (Some(r2), Some(upload)) => match r2.abort_multipart(&object, upload).await {
@@ -242,7 +261,7 @@ async fn cancel(
             Ok(()) => r2.delete(&object).await,
             Err(e) => Err(e),
         },
-        (Some(r2), None) => r2.delete(&object).await,
+        (Some(r2), None) => stored.delete(r2).await,
     };
     if let Err(e) = gone {
         // The row stays: the sweep deletes unsent uploads (object and row) once they're old.
@@ -258,8 +277,15 @@ async fn cancel(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// An attachment as its links need it: id, key, expires_at, purged_at, view_once.
-type UrlRow = (String, String, Option<String>, Option<String>, bool);
+/// An attachment as its links need it: id, key, expires_at, purged_at, view_once, display_size.
+type UrlRow = (
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    bool,
+    Option<i64>,
+);
 
 /// Signed links to every file of a message, in order; an expired temporary file has none. Every
 /// call signs again (links are cached client-side until shortly before they expire).
@@ -314,8 +340,8 @@ async fn urls(
         None => id,
     };
     let rows: Vec<UrlRow> = sqlx::query_as(
-        "SELECT id, key, expires_at, purged_at, view_once FROM attachments WHERE message_id = ?
-         ORDER BY position",
+        "SELECT id, key, expires_at, purged_at, view_once, display_size FROM attachments
+         WHERE message_id = ? ORDER BY position",
     )
     .bind(files.to_string())
     .fetch_all(&s.db)
@@ -326,19 +352,24 @@ async fn urls(
         rows.iter().any(|r| r.4) && super::view_once::sender_of(&s.db, files).await? == Some(me);
     let now = crate::db::now();
     rows.into_iter()
-        .map(|(att, key, expires_at, purged_at, view_once)| {
+        .map(|(att, key, expires_at, purged_at, view_once, display)| {
             let expired =
                 purged_at.is_some() || expires_at.as_deref().is_some_and(|e| e <= now.as_str());
-            let (url, at) = if expired || (view_once && !sender) {
-                (None, None)
+            let (url, at, display_url) = if expired || (view_once && !sender) {
+                (None, None, None)
             } else {
                 let (url, at) = r2.download_url(&object_key(&key, expires_at.is_some()), URL_TTL);
-                (Some(url.to_string()), Some(at))
+                // signed together, so both expire at once (only a kept image has one)
+                let display_url = display
+                    .filter(|_| expires_at.is_none())
+                    .map(|_| r2.download_url(&display_key(&key), URL_TTL).0.to_string());
+                (Some(url.to_string()), Some(at), display_url)
             };
             Ok(AttachmentUrl {
                 id: att.parse().map_err(anyhow::Error::from)?,
                 url,
                 expires_at: at,
+                display_url,
             })
         })
         .collect::<AppResult<Vec<_>>>()
@@ -365,6 +396,8 @@ async fn my_multipart(
         Stored {
             key,
             temp: expires_at.is_some(),
+            // a big file is temporary: never a display copy
+            display: false,
         },
         upload,
         size as u64,

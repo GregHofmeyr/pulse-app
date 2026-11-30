@@ -41,6 +41,10 @@ pub struct Staged {
     /// The file is ours (in the staging folder) and is deleted with the entry.
     #[serde(skip)]
     pub owned: bool,
+    /// A still image's display copy (B1), in the staging folder beside it, and its size: uploaded with it for the
+    /// message to show.
+    #[serde(skip)]
+    pub display: Option<(PathBuf, u64)>,
 }
 
 /// One result per file asked for: staged, or why not.
@@ -98,6 +102,13 @@ impl Stager {
         std::fs::create_dir_all(&self.dir).map_err(|_| UNREADABLE.to_string())?;
         let path = self.dir.join(&id);
         std::fs::write(&path, &out.bytes).map_err(|_| UNREADABLE.to_string())?;
+        // a copy that can't be written just isn't sent: the message shows the original, as before
+        let display = out.display.as_ref().and_then(|copy| {
+            let p = self.dir.join(format!("{id}.display"));
+            std::fs::write(&p, copy)
+                .ok()
+                .map(|()| (p, copy.len() as u64))
+        });
         Ok(self.keep(Staged {
             id,
             name: prepare::webp_name(name),
@@ -113,6 +124,7 @@ impl Stager {
             animated: out.frames > 1,
             path,
             owned: true,
+            display,
         }))
     }
 
@@ -130,6 +142,7 @@ impl Stager {
             animated: false,
             path,
             owned,
+            display: None,
         })
     }
 
@@ -211,6 +224,9 @@ impl Stager {
             && s.owned
         {
             let _ = std::fs::remove_file(&s.path);
+            if let Some((copy, _)) = &s.display {
+                let _ = std::fs::remove_file(copy);
+            }
         }
     }
 }
@@ -269,6 +285,26 @@ mod tests {
         assert!(!img.path.exists());
         assert!(pdf.exists());
         assert!(st.get(&img.id).is_none());
+    }
+
+    #[test]
+    fn a_big_still_is_staged_with_its_display_copy_and_removed_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let st = Stager::new(dir.path().join("staging"));
+        let img = st.stage_bytes("big.png", &png(2000, 1000)).unwrap();
+        let (copy, size) = img.display.clone().expect("a display copy");
+        assert!(copy.starts_with(dir.path().join("staging")));
+        assert_eq!(std::fs::metadata(&copy).unwrap().len(), size);
+        assert!(size < img.size);
+        // a small one has none
+        assert!(
+            st.stage_bytes("small.png", &png(20, 10))
+                .unwrap()
+                .display
+                .is_none()
+        );
+        st.remove(&img.id);
+        assert!(!img.path.exists() && !copy.exists());
     }
 
     #[test]

@@ -8,7 +8,11 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (cmd: string, args: { messageId?: string }) => {
     calls.push({ cmd, args })
     if (cmd === 'attachment_urls') {
-      return current.map((a) => ({ id: a.id, url: `https://store.test/${a.id}?X-Amz-Expires=3600`, expires_at: '2099-01-01T00:00:00.000Z' }))
+      // an image whose id starts with `big` has a display copy (B1); the rest are older images without one
+      return current.map((a) => ({
+        id: a.id, url: `https://store.test/${a.id}?X-Amz-Expires=3600`, expires_at: '2099-01-01T00:00:00.000Z',
+        ...(a.id.startsWith('big') ? { display_url: `https://store.test/${a.id}.display?X-Amz-Expires=3600` } : {}),
+      }))
     }
     if (cmd === 'save_attachment') return saveAnswer()
     return undefined
@@ -62,6 +66,43 @@ describe('MessageFiles', () => {
     expect(single.querySelector('img')!.getAttribute('src')).toBe('https://store.test/a?X-Amz-Expires=3600')
     // one request for the message's links
     expect(calls.filter((c) => c.cmd === 'attachment_urls')).toHaveLength(1)
+  })
+
+  it('shows an image from its display copy, and the viewer from the original (B1)', async () => {
+    show([att('big1', 'shot.webp', 'image', { width: 4096, height: 2048 })])
+    await settle()
+    const single = document.querySelector<HTMLElement>('.single')!
+    expect(single.querySelector('img')!.getAttribute('src')).toBe('https://store.test/big1.display?X-Amz-Expires=3600')
+    single.click()
+    await settle()
+    const viewer = document.querySelector('[role=dialog] img')!
+    expect(viewer.getAttribute('src')).toBe('https://store.test/big1?X-Amz-Expires=3600')
+    // still one request for both
+    expect(calls.filter((c) => c.cmd === 'attachment_urls')).toHaveLength(1)
+  })
+
+  it('grid tiles show display copies where there are some', async () => {
+    show([att('big1', '1.webp', 'image', { width: 3000, height: 2000 }), att('b', '2.webp', 'image', { width: 3000, height: 2000 })])
+    await settle()
+    const srcs = [...document.querySelectorAll('.tile img')].map((i) => i.getAttribute('src'))
+    expect(srcs).toEqual(['https://store.test/big1.display?X-Amz-Expires=3600', 'https://store.test/b?X-Amz-Expires=3600'])
+  })
+
+  it('keeps the original where the copy would be softer: a 3x screen, a panorama in a tile, an unknown size', async () => {
+    vi.stubGlobal('devicePixelRatio', 3)
+    try {
+      show([att('big1', 'shot.webp', 'image', { width: 4096, height: 2048 })])
+      await settle()
+      expect(document.querySelector('.single img')!.getAttribute('src')).toBe('https://store.test/big1?X-Amz-Expires=3600')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    unmount(cmp!)
+    cmp = undefined
+    show([att('big2', 'pano.webp', 'image', { width: 8000, height: 1000 }), att('big3', 'x.webp', 'image')])
+    await settle()
+    const srcs = [...document.querySelectorAll('.tile img')].map((i) => i.getAttribute('src'))
+    expect(srcs).toEqual(['https://store.test/big2?X-Amz-Expires=3600', 'https://store.test/big3?X-Amz-Expires=3600'])
   })
 
   it('shows several images in a grid and opens the viewer on the one clicked', async () => {

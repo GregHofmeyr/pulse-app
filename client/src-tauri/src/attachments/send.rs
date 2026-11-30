@@ -314,6 +314,17 @@ impl Jobs {
                         .unwrap_or_else(|p| p.into_inner())
                         .get(&f.id)
                         .cloned();
+                    let temp_days = if f.size > MAX_BYTES {
+                        marks.temp_days
+                    } else {
+                        None
+                    };
+                    let view_once = marks.view_once.contains(&f.id);
+                    // An image's display copy (B1) goes too, for a kept image others see in the message.
+                    let display = f
+                        .display
+                        .as_ref()
+                        .filter(|_| temp_days.is_none() && !view_once);
                     let ticket = match resumed {
                         Some(t) => t,
                         None => {
@@ -327,13 +338,10 @@ impl Jobs {
                                     width: f.width,
                                     height: f.height,
                                     duration_ms: None,
-                                    temp_days: if f.size > MAX_BYTES {
-                                        marks.temp_days
-                                    } else {
-                                        None
-                                    },
+                                    temp_days,
                                     spoiler: marks.spoilers.contains(&f.id),
-                                    view_once: marks.view_once.contains(&f.id),
+                                    view_once,
+                                    display_size: display.map(|(_, size)| *size),
                                 },
                             )
                             .await?
@@ -381,6 +389,30 @@ impl Jobs {
                                 job.cancel.clone(),
                             )
                             .await?;
+                            if let (Some((copy, _)), Some(display_url)) =
+                                (display, &ticket.display_url)
+                            {
+                                // Only a nicety: one that fails is left out (the server forgets it at the send and
+                                // the message shows the original), unless the send itself was cancelled.
+                                match upload::put_file(
+                                    &http,
+                                    display_url,
+                                    copy,
+                                    &ticket.content_type,
+                                    |_, _| {},
+                                    job.cancel.clone(),
+                                )
+                                .await
+                                {
+                                    Ok(()) => {}
+                                    Err(UploadError::Cancelled) => {
+                                        return Err(UploadError::Cancelled.into());
+                                    }
+                                    Err(e) => {
+                                        tracing::warn!(error = ?e, "an image's display copy didn't upload; it shows the original");
+                                    }
+                                }
+                            }
                         }
                         (None, None) => {
                             return Err(SendError::Api(ApiError::Rejected(
@@ -713,6 +745,65 @@ mod tests {
         assert_eq!(marked, [("shot.webp", true), ("notes.txt", false)]);
     }
 
+    fn big_png() -> Vec<u8> {
+        let img = image::RgbaImage::from_fn(1800, 1200, |x, y| {
+            image::Rgba([(x % 256) as u8, (y % 256) as u8, 60, 255])
+        });
+        let mut out = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    async fn display_url_of(s: &Setup, m: &Message) -> Option<String> {
+        let urls = s.api.attachment_urls(&s.token, m.id).await.unwrap();
+        urls[0].display_url.clone()
+    }
+
+    /// B1: a big image's display copy goes up beside it, and the message's links include it.
+    #[tokio::test]
+    async fn a_big_image_goes_up_with_its_display_copy() {
+        let s = setup().await;
+        let img = s.stager.stage_bytes("big.png", &big_png()).unwrap();
+        let (copy, _) = img.display.clone().unwrap();
+        let copy_bytes = std::fs::read(&copy).unwrap();
+        let out = outgoing(&s, vec![img.id.clone()], "");
+        let m = Jobs::default()
+            .run(&s.api, &s.token, &s.stager, &out, |_| {})
+            .await
+            .unwrap();
+        let shown = display_url_of(&s, &m).await.expect("a display link");
+        let got = reqwest::get(shown).await.unwrap().bytes().await.unwrap();
+        assert_eq!(got.as_ref(), copy_bytes.as_slice());
+        let d = image::load_from_memory(&got).unwrap();
+        assert_eq!((d.width(), d.height()), (864, 576));
+        // the staged copy goes with the staged file once sent
+        assert!(!copy.exists());
+    }
+
+    /// A view-once image never sends a display copy (no second copy of it is kept).
+    #[tokio::test]
+    async fn a_view_once_image_sends_no_display_copy() {
+        let s = setup().await;
+        let img = s.stager.stage_bytes("big.png", &big_png()).unwrap();
+        let mut out = outgoing(&s, vec![img.id.clone()], "");
+        out.view_once = vec![img.id.clone()];
+        let m = Jobs::default()
+            .run(&s.api, &s.token, &s.stager, &out, |_| {})
+            .await
+            .unwrap();
+        assert_eq!(display_url_of(&s, &m).await, None);
+        let copies = s
+            .app
+            .s3
+            .as_ref()
+            .unwrap()
+            .keys()
+            .into_iter()
+            .filter(|k| k.ends_with(".display"))
+            .count();
+        assert_eq!(copies, 0);
+    }
+
     #[tokio::test]
     async fn uploads_each_file_then_sends_with_ids_in_order() {
         let s = setup().await;
@@ -827,6 +918,7 @@ mod tests {
                     temp_days: Some(7),
                     spoiler: false,
                     view_once: false,
+                    display_size: None,
                 },
             )
             .await

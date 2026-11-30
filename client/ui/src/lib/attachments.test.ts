@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrange, expiresLabel, formatSize, gridColumns, isExecutable, isExpired, shownCaption, singleBox } from './attachments'
+import { arrange, displayCopySharp, expiresLabel, formatSize, gridColumns, isExecutable, isExpired, shownCaption, singleBox, tileBox } from './attachments'
 import type { Attachment } from './protocol/Attachment'
 
 const att = (name: string, kind: Attachment['kind'], extra: Partial<Attachment> = {}): Attachment => ({
@@ -76,5 +76,24 @@ describe('layout', () => {
     expect(singleBox(1000, 3000)).toEqual({ width: 100, height: 300 })
     expect(singleBox(200, 100)).toEqual({ width: 200, height: 100 })
     expect(singleBox(null, null)).toEqual({ width: 400, height: 300 })
+  })
+})
+
+describe('displayCopySharp (B1)', () => {
+  it('a single image at up to 2x is as sharp from its 864 px copy', () => {
+    expect(displayCopySharp(4096, 2048, singleBox(4096, 2048), 2)).toBe(true)
+    expect(displayCopySharp(4096, 2048, singleBox(4096, 2048), 1)).toBe(true)
+    expect(displayCopySharp(1000, 3000, singleBox(1000, 3000), 2)).toBe(true)
+    expect(displayCopySharp(4096, 2048, singleBox(4096, 2048), 2.5)).toBe(false)
+  })
+  it('grid tiles: ordinary shapes yes, a panorama cropped to a square no', () => {
+    expect(tileBox(2).width).toBe(214)
+    expect(displayCopySharp(3000, 2000, tileBox(2), 2)).toBe(true)
+    expect(displayCopySharp(3000, 2000, tileBox(3), 3)).toBe(true)
+    expect(displayCopySharp(8000, 1000, tileBox(2), 2)).toBe(false)
+  })
+  it('an unknown size keeps the original', () => {
+    expect(displayCopySharp(null, 100, singleBox(null, 100), 1)).toBe(false)
+    expect(displayCopySharp(100, 0, singleBox(100, 0), 1)).toBe(false)
   })
 })

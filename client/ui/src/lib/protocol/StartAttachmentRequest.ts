@@ -15,4 +15,10 @@ spoiler?: boolean,
 /**
  * Each recipient can open it once (#311).
  */
-view_once?: boolean, };
+view_once?: boolean, 
+/**
+ * An image's display copy goes up too (at most 864 px on its long side, WebP), this many bytes: the message shows
+ * it, and opening or saving the image uses the original. Ignored for anything but a kept (not temporary, not
+ * view-once) image no bigger than the original.
+ */
+display_size?: number, };

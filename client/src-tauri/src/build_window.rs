@@ -577,6 +577,7 @@ mod tests {
             id,
             url: Some(format!("https://example.r2.cloudflarestorage.com/{id}")),
             expires_at: None,
+            display_url: None,
         }
     }
 

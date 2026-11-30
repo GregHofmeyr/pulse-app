@@ -15,6 +15,9 @@ pub const MAX_SIDE: u32 = 4096;
 pub const QUALITY: f32 = 90.0;
 /// The thumbnail the composer shows on a queued image's chip.
 pub const PREVIEW_SIDE: u32 = 96;
+/// A still image's display copy (B1): its longest side, twice the 432 px box a message shows it in, so it is as sharp
+/// there as the original on a 2x screen. The message shows the copy; the viewer and saving use the original.
+pub const DISPLAY_SIDE: u32 = 864;
 /// Every frame of an animation is held decoded at once: past this many pixels in all (about 1 GB
 /// of RGBA) it is sent as the original file instead of converted.
 const MAX_ANIMATION_PIXELS: u64 = 256 * 1024 * 1024;
@@ -36,6 +39,9 @@ pub struct WebpOut {
     pub frames: usize,
     /// A small PNG of the first frame, for the composer's chip.
     pub preview_png: Vec<u8>,
+    /// The display copy (WebP, at most [`DISPLAY_SIDE`] on its long side) of a still bigger than that; `None` for a
+    /// smaller one (the original is already that sharp) and for animations (kept whole, as before).
+    pub display: Option<Vec<u8>>,
 }
 
 /// File names the composer converts (by extension; the contents decide in the end).
@@ -172,6 +178,10 @@ pub fn to_webp(bytes: &[u8]) -> Result<WebpOut, PrepareError> {
     };
     let (width, height) = frames[0].0.dimensions();
     let preview_png = preview(&frames[0].0)?;
+    let display = match frames.as_slice() {
+        [(still, _)] => display_copy(still)?,
+        _ => None,
+    };
     let bytes = encode(&frames)?;
     Ok(WebpOut {
         bytes,
@@ -179,7 +189,29 @@ pub fn to_webp(bytes: &[u8]) -> Result<WebpOut, PrepareError> {
         height,
         frames: frames.len(),
         preview_png,
+        display,
     })
+}
+
+/// The size a still of `w`×`h` is shown from: within [`DISPLAY_SIDE`], aspect kept. `None` when it already fits.
+fn display_size(w: u32, h: u32) -> Option<(u32, u32)> {
+    let long = w.max(h);
+    if long <= DISPLAY_SIDE {
+        return None;
+    }
+    let scale =
+        |v: u32| (((v as u64 * DISPLAY_SIDE as u64) + long as u64 / 2) / long as u64).max(1) as u32;
+    Some((scale(w), scale(h)))
+}
+
+/// A still's display copy: scaled into [`DISPLAY_SIDE`] (Lanczos, as the original is) and encoded at the same quality,
+/// so a screenshot's text stays as crisp at its shown size.
+fn display_copy(img: &RgbaImage) -> Result<Option<Vec<u8>>, PrepareError> {
+    let Some((w, h)) = display_size(img.width(), img.height()) else {
+        return Ok(None);
+    };
+    let small = resize(img.clone(), w, h);
+    encode(&[(small, 100)]).map(Some)
 }
 
 fn preview(img: &RgbaImage) -> Result<Vec<u8>, PrepareError> {
@@ -256,6 +288,49 @@ mod tests {
         );
         let p = image::load_from_memory(&out.preview_png).unwrap();
         assert_eq!((p.width(), p.height()), (96, 48));
+    }
+
+    #[test]
+    fn a_big_still_gets_an_864_px_display_copy() {
+        let out = to_webp(&png(3000, 1500)).unwrap();
+        let copy = out.display.expect("a display copy");
+        assert!(is_webp(&copy));
+        assert_eq!(decoded(&copy), (864, 432, 1));
+        assert!(copy.len() < out.bytes.len());
+        // tall ones are capped on their long side too
+        let tall = to_webp(&png(500, 2000)).unwrap().display.unwrap();
+        assert_eq!(decoded(&tall), (216, 864, 1));
+    }
+
+    #[test]
+    fn a_still_that_fits_or_an_animation_has_no_display_copy() {
+        assert!(to_webp(&png(864, 600)).unwrap().display.is_none());
+        assert!(to_webp(&png(300, 200)).unwrap().display.is_none());
+        let mut gif = Vec::new();
+        {
+            let mut enc = GifEncoder::new(&mut gif);
+            let frames = (0..3u8).map(|i| {
+                Frame::from_parts(
+                    RgbaImage::from_pixel(1200, 900, Rgba([i * 80, 0, 0, 255])),
+                    0,
+                    0,
+                    Delay::from_numer_denom_ms(100, 1),
+                )
+            });
+            enc.encode_frames(frames).unwrap();
+        }
+        let out = to_webp(&gif).unwrap();
+        assert_eq!(out.frames, 3);
+        assert!(out.display.is_none(), "an animation is kept whole");
+    }
+
+    #[test]
+    fn display_sizes_round_and_never_reach_zero() {
+        assert_eq!(display_size(864, 864), None);
+        assert_eq!(display_size(865, 10), Some((864, 10)));
+        assert_eq!(display_size(4096, 2048), Some((864, 432)));
+        assert_eq!(display_size(100_000, 1), Some((864, 1)));
+        assert_eq!(display_size(1000, 3), Some((864, 3)));
     }
 
     #[test]

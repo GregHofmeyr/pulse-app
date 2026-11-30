@@ -72,6 +72,25 @@ export function singleBox(w: number | null, h: number | null): { width: number; 
   return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) }
 }
 
+/** The longest side of an image's display copy (B1), as the core makes it (`attachments/prepare.rs` `DISPLAY_SIDE`). */
+export const DISPLAY_SIDE = 864
+
+/** The square a grid tile is drawn in: the grid's 432 px shared by `cols` columns with 4 px gaps. */
+export function tileBox(cols: number): { width: number; height: number } {
+  const side = (432 - 4 * (cols - 1)) / cols
+  return { width: side, height: side }
+}
+
+/** Whether a `w`×`h` image's display copy is as sharp as the original when it covers `box` on a `dpr` screen: it never
+ *  has to be scaled up (a 2x screen's single image, any grid tile up to 3x, but not a wide panorama in a square tile,
+ *  nor a big box on a 3x screen). Unknown sizes say no: the original shows, as before. */
+export function displayCopySharp(w: number | null, h: number | null, box: { width: number; height: number }, dpr: number): boolean {
+  if (!w || !h) return false
+  const s = Math.min(1, DISPLAY_SIDE / Math.max(w, h))
+  const scale = Math.max(box.width / (w * s), box.height / (h * s)) * (dpr > 0 ? dpr : 1)
+  return scale <= 1.01 // rounding in the copy's size
+}
+
 /** The most a temporary send can be **(owner)**. */
 export const TEMP_MAX_BYTES = 2 * 1024 * 1024 * 1024
 export const TOO_BIG_TEMP = 'Files can be up to 2 GB.'

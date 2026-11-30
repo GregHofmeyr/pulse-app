@@ -5,8 +5,8 @@
   // View-once files (#311) are ViewOnceFiles' for anyone but their sender.
   import type { Message } from '../lib/protocol/Message'
   import type { Attachment } from '../lib/protocol/Attachment'
-  import { arrange, gridColumns, singleBox, type VideoSource } from '../lib/attachments'
-  import { attachmentLink } from '../lib/attachmentLinks'
+  import { arrange, displayCopySharp, gridColumns, singleBox, tileBox, type VideoSource } from '../lib/attachments'
+  import { attachmentLink, displayLink } from '../lib/attachmentLinks'
   import { api } from '../lib/tauri'
   import { saveFile } from '../lib/clipDownload'
   import { downloads, fileKey, holdSaved } from '../lib/downloads.svelte'
@@ -46,9 +46,19 @@
   const imageLabel = (a: Attachment) => (covered(a) ? `Show spoiler: ${a.name}` : `Open ${a.name}`)
 
   const link = (a: Attachment, fresh = false) => attachmentLink(message.id, a.id, api.attachmentUrls, { fresh })
+  // An image is shown from its display copy (B1: at most 864 px, twice the box), so a 4096 px screenshot isn't decoded
+  // whole to fill 400 px; the viewer and saving use the original. Only where the copy is as sharp at its shown size (a
+  // 3x screen, or a panorama cropped into a square tile, keeps the original); older images have none and show the
+  // original anyway.
+  function shownLink(a: Attachment, fresh = false) {
+    const box = parts.images.length === 1 ? singleBox(a.width, a.height) : tileBox(gridColumns(parts.images.length))
+    return a.kind === 'image' && displayCopySharp(a.width, a.height, box, globalThis.devicePixelRatio ?? 1)
+      ? displayLink(message.id, a.id, api.attachmentUrls, { fresh })
+      : link(a, fresh)
+  }
 
   function load(a: Attachment, fresh = false) {
-    link(a, fresh).then(
+    shownLink(a, fresh).then(
       (url) => (urls[a.id] = url),
       () => (broken[a.id] = true),
     )

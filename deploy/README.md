@@ -289,6 +289,10 @@ town's weather (#451). Change it and `just deploy`; places already looked up kee
                          DELETE FROM _sqlx_migrations WHERE version = 39; COMMIT;"
   ```
   (the example undoes `0039`; roll back newest first, one migration at a time).
+  - `0088_attachment_display.sql` adds one nullable column: `ALTER TABLE attachments DROP COLUMN display_size; DELETE
+    FROM _sqlx_migrations WHERE version = 88;` in one transaction, server stopped, before 87. Images sent meanwhile
+    show their full-size original again; their display copies stay in R2 as `attachments/<key>.display` (harmless, a
+    few hundred KB each) until removed by hand, since the older server no longer knows to delete them with the file.
   - `0087_card_stats.sql` adds one nullable column: `ALTER TABLE users DROP COLUMN card_stats; DELETE FROM
     _sqlx_migrations WHERE version = 87;` in one transaction, server stopped, before 86. (The saved choice of card
     stats is lost; every card shows all its stats again.)

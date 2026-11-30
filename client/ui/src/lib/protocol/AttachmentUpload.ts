@@ -9,4 +9,8 @@ export type AttachmentUpload = { id: AttachmentId, url: string | null, content_t
 /**
  * A big temporary send goes up in parts instead (`url` is then `None`).
  */
-multipart?: MultipartInfo, };
+multipart?: MultipartInfo, 
+/**
+ * Where to PUT the display copy `display_size` announced (same content type), when the server takes one.
+ */
+display_url?: string, };

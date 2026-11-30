@@ -199,6 +199,8 @@ async fn open(
                 id: att.parse().map_err(anyhow::Error::from)?,
                 url,
                 expires_at: until,
+                // view-once files never get a display copy
+                display_url: None,
             })
         })
         .collect::<AppResult<Vec<_>>>()?;

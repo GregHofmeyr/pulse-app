@@ -32,8 +32,10 @@ pub async fn run(s: &AppState, now: Timestamp) -> AppResult<SweepReport> {
 
     // Never sent, past their time. A purged message's or channel's rows look the same (SET NULL)
     // and go at once: with no channel, no send can ever take them.
-    let pending: Vec<(String, String, Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT id, key, expires_at, upload_id FROM attachments
+    /// id, key, expires_at, upload_id, display_size
+    type PendingRow = (String, String, Option<String>, Option<String>, Option<i64>);
+    let pending: Vec<PendingRow> = sqlx::query_as(
+        "SELECT id, key, expires_at, upload_id, display_size FROM attachments
          WHERE message_id IS NULL AND (created_at < ? OR channel_id IS NULL)",
     )
     .bind(stamp(
@@ -41,11 +43,8 @@ pub async fn run(s: &AppState, now: Timestamp) -> AppResult<SweepReport> {
     ))
     .fetch_all(&s.db)
     .await?;
-    for (id, key, expires_at, upload_id) in pending {
-        let st = Stored {
-            key,
-            temp: expires_at.is_some(),
-        };
+    for (id, key, expires_at, upload_id, display) in pending {
+        let st = super::stored_row((key, expires_at, display));
         // A big file still in parts is abandoned; one whole (or a normal one) is deleted.
         // A big file still in parts is abandoned, and its object deleted too: a completed join
         // whose bookkeeping failed leaves both.
@@ -54,7 +53,7 @@ pub async fn run(s: &AppState, now: Timestamp) -> AppResult<SweepReport> {
                 Ok(()) => r2.delete(&st.object_key()).await,
                 Err(e) => Err(e),
             },
-            None => r2.delete(&st.object_key()).await,
+            None => st.delete(r2).await,
         };
         if let Err(e) = gone {
             tracing::warn!(error = ?e, "couldn't delete an unsent upload's object");
@@ -70,18 +69,15 @@ pub async fn run(s: &AppState, now: Timestamp) -> AppResult<SweepReport> {
     }
 
     // Files of deleted messages: the delete removes them at once; this retries what it couldn't.
-    let deleted: Vec<(String, String, Option<String>)> = sqlx::query_as(
-        "SELECT a.id, a.key, a.expires_at FROM attachments a
+    let deleted: Vec<(String, String, Option<String>, Option<i64>)> = sqlx::query_as(
+        "SELECT a.id, a.key, a.expires_at, a.display_size FROM attachments a
          JOIN messages m ON m.id = a.message_id WHERE m.deleted_at IS NOT NULL",
     )
     .fetch_all(&s.db)
     .await?;
-    for (id, key, expires_at) in deleted {
-        let st = Stored {
-            key,
-            temp: expires_at.is_some(),
-        };
-        if let Err(e) = r2.delete(&st.object_key()).await {
+    for (id, key, expires_at, display) in deleted {
+        let st = super::stored_row((key, expires_at, display));
+        if let Err(e) = st.delete(r2).await {
             tracing::warn!(error = ?e, "couldn't delete a deleted message's file");
             continue;
         }
@@ -102,7 +98,12 @@ pub async fn run(s: &AppState, now: Timestamp) -> AppResult<SweepReport> {
     .fetch_all(&s.db)
     .await?;
     for (id, key) in expired {
-        let st = Stored { key, temp: true };
+        // temporary: never a display copy
+        let st = Stored {
+            key,
+            temp: true,
+            display: false,
+        };
         if let Err(e) = r2.delete(&st.object_key()).await {
             tracing::warn!(error = ?e, "couldn't delete an expired file");
             continue;
