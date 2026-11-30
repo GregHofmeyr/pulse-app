@@ -7,7 +7,7 @@ import '../src/fonts.css'
 import '../src/nameFonts.css'
 import '../src/app.css'
 import { mount } from 'svelte'
-import { catalogue, leaderboard, profile, serverArchive, steamHours } from './fixtures'
+import { buildSnapshot, catalogue, leaderboard, profile, serverArchive, steamHours } from './fixtures'
 
 mockWindows('main')
 mockConvertFileSrc('linux')
@@ -24,6 +24,15 @@ mockIPC(
         return steamHours
       case 'name_archive':
         return serverArchive
+      // the build pop-out (#627): its build, and where the player's page loads from
+      case 'build_window_snapshot':
+        return buildSnapshot
+      case 'build_window_image_urls':
+        return []
+      case 'set_build_window_on_top':
+        return true
+      case 'embed_origin':
+        return 'https://pulsechat.co.za'
       default:
         return null
     }
