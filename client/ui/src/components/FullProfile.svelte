@@ -122,7 +122,7 @@
   <div class="backdrop modal-backdrop" role="presentation" data-backdrop onclick={onClose}></div>
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Profile of {user ? displayName(app.state, serverId, user.id) : 'user'}" tabindex="-1" use:modal={onClose} style={vars}>
     <button class="close icon-btn round modal-close" aria-label="Close profile" onclick={onClose}><Icon name="x" size={16} /></button>
-    <div class="left">
+    <div class="left scroll-quiet">
       {#if user}
         <ProfileCard {user} {card} badges={cached?.badges ?? []} showcase={cached?.showcase ?? []} {stats} {serverId} size="full" loading={!cached && !failed} {onClose} />
       {/if}
@@ -199,10 +199,9 @@
   .modal { width: min(880px, calc(100vw - 32px)); height: min(600px, calc(100vh - 64px)); flex-direction: row; gap: 16px; padding: 16px 56px 16px 16px; background: linear-gradient(var(--card-top), var(--card-bottom)); background: linear-gradient(in oklab, var(--card-top), var(--card-bottom)); overflow: hidden; }
   /* padding: room for the card's glow (a scrolling box clips shadows at its edge), given back by the margin */
   /* the card's width (ProfileCard: --card-w, app.css, #330) and its glow's room. It scrolls (a tall card in a short
-     window) without a bar: the bar would sit in the glow's room, over the boards' edge, since that room reaches past
+     window) without a bar (.scroll-quiet, app.css): the bar would sit in the glow's room, over the boards' edge, since that room reaches past
      the gap into the boards' column */
-  .left { flex: 0 0 calc(var(--card-w) + 52px); overflow-y: auto; padding: 26px; margin: -26px; scrollbar-width: none; }
-  .left::-webkit-scrollbar { display: none; }
+  .left { flex: 0 0 calc(var(--card-w) + 52px); overflow-y: auto; padding: 26px; margin: -26px; }
   /* A board scrolled half out of view (the trophy case, mostly) keeps its round corners (#131): the column's
      edge is cut with the boards' 12px radius, over the boards' area only (left of the 4px gap and the 10px
      scrollbar, whose room is kept even when nothing scrolls); the strip at the right stays whole for the bar.

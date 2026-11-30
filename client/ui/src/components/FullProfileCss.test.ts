@@ -53,8 +53,11 @@ describe('the full profile right column', () => {
     expect(pad).toBeGreaterThanOrEqual(right + 36 + 4)
     expect(rule(`.right.${scope}`)).not.toBeNull()
     // the card column scrolls without a bar: its bar would sit in the glow's room, over the boards' edge
-    expect(rule(`.left.${scope}`)).toMatch(/scrollbar-width:\s*none/)
-    expect(css).toMatch(/\.left\.svelte-test::-webkit-scrollbar\s*\{\s*display:\s*none;?\s*\}/)
+    const src = readFileSync(resolve(__dirname, 'FullProfile.svelte'), 'utf8')
+    expect(src).toMatch(/<div class="left scroll-quiet">/)
+    const app = readFileSync(resolve(__dirname, '../app.css'), 'utf8')
+    expect(app).toMatch(/@supports not selector\(::-webkit-scrollbar\) \{[^}]*\}\s*\.scroll-quiet \{ scrollbar-width: none; \}/)
+    expect(app).toMatch(/\.scroll-quiet::-webkit-scrollbar \{ display: none; \}/)
   })
 
   it('name_archive_rows_are_a_clean_grid_name_and_date_then_muted_meta (#727)', () => {
