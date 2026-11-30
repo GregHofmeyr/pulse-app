@@ -16,9 +16,6 @@ use pulse_server::media;
 use sqlx::sqlite::SqliteConnectOptions;
 use tokio_tungstenite::tungstenite::Message as Ws;
 
-type Socket =
-    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
-
 /// A gateway connection that has said hello, and the `Ready` it got.
 async fn hello(app: &TestApp, token: &str) -> (Socket, Ready) {
     let (mut ws, _) = tokio_tungstenite::connect_async(app.ws_url("/gateway"))
@@ -497,6 +494,9 @@ fn request() -> UpdateProfileRequest {
         display_name: None,
         glow: None,
         typing_text: None,
+        ring_style: None,
+        ring_color: None,
+        card_stats: None,
     }
 }
 
@@ -554,6 +554,9 @@ async fn saves_a_whole_profile_and_tells_who_knows_them() {
         display_name: None,
         glow: None,
         typing_text: None,
+        ring_style: None,
+        ring_color: None,
+        card_stats: None,
     };
     let r = put_profile(&app, &alex, &req).await;
     assert_eq!(r.status(), 200);
@@ -691,6 +694,109 @@ async fn bad_typing_text_is_refused() {
             .as_deref(),
         Some("yapping")
     );
+}
+
+/// #651: the speaking ring is saved, read back everywhere a user is (the profile, `/me`, Ready's
+/// people, the ProfileUpdated event), kept when a save leaves it out, and reset by the default
+/// keys, which then go out as absent.
+#[tokio::test]
+async fn speaking_ring_is_saved_kept_and_reset() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let (_, sam) = register(&app, "sam").await;
+    acquaint(&app, &alex, &[&sam]).await;
+    let mut sam_ws = connected(&app, &sam).await;
+
+    let mut req = request();
+    req.ring_style = Some("bars".into());
+    req.ring_color = Some("purple".into());
+    let p: Profile = put_profile(&app, &alex, &req).await.json().await.unwrap();
+    assert_eq!(p.user.ring_style.as_deref(), Some("bars"));
+    assert_eq!(p.user.ring_color.as_deref(), Some("purple"));
+    match profile_event(&mut sam_ws).await {
+        Event::ProfileUpdated { user, .. } => {
+            assert_eq!(user.ring_style.as_deref(), Some("bars"));
+            assert_eq!(user.ring_color.as_deref(), Some("purple"));
+        }
+        _ => unreachable!(),
+    }
+    let me: User = get_json(&app, &alex, "/me").await;
+    assert_eq!(me.ring_style.as_deref(), Some("bars"));
+    assert_eq!(me.ring_color.as_deref(), Some("purple"));
+    let ready = ready_of(&app, &sam).await;
+    let seen = &ready
+        .people
+        .iter()
+        .find(|p| p.user.id == alex_id)
+        .unwrap()
+        .user;
+    assert_eq!(seen.ring_style.as_deref(), Some("bars"));
+    assert_eq!(seen.ring_color.as_deref(), Some("purple"));
+
+    // an older client's save (no fields) keeps them
+    req.ring_style = None;
+    req.ring_color = None;
+    let p: Profile = put_profile(&app, &alex, &req).await.json().await.unwrap();
+    assert_eq!(p.user.ring_style.as_deref(), Some("bars"));
+    assert_eq!(p.user.ring_color.as_deref(), Some("purple"));
+
+    // Classic and green are the default: stored as nothing, and absent on the wire
+    req.ring_style = Some("classic".into());
+    req.ring_color = Some("green".into());
+    let r = put_profile(&app, &alex, &req).await;
+    let body: serde_json::Value = r.json().await.unwrap();
+    assert!(body["user"].get("ring_style").is_none(), "{body}");
+    assert!(body["user"].get("ring_color").is_none(), "{body}");
+    let p = profile_of(&app, &alex, alex_id).await;
+    assert_eq!(p.user.ring_style, None);
+    assert_eq!(p.user.ring_color, None);
+}
+
+/// #651: every key in the server's lists is accepted.
+#[tokio::test]
+async fn each_ring_key_is_accepted() {
+    let app = spawn().await;
+    let (_, alex) = register(&app, "alex").await;
+    for style in pulse_server::profiles::RING_STYLES {
+        let mut req = request();
+        req.ring_style = Some(style.into());
+        assert_eq!(
+            put_profile(&app, &alex, &req).await.status(),
+            200,
+            "{style}"
+        );
+    }
+    for color in pulse_server::profiles::RING_COLORS {
+        let mut req = request();
+        req.ring_color = Some(color.into());
+        assert_eq!(
+            put_profile(&app, &alex, &req).await.status(),
+            200,
+            "{color}"
+        );
+    }
+}
+
+/// #651: a key the server doesn't know is refused, and the refused save changes nothing.
+#[tokio::test]
+async fn an_unknown_ring_key_is_refused() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let mut req = request();
+    req.ring_style = Some("orbit".into());
+    req.ring_color = Some("gold".into());
+    assert_eq!(put_profile(&app, &alex, &req).await.status(), 200);
+
+    let mut bad = request();
+    bad.ring_style = Some("sparkle".into());
+    refused(&app, &alex, &bad, "Unknown speaking ring.").await;
+    let mut bad = request();
+    bad.ring_color = Some("red".into());
+    refused(&app, &alex, &bad, "Unknown ring colour.").await;
+
+    let p = profile_of(&app, &alex, alex_id).await;
+    assert_eq!(p.user.ring_style.as_deref(), Some("orbit"));
+    assert_eq!(p.user.ring_color.as_deref(), Some("gold"));
 }
 
 #[tokio::test]
@@ -951,4 +1057,234 @@ async fn card_glow_is_saved_and_older_clients_keep_it() {
     req.glow = Some(true);
     assert_eq!(put_profile(&app, &alex, &req).await.status(), 200);
     assert!(profile_of(&app, &sam, alex_id).await.card.glow);
+}
+
+fn keys(v: &[&str]) -> Option<Vec<String>> {
+    Some(v.iter().map(|k| k.to_string()).collect())
+}
+
+async fn stored_card_stats(app: &TestApp, id: pulse_protocol::ids::UserId) -> Option<String> {
+    sqlx::query_scalar("SELECT card_stats FROM users WHERE id = ?")
+        .bind(id.to_string())
+        .fetch_one(&app.db)
+        .await
+        .unwrap()
+}
+
+async fn link_steam(app: &TestApp, id: pulse_protocol::ids::UserId, share: bool) {
+    sqlx::query(
+        "INSERT INTO steam_links (user_id, steam_id, linked_at, backfill, share_achievements, completion_rate, \
+           perfect_games, share_hours, recent_minutes, recent_at) \
+         VALUES (?, '76500000000000001', ?, 'done', ?, 0.8, 3, ?, 300, ?)",
+    )
+    .bind(id.to_string())
+    .bind(pulse_server::db::now())
+    .bind(share)
+    .bind(share)
+    .bind(pulse_server::db::now())
+    .execute(&app.db)
+    .await
+    .unwrap();
+}
+
+/// #727: nothing saved means every stat shows, in the default order.
+#[tokio::test]
+async fn card_stats_default_is_null_and_all_shown() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    assert_eq!(stored_card_stats(&app, alex_id).await, None);
+    let p = profile_of(&app, &alex, alex_id).await;
+    assert_eq!(p.stats.shown, None);
+    let body: serde_json::Value = get_json(&app, &alex, &format!("/users/{alex_id}/profile")).await;
+    assert!(body["stats"].get("shown").is_none(), "{body}");
+}
+
+#[tokio::test]
+async fn save_card_stats_order_and_subset() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let mut req = request();
+    req.card_stats = keys(&["voice", "member_since"]);
+    assert_eq!(put_profile(&app, &alex, &req).await.status(), 200);
+    assert_eq!(
+        stored_card_stats(&app, alex_id).await.as_deref(),
+        Some(r#"["voice","member_since"]"#)
+    );
+    let p = profile_of(&app, &alex, alex_id).await;
+    assert_eq!(p.stats.shown, keys(&["voice", "member_since"]));
+    // an empty list hides them all
+    req.card_stats = Some(vec![]);
+    assert_eq!(put_profile(&app, &alex, &req).await.status(), 200);
+    let p = profile_of(&app, &alex, alex_id).await;
+    assert_eq!(p.stats.shown, Some(vec![]));
+}
+
+#[tokio::test]
+async fn default_list_stores_null() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let mut req = request();
+    req.card_stats = keys(&["voice"]);
+    put_profile(&app, &alex, &req).await;
+    assert!(stored_card_stats(&app, alex_id).await.is_some());
+    req.card_stats = keys(&pulse_server::profiles::CARD_STATS);
+    assert_eq!(put_profile(&app, &alex, &req).await.status(), 200);
+    assert_eq!(stored_card_stats(&app, alex_id).await, None);
+    assert_eq!(profile_of(&app, &alex, alex_id).await.stats.shown, None);
+}
+
+#[tokio::test]
+async fn unknown_or_duplicate_key_rejected() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let mut req = request();
+    req.card_stats = keys(&["voice"]);
+    put_profile(&app, &alex, &req).await;
+    let mut bad = request();
+    bad.card_stats = keys(&["voice", "sparkles"]);
+    refused(&app, &alex, &bad, "Unknown card stat.").await;
+    bad.card_stats = keys(&["voice", "voice"]);
+    refused(&app, &alex, &bad, "A card stat can be listed once.").await;
+    assert_eq!(
+        stored_card_stats(&app, alex_id).await.as_deref(),
+        Some(r#"["voice"]"#)
+    );
+}
+
+#[tokio::test]
+async fn hidden_stats_neutral_for_others() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let (_, sam) = register(&app, "sam").await;
+    acquaint(&app, &alex, &[&sam]).await;
+    let c = general(&app, &alex, create_server(&app, &alex, "A").await.id).await;
+    exec(
+        &app,
+        "INSERT INTO voice_sessions (id, user_id, channel_id, joined_at, left_at) VALUES (?, ?, ?, ?, ?)",
+        &["s1", &alex_id.to_string(), &c.id.to_string(), &ago(7200), &ago(3600)],
+    )
+    .await;
+    link_steam(&app, alex_id, true).await;
+    let mut req = request();
+    req.card_stats = keys(&["steam_recent"]);
+    assert_eq!(put_profile(&app, &alex, &req).await.status(), 200);
+
+    let body: serde_json::Value = get_json(&app, &sam, &format!("/users/{alex_id}/profile")).await;
+    let seen = &body["stats"];
+    assert_eq!(seen["voice_seconds"], 0, "{body}");
+    assert_eq!(seen["member_since"], "", "{body}");
+    assert!(seen.get("steam_completion").is_none(), "{body}");
+    assert!(seen.get("steam_perfect_games").is_none(), "{body}");
+    assert_eq!(seen["steam_recent_minutes"], 300, "{body}");
+    assert_eq!(seen["shown"], serde_json::json!(["steam_recent"]), "{body}");
+
+    let own = profile_of(&app, &alex, alex_id).await;
+    assert!(
+        own.stats.voice_seconds >= 3500,
+        "{}",
+        own.stats.voice_seconds
+    );
+    assert!(!own.stats.member_since.is_empty());
+    assert_eq!(own.stats.steam_completion, Some(0.8));
+    assert_eq!(own.stats.shown, keys(&["steam_recent"]));
+}
+
+/// A Steam stat only shows while they share it, whatever the setting says.
+#[tokio::test]
+async fn steam_stat_shown_only_while_shared_even_if_on() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let (_, sam) = register(&app, "sam").await;
+    acquaint(&app, &alex, &[&sam]).await;
+    link_steam(&app, alex_id, false).await;
+    let mut req = request();
+    req.card_stats = keys(&["steam_completion", "steam_recent"]);
+    put_profile(&app, &alex, &req).await;
+    let p = profile_of(&app, &sam, alex_id).await;
+    assert_eq!(p.stats.steam_completion, None);
+    assert_eq!(p.stats.steam_recent_minutes, None);
+    // the owner's switches are not shown to others while nothing is shared
+    assert_eq!(p.stats.shown, Some(vec![]));
+    let own = profile_of(&app, &alex, alex_id).await;
+    assert_eq!(own.stats.shown, keys(&["steam_completion", "steam_recent"]));
+}
+
+/// #729: a stored list that is damaged reads as the default (all shown), and a repeated key counts once.
+#[tokio::test]
+async fn damaged_or_repeated_stored_stats_read_safely() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let (_, sam) = register(&app, "sam").await;
+    acquaint(&app, &alex, &[&sam]).await;
+    exec(
+        &app,
+        "UPDATE users SET card_stats = ? WHERE id = ?",
+        &[
+            r#"["voice","voice","sparkles","member_since"]"#,
+            &alex_id.to_string(),
+        ],
+    )
+    .await;
+    assert_eq!(
+        profile_of(&app, &alex, alex_id).await.stats.shown,
+        keys(&["voice", "member_since"])
+    );
+    exec(
+        &app,
+        "UPDATE users SET card_stats = ? WHERE id = ?",
+        &["{not json", &alex_id.to_string()],
+    )
+    .await;
+    // the owner gets the default, so the editor opens
+    let p = profile_of(&app, &alex, alex_id).await;
+    assert_eq!(p.stats.shown, None);
+    assert!(!p.stats.member_since.is_empty());
+    // anyone else sees nothing: damaged data never shows more than the owner chose
+    let seen = profile_of(&app, &sam, alex_id).await;
+    assert_eq!(seen.stats.shown, Some(vec![]));
+    assert_eq!(seen.stats.voice_seconds, 0);
+    assert!(seen.stats.member_since.is_empty());
+}
+
+#[tokio::test]
+async fn absent_field_keeps_setting() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let mut req = request();
+    req.card_stats = keys(&["member_since"]);
+    put_profile(&app, &alex, &req).await;
+    req.card_stats = None;
+    assert_eq!(put_profile(&app, &alex, &req).await.status(), 200);
+    assert_eq!(
+        profile_of(&app, &alex, alex_id).await.stats.shown,
+        keys(&["member_since"])
+    );
+}
+
+/// #729: someone you blocked sees neither a hidden stat's value nor a Steam switch that isn't shared.
+#[tokio::test]
+async fn hidden_stats_stay_hidden_from_a_blocked_viewer() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let (sam_id, sam) = register(&app, "sam").await;
+    acquaint(&app, &alex, &[&sam]).await;
+    link_steam(&app, alex_id, false).await;
+    let mut req = request();
+    req.card_stats = keys(&["steam_recent", "member_since"]);
+    assert_eq!(put_profile(&app, &alex, &req).await.status(), 200);
+    let r = app
+        .http
+        .put(app.url(&format!("/me/blocks/{sam_id}")))
+        .bearer_auth(&alex)
+        .json(&serde_json::json!({ "mode": "line" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 200);
+
+    let p = profile_of(&app, &sam, alex_id).await;
+    assert_eq!(p.stats.voice_seconds, 0);
+    assert_eq!(p.stats.steam_recent_minutes, None);
+    assert_eq!(p.stats.steam_completion, None);
+    assert_eq!(p.stats.shown, keys(&["member_since"]));
 }

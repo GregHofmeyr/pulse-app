@@ -5162,7 +5162,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-client"
-version = "0.2.20"
+version = "0.2.22"
 dependencies = [
  "anyhow",
  "audioadapter-buffers",
@@ -5226,7 +5226,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-protocol"
-version = "0.2.20"
+version = "0.2.22"
 dependencies = [
  "serde",
  "serde_json",
@@ -5236,7 +5236,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-server"
-version = "0.2.20"
+version = "0.2.22"
 dependencies = [
  "anyhow",
  "argon2",

@@ -59,7 +59,7 @@
           oncontextmenu={(e) => openMenu(b.id, e, e.currentTarget)} onkeydown={(e) => openMenu(b.id, e, e.currentTarget)}>
           <Avatar id={b.id} name={b.name} size={32} interactive serverId={server.id} hovered={() => hovered === b.id} />
           <span class="who">
-            <span class="nm"><Name userId={b.id} serverId={server.id} text={b.name} /></span>
+            <span class="nm name-room"><Name userId={b.id} serverId={server.id} text={b.name} /></span>
             <small class="when">Banned {b.since}</small>
           </span>
         </div></li>
