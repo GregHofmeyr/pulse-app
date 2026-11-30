@@ -248,7 +248,7 @@ describe('FullProfile', () => {
       stale({ entries: [row('Pup', 'U1', '2026-10-10T00:00:00Z')], total: 3, next_cursor: null })
       await tick()
       flushSync()
-      const rows = [...panel('Name Archive')!.querySelectorAll('li')].map((li) => li.querySelector('strong')!.textContent)
+      const rows = [...panel('Name Archive')!.querySelectorAll('li')].map((li) => li.querySelector('.was')!.textContent)
       expect(rows).toEqual(['Captain', 'Big Dog'])
       expect([...panel('Name Archive')!.querySelectorAll('button')].some((b) => b.textContent === 'Load more')).toBe(true)
     })

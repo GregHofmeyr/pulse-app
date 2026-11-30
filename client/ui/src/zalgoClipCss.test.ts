@@ -39,7 +39,6 @@ describe('Zalgo names are clipped to their own line (#209)', () => {
     ['components/CallRingPopover.svelte', /<strong class="name-clip">\{caller\}<\/strong>/],
     ['components/CallRingPopover.svelte', /<span class="name-clip">\{caller\}<\/span> is calling/],
     ['components/ConversationList.svelte', /<span class="name-clip">\{c\.name\}<\/span>/],
-    ['components/FullProfile.svelte', /<strong class="name-clip">\{e\.name\}<\/strong>/],
     ['components/QuoteItem.svelte', /<span class="name-clip">\{who\.name\}<\/span>/],
     ['components/PeoplePicker.svelte', /<span class="name-clip">\{nameOf\(id\)\}<\/span>/],
     ['components/BadgeToast.svelte', /<span class="name-clip">\{t\.name\}<\/span>/],
@@ -47,5 +46,9 @@ describe('Zalgo names are clipped to their own line (#209)', () => {
   ]
   it.each(plain)('%s clips its plain-text names', (file, re) => {
     expect(src(file)).toMatch(re)
+  })
+  // The Name Archive draws each old name in its owner's style (#727), through Name.svelte, which clips its own.
+  it('components/FullProfile.svelte draws archive names through Name', () => {
+    expect(src('components/FullProfile.svelte')).toMatch(/<Name \{userId\} serverId=\{null\} text=\{name\}/)
   })
 })

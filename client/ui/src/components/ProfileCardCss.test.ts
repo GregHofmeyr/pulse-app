@@ -116,3 +116,18 @@ describe('the editable card (#727)', () => {
     expect(r).toMatch(/min-width:\s*0/)
   })
 })
+
+describe('the profile card stats panel (#727)', () => {
+  it('each line is label left, value right, neither wrapping; a value\'s second line sits under it', () => {
+    expect(rule(/\.info\.svelte-test \.stat:where\(\.svelte-test\)/)).toMatch(/justify-content:\s*space-between/)
+    const dt = rule(/dt\.svelte-test/)!
+    expect(dt).toMatch(/white-space:\s*nowrap/)
+    expect(dt).toMatch(/text-overflow:\s*ellipsis/)
+    const dd = rule(/dd\.svelte-test/)!
+    expect(dd).toMatch(/white-space:\s*nowrap/)
+    expect(dd).toMatch(/flex-direction:\s*column/)
+    expect(dd).toMatch(/align-items:\s*flex-end/)
+    expect(rule(/dd\.svelte-test small:where\(\.svelte-test\)/)).toMatch(/color:\s*var\(--card-text-2\)/)
+  })
+})
+

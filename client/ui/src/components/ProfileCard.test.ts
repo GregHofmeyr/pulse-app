@@ -214,25 +214,29 @@ describe('ProfileCard', () => {
   })
 
   it('shows the Steam completion rate only when they share it (#379)', () => {
-    expect(show().querySelector('[data-steam-completion]')).toBeNull()
+    expect(show().querySelector('[data-stat="steam_completion"]')).toBeNull()
     unmount(cmp!)
     const el = show({ stats: { ...stats, steam_completion: 62.5, steam_perfect_games: 2 } })
-    expect(el.querySelector('[data-steam-completion]')!.textContent).toBe('Steam62.5 % completion · 2 perfect games')
+    // the rate as the value, the perfect games as a second line under it (#727: nothing wraps mid-phrase)
+    const row = el.querySelector('[data-stat="steam_completion"]')!
+    expect(row.querySelector('dt')!.textContent).toBe('Steam completion')
+    expect(row.querySelector('dd')!.firstChild!.textContent).toBe('62.5 %')
+    expect(row.querySelector('dd small')!.textContent).toBe('2 perfect games')
   })
 
   it('shows Steam hours over two weeks only when they share some (#383)', () => {
-    expect(show().querySelector('[data-steam-hours]')).toBeNull()
+    expect(show().querySelector('[data-stat="steam_recent"]')).toBeNull()
     unmount(cmp!)
-    expect(show({ stats: { ...stats, steam_recent_minutes: 0 } }).querySelector('[data-steam-hours]')).toBeNull()
+    expect(show({ stats: { ...stats, steam_recent_minutes: 0 } }).querySelector('[data-stat="steam_recent"]')).toBeNull()
     unmount(cmp!)
     const el = show({ stats: { ...stats, steam_recent_minutes: 1290 } })
-    expect(el.querySelector('[data-steam-hours]')!.textContent).toBe('Steam, 2 weeks21.5 h')
+    expect(el.querySelector('[data-stat="steam_recent"]')!.textContent).toBe('Steam, 2 weeks21.5 h')
   })
 
   it('profile_card_renders_only_shown_in_order (#727)', () => {
     // a hidden stat's neutral 0 / "" never shows; the rows follow `shown`
     const el = show({ stats: { ...stats, voice_seconds: 0, member_since: '', steam_completion: 50, steam_perfect_games: 1, steam_recent_minutes: 600, shown: ['steam_recent', 'steam_completion'] } })
-    expect([...el.querySelectorAll('.info dt')].map((d) => d.textContent)).toEqual(['Steam, 2 weeks', 'Steam'])
+    expect([...el.querySelectorAll('.info dt')].map((d) => d.textContent)).toEqual(['Steam, 2 weeks', 'Steam completion'])
     expect(el.querySelector('.info')!.textContent).not.toContain('Member since')
     expect(el.querySelector('.info')!.textContent).not.toContain('Voice')
     unmount(cmp!)
@@ -245,7 +249,7 @@ describe('ProfileCard', () => {
 
   it('old_server_without_shown_shows_today_default (#727)', () => {
     const el = show({ stats: { ...stats, steam_completion: 62.5, steam_perfect_games: 2, steam_recent_minutes: 1290 } })
-    expect([...el.querySelectorAll('.info dt')].map((d) => d.textContent)).toEqual(['Member since', 'Voice', 'Steam', 'Steam, 2 weeks'])
+    expect([...el.querySelectorAll('.info dt')].map((d) => d.textContent)).toEqual(['Member since', 'Voice', 'Steam completion', 'Steam, 2 weeks'])
   })
 
   it('Join (#381): on their Playing panel and in the card\'s right-click menu, even with no nickname items', () => {

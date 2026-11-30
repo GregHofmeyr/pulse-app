@@ -4,7 +4,6 @@
   // where they are in voice. Used by the quick
   // card popover, the full profile and the editor's preview.
   import { untrack, type Snippet } from 'svelte'
-  import { completionLine, hoursText } from '../lib/achievements'
   import type { Attachment } from 'svelte/attachments'
   import Avatar from './Avatar.svelte'
   import Name from './Name.svelte'
@@ -26,7 +25,7 @@
   import { mediaUrl } from '../lib/emoji'
   import { renderMarkdown } from '../lib/markdown'
   import { animateEmojiIn, shouldAnimateProfile, wireAnimated } from '../lib/animate.svelte'
-  import { formatMemberSince, formatVoice } from '../lib/profileFormat'
+  import { cardStatLines } from '../lib/profileFormat'
   import BadgeIcon from './BadgeIcon.svelte'
   import { badgeStore, fallbackName } from '../lib/badges.svelte'
   import { editProfile, openCardSettings, openFull } from '../lib/profileCard.svelte'
@@ -37,7 +36,6 @@
   import type { User } from '../lib/protocol/User'
   import type { CardProfile } from '../lib/protocol/CardProfile'
   import type { Badge } from '../lib/protocol/Badge'
-  import { CARD_STATS } from '../lib/cardStats'
   import type { ProfileStats } from '../lib/protocol/ProfileStats'
 
   let { user, card, badges, showcase = [], stats, serverId, size = 'quick', preview = false, loading = false, onViewFull, onClose, onEditAvatar, onEditBanner, editable }: {
@@ -66,11 +64,7 @@
 
   // The stats lines to draw (#727): the owner's `shown` keys in order when the server sends them (a hidden stat comes as
   // a neutral 0 or "", which never shows), else every line as before. A Steam line shows only with data.
-  const statRows = $derived.by(() => {
-    if (!stats) return []
-    const keys: readonly string[] = stats.shown ?? CARD_STATS
-    return keys.filter((k) => (k === 'steam_completion' ? stats.steam_completion != null : k === 'steam_recent' ? !!stats.steam_recent_minutes : (CARD_STATS as readonly string[]).includes(k)))
-  })
+  const statRows = $derived(cardStatLines(stats))
 
   // The showcase, in its order; names and icons come from the catalogue (fetched once, on first need).
   const shown = $derived(showcase.map((k) => badges.find((b) => b.key === k)).filter((b): b is Badge => !!b))
@@ -227,18 +221,9 @@
     {/if}
     {#if statRows.length || voiceRoom}
       <dl class="panel info">
-        {#each statRows as key (key)}
-          {#if key === 'member_since' && stats}
-            <div><dt>Member since</dt><dd>{formatMemberSince(stats.member_since)}</dd></div>
-          {:else if key === 'voice' && stats}
-            <div><dt>Voice</dt><dd>{formatVoice(stats.voice_seconds)}</dd></div>
-          {:else if key === 'steam_completion' && stats}
-            <!-- Steam account completion rate (#379), while they share achievements -->
-            <div data-steam-completion><dt>Steam</dt><dd>{completionLine(stats.steam_completion!, stats.steam_perfect_games)}</dd></div>
-          {:else if key === 'steam_recent' && stats}
-            <!-- Steam hours over the last two weeks (#383), while they share them -->
-            <div data-steam-hours><dt>Steam, 2 weeks</dt><dd>{hoursText(stats.steam_recent_minutes!)}</dd></div>
-          {/if}
+        {#each statRows as l (l.key)}
+          <!-- Steam completion (#379) and hours over two weeks (#383) only while they share them -->
+          <div class="stat" data-stat={l.key}><dt>{l.label}</dt><dd>{l.value}{#if l.sub}<small>{l.sub}</small>{/if}</dd></div>
         {/each}
         {#if voiceRoom}<div class="room"><Icon name="speaker" size={16} /><span>In {voiceRoom}</span></div>{/if}
       </dl>
@@ -331,11 +316,13 @@
   .skeleton span:last-child { width: 60%; }
   /* the stats panel's two rows */
   .stats-skeleton { gap: calc(10px * var(--k)); padding: calc(14px * var(--k)) calc(12px * var(--k)); }
-  .info { margin: 0; display: flex; flex-direction: column; gap: 6px; }
-  .info div { display: flex; justify-content: space-between; gap: 8px; }
-  dt { color: var(--card-text-2); }
-  dd { margin: 0; }
-  .info .room { justify-content: flex-start; align-items: center; gap: 6px; color: var(--card-ok); }
+  /* label left, value right, one line each (the label gives way first); a value's second line sits under it, smaller */
+  .info { margin: 0; display: flex; flex-direction: column; gap: calc(6px * var(--k)); }
+  .info .stat { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 0; }
+  dt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--card-text-2); }
+  dd { flex: none; margin: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-weight: 600; white-space: nowrap; }
+  dd small { font-size: calc(12px * var(--k)); font-weight: 400; color: var(--card-text-2); }
+  .info .room { display: flex; justify-content: flex-start; align-items: center; gap: 6px; color: var(--card-ok); }
   .avatar-link { border: 0; cursor: pointer; }
   .actions { display: flex; flex-direction: column; padding: 4px; border-radius: var(--radius-md); background: var(--card-panel); }
   .actions button { display: flex; align-items: center; gap: 10px; height: calc(36px * var(--k)); padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--card-text); font: inherit; font-size: calc(13px * var(--k)); font-weight: 600; text-align: left; cursor: pointer; }
