@@ -67,6 +67,16 @@ afterEach(() => {
 })
 
 describe('PinnedBuild', () => {
+  it("right-click the meta line opens the menu of who saved it (#335)", async () => {
+    pinBuild('B1', 'M001', build('M001'))
+    await show()
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    document.querySelector('.pinned-build .build-view .meta')!.dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for sam')
+  })
+
   it('shows the pinned build with Open and ×', async () => {
     pinBuild('B1', 'M001', build('M001'))
     await show()

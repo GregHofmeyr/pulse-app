@@ -393,7 +393,7 @@
     <F1Card {message} {nameOf} {time} />
   {:else if message.deadlock}
     <!-- a Deadlock card (#390): a match, the rank movers or a patch, with today's names -->
-    <DeadlockCard card={message.deadlock} {nameOf} {time} messageId={message.id} />
+    <DeadlockCard card={message.deadlock} {nameOf} {time} messageId={message.id} {serverId} />
   {:else if message.call}
     <!-- a call line (#50) reads per member: "Missed call from sam" for those who never joined -->
     {@const text = callLineText(app.state, message)}

@@ -10,6 +10,9 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: never) => 
 import F1Banner from './F1Banner.svelte'
 import { f1Prefs, setF1Strip, showF1WeekendAgain } from '../lib/f1Prefs.svelte'
 import { resetF1 } from '../lib/f1.svelte'
+import { app } from '../lib/store.svelte'
+import { applyReady, emptyState } from '../lib/state'
+import { testMe, testReady } from '../lib/testReady'
 
 const NOW = Date.parse('2030-03-12T07:00:00.000Z')
 const STATUS = {
@@ -60,6 +63,19 @@ describe('F1Banner', () => {
     b.querySelector<HTMLButtonElement>('.row')!.click()
     flushSync()
     expect(b.querySelectorAll('.sessions li')).toHaveLength(3)
+  })
+
+  it("right-click a leader's name opens their person menu, not the strip's (#335)", async () => {
+    const user = (id: string, username: string) => ({ id, username, display_name: username, avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } })
+    app.state = applyReady(emptyState(), testReady([], { members: [{ server_id: 'S1', members: [{ user: testMe, nickname: null }, { user: user('U2', 'sam'), nickname: null }, { user: user('U3', 'kim'), nickname: null }] }] }))
+    await show('F1')
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    document.querySelectorAll('.f1-banner .leaders .who')[1].dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for kim')
+    expect(document.querySelector('[role=menu][aria-label="F1 strip"]')).toBeNull()
+    app.state = emptyState()
   })
 
   it('is nowhere else, and not with the setting off', async () => {

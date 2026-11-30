@@ -2,6 +2,7 @@
   // One build in the gallery (#617): its picture, a "▶ video" tag when it has a link, the game as a caption, the title,
   // two lines of notes and "who · when · N comments". Quick drops and archived builds say so; an archived one's picture
   // is greyed.
+  import PersonZone from './PersonZone.svelte'
   import BuildPeek from './BuildPeek.svelte'
   import BuildThumb from './BuildThumb.svelte'
   import Icon from './Icon.svelte'
@@ -111,7 +112,7 @@
       {#if game}<span class="caption">{game}{#if b.game_guessed}<span class="auto-picked">{' · auto picked'}</span>{/if}</span>{/if}
       <span class="title">{b.title}</span>
       {#if b.notes}<span class="notes">{b.notes}</span>{/if}
-      <span class="meta">{meta}</span>
+      <PersonZone userId={message.author_id} channelId={message.channel_id}><span class="meta">{meta}</span></PersonZone>
     </div>
   </svelte:element>
   {#if onFavourite}

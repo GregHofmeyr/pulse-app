@@ -225,6 +225,26 @@ describe('the other F1 cards', () => {
     expect(button("See everyone's picks")).toBeTruthy()
   })
 
+  it("the scores card: right-click a score row's or the season table's name opens their person menu (#335)", () => {
+    show(msg({
+      kind: 'scores', season: 2030, round: 2, race_name: 'Harbour Grand Prix', podium: [FIELD[0], FIELD[2], FIELD[1]], drivers: FIELD,
+      scores: [{ user_id: 'U2', picks: ['racer_a', 'rider_b', 'speed_c'], points: 5 }],
+      season_table: [{ user_id: 'U3', points: 2, races: 1 }], weekend_message_id: 'M0',
+    }))
+    const person = (id: string, username: string) => ({ user: { id, username, display_name: username, avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }, online: true, last_seen_at: null })
+    app.state = { ...app.state, people: { U2: person('U2', 'sam'), U3: person('U3', 'kim') } } as never
+    flushSync()
+    // a real right-click's press closes the menu before; the last one opened is the newest
+    const menuOf = () => [...document.querySelectorAll('[role=menu]')].at(-1)?.getAttribute('aria-label')
+    for (const [sel, who] of [['.scores li .name', 'sam'], ['.season li .name', 'kim']]) {
+      const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+      document.querySelector(sel)!.dispatchEvent(e)
+      flushSync()
+      expect(e.defaultPrevented).toBe(true)
+      expect(menuOf()).toBe(`Actions for ${who}`)
+    }
+  })
+
   it('fold to one line with "F1 race weekends" off, and open on a click', () => {
     f1Prefs.on = false
     show(msg(weekendCard()))

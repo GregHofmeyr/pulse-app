@@ -1,7 +1,8 @@
 // Your conversation list's layout (#305), the pure part: which conversations are pinned to the top, your own
 // categories (in your order, each folded open or shut) and which conversations sit in each. Pinned wins: a pinned
-// conversation in a category shows under Pinned. Within each part, newest first (as the list always was). Your
-// notes (#308) stay on top of everything and are never placed.
+// conversation in a category shows under Pinned. Pinned ones go in your order (#185: the layout's `pinned_order`,
+// then any you never moved, newest first); every other part is newest first (as the list always was). Your notes
+// (#308) stay on top of everything and are never placed.
 import type { DmLayout } from './protocol/DmLayout'
 import type { DmCategory } from './protocol/DmCategory'
 import type { DmPlacement } from './protocol/DmPlacement'
@@ -29,7 +30,21 @@ export function dmSections<T extends { channel: { id: string }; notes: boolean }
     else if (p?.category_id && known.has(p.category_id)) byCat.get(p.category_id)!.push(c)
     else out.rest.push(c)
   }
+  const at = new Map((layout.pinned_order ?? []).map((id, i) => [id, i]))
+  if (at.size) {
+    // a stable sort: the ones you never moved keep newest first, after the placed ones
+    const rank = (c: T) => at.get(c.channel.id) ?? Infinity
+    out.pinned.sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1))
+  }
   return out
+}
+
+/** `ids` (your pinned conversations as your list shows them) with `id` put at `index` among them, kept within the
+ *  ends; `id` may be new to them (a drop onto Pinned). */
+export function movePinned(ids: string[], id: string, index: number): string[] {
+  const rest = ids.filter((x) => x !== id)
+  const to = Math.max(0, Math.min(index, rest.length))
+  return [...rest.slice(0, to), id, ...rest.slice(to)]
 }
 
 /** A conversation's placement, or none. */

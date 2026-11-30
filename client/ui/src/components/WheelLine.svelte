@@ -8,6 +8,7 @@
   // the landed wheel, "▮ Valheim" large, "alex spun Games tonight · 8 options · 16:50" under it, and icon buttons
   // that show on hover or focus. Spin again, Remove winner & spin and, for a quick wheel, Save as wheel are on both.
   // Reduced motion, being live and an unfocused window spin short without ticks (the chime still plays).
+  import PersonZone from './PersonZone.svelte'
   import { onMount, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Name from './Name.svelte'
@@ -115,7 +116,7 @@
   const saveStyle = $derived(saving && saveBtn ? popoverStyle(saveBtn.getBoundingClientRect(), { width: 280, height: 170 }, { width: window.innerWidth, height: window.innerHeight }) : '')
 </script>
 
-{#snippet who()}{#if spin.spinner_id}<Name userId={spin.spinner_id} {serverId} flow />{:else}Someone{/if}{/snippet}
+{#snippet who()}{#if spin.spinner_id}<PersonZone userId={spin.spinner_id} {serverId}><Name userId={spin.spinner_id} {serverId} flow /></PersonZone>{:else}Someone{/if}{/snippet}
 
 {#snippet acts()}
   <span class="acts">

@@ -4,6 +4,7 @@
   // asks the server for it (only the chat's members get it) and opens Steam. Once its sender leaves the game or the
   // lobby the button greys out with "No longer in this game" (GameInviteChanged, and on reload). The sender sees the
   // card without Join.
+  import PersonZone from './PersonZone.svelte'
   import { gameArt } from '../lib/game'
   import { joinGameInvite } from '../lib/gameInvites.svelte'
   import { app } from '../lib/store.svelte'
@@ -42,7 +43,7 @@
 <section class="invite" class:has-art={!!art.wide} class:ended={invite.ended} aria-label="Invite to play {invite.name}" data-game-invite>
   {#if art.wide}<img class="wide" src={art.wide} alt="" />{/if}
   <div class="strip">
-    <span class="head"><Icon name="gamepad" size={14} /> {who} invited {mine ? 'them' : 'you'} to play</span>
+    <span class="head"><Icon name="gamepad" size={14} /> <PersonZone userId={message.author_id} channelId={message.channel_id}><span class="who">{who}</span></PersonZone> invited {mine ? 'them' : 'you'} to play</span>
     {#if art.logo && !logoFailed}
       <img class="logo" src={art.logo} alt={invite.name} data-tip={invite.name} onerror={() => (logoFailed = true)} />
     {:else}

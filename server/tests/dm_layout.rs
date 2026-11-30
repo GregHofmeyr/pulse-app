@@ -312,3 +312,98 @@ async fn categories_can_be_moved_up_and_down() {
     .await;
     assert_eq!(r.status(), 404);
 }
+
+#[tokio::test]
+async fn pinned_conversations_keep_your_order_on_every_device() {
+    let app = spawn().await;
+    let (_, alex) = register(&app, "alex").await;
+    let (sam_id, sam) = register(&app, "sam").await;
+    let (kim_id, _) = register(&app, "kim").await;
+    let (jo_id, _) = register(&app, "jo").await;
+    let a = create_dm(&app, &alex, &[sam_id]).await.id;
+    let b = create_dm(&app, &alex, &[kim_id]).await.id;
+    let c = create_dm(&app, &alex, &[jo_id]).await.id;
+    let l = new_category(&app, &alex, "Friends").await;
+    let friends = l.categories[0].id;
+    for ch in [a, b, c] {
+        place(&app, &alex, ch, json!({ "pinned": true })).await;
+    }
+    let (mut other_device, ready) = hello(&app, &alex).await;
+    // never moved: no order (the client shows them newest first, as before)
+    assert!(ready.pinned_order.is_empty());
+
+    // c to the top: the order names all three
+    let r = place(
+        &app,
+        &alex,
+        c,
+        json!({ "pinned": true, "pin_order": [c, a, b] }),
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    let l: DmLayout = r.json().await.unwrap();
+    assert_eq!(l.pinned_order, [c, a, b]);
+    assert_eq!(next_layout(&mut other_device).await.unwrap(), l);
+
+    // an older client changing its category (no pin_order) keeps its place
+    let l: DmLayout = place(
+        &app,
+        &alex,
+        a,
+        json!({ "pinned": true, "category_id": friends }),
+    )
+    .await
+    .json()
+    .await
+    .unwrap();
+    assert_eq!(l.pinned_order, [c, a, b]);
+
+    // unpinning drops its place; pinning it again puts it after the placed ones (no place yet)
+    let l: DmLayout = place(&app, &alex, a, json!({ "pinned": false }))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(l.pinned_order, [c, b]);
+    let l: DmLayout = place(&app, &alex, a, json!({ "pinned": true }))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(l.pinned_order, [c, b]);
+
+    // ids that aren't pinned conversations of alex's are skipped, duplicates keep their first place, and pinned
+    // ones left out lose theirs
+    let stranger = create_dm(&app, &sam, &[kim_id]).await.id;
+    let l: DmLayout = place(
+        &app,
+        &alex,
+        b,
+        json!({ "pinned": true, "pin_order": [stranger, b, b, a] }),
+    )
+    .await
+    .json()
+    .await
+    .unwrap();
+    assert_eq!(l.pinned_order, [b, a]);
+
+    // it keeps: a fresh connection sees the same order
+    let (_, ready) = hello(&app, &alex).await;
+    assert_eq!(ready.pinned_order, [b, a]);
+    // a pin_order while unpinning changes nothing else
+    let l: DmLayout = place(
+        &app,
+        &alex,
+        b,
+        json!({ "pinned": false, "pin_order": [a, b] }),
+    )
+    .await
+    .json()
+    .await
+    .unwrap();
+    assert_eq!(l.pinned_order, [a]);
+    // too long an order is refused
+    let many: Vec<_> = (0..=500).map(|_| a).collect();
+    let r = place(&app, &alex, a, json!({ "pinned": true, "pin_order": many })).await;
+    assert_eq!(r.status(), 400);
+}

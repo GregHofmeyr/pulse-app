@@ -1,4 +1,5 @@
-//! Shared by the LiveKit integration tests (voice_it, stream_it, server_mute_it, voice_bitrate_it).
+//! Shared by the LiveKit integration tests (voice_it, stream_it, server_mute_it, voice_bitrate_it,
+//! voice_deafen_it).
 
 /// The LiveKit tests in one test binary take turns.
 ///
