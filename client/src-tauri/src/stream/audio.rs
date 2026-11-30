@@ -103,6 +103,8 @@ pub struct StreamAudio {
     /// Stream volume per person (percent), kept with no connection so a slider set early applies.
     volumes: Arc<Mutex<HashMap<String, u16>>>,
     on_closed: Option<OnClosed>,
+    /// The channel our share is live in, sound or not (`set_live`).
+    live: Mutex<Option<ChannelId>>,
 }
 
 #[derive(Default)]
@@ -1049,6 +1051,13 @@ impl StreamAudio {
 
     /// Leaves unless connected (or connecting) to `keep` (the voice channel we are in now, if any).
     pub async fn leave_unless_in(&self, keep: Option<ChannelId>) {
+        {
+            // a share never outlives its voice channel
+            let mut live = self.live.lock().unwrap();
+            if *live != keep {
+                *live = None;
+            }
+        }
         let mut st = self.state.lock().await;
         let here = match &st.conn {
             Some(c) => Some(c.channel),
@@ -1058,6 +1067,22 @@ impl StreamAudio {
             return;
         }
         Self::leave_locked(&mut st).await;
+    }
+
+    /// Our share went live in `channel` (`Some`) or stopped (`None`).
+    pub fn set_live(&self, channel: Option<ChannelId>) {
+        *self.live.lock().unwrap() = channel;
+    }
+
+    /// Whether this machine shares or watches a stream now: a share live, or `#a` connected or
+    /// connecting (stream sound out, or a watch). Busy (the state lock held) counts as yes. A
+    /// voice self-heal holds back for it (#217): `#a` keeps the old WebRTC runtime.
+    pub fn in_use(&self) -> bool {
+        self.live.lock().unwrap().is_some()
+            || self
+                .state
+                .try_lock()
+                .map_or(true, |st| st.conn.is_some() || st.pending.is_some())
     }
 
     /// Also ends a connect in flight (it is dropped when it lands).

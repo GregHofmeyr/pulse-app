@@ -223,8 +223,11 @@ async fn webhook(
 }
 
 /// Whether a leave's LiveKit disconnect reason says the connection was lost rather than closed
-/// (#281): those are held for [`CallTimings::reconnect`]. Leaving, being removed, the room closing
-/// and an unknown reason (what older LiveKits send) go out at once, as before.
+/// (#281): those are held for [`CallTimings::reconnect`]. A connection LiveKit dropped for a
+/// newer one of the same user (`DUPLICATE_IDENTITY`) is held too: its leave can arrive before the
+/// newer one's join (a client's voice self-heal joins again before closing the old call, #217).
+/// Leaving, being removed, the room closing and an unknown reason (what older LiveKits send) go
+/// out at once, as before.
 ///
 /// [`CallTimings::reconnect`]: crate::config::CallTimings
 fn network_drop(reason: i32) -> bool {
@@ -232,6 +235,7 @@ fn network_drop(reason: i32) -> bool {
     matches!(
         R::try_from(reason),
         Ok(R::ConnectionTimeout
+            | R::DuplicateIdentity
             | R::SignalClose
             | R::StateMismatch
             | R::MediaFailure
