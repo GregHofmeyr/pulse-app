@@ -24,6 +24,25 @@ export type PatchNotes = {
 }
 
 export const patchNotes: PatchNotes = {
+  id: '0.2.23',
+  version: '0.2.23',
+  date: '30 November 2026',
+  new: [],
+  fixes: [
+    'Speaking rings rest while Pulse is in the background, so voice uses less CPU while you game',
+    'Pulse no longer wakes up on every mouse move unless you\'ve bound a mouse button',
+    'Voice uses less CPU at idle and while you\'re deafened',
+    'Images in chat use a fraction of the memory: they show a sharp, right-sized copy, and open full size when you click',
+    'Avatars use far less memory in big servers',
+    'The emoji picker opens using about 90% less memory',
+    'Pulse hands memory back after you leave voice',
+  ],
+  qol: [],
+  message: 'Lighter and faster ⚡\nLess CPU, less memory',
+}
+
+/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
+export const previousPatchNotes: PatchNotes | null = {
   id: '0.2.22',
   version: '0.2.22',
   date: '30 November 2026',
@@ -49,36 +68,4 @@ export const patchNotes: PatchNotes = {
     'Names with effects line up properly on leaderboards',
   ],
   message: 'A brand new profile editor ✨\nMake your card yours',
-}
-
-/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
-export const previousPatchNotes: PatchNotes | null = {
-  id: '0.2.21',
-  version: '0.2.21',
-  date: '27 November 2026',
-  new: [
-    'Speaking rings: pick how your avatar lights up when you talk (Settings → Profile → Speaking ring). Eleven styles and nine colours, and Liquid, Wave of dots and Bars round the ring move with your voice. Prefer it calm? "Show everyone\'s rings as Classic" is in Voice settings',
-    'Set your own typing text in Profile settings: instead of "is typing…", everyone sees "<you> is cooking", "is plotting" or whatever you like (pick a suggestion or write your own)',
-    'Clips channels get a games panel on the right, like Builds: filter clips by game, with counts that follow your other filters',
-    '"Hear yourself as others do" in the mic test: plays your voice back after the same compression everyone else hears, so you know exactly how you sound',
-    'A "Light" noise suppression level, for mics that already clean up their own sound (Sonar, NVIDIA Broadcast and others)',
-    'Voice settings warn you when your mic is clipping, and tell you where to turn it down',
-  ],
-  fixes: [
-    'Voice: deep voices keep their low end (the mic no longer cuts bass twice)',
-    'Voice: the start and end of words are no longer clipped when your mic opens and closes',
-    'Streams: game and video audio is sent in proper stereo quality',
-    'Builds: popping a build out twice no longer leaves the window saying the build is gone',
-    'Builds: the pop-out\'s "On top" button is labelled, and hidden where your system can\'t keep windows on top',
-    'Builds: big images show a loading state, and the next and previous ones load ahead',
-    'Typing: someone typing straight after sending a message shows up again, and switching chats no longer leaves the old typing line behind',
-    'Voice: calls can never fall back to phone-quality audio',
-    'Blocking: an invite preview no longer shows the profile of someone who blocked you',
-    'Clips: an editor left open through a failed update keeps working',
-  ],
-  qol: [
-    'One date picker everywhere: plans, scheduled messages and reminders, and it won\'t let you pick a day in the past',
-    'Filter counts in Clips and Builds stay on screen while they update, instead of blinking',
-  ],
-  message: 'Speaking rings 💫 and typing text\nAnd a clearer mic 🎙️',
 }
