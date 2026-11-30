@@ -76,6 +76,15 @@ pub struct User {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub typing_text: Option<String>,
+    /// The speaking ring's style (#651); absent: Classic (and from older servers; older clients
+    /// ignore it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ring_style: Option<String>,
+    /// The speaking ring's colour (#651); absent: green.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ring_color: Option<String>,
 }
 
 /// How a name is drawn: a bundled font and 0 (default), 1 (solid) or 2 (gradient, first to
@@ -130,6 +139,12 @@ pub struct ProfileStats {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub steam_recent_minutes: Option<u32>,
+    /// The stats the owner's card shows, keys in order (#727). Absent: no choice saved (every stat shows), or an
+    /// older server. A hidden stat's value never leaves the server: `voice_seconds` goes out as 0 and
+    /// `member_since` as "" (both stay required for older clients), the Steam stats as absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub shown: Option<Vec<String>>,
 }
 
 /// How rare a badge (or one tier of it) is, from common up to mythical.
@@ -271,7 +286,6 @@ pub struct SeenBadge {
 
 /// `POST /me/badges/seen`: the badges your trophy case showed [NEW]. Only those, at those tiers,
 /// stop being [NEW]: one earned (or a tier reached) after the case loaded stays [NEW] (#129).
-/// No body at all (older clients) marks everything seen.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct MarkBadgesSeenRequest {
     pub badges: Vec<SeenBadge>,
@@ -329,6 +343,20 @@ pub struct UpdateProfileRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub typing_text: Option<String>,
+    /// The new speaking ring style (#651): `"classic"` is the default; absent keeps the current
+    /// one (older clients don't send it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ring_style: Option<String>,
+    /// The new speaking ring colour (#651): `"green"` is the default; absent keeps the current
+    /// one (older clients don't send it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ring_color: Option<String>,
+    /// The card stats to show, keys in order (#727); absent keeps the current setting (older clients don't send it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub card_stats: Option<Vec<String>>,
 }
 
 /// `PUT /servers/{id}/members/{user}/nickname` and `PUT /me/private-nicknames/{user}`: `None`
@@ -602,8 +630,7 @@ pub enum ChannelKind {
     Quotes,
     /// A server channel for video clips: posts are clips, replies live in threads.
     Clips,
-    /// A server channel for character builds (#616): posts are builds, comments live in threads. Protocol 5 on: a
-    /// version-4 client is never sent one.
+    /// A server channel for character builds (#616): posts are builds, comments live in threads. Protocol 5 on.
     Builds,
     /// A kind this build doesn't know (one added after it). Never sent or stored by this server; a client keeps such a
     /// channel out of sight instead of failing to read everything around it.
@@ -4205,6 +4232,8 @@ mod tests {
                         avatar_still: None,
                         style: Default::default(),
                         typing_text: None,
+                        ring_style: None,
+                        ring_color: None,
                     },
                 }
             ),
@@ -5172,4 +5201,53 @@ pub struct SportsCard {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LatestVersion {
     pub version: String,
+}
+
+#[cfg(test)]
+mod card_stats_tests {
+    use super::*;
+
+    /// Today's (0.2.20 / 0.2.21) client `ProfileStats`, copied: it has no `shown` and must still parse what the
+    /// server sends for a person with hidden stats.
+    #[derive(Debug, Deserialize)]
+    #[allow(dead_code)]
+    struct OldProfileStats {
+        voice_seconds: u64,
+        member_since: String,
+        top_reaction: Option<String>,
+        times_renamed: u32,
+        #[serde(default)]
+        steam_completion: Option<f32>,
+        #[serde(default)]
+        steam_perfect_games: Option<u32>,
+        #[serde(default)]
+        steam_recent_minutes: Option<u32>,
+    }
+
+    #[test]
+    fn old_client_shape_still_parses() {
+        let hidden = ProfileStats {
+            voice_seconds: 0,
+            member_since: String::new(),
+            top_reaction: None,
+            times_renamed: 2,
+            steam_completion: None,
+            steam_perfect_games: None,
+            steam_recent_minutes: Some(300),
+            shown: Some(vec!["steam_recent".into()]),
+        };
+        let json = serde_json::to_string(&hidden).unwrap();
+        assert!(json.contains(r#""shown":["steam_recent"]"#), "{json}");
+        let old: OldProfileStats = serde_json::from_str(&json).unwrap();
+        assert_eq!((old.voice_seconds, old.member_since.as_str()), (0, ""));
+        assert_eq!(old.steam_recent_minutes, Some(300));
+        // and the new shape reads an old server's JSON (no `shown`)
+        let none = ProfileStats {
+            shown: None,
+            ..hidden
+        };
+        let json = serde_json::to_string(&none).unwrap();
+        assert!(!json.contains("shown"), "{json}");
+        assert_eq!(serde_json::from_str::<ProfileStats>(&json).unwrap(), none);
+    }
 }

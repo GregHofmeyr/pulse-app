@@ -101,7 +101,7 @@
       <ClipCaption {message} />
       <div class="meta">
         <span class="person-zone" role="presentation" oncontextmenu={(e) => openPersonMenu(e, e.currentTarget)} onkeydown={(e) => openPersonMenu(e, e.currentTarget)}><Avatar id={message.author_id ?? ''} name={nameOf(message.author_id)} size={20} interactive={!!message.author_id} serverId={serverId || null} hovered={() => over} /></span>
-        <span class="person-zone" role="presentation" oncontextmenu={(e) => openPersonMenu(e, e.currentTarget)} onkeydown={(e) => openPersonMenu(e, e.currentTarget)}><span class="who">{#if message.author_id}<Name userId={message.author_id} serverId={serverId || null} text={nameOf(message.author_id)} />{:else}{nameOf(null)}{/if}</span></span>
+        <span class="person-zone" role="presentation" oncontextmenu={(e) => openPersonMenu(e, e.currentTarget)} onkeydown={(e) => openPersonMenu(e, e.currentTarget)}><span class="who name-room">{#if message.author_id}<Name userId={message.author_id} serverId={serverId || null} text={nameOf(message.author_id)} />{:else}{nameOf(null)}{/if}</span></span>
         {#if game}<span class="game">{game}</span>{/if}
         <span class="grow"></span>
         {#if onOpenReplies}<button type="button" class="icon-btn icon-btn-sm" aria-label="Reply" onclick={onOpenReplies}><Icon name="reply" size={16} /></button>{/if}

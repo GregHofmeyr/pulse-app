@@ -5162,11 +5162,11 @@ dependencies = [
 
 [[package]]
 name = "pulse-client"
-version = "0.2.20"
+version = "0.2.22"
 dependencies = [
  "anyhow",
  "audioadapter-buffers",
- "base64 0.22.1",
+ "base64 0.23.1",
  "cpal",
  "deep_filter",
  "futures",
@@ -5186,7 +5186,7 @@ dependencies = [
  "pulse-server",
  "pulseaudio",
  "qrcode",
- "rand 0.9.5",
+ "rand 0.10.3",
  "reqwest 0.12.28",
  "rtrb 0.4.1",
  "rubato 5.1.0",
@@ -5226,7 +5226,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-protocol"
-version = "0.2.20"
+version = "0.2.22"
 dependencies = [
  "serde",
  "serde_json",
@@ -5236,12 +5236,12 @@ dependencies = [
 
 [[package]]
 name = "pulse-server"
-version = "0.2.20"
+version = "0.2.22"
 dependencies = [
  "anyhow",
  "argon2",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "chacha20poly1305",
  "clap",
@@ -5256,7 +5256,7 @@ dependencies = [
  "prost 0.14.6",
  "pulse-protocol",
  "pulse-server",
- "rand 0.9.5",
+ "rand 0.10.3",
  "reqwest 0.12.28",
  "rustix",
  "rusty-s3",

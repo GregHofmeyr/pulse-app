@@ -1,7 +1,10 @@
 // The profile editor's working copy (spec §4.1): everything is staged here until Save sends it whole.
+import { shownStats } from './cardStats'
 import { lightenForName } from './nameStyle'
+import { ringColorOf, ringStyleOf, type RingColor, type RingStyle } from './speakingRing'
 import type { CardProfile } from './protocol/CardProfile'
 import type { Profile } from './protocol/Profile'
+import type { ProfileStats } from './protocol/ProfileStats'
 import type { UpdateProfileRequest } from './protocol/UpdateProfileRequest'
 import type { User } from './protocol/User'
 
@@ -25,6 +28,11 @@ export type Draft = {
   glow: boolean
   /** What follows "<your name> is" while you type (#652), as typed: trimmed on Save, blank for "is typing". */
   typingText: string
+  /** The speaking ring others see (#651): Classic and green by default. */
+  ringStyle: RingStyle
+  ringColor: RingColor
+  /** The stats your card shows (#727), keys in order; null when none is saved (every stat shows). */
+  cardStats: string[] | null
 }
 
 export function draftFrom(p: Profile): Draft {
@@ -46,17 +54,28 @@ export function draftFrom(p: Profile): Draft {
     glow: p.card.glow !== false,
     // none (or an older server): the plain "is typing"
     typingText: p.user.typing_text ?? '',
+    // none, unknown (a newer server's key) or an older server: Classic green
+    ringStyle: ringStyleOf(p.user),
+    ringColor: ringColorOf(p.user),
+    // an older server, or no choice saved: null
+    cardStats: p.stats?.shown ? [...new Set(p.stats.shown)] : null,
   }
 }
 
+/** Whether two card-stat lists show the same stats in the same order (null is the default list). */
+const sameStats = (a: string[] | null, b: string[] | null) => shownStats(a).join() === shownStats(b).join()
+
 export function isDirty(d: Draft, saved: Draft): boolean {
   const keys = Object.keys(saved) as (keyof Draft)[]
-  return keys.some((k) => (k === 'colors' ? d.colors.join() !== saved.colors.join() : d[k] !== saved[k]))
+  return keys.some((k) => (k === 'colors' ? d.colors.join() !== saved.colors.join() : k === 'cardStats' ? !sameStats(d.cardStats, saved.cardStats) : d[k] !== saved[k]))
 }
 
 const orNull = (s: string) => (s.trim() === '' ? null : s)
 
-export function toRequest(d: Draft): UpdateProfileRequest {
+/** `saved` is what the server has: the card stats are sent only when they differ from it (absent keeps the setting).
+ *  Without it, only a chosen list is sent. */
+export function toRequest(d: Draft, saved?: Draft): UpdateProfileRequest {
+  const stats = d.cardStats && (saved ? !sameStats(d.cardStats, saved.cardStats) : true) ? { card_stats: [...d.cardStats] } : {}
   return {
     avatar_hash: d.avatarHash,
     banner_hash: d.bannerHash,
@@ -69,14 +88,28 @@ export function toRequest(d: Draft): UpdateProfileRequest {
     glow: d.glow,
     // always sent: blank clears it (absent would keep it)
     typing_text: d.typingText.trim(),
+    // always sent: "classic"/"green" store the default (absent would keep it)
+    ring_style: d.ringStyle,
+    ring_color: d.ringColor,
+    ...stats,
   }
 }
 
-/** You as the draft would make you, name colours lightened as Save will store them. */
+/** You as the draft would make you, name colours lightened as Save will store them. The ring fields are left out
+ * when they're the default, as the server sends them. */
 export function previewUser(me: User, d: Draft): User {
   const typing = d.typingText.trim()
-  const { typing_text: _saved, ...rest } = me
-  return { ...rest, display_name: d.displayName.trim() || me.username, avatar_hash: d.avatarHash, avatar_still: d.avatarStill, style: { font: d.font, colors: d.colors.map(lightenForName), effect: d.effect }, ...(typing ? { typing_text: typing } : {}) }
+  const { typing_text: _saved, ring_style: _style, ring_color: _color, ...rest } = me
+  return {
+    ...rest,
+    display_name: d.displayName.trim() || me.username,
+    avatar_hash: d.avatarHash,
+    avatar_still: d.avatarStill,
+    style: { font: d.font, colors: d.colors.map(lightenForName), effect: d.effect },
+    ...(typing ? { typing_text: typing } : {}),
+    ...(d.ringStyle !== 'classic' ? { ring_style: d.ringStyle } : {}),
+    ...(d.ringColor !== 'green' ? { ring_color: d.ringColor } : {}),
+  }
 }
 
 /** The card as the draft would make it. A custom theme pair is kept as picked (spec §4.3). */
@@ -90,6 +123,12 @@ export function previewCard(d: Draft): CardProfile {
     bio: orNull(d.bio),
     glow: d.glow,
   }
+}
+
+/** The stats as the draft would show them: `shown` is the draft's list (nothing changes while it is the default). */
+export function previewStats(stats: ProfileStats | null, d: Draft): ProfileStats | null {
+  if (!stats || !d.cardStats) return stats
+  return { ...stats, shown: [...d.cardStats] }
 }
 
 /** Most characters in a name (display name or nickname; the server's limit). */
@@ -146,6 +185,8 @@ export function editsSince(before: Draft, now: Draft): Partial<Draft> {
   for (const k of Object.keys(before) as (keyof Draft)[]) {
     if (k === 'colors') {
       if (now.colors.join() !== before.colors.join()) out.colors = [...now.colors]
+    } else if (k === 'cardStats') {
+      if (!sameStats(now.cardStats, before.cardStats)) out.cardStats = now.cardStats && [...now.cardStats]
     } else if (now[k] !== before[k]) (out as Record<string, unknown>)[k] = now[k]
   }
   return out

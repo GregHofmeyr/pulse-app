@@ -5,7 +5,7 @@ exclude = ["spikes", "vendor/webrtc-sys", "vendor/livekit"]
 
 [workspace.package]
 edition = "2024"
-version = "0.2.20"
+version = "0.2.22"
 license = "MIT"
 publish = false
 
@@ -23,6 +23,12 @@ pulse-protocol = { path = "protocol" }
 # Noise suppression in dev/test builds: tract's debug-only graph check rejects DeepFilterNet's
 # model (a harmless duplicate node name, tract-core graph.rs `compact`), and unoptimised tract is
 # far too slow for real time. Build these crates like release, even in dev.
+# The pulseaudio client (cpal's Linux host) zero-fills a 1 MiB read buffer before every socket read. Unoptimised,
+# that fill can't keep up with the sound server and its reactor threads spin at 100% in voice (#724). Optimised
+# (as in release) it costs ~3%. Upstream fix pending.
+[profile.dev.package.pulseaudio]
+opt-level = 3
+debug-assertions = false
 [profile.dev.package.deep_filter]
 opt-level = 3
 debug-assertions = false
