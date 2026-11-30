@@ -367,7 +367,11 @@ pub struct Shared {
     /// Deafened (#705), the mic runs through this instead: the same high-pass and gain control
     /// with no echo canceller, as nothing plays to cancel. Built on first deafen (and again if
     /// auto gain changes), kept for the pipeline's life. `apm` is left untouched meanwhile, so its
-    /// echo canceller picks up where it was on undeafen rather than starting from scratch.
+    /// echo canceller picks up where it was on undeafen rather than starting from scratch. With
+    /// auto gain on (off by default), this one's gain control starts from WebRTC's default on the
+    /// first deafen instead of the main one's: the APM binding can neither read nor set that
+    /// state. It only feeds the muted-talk judgement (nothing is sent while deafened), and is
+    /// kept, so later deafens carry on from where it was.
     deaf_apm: Mutex<Option<(bool, AudioProcessingModule)>>,
     /// What the APM is built from, and the (echo, agc) it was built with: rebuilt only when that
     /// changes (rebuilding resets AEC).

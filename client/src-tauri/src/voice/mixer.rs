@@ -799,6 +799,9 @@ struct Peer {
     held: bool,
     /// Ran dry: silent until the queue holds `Mixer::refill` again.
     rebuffering: bool,
+    /// The refill is the deliberate one after a deafen (`Mixer::discard`), not a gap: not counted
+    /// as underrun.
+    resuming: bool,
     /// The last sample played (before the peer's gain), faded to silence over `fade_out` samples when the peer
     /// runs dry instead of cut; samples of that fade still to play.
     last: f32,
@@ -841,6 +844,7 @@ impl Mixer {
                             adjust: 0,
                             held: false,
                             rebuffering: false,
+                            resuming: false,
                             last: 0.0,
                             fading_out: 0,
                             fading_in: 0,
@@ -948,6 +952,7 @@ impl Mixer {
             p.held = false;
             // one that never sent anything stays waiting; the rest refill before playing on
             p.rebuffering = !p.waiting;
+            p.resuming = p.rebuffering;
             p.last = 0.0;
             p.fading_out = 0;
             p.fading_in = 0;
@@ -971,6 +976,7 @@ impl Mixer {
         for p in self.peers.values_mut() {
             if p.rebuffering && p.queue.len() >= refill {
                 p.rebuffering = false;
+                p.resuming = false;
                 p.fading_out = 0;
                 p.fading_in = self.fade_in; // back in from silence, not mid-waveform at once
             }
@@ -985,7 +991,7 @@ impl Mixer {
                     continue;
                 }
                 if p.rebuffering {
-                    underrun += 1;
+                    underrun += u64::from(!p.resuming);
                     acc += p.fade_step(fade_out);
                     continue;
                 }
@@ -2503,6 +2509,7 @@ mod tests {
     fn deafened_audio_is_dropped_and_undeafening_fades_in_new_audio() {
         let (input, mut m) = mixer_with(48_000, 200, &["a"]);
         steady(&input, &mut m, 300);
+        input.take_underrun_samples(); // start-up's own
         // deafened: what arrives is dropped every callback
         for _ in 0..10 {
             input.push("a", &[3000; 480]);
@@ -2532,6 +2539,11 @@ mod tests {
             "the fade-in isn't smooth"
         );
         assert!((played.last().unwrap() - new).abs() < 1e-4);
+        assert_eq!(
+            input.take_underrun_samples(),
+            0,
+            "the refill after undeafening isn't a gap"
+        );
     }
 
     /// A sound that started while deafened runs on silently and is over by its end, never
