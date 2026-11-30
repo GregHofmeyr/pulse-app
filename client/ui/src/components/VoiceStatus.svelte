@@ -104,7 +104,7 @@
     <p class="vc-mic vc-echo vc-quiet" role="status">
       <span>You sound quiet.</span>
       <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissQuietHint()}><Icon name="x" size={14} /></button>
-      <button class="btn btn-secondary vc-agc" title="Turn on Automatic gain control" onclick={() => void voiceApi.turnOnAutoGain().catch(() => {})}>Turn on auto gain</button>
+      <button class="btn btn-secondary vc-agc" data-tip="Turn on Automatic gain control" onclick={() => void voiceApi.turnOnAutoGain().catch(() => {})}>Turn on auto gain</button>
     </p>
   {/if}
   <!-- the call card: its connection details, then (in a call) Go Live and Soundboard (#221), right above the account
