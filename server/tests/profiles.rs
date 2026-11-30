@@ -1219,7 +1219,10 @@ async fn damaged_or_repeated_stored_stats_read_safely() {
     exec(
         &app,
         "UPDATE users SET card_stats = ? WHERE id = ?",
-        &[r#"["voice","voice","sparkles","member_since"]"#, &alex_id.to_string()],
+        &[
+            r#"["voice","voice","sparkles","member_since"]"#,
+            &alex_id.to_string(),
+        ],
     )
     .await;
     assert_eq!(
