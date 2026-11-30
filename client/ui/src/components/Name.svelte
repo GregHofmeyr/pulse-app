@@ -55,9 +55,10 @@
   .name { display: inline-block; width: fit-content; font-size: calc(1em * var(--name-scale, 1)); line-height: calc(1.4em / var(--name-scale, 1)); vertical-align: bottom; white-space: nowrap;
     /* never clips (#727): room inside the box on every side. Above and below, --name-pad (a tall font sets more) grows
        the row a few px; an effect's glow, stroke or bounce adds --fx-pad-x / --fx-pad-y, and a script font's swashes
-       --name-pad-x, given back by negative margins so they take no room. WebKitGTK has no overflow-clip-margin, so this
+       and slant --name-pad-x, given back by negative margins so they take no room. The side rooms add up: a slanted
+       letter's overhang and the glow or shadow drawn round it both reach past the box. WebKitGTK has no overflow-clip-margin, so this
        padding is what keeps a name whole there; the margin is extra room where the engine has it. */
-    --name-px: max(var(--name-pad-x, .08em), var(--fx-pad-x, 0em)); --name-py: var(--fx-pad-y, 0em);
+    --name-px: calc(var(--name-pad-x, .08em) + var(--fx-pad-x, 0em)); --name-py: var(--fx-pad-y, 0em);
     padding-block: calc(var(--name-pad, .14em) + var(--name-py)); margin-block: calc(-1 * var(--name-py));
     padding-inline: var(--name-px); margin-inline: calc(-1 * var(--name-px)); max-width: calc(100% + 2 * var(--name-px));
     overflow: clip; overflow-clip-margin: .35em; text-overflow: ellipsis; }
@@ -80,11 +81,14 @@
   .name[data-fx='gummy'] { --fx-pad-x: .06em; --fx-pad-y: .1em; }
   button.name[data-fx]:hover { text-decoration: none; }
 
-  .name[data-fx='neon'] { text-shadow: 0 0 1px var(--fx-hi), 0 0 5px var(--fx-a, currentColor), 0 0 12px var(--fx-glow, currentColor); }
-  .name[data-fx='neon']:hover, .name[data-fx='neon'].fx-play { animation: fx-neon 1.6s ease-in-out infinite alternate; }
+  /* Neon's glow is a drop-shadow filter, not text-shadow (#727): a text-shadow paints over a gradient name's clipped
+     fill, so the letters went white and fuzzy as the glow grew and crisp as it shrank. A filter's shadow sits under the
+     letters, which stay sharp; playing, only the glow flickers like a tube (the letters never move or blur). */
+  .name[data-fx='neon'] { filter: drop-shadow(0 0 2px var(--fx-a, currentColor)) drop-shadow(0 0 6px var(--fx-glow, currentColor)); }
+  .name[data-fx='neon']:hover, .name[data-fx='neon'].fx-play { animation: fx-neon 3.2s linear infinite; }
   @keyframes fx-neon {
-    from { text-shadow: 0 0 1px var(--fx-hi), 0 0 3px var(--fx-a, currentColor), 0 0 7px var(--fx-glow, currentColor); }
-    to { text-shadow: 0 0 2px var(--fx-hi), 0 0 8px var(--fx-a, currentColor), 0 0 18px var(--fx-glow, currentColor); }
+    0%, 17%, 21%, 24%, 61%, 65%, 100% { filter: drop-shadow(0 0 2px var(--fx-a, currentColor)) drop-shadow(0 0 6px var(--fx-glow, currentColor)); }
+    19%, 22.5%, 63% { filter: drop-shadow(0 0 1px var(--fx-a, currentColor)) drop-shadow(0 0 0 transparent); }
   }
 
   .name[data-fx='toon'] { -webkit-text-stroke: .05em var(--fx-dark, var(--bg-0)); paint-order: stroke fill; text-shadow: .08em .08em 0 var(--fx-b, var(--bg-0)); }

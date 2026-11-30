@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { NAME_FONTS } from '../lib/nameFonts'
+import { HOOK_NAME_PAD_X, NAME_FONTS, SLANT_NAME_PAD_X, TALL_NAME_PAD_X } from '../lib/nameFonts'
 import { nameCss, resolveNameStyle } from '../lib/nameStyle'
 import type { User } from '../lib/protocol/User'
 
@@ -36,7 +36,8 @@ describe('Name CSS', () => {
 
   it('names_get_side_room_given_back_by_margins_so_webkit_never_cuts_a_glow (#727)', () => {
     const b = body(css, '.name')
-    expect(b).toMatch(/--name-px:\s*max\(var\(--name-pad-x, \.08em\), var\(--fx-pad-x, 0em\)\)/)
+    // the font's room and the effect's add up: a slanted letter's overhang and the shadow drawn round it both reach out
+    expect(b).toMatch(/--name-px:\s*calc\(var\(--name-pad-x, \.08em\) \+ var\(--fx-pad-x, 0em\)\)/)
     expect(b).toMatch(/padding-inline:\s*var\(--name-px\)/)
     expect(b).toMatch(/margin-inline:\s*calc\(-1 \* var\(--name-px\)\)/)
     expect(b).toMatch(/max-width:\s*calc\(100% \+ 2 \* var\(--name-px\)\)/)
@@ -58,6 +59,51 @@ describe('Name CSS', () => {
       // and side room for swashes and slant (#727)
       expect(Number(nameCss(resolveNameStyle(u, { roleColor: null, showStyles: true }), true).match(/--name-pad-x:\s*([\d.]+)em/)?.[1]), f.key).toBeGreaterThanOrEqual(0.12)
     }
+  })
+
+  // Brush's last `f` reaches .31em past its advance, Script's `j` .23em before it (measured in the visual harness):
+  // the leaning fonts get side room past both, not the tall fonts' smaller swash room (#727)
+  it('slanted_fonts_get_side_room_for_their_lean (#727)', () => {
+    const slant = NAME_FONTS.filter((f) => f.slant)
+    expect(slant.map((f) => f.key).sort()).toEqual(['caveat', 'kaushan-script', 'pacifico'])
+    expect(SLANT_NAME_PAD_X).toBeGreaterThanOrEqual(0.32)
+    expect(SLANT_NAME_PAD_X).toBeGreaterThan(TALL_NAME_PAD_X)
+    for (const f of slant) {
+      for (const fx of [null, 'pop', 'neon']) {
+        const u = { id: 'u', style: { font: f.key, colors: ['#ff5f6d', '#4fa8ff'], effect: fx } } as unknown as User
+        const out = nameCss(resolveNameStyle(u, { roleColor: null, showStyles: true }), true)
+        expect(Number(out.match(/--name-pad-x:\s*([\d.]+)em/)?.[1]), `${f.key} ${fx}`).toBe(SLANT_NAME_PAD_X)
+      }
+    }
+    // a font whose j hooks back past its start gets room for the hook
+    for (const key of ['orbitron', 'audiowide', 'righteous']) {
+      const u = { id: 'u', style: { font: key, colors: [], effect: 'pop' } } as unknown as User
+      expect(nameCss(resolveNameStyle(u, { roleColor: null, showStyles: true }), true), key).toContain(`--name-pad-x: ${HOOK_NAME_PAD_X}em`)
+    }
+    expect(HOOK_NAME_PAD_X).toBeGreaterThanOrEqual(0.24)
+    // a straight font keeps the default room
+    const plain = { id: 'u', style: { font: 'bungee', colors: [], effect: null } } as unknown as User
+    expect(nameCss(resolveNameStyle(plain, { roleColor: null, showStyles: true }), true)).not.toContain('--name-pad-x')
+  })
+
+  // A gradient is clipped to the text but drawn over the padding box (background-origin's default): a name's side room
+  // never cuts its colour off at the edges. No rule may shrink the gradient to the content box.
+  it('a_gradient_covers_the_padded_box (#727)', () => {
+    expect(css).not.toMatch(/background-(origin|clip):\s*content-box/)
+    const u = { id: 'u', style: { font: 'kaushan-script', colors: ['#ff5f6d', '#4fa8ff'], effect: null } } as unknown as User
+    expect(nameCss(resolveNameStyle(u, { roleColor: null, showStyles: true }), true)).not.toMatch(/background-(origin|size)/)
+  })
+
+  // Neon (#727): its glow went over a gradient name's letters as a text-shadow, so the name blurred as the glow pulsed.
+  // The glow is a drop-shadow under the letters; playing, only that glow changes, never the letters' place or scale.
+  it('neon_glows_under_the_letters_and_only_the_glow_flickers (#727)', () => {
+    const still = rules(css).filter((r) => r.sels.includes(".name[data-fx='neon']")).map((r) => r.body).join(';')
+    expect(still).toMatch(/filter:\s*drop-shadow\(/)
+    expect(still).not.toMatch(/text-shadow/)
+    const frames = css.match(/@keyframes fx-neon \{([\s\S]*?)\n {2}\}/)![1]
+    expect(frames).toMatch(/filter:\s*drop-shadow/)
+    expect(frames).not.toMatch(/text-shadow|transform|opacity|scale|blur\(/)
+    expect(css).not.toMatch(/will-change/)
   })
 
   // every `<Name ...>` tag in a source, over several lines and with `>` inside an attribute's braces (`=>`) (#729)

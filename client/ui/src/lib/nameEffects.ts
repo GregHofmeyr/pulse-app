@@ -11,7 +11,7 @@ export type NameEffect = { key: NameEffectKey; label: string; /** What it does w
 
 /** The effects, in the editor's order. The keys are the server's `NAME_EFFECTS` (server/src/profiles/mod.rs). */
 export const NAME_EFFECTS: readonly NameEffect[] = [
-  { key: 'neon', label: 'Neon', moves: 'Glow pulses' },
+  { key: 'neon', label: 'Neon', moves: 'Glow flickers' },
   { key: 'toon', label: 'Toon', moves: 'Wobbles' },
   { key: 'pop', label: 'Pop', moves: 'Letters bounce' },
   { key: 'gummy', label: 'Gummy', moves: 'Squishes' },

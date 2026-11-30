@@ -4,7 +4,7 @@
   // can be linked and screenshotted as it is.
   //   view:   looks | badges | stats | typing | namestyle | ring | showup | matrix | full | full-server | leaderboard
   //   theme:  any theme key;  font, effect: a name font / effect key or none;  colors: none | solid | gradient
-  //   name:   short | long;   ring: a speaking ring style key;   webkit: clip as WebKitGTK does (no overflow-clip-margin)
+  //   name:   short | long | swash (capitals and f's that reach past their letter);   ring: a speaking ring style key;   webkit: clip as WebKitGTK does (no overflow-clip-margin)
   import { tick } from 'svelte'
   import ProfileEditor from '../src/components/profileEditor/ProfileEditor.svelte'
   import ShowUp from '../src/components/profileEditor/ShowUp.svelte'
@@ -109,7 +109,7 @@
       {#each ['none', 'solid', 'gradient'] as c (c)}<option>{c}</option>{/each}
     </select>
     <select aria-label="Name" value={sel('name', 'long')} onchange={(e) => go('name', e.currentTarget.value)}>
-      {#each ['short', 'long'] as n (n)}<option>{n}</option>{/each}
+      {#each ['short', 'long', 'swash'] as n (n)}<option>{n}</option>{/each}
     </select>
     <label><input type="checkbox" checked={q.has('webkit')} onchange={(e) => { const n = new URLSearchParams(location.search); if (e.currentTarget.checked) n.set('webkit', ''); else n.delete('webkit'); location.search = n.toString() }} /> WebKit clip</label>
     <select aria-label="Ring" value={sel('ring', 'classic')} onchange={(e) => go('ring', e.currentTarget.value)}>

@@ -210,7 +210,7 @@ describe('the Name style popover, as the old tab behaved', () => {
 
   it('effect_tiles_say_what_they_do_in_a_tooltip', () => {
     for (const e of NAME_EFFECTS) expect(q(`[aria-label="Name effect"] [aria-label="${e.label}"]`).dataset.tip).toBe(e.moves)
-    expect(q('[aria-label="Name effect"] [aria-label="Neon"]').dataset.tip).toBe('Glow pulses')
+    expect(q('[aria-label="Name effect"] [aria-label="Neon"]').dataset.tip).toBe('Glow flickers')
   })
 
   it('a_picked_font_and_gradient_restyle_the_preview_name', () => {

@@ -1,6 +1,6 @@
 // Fixture data for the visual harness (#727): you, a few test people with worst-case name styles, a profile with a long
 // bio, Steam stats and a Name Archive in mixed fonts and effects. Test people only. The query string picks your own
-// look: `font`, `effect`, `colors` (none | solid | gradient), `name` (short | long).
+// look: `font`, `effect`, `colors` (none | solid | gradient), `name` (short | long | swash), `glow` (off for no card glow).
 import type { Badge } from '../src/lib/protocol/Badge'
 import type { BadgeCatalogue } from '../src/lib/protocol/BadgeCatalogue'
 import type { Leaderboard } from '../src/lib/protocol/Leaderboard'
@@ -15,7 +15,7 @@ const opt = (k: string) => {
   return v && v !== 'none' ? v : null
 }
 
-const NAMES = { short: 'jo', long: 'jo the Magnificent Wanderer' } as const
+const NAMES = { short: 'jo', long: 'jo the Magnificent Wanderer', swash: 'Jeff Wolff' } as const
 const COLORS = { solid: ['#ff8a6b'], gradient: ['#ff5f6d', '#4fa8ff'] } as const
 
 export const me: User = {
@@ -63,7 +63,7 @@ const BIO = 'Long-time lurker, occasional **speedrunner** and full-time snack cr
 
 export const profile: Profile = {
   user: me,
-  card: { banner_hash: null, banner_still: null, theme_top: '#4a3f8c', theme_bottom: '#1b1630', pronouns: 'she/her', bio: BIO, glow: true } as Profile['card'],
+  card: { banner_hash: null, banner_still: null, theme_top: '#4a3f8c', theme_bottom: '#1b1630', pronouns: 'she/her', bio: BIO, glow: q.get('glow') !== 'off' } as Profile['card'],
   stats: {
     voice_seconds: 412 * 3600, member_since: '2025-03-14T00:00:00Z', top_reaction: '😂', times_renamed: 7,
     steam_completion: 39.24, steam_perfect_games: 4, steam_recent_minutes: 1290,

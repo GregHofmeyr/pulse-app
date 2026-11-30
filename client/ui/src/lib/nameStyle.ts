@@ -1,7 +1,7 @@
 // The one name-style resolver (plan reconciliations 7, 11, 12). The lightening rule has a twin in
 // server/src/profiles/colors.rs; both must give identical results.
 import { contrast, isDark, luminance, parseHex, readable, toHex, type Rgb } from './color'
-import { fontByKey, TALL_NAME_PAD, TALL_NAME_PAD_X, type NameFont } from './nameFonts'
+import { fontByKey, HOOK_NAME_PAD_X, SLANT_NAME_PAD_X, TALL_NAME_PAD, TALL_NAME_PAD_X, type NameFont } from './nameFonts'
 import { effectByKey, effectCss, type NameEffect } from './nameEffects'
 import type { User } from './protocol/User'
 
@@ -75,7 +75,10 @@ export function nameCss(r: ResolvedName, effects = false): string {
   const parts: string[] = []
   if (r.font) {
     parts.push(`font-family: ${r.font.family}`, `font-weight: ${r.font.weight}`, `--name-scale: ${r.font.scale}`)
-    if (r.font.tall) parts.push(`--name-pad: ${TALL_NAME_PAD}em`, `--name-pad-x: ${TALL_NAME_PAD_X}em`)
+    if (r.font.tall) parts.push(`--name-pad: ${TALL_NAME_PAD}em`)
+    // side room for what reaches past the letters: a lean, a hooked j, a script swash
+    const padX = r.font.slant ? SLANT_NAME_PAD_X : r.font.hook ? HOOK_NAME_PAD_X : r.font.tall ? TALL_NAME_PAD_X : null
+    if (padX !== null) parts.push(`--name-pad-x: ${padX}em`)
   } else parts.push('--name-scale: 1')
   const fx = effects && r.effect ? effectCss(r.effect, r.paint) : null
   if (r.paint.kind === 'solid') parts.push(`color: ${r.paint.color}`)
