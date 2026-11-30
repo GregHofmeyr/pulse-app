@@ -31,7 +31,7 @@ function Get-Stats([string]$path) {
         if ($cpu -gt $a.mcpu) { $a.mcpu = $cpu }
         if ($pws -gt $a.mpws) { $a.mpws = $pws }
         if ($com -gt $a.mcom) { $a.mcom = $com }
-        $k = $r.timestamp
+        $k = $r.elapsed_s   # unique per tick (timestamp only has 1 s resolution)
         if (-not $tot.ContainsKey($k)) { $tot[$k] = @{ cpu = 0.0; pws = 0.0; com = 0.0 } }
         $t = $tot[$k]
         $t.cpu += $cpu; $t.pws += $pws; $t.com += $com

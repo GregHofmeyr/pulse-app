@@ -14,7 +14,8 @@ tree), labels each process by role and writes one CSV row per role per sample to
 Start Pulse, then in PowerShell from the repo root (or wherever the scripts are).
 If the files came from a zip, first run
 `Get-ChildItem .\scripts\perf\*.ps1 | Unblock-File`. Each command bypasses the
-execution policy for that one run only.
+execution policy for that one run only (group policy can override Bypass; if it
+still refuses, ask IT or copy the script text into a PowerShell prompt).
 
 ```powershell
 # 0. Quick 20 s smoke test first (should print a summary with a pulse-app row):
@@ -28,12 +29,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\perf\sample-window
 
 # 3. Compare (latest idle vs latest voice-liquid):
 $dir = Join-Path $HOME 'pulse-perf'
-$idle  = (Get-ChildItem "$dir\pulse-perf-*-idle.csv" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
-$voice = (Get-ChildItem "$dir\pulse-perf-*-voice-liquid.csv" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+$idle  = (Get-ChildItem $dir -Filter "pulse-perf-*-idle.csv" | Where-Object { $_.Name -match '^pulse-perf-\d{8}-\d{6}-idle\.csv$' } | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+$voice = (Get-ChildItem $dir -Filter "pulse-perf-*-voice-liquid.csv" | Where-Object { $_.Name -match '^pulse-perf-\d{8}-\d{6}-voice-liquid\.csv$' } | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\perf\compare.ps1 $idle $voice
 ```
 
-Options: `-IntervalSeconds` (default 2), `-DurationSeconds` (default 600),
+Options: `-IntervalSeconds` (default 2, minimum 1; 2-5 s recommended), `-DurationSeconds` (default 600),
 `-Label`, `-OutDir` (default `$HOME\pulse-perf`), `-Threads`.
 
 ## Columns
@@ -48,6 +49,9 @@ Options: `-IntervalSeconds` (default 2), `-DurationSeconds` (default 600),
 - `private_commit_mb`: private bytes (committed memory), not the same as the
   above.
 - `handles`, `threads`: summed per role. `procs`: process count in the role.
+
+Short-lived processes are undercounted: they lose their first and last
+interval (the first has no CPU baseline, the last is gone before it is read).
 
 Roles that existed earlier in the run but are gone get zero rows, and averages
 treat absent samples as zero. TOTAL sums all roles per sample, then averages.

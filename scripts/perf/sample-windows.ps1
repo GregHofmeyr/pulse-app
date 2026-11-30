@@ -21,7 +21,7 @@
 #>
 [CmdletBinding()]
 param(
-    [double]$IntervalSeconds = 2,
+    [ValidateRange(1, 3600)][double]$IntervalSeconds = 2,
     [int]$DurationSeconds = 600,
     [string]$Label = '',
     [string]$OutDir = (Join-Path $HOME 'pulse-perf'),
@@ -31,7 +31,6 @@ param(
 $ErrorActionPreference = 'Stop'
 $inv = [System.Globalization.CultureInfo]::InvariantCulture
 $freq = [double][System.Diagnostics.Stopwatch]::Frequency
-$script:readFailures = 0
 
 function F([double]$v) { return $v.ToString('0.##', $inv) }
 
@@ -177,7 +176,6 @@ function Append-Lines([string]$path, $lines) {
     return $false
 }
 
-if ($IntervalSeconds -le 0) { throw 'IntervalSeconds must be > 0' }
 if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir | Out-Null }
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -232,18 +230,21 @@ try {
             $procs = @(Get-Process -Id @($tree.Keys) -ErrorAction SilentlyContinue)
             $agg = @{}
             $newCpu = @{}
+            $tickFail = 0
             foreach ($p in $procs) {
                 try {
                     $id = [int]$p.Id
                     $role = $tree[$id]
-                    $sec = $p.TotalProcessorTime.TotalSeconds
-                    $stamp2 = [System.Diagnostics.Stopwatch]::GetTimestamp()
                     $pct = 0.0
-                    if ($prevCpu.ContainsKey($id)) {
-                        $dtp = ($stamp2 - $prevCpu[$id].t) / $freq
-                        if ($dtp -gt 0) { $pct = [math]::Max(0.0, ($sec - $prevCpu[$id].cpu) / $dtp * 100.0) }
-                    }
-                    $newCpu[$id] = @{ cpu = $sec; t = $stamp2 }
+                    try {
+                        $sec = $p.TotalProcessorTime.TotalSeconds
+                        $stamp2 = [System.Diagnostics.Stopwatch]::GetTimestamp()
+                        if ($prevCpu.ContainsKey($id)) {
+                            $dtp = ($stamp2 - $prevCpu[$id].t) / $freq
+                            if ($dtp -gt 0) { $pct = [math]::Max(0.0, ($sec - $prevCpu[$id].cpu) / $dtp * 100.0) }
+                        }
+                        $newCpu[$id] = @{ cpu = $sec; t = $stamp2 }
+                    } catch { $tickFail++ }   # CPU unreadable: still record memory/handles/threads below
                     $ws = [double]$p.WorkingSet64
                     $com = [double]$p.PrivateMemorySize64
                     $h = [int]$p.HandleCount
@@ -256,7 +257,7 @@ try {
                     $a = $agg[$role]
                     $a.n++; $a.cpu += $pct; $a.ws += $ws; $a.pws += $pw; $a.com += $com; $a.h += $h; $a.t += $th
                 } catch {
-                    $script:readFailures++
+                    $tickFail++
                     continue
                 }
             }
@@ -300,7 +301,7 @@ try {
                                         [void]$hot.Add([pscustomobject]@{ tid = $tid; pct = $tp; state = [string]$t.ThreadState })
                                     }
                                 }
-                            } catch { $script:readFailures++; continue }
+                            } catch { continue }
                         }
                     } catch {
                         if (-not $warnedThreads) { Write-Warning ('Thread data unavailable: ' + $_.Exception.Message); $warnedThreads = $true }
@@ -316,8 +317,8 @@ try {
                 }
             }
 
-            if ($tick -ge 2 -and $script:readFailures -gt 0 -and -not $warnedFail) {
-                Write-Warning ('{0} process/thread reads failed. If Pulse runs elevated (as admin), run this shell at the same privilege level, or CPU/RAM will read as zero.' -f $script:readFailures)
+            if (-not $warnedFail -and $procs.Count -gt 0 -and ($tickFail * 2) -ge $procs.Count) {
+                Write-Warning ('{0} of {1} processes could not be read. If Pulse runs elevated (as admin), run this shell at the same privilege level, or CPU/RAM will read as zero.' -f $tickFail, $procs.Count)
                 $warnedFail = $true
             }
             $haveBaseline = $true
