@@ -14,6 +14,11 @@
 //! in-process sender/receiver PeerConnection pair on it with a tone, then both closed, dropped and
 //! released before the next round. Needs no server or devices. Before the fix: frames with sound
 //! ~300 in round 1, 0 in rounds 2 and 3.
+//!
+//! The pump runs only while playing (#705): building the factory (a voice-channel hover in the
+//! app) used to start it, waking 100 times a second with nothing to play until the first call
+//! ended. On Linux the test also counts the pump thread's wakeups (its context switches in
+//! /proc): about none with the factory idle, about 100 a second during a round.
 
 use std::time::Duration;
 
@@ -41,6 +46,50 @@ struct Round {
     sound: usize,
     packets: u64,
     samples: u64,
+    /// The pump thread's wakeups while the round listened (Linux only).
+    pump_wakeups: Option<u64>,
+}
+
+/// Most wakeups the pump thread may have in a second with nothing playing (it had ~100 when it
+/// pumped from factory creation); a few for the queue's own housekeeping.
+const MAX_IDLE_WAKEUPS: u64 = 10;
+/// Fewest pump wakeups in a round's `LISTEN` (~300 at 10 ms; a loaded machine misses some).
+const MIN_PLAYING_WAKEUPS: u64 = 100;
+
+/// Context switches so far of the synthetic ADM's task queue thread ("SyntheticAudioDevice",
+/// cut to 15 characters by Linux), or None if there's none. Each pump run is one wakeup.
+#[cfg(target_os = "linux")]
+fn pump_wakeups() -> Option<u64> {
+    let mut total = None;
+    for t in std::fs::read_dir("/proc/self/task").ok()?.flatten() {
+        let comm = std::fs::read_to_string(t.path().join("comm")).unwrap_or_default();
+        if !comm.starts_with("SyntheticAudio") {
+            continue;
+        }
+        let status = std::fs::read_to_string(t.path().join("status")).unwrap_or_default();
+        let n: u64 = status
+            .lines()
+            .filter(|l| {
+                l.starts_with("voluntary_ctxt_switches")
+                    || l.starts_with("nonvoluntary_ctxt_switches")
+            })
+            .filter_map(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok())
+            .sum();
+        *total.get_or_insert(0) += n;
+    }
+    total
+}
+
+#[cfg(not(target_os = "linux"))]
+fn pump_wakeups() -> Option<u64> {
+    None
+}
+
+/// The pump thread's wakeups over `d`, or None where they can't be counted.
+async fn pump_wakeups_over(d: Duration) -> Option<u64> {
+    let before = pump_wakeups()?;
+    tokio::time::sleep(d).await;
+    Some(pump_wakeups()?.saturating_sub(before))
 }
 
 fn trickle(from: &PeerConnection) -> mpsc::UnboundedReceiver<IceCandidate> {
@@ -117,12 +166,16 @@ async fn round(factory: &PeerConnectionFactory) -> Round {
 
     let (mut frames, mut sound) = (0, 0);
     let until = tokio::time::Instant::now() + LISTEN;
+    let wakeups_before = pump_wakeups();
     while let Ok(Some(f)) = tokio::time::timeout_at(until, stream.next()).await {
         frames += 1;
         if f.data.iter().any(|s| *s != 0) {
             sound += 1;
         }
     }
+    let pump_wakeups = wakeups_before
+        .zip(pump_wakeups())
+        .map(|(a, b)| b.saturating_sub(a));
     let (mut packets, mut samples) = (0, 0);
     for s in b.get_stats().await.unwrap_or_default() {
         if let RtcStats::InboundRtp(r) = s
@@ -151,18 +204,30 @@ async fn round(factory: &PeerConnectionFactory) -> Round {
         sound,
         packets,
         samples,
+        pump_wakeups,
     }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn remote_audio_plays_after_the_last_peer_connection_has_gone() {
     let factory = PeerConnectionFactory::default();
+    // the factory alone (a hover in the app): its queue exists, the pump doesn't run
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let idle = pump_wakeups_over(Duration::from_secs(1)).await;
+    println!("factory idle: pump wakeups in 1 s {idle:?}");
+    if cfg!(target_os = "linux") {
+        let idle = idle.expect("no SyntheticAudioDevice thread (the test is broken)");
+        assert!(
+            idle <= MAX_IDLE_WAKEUPS,
+            "the pump woke {idle} times in 1 s with nothing playing"
+        );
+    }
     let mut rounds = Vec::new();
     for n in 1..=3 {
         let r = round(&factory).await;
         println!(
-            "round {n}: frames {}, with sound {}, packetsReceived {}, totalSamplesReceived {}",
-            r.frames, r.sound, r.packets, r.samples
+            "round {n}: frames {}, with sound {}, packetsReceived {}, totalSamplesReceived {}, pump wakeups {:?}",
+            r.frames, r.sound, r.packets, r.samples, r.pump_wakeups
         );
         rounds.push(r);
         // let libwebrtc release both PeerConnections, and with the last one terminate the voice
@@ -186,5 +251,11 @@ async fn remote_audio_plays_after_the_last_peer_connection_has_gone() {
             r.frames,
             r.samples
         );
+        if let Some(w) = r.pump_wakeups {
+            assert!(
+                w >= MIN_PLAYING_WAKEUPS,
+                "round {n}: the pump woke only {w} times while playing"
+            );
+        }
     }
 }
