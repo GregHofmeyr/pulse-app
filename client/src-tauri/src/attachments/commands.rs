@@ -15,13 +15,22 @@ use crate::outbox::Status;
 /// At most four progress events a second per send.
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 
-/// Queue files by path (picked or dropped). One result per path, in order: a folder or an
-/// unreadable file says why instead.
+/// Queue files by path (picked or dropped). One result per path, in order: a folder, an
+/// unreadable file or one the user didn't choose (#574) says why instead.
 #[tauri::command]
 pub async fn stage_attachment_paths(
     core: State<'_, Core>,
     paths: Vec<String>,
 ) -> Result<Vec<StageResult>, String> {
+    Ok(stage_paths(&core.chosen, &core.attachments, paths))
+}
+
+/// `stage_attachment_paths` for `paths`: only chosen ones are read.
+fn stage_paths(
+    chosen: &crate::chosen::Chosen,
+    stager: &super::Stager,
+    paths: Vec<String>,
+) -> Vec<StageResult> {
     let mut out = Vec::with_capacity(paths.len());
     for p in paths {
         let path = std::path::PathBuf::from(&p);
@@ -31,8 +40,10 @@ pub async fn stage_attachment_paths(
             .unwrap_or(p);
         // Converting an image takes a moment: block_in_place lets this worker's other tasks move
         // to another thread meanwhile.
-        let stager = &core.attachments;
-        let r = tokio::task::block_in_place(|| stager.stage_path(&path));
+        let r = match chosen.check(&path) {
+            Ok(()) => tokio::task::block_in_place(|| stager.stage_path(&path)),
+            Err(e) => Err(e),
+        };
         out.push(match r {
             Ok(file) => StageResult::Staged { file },
             Err(error) => StageResult::Refused {
@@ -42,7 +53,7 @@ pub async fn stage_attachment_paths(
             },
         });
     }
-    Ok(out)
+    out
 }
 
 /// Queue a pasted file: the request body is its bytes, the `x-name` header its name.
@@ -85,11 +96,13 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// "Zip and send": zip a dropped or picked folder and queue the zip.
+/// "Zip and send": zip a dropped or picked folder and queue the zip (only one the user chose, #574).
 #[tauri::command]
 pub async fn zip_attachment_folder(core: State<'_, Core>, path: String) -> Result<Staged, String> {
+    let path = std::path::PathBuf::from(path);
+    core.chosen.check(&path)?;
     let stager = &core.attachments;
-    tokio::task::block_in_place(|| stager.stage_folder(std::path::Path::new(&path)))
+    tokio::task::block_in_place(|| stager.stage_folder(&path))
 }
 
 /// A queued still image's bytes, for the composer's image editor (#290): the edited picture comes back through
@@ -128,6 +141,7 @@ pub async fn pick_attachment_files(app: AppHandle) -> Vec<String> {
         .into_iter()
         .filter_map(|f| f.into_path().ok())
         .map(|p| p.to_string_lossy().into_owned())
+        .inspect(|p| app.state::<Core>().chosen.allow([p]))
         .collect()
 }
 
@@ -394,6 +408,32 @@ async fn ask_save_path(app: &AppHandle, name: String) -> Option<std::path::PathB
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn only_chosen_paths_are_staged() {
+        let dir = tempfile::tempdir().unwrap();
+        let (picked, other) = (dir.path().join("notes.txt"), dir.path().join("secret.txt"));
+        std::fs::write(&picked, b"notes").unwrap();
+        std::fs::write(&other, b"secret").unwrap();
+        let chosen = crate::chosen::Chosen::default();
+        chosen.allow([&picked]);
+        let stager = super::super::Stager::new(dir.path().join("staged"));
+        let s = |p: &std::path::Path| p.to_string_lossy().into_owned();
+        let out = stage_paths(&chosen, &stager, vec![s(&picked), s(&other)]);
+        assert!(matches!(&out[0], StageResult::Staged { .. }));
+        match &out[1] {
+            StageResult::Refused {
+                name,
+                error,
+                folder,
+            } => {
+                assert_eq!(name, "secret.txt");
+                assert_eq!(error, crate::chosen::NOT_CHOSEN);
+                assert_eq!(folder, &None);
+            }
+            _ => panic!("staged a file nobody chose"),
+        }
+    }
 
     #[test]
     fn save_names_are_safe() {

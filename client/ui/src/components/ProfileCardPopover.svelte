@@ -10,6 +10,7 @@
   // a second fetch; a cache cleared on reconnect refetches.
   import { untrack } from 'svelte'
   import ProfileCard from './ProfileCard.svelte'
+  import { containsOwned } from '../lib/actions'
   import { app, loadProfile, revalidateProfile } from '../lib/store.svelte'
   import { displayName, userOf } from '../lib/selectors'
   import { SKELETON_THEME } from '../lib/cardTheme'
@@ -117,8 +118,9 @@
   }
   function onDown(e: PointerEvent | Event) {
     const t = e.target as Node
-    // a press on the name or avatar that opened it is left to its click, which closes it (openCard toggles)
-    if (!target || !pop || pop.contains(t) || target.opener.contains(t)) return
+    // a press on the name or avatar that opened it is left to its click, which closes it (openCard toggles); one in a
+    // menu opened on the card (drawn out at the page, #763) is a press on the card
+    if (!target || !pop || containsOwned(pop, t) || target.opener.contains(t)) return
     closeCard()
   }
   function viewFull() {

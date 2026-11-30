@@ -262,6 +262,16 @@ describe('VolumeMixer collapsible sections (#164)', () => {
     expect(body('Calls').classList.contains('shut')).toBe(true)
   })
 
+  it('a section title gets its whole column (#755): the fold button may bleed into its own negative margins', () => {
+    const css = readFileSync(resolve(__dirname, 'VolumeMixer.svelte'), 'utf8')
+    // margin -6px each side: capped at 100% the padding ate 12px of the title and "Stream sounds" read "Stream soun…"
+    expect(css).toMatch(/\.fold \{[^}]*max-width: calc\(100% \+ 12px\);[^}]*margin: -4px -6px;/)
+    // the head's and the rows' name columns stay the same width, so the master slider lines up with the ones below it
+    const col = (sel: string) => css.match(new RegExp(`\\.${sel} \\{[^}]*grid-template-columns: (minmax\\(0, [\\d.]+rem\\))`))?.[1]
+    expect(col('head')).toBe('minmax(0, 10rem)')
+    expect(col('row')).toBe(col('head'))
+  })
+
   it('remembers which sections are closed on this device', () => {
     show()
     toggle('Media').click()

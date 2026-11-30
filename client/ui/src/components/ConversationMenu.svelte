@@ -3,7 +3,7 @@
   import { api, errorText } from '../lib/tauri'
   import { channelLevel, conversationName, isNotes } from '../lib/conversations'
   import { CHANNEL_LEVELS } from '../lib/notifyLevels'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import type { Channel } from '../lib/protocol/Channel'
   import { muteUntil } from '../lib/muteDurations'
   import { openRename } from '../lib/profileCard.svelte'
@@ -128,7 +128,7 @@
   const place = $derived(at ? { left: at.x, top: at.y } : pos)
 </script>
 
-<div bind:this={el} class="menu menu-surface pop-in" class:ctx={!!at} class:anchored={!at && !!anchor} role="menu" tabindex="-1" use:clickOutside={onClose}
+<div use:portal={!!at || !!anchor} bind:this={el} class="menu menu-surface pop-in" class:ctx={!!at} class:anchored={!at && !!anchor} role="menu" tabindex="-1" use:clickOutside={onClose}
   style:left={place ? `${place.left}px` : null} style:top={place ? `${place.top}px` : null}
   onpointerover={(e) => {
     // another of the menu's own items under the pointer closes the flyout (after the hover-intent wait)

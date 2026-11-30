@@ -1,3 +1,5 @@
+import { containsOwned } from './actions'
+
 /** Whether `el` has focus the way a keyboard user gets it (`:focus-visible`); a mouse click on a chip or link does not.
  *  Where the selector is unsupported the answer is yes: showing a bar too often beats hiding it from the keyboard. */
 export function keyboardFocused(el: EventTarget | null): boolean {
@@ -14,7 +16,7 @@ export function actionBarFocus(set: (open: boolean) => void) {
   return {
     onfocusin: (e: FocusEvent) => set(keyboardFocused(e.target)),
     onfocusout: (e: FocusEvent) => {
-      if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) set(false)
+      if (!containsOwned(e.currentTarget as Element, e.relatedTarget as Node | null)) set(false)
     },
   }
 }
