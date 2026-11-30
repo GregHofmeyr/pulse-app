@@ -127,7 +127,7 @@ describe('stream tiles', () => {
     const pic = 'c'.repeat(64)
     app.state = applyEvent(app.state, { t: 'ProfileUpdated', d: { user: { ...sam, avatar_hash: pic }, card: { banner_hash: null, banner_still: null, theme_top: '#3a3d46', theme_bottom: '#16171b', pronouns: null, bio: null } } }, 0)
     flushSync()
-    expect(q('[data-stream="U2"] .av img')?.getAttribute('src')).toBe(mediaUrl(pic))
+    expect(q('[data-stream="U2"] .av img')?.getAttribute('src')).toBe(`${mediaUrl(pic)}/96`) // a small tile: the 96 px copy
   })
 
   it('one_click_watches_the_stream', async () => {
