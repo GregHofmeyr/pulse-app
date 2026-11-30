@@ -43,9 +43,9 @@ where
     }
 }
 
-/// Publishes spikes/voice/tone.ogg (8 s) as `bot` in `room` and returns once it has all been sent.
+/// Publishes tests/fixtures/tone.ogg (8 s) as `bot` in `room` and returns once it has all been sent.
 fn bot_publishes_tone(room: &str) {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../spikes/voice");
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
     let st = Command::new("docker")
         .args([
             "run",

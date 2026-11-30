@@ -25,6 +25,7 @@ use super::plan::{
 };
 use super::procs;
 use crate::api::{Api, ApiError};
+use crate::voice::deafened;
 use crate::voice::devices::INTERNAL_RATE;
 use crate::voice::mixer::{MixerInput, SourceKind, percent_to_gain};
 
@@ -105,6 +106,9 @@ pub struct StreamAudio {
     on_closed: Option<OnClosed>,
     /// The channel our share is live in, sound or not (`set_live`).
     live: Mutex<Option<ChannelId>>,
+    /// Whether the call plays out (`VoiceManager::playout`): deafened, watched stream audio is
+    /// paused at the SFU (#761). `None` (tests): it always plays.
+    playout: Mutex<Option<tokio::sync::watch::Receiver<bool>>>,
 }
 
 #[derive(Default)]
@@ -382,6 +386,8 @@ impl Slot {
 /// One subscribed stream-audio track: dropping it stops its task and takes it out of the mixer.
 struct Sub {
     owner: String,
+    /// Paused at the SFU while deafened (#761).
+    publication: RemoteTrackPublication,
     task: JoinHandle<()>,
     slot: Arc<Mutex<Slot>>,
     /// Frames since the last `audio_in` line.
@@ -402,7 +408,13 @@ impl Watch {
         identity.ends_with("#a") && self.streamers.lock().unwrap().contains(owner_of(identity))
     }
 
-    fn subscribe(&self, track: RemoteAudioTrack, sid: String, owner: String) {
+    fn subscribe(
+        &self,
+        track: RemoteAudioTrack,
+        publication: RemoteTrackPublication,
+        owner: String,
+    ) {
+        let sid = publication.sid().to_string();
         let slot = Arc::new(Mutex::new(Slot::new(&sid, &owner)));
         let (frames, audible) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
         let (slot2, frames2, audible2, mixer, volumes) = (
@@ -443,6 +455,7 @@ impl Watch {
             sid,
             Sub {
                 owner,
+                publication,
                 task,
                 slot,
                 frames,
@@ -450,6 +463,13 @@ impl Watch {
             },
         );
         drop(old);
+    }
+
+    /// Pauses (`paused`) or resumes every stream-audio track playing at the SFU (#761); how many
+    /// it changed.
+    fn pause(&self, paused: bool) -> usize {
+        let subs = self.subs.lock().unwrap();
+        deafened::pause_audio(subs.values().map(|s| &s.publication), paused)
     }
 
     fn log_frames(&self) {
@@ -466,17 +486,39 @@ impl Watch {
     }
 }
 
+/// The next change of `playout`; never, without one (or once its sender is gone).
+async fn playout_changed(playout: &mut Option<tokio::sync::watch::Receiver<bool>>) {
+    let changed = match playout {
+        Some(rx) => rx.changed().await.is_ok(),
+        None => false,
+    };
+    if !changed {
+        std::future::pending::<()>().await;
+    }
+}
+
+/// Whether the call plays out now (no `playout`: always).
+fn playing_out(playout: &Option<tokio::sync::watch::Receiver<bool>>) -> bool {
+    playout.as_ref().is_none_or(|rx| *rx.borrow())
+}
+
 async fn run_events(
     mut events: tokio::sync::mpsc::UnboundedReceiver<RoomEvent>,
     watch: Arc<Watch>,
     state: Weak<tokio::sync::Mutex<State>>,
     conn_id: u64,
     on_closed: Option<(OnClosed, ChannelId)>,
+    mut playout: Option<tokio::sync::watch::Receiver<bool>>,
 ) {
     let mut tick = tokio::time::interval(LOG_EVERY);
     tick.tick().await;
     loop {
         tokio::select! {
+            () = playout_changed(&mut playout) => {
+                let on = playing_out(&playout);
+                let tracks = watch.pause(!on);
+                log(json!({"ev": "audio_in_paused", "paused": !on, "tracks": tracks}));
+            }
             ev = events.recv() => {
                 let Some(ev) = ev else { break };
                 match ev {
@@ -494,7 +536,12 @@ async fn run_events(
                         let identity = participant.identity().to_string();
                         if watch.watches(&identity) {
                             let owner = owner_of(&identity).to_string();
-                            watch.subscribe(t, publication.sid().to_string(), owner);
+                            // #761: one arriving while deafened is paused like the others
+                            if !playing_out(&playout) {
+                                publication.set_enabled(false);
+                                log(json!({"ev": "audio_in_paused", "paused": true, "tracks": 1}));
+                            }
+                            watch.subscribe(t, publication, owner);
                         } else {
                             // unwatched while the subscription was on its way
                             publication.set_subscribed(false);
@@ -801,6 +848,8 @@ impl StreamAudio {
             Arc::downgrade(&self.state),
             id,
             self.on_closed.clone().map(|f| (f, channel)),
+            // a ghost plays through speakers of its own, which deafening doesn't silence
+            self.playout.lock().unwrap().clone().filter(|_| !ghost),
         ));
         st.conn = Some(Conn {
             id,
@@ -811,6 +860,12 @@ impl StreamAudio {
             events,
         });
         Ok(())
+    }
+
+    /// Follows the call's playout (`VoiceManager::playout`) from the next connection on: deafened,
+    /// watched stream audio is paused at the SFU, not just left unmixed (#761).
+    pub fn follow_playout(&self, playout: tokio::sync::watch::Receiver<bool>) {
+        *self.playout.lock().unwrap() = Some(playout);
     }
 
     /// Whether `#a` is in a stream room as a ghost, and watching anyone.
@@ -978,6 +1033,17 @@ impl StreamAudio {
             subs.values()
                 .map(|s| s.audible.load(Ordering::Relaxed))
                 .sum()
+        })
+    }
+
+    /// Stream-audio tracks playing now, and how many of them are paused at the SFU (#761)
+    /// (diagnostics, tests).
+    pub async fn playing_tracks(&self) -> (usize, usize) {
+        let st = self.state.lock().await;
+        st.conn.as_ref().map_or((0, 0), |c| {
+            let subs = c.watch.subs.lock().unwrap();
+            let paused = subs.values().filter(|s| !s.publication.is_enabled());
+            (subs.len(), paused.count())
         })
     }
 
