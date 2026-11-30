@@ -28,6 +28,15 @@ impl StreamResampler {
         }
     }
 
+    /// Forget everything fed so far (no allocation: safe in the audio callback). The next push
+    /// starts from silence, as a new resampler would.
+    pub fn reset(&mut self) {
+        if let Some(rs) = self.rs.as_mut() {
+            rs.reset();
+        }
+        self.pending.clear();
+    }
+
     /// Feed any number of input samples; appends whatever output is ready to `out`.
     pub fn push(&mut self, mut input: &[f32], out: &mut impl Extend<f32>) {
         let Some(rs) = self.rs.as_mut() else {

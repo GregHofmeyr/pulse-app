@@ -1,3 +1,4 @@
+import './lib/launchScreenEarly'
 import { mount } from 'svelte'
 // Bundled locally: the app makes no third-party requests (CSP blocks them anyway).
 import './fonts.css'
@@ -6,6 +7,7 @@ import './app.css'
 import { markEngine } from './lib/engine'
 import { markFinishedEntrances } from './lib/entrances'
 import { applyTheme } from './lib/theme.svelte'
+import { hideLaunchScreen } from './lib/launchScreen'
 import { logUncaughtErrors } from './lib/uiErrors'
 import { windowKind } from './lib/windowKind'
 
@@ -22,7 +24,10 @@ markEngine()
 // A finished entrance never replays when focus comes back (lib/entrances.ts).
 markFinishedEntrances()
 
+// The speaking rings' stress harness (#651), dev builds only: `__ringStress(8, 'bars')` in the console.
+if (import.meta.env.DEV) void import('./lib/ringStress').then((m) => m.install())
+
 // Loaded on demand so the pop-out never loads the app (or its store, which would start listening and calling).
 const target = document.getElementById('app')!
-if (popout) void import('./BuildPopout.svelte').then(({ default: BuildPopout }) => mount(BuildPopout, { target }))
-else void import('./App.svelte').then(({ default: App }) => mount(App, { target }))
+if (popout) void import('./BuildPopout.svelte').then(({ default: BuildPopout }) => mount(BuildPopout, { target })).catch(() => hideLaunchScreen())
+else void import('./App.svelte').then(({ default: App }) => mount(App, { target })).catch(() => hideLaunchScreen())
