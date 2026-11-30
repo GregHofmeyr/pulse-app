@@ -15,6 +15,12 @@ const profile: Profile = {
 }
 
 describe('profileDraft', () => {
+  it('de-duplicates a repeated card stat key (#729)', () => {
+    const p = JSON.parse(JSON.stringify(profile)) as Profile
+    p.stats.shown = ['voice', 'member_since', 'voice']
+    expect(draftFrom(p).cardStats).toEqual(['voice', 'member_since'])
+  })
+
   it('normalBio matches the server: endings, blank leading lines, trimmed end', () => {
     expect(normalBio('a\r\nb\rc')).toBe('a\nb\nc')
     expect(normalBio('\n  indented  \n\n')).toBe('  indented')

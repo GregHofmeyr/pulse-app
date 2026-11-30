@@ -58,7 +58,7 @@ export function draftFrom(p: Profile): Draft {
     ringStyle: ringStyleOf(p.user),
     ringColor: ringColorOf(p.user),
     // an older server, or no choice saved: null
-    cardStats: p.stats?.shown ? [...p.stats.shown] : null,
+    cardStats: p.stats?.shown ? [...new Set(p.stats.shown)] : null,
   }
 }
 
