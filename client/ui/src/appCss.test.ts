@@ -231,3 +231,16 @@ describe('the slide-in entrance (quick add, Builds #618)', () => {
     expect(off.selectorText).toContain('.unfocused .slide-in:not(.entered)')
   })
 })
+
+describe('menu groups and settings groups', () => {
+  it("a menu's group lines collapse: never two together, never one at an edge (an item that shows only sometimes)", () => {
+    for (const s of ['.menu-surface > .menu-sep:first-child', '.menu-surface > .menu-sep:last-child', '.menu-surface > .menu-sep:has(+ .menu-sep)']) {
+      expect(rule(s).display).toBe('none')
+    }
+  })
+
+  it('a settings group stacks its heading and fields, the heading without its own margin', () => {
+    expect(rule('.settings-group').display).toBe('flex')
+    expect(rule('.settings-group > .settings-section-title').margin).toBe('0px')
+  })
+})

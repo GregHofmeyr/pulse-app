@@ -161,7 +161,9 @@
   <JoinGameItem {userId} {pick} />
   <GameInviteItem {userId} {pick} />
   <ServerInviteItem bind:this={inviteFlyout} {userId} {pick} menuLeft={left} menuTop={top} />
-  {#if serverId}
+  <!-- in groups, each after a line: the server's say over their voice, what you call them and hear from them, Block -->
+  {#if serverId && voiceIds.length}
+    <span class="menu-sep" role="separator"></span>
     {#each voiceIds as id (id)}<ServerVoiceItem {id} {serverId} {userId} {pick} />{/each}
   {/if}
   <NicknameItems {serverId} {userId} {pick} />
@@ -171,6 +173,7 @@
   <PersonDndItem bind:this={dndFlyout} {userId} {pick} menuLeft={left} menuTop={top} />
   <AppearOfflineItem {userId} {pick} />
   <HideGameItem {userId} {pick} />
+  <span class="menu-sep" role="separator"></span>
   <BlockItem {userId} {pick} />
   {#if muteChannelId && !self}
     <span class="menu-sep" role="separator"></span>

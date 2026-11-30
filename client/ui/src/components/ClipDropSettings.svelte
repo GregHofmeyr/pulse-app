@@ -39,7 +39,7 @@
         onchange={(e) => setClipDropOn(e.currentTarget.checked)} />
       <span>Offer new recordings as clips</span>
     </label>
-    <small id="{uid}-help">When NVIDIA or Game Bar saves a recording in a watched folder, Pulse offers to share it to a clips channel or a DM. Nothing is sent unless you share it. Works without Game activity. This device only.</small>
+    <small id="{uid}-help" data-tip="When NVIDIA or Game Bar saves a recording in a watched folder, Pulse offers to share it to a clips channel or a DM. Works without Game activity.">New recordings are offered to share; nothing is sent unless you do. This device only.</small>
     {#if clipDropPrefs.on}
       <div class="folders">
         <h4 class="title">Watched folders</h4>

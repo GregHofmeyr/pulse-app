@@ -137,6 +137,8 @@
   {#if onForward}
     <button type="button" class="menu-item" role="menuitem" aria-haspopup="dialog" data-item onclick={() => pick(onForward)}>Forward…</button>
   {/if}
+  <!-- in groups: keep it (pin, remind, save, forward), edit it, then the rest; a line before each that shows -->
+  <span class="menu-sep" role="separator"></span>
   {#if onEditHistory}
     <button type="button" class="menu-item" role="menuitem" aria-haspopup="dialog" data-item onclick={() => pick(onEditHistory)}>Edit history</button>
   {/if}
@@ -152,6 +154,7 @@
   {#if onCancelPlan}
     <button type="button" class="menu-item danger" role="menuitem" data-item onclick={() => pick(onCancelPlan)}>Cancel plan</button>
   {/if}
+  <span class="menu-sep" role="separator"></span>
   {#if onShowPreviews}
     <button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onShowPreviews)}>Show previews again</button>
   {/if}

@@ -84,7 +84,7 @@
 
 <div class="settings-field">
   <h3 class="settings-section-title">Blocked people</h3>
-  <p class="hint">Their DMs, calls, invites, pings and sounds don't reach you, and you can't hear them in voice. They see you offline with an empty profile. They're never told. Right-click someone to change how they show in servers you share.</p>
+  <p class="hint" data-tip="Their DMs, calls, invites, pings and sounds don't reach you, and you can't hear them in voice. They see you offline with an empty profile. Right-click someone to change how they show in servers you share.">Nothing from them reaches you. They're never told.</p>
   <button type="button" class="btn btn-secondary add" onclick={() => (picking = true)}><Icon name="plus" size={14} /> Add person</button>
   {#if blocked.length}
     <ul class="settings-list" data-blocked-list>

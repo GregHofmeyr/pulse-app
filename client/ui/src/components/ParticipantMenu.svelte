@@ -6,7 +6,7 @@
   import { voice, voiceApi } from '../lib/voice.svelte'
   import { clampVolume, volumeLabel } from '../lib/voiceui'
   import { clickOutside } from '../lib/actions'
-  import { menuItems, type MenuCtx } from '../lib/participantMenu'
+  import { menuItems, type MenuCtx, type MenuItemId } from '../lib/participantMenu'
   import { isWindows } from '../lib/stream/platform'
   import { findWatch, stream, streamApi } from '../lib/stream/stream.svelte'
   import { callView, joinAndWatch, openFull, watchModeFor } from '../lib/stream/viewer.svelte'
@@ -71,6 +71,15 @@
     serverCall: !!serverId,
   })
   const ids = $derived(menuItems(ctx))
+  // Message sits under View profile, as in every other person menu; the rest come in groups with a line between:
+  // their sound, their stream, your own call controls, the server's say over their voice
+  const GROUP: Record<MenuItemId, string> = {
+    volume: 'sound', 'local-mute': 'sound', 'sound-mute': 'sound', message: 'person',
+    'stream-volume': 'stream', watch: 'stream', 'stop-watching': 'stream', 'full-view': 'stream',
+    mute: 'self', deafen: 'self', 'go-live': 'self', 'stop-streaming': 'self', 'voice-settings': 'self',
+    'server-mute': 'server', 'server-deafen': 'server', disconnect: 'server',
+  }
+  const grouped = $derived(ids.filter((id) => id !== 'message'))
   const volume = $derived(voice.volumes[userId] ?? 100)
   const streamVolume = $derived(stream.volumes[userId] ?? 100)
   const muted = $derived(!!voice.localMutes[userId])
@@ -172,10 +181,14 @@
   }}>
   <!-- the card opens beside the row or tile the menu came from -->
   <button type="button" class="menu-item" role="menuitem" data-item="profile" onclick={() => pick(() => openCard(userId, serverId, opener))}>View profile</button>
+  {#if ids.includes('message')}
+    <button type="button" class="menu-item" role="menuitem" data-item="message" onclick={() => pick(() => onMessage(userId))}>Message</button>
+  {/if}
   <JoinGameItem {userId} {pick} />
   <GameInviteItem {userId} {pick} />
   <ServerInviteItem bind:this={inviteFlyout} {userId} {pick} menuLeft={left} menuTop={top} />
-  {#each ids as id (id)}
+  {#each grouped as id, i (id)}
+    {#if i === 0 || GROUP[id] !== GROUP[grouped[i - 1]]}<span class="menu-sep" role="separator"></span>{/if}
     {#if id === 'volume'}
       <div class="slider" role="none">
         <span class="lbl">User volume</span><strong>{volumeLabel(volume)}</strong>
@@ -189,8 +202,6 @@
       <button type="button" class="menu-item" role="menuitem" data-item="sound-mute" onclick={() => pick(() => setSoundMute(userId, !soundMuted))}>{soundMuted ? 'Unmute soundboard' : 'Mute soundboard'}</button>
       <JoinSoundMuteItem {userId} {pick} />
       <MessageSoundItem bind:this={soundFlyout} {userId} {pick} menuLeft={left} menuTop={top} />
-    {:else if id === 'message'}
-      <button type="button" class="menu-item" role="menuitem" data-item="message" onclick={() => pick(() => onMessage(userId))}>Message</button>
     {:else if id === 'stream-volume'}
       <div class="slider" role="none">
         <span class="lbl">Stream volume</span><strong>{volumeLabel(streamVolume)}</strong>
@@ -230,12 +241,14 @@
       <button type="button" class="menu-item" role="menuitem" data-item="voice-settings" onclick={() => pick(onVoiceSettings)}>Voice settings</button>
     {/if}
   {/each}
+  <span class="menu-sep" role="separator"></span>
   <WatchPartyItem {channelId} {userId} {pick} />
   <NicknameItems {serverId} {userId} {pick} />
   <LiveNotifyItem {userId} {pick} />
   <PersonDndItem bind:this={dndFlyout} {userId} {pick} menuLeft={left} menuTop={top} />
   <AppearOfflineItem {userId} {pick} />
   <HideGameItem {userId} {pick} />
+  <span class="menu-sep" role="separator"></span>
   <BlockItem {userId} {pick} />
 </div>
 
