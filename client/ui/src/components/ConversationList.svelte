@@ -149,7 +149,7 @@
     {/if}
     <span class="meta">
       <!-- the row is a button: the DM's name is styled but not a button of its own -->
-      <span class="name">{#if c.channel.kind === 'dm' && people[0]}<Name userId={people[0]} serverId={null} text={c.name} interactive={false} surface="side" />{:else}<span class="name-clip">{c.name}</span>{/if}</span>
+      <span class="name name-room">{#if c.channel.kind === 'dm' && people[0]}<Name userId={people[0]} serverId={null} text={c.name} interactive={false} surface="side" />{:else}<span class="name-clip">{c.name}</span>{/if}</span>
       {#if custom}
         <!-- a 1:1 DM's other person's custom status (#152) takes the preview's line, unless there's something new -->
         <span class="prev"><CustomStatusLine status={custom} /></span>
