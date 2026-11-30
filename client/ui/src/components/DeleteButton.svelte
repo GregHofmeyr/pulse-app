@@ -6,7 +6,13 @@
   import { clickOutside, portal } from '../lib/actions'
   import { placePopover } from '../lib/menuPlace'
 
-  let { what, note = '', onConfirm }: { what: string; note?: string; onConfirm: () => void } = $props()
+  let { what, note = '', trigger = true, onConfirm }: {
+    what: string
+    note?: string
+    /** Show the bin; without it the question opens only from `ask` (a menu's Delete item, #622). */
+    trigger?: boolean
+    onConfirm: () => void
+  } = $props()
 
   let asking = $state(false)
   /** Where the question floats: fixed by the bin, so it never makes the message list longer (on the
@@ -24,7 +30,18 @@
     place = `position: fixed; left: ${p.left}px; ${y}; max-height: ${p.maxHeight}px; --pop-origin: ${p.below ? 'top' : 'bottom'} right`
   }
   let keep: HTMLButtonElement | undefined = $state()
-  let opener: HTMLButtonElement | undefined = $state()
+  let opener: HTMLElement | undefined = $state()
+
+  /** Ask from somewhere other than the bin (a menu's item): the question floats by `anchor`, and focus goes back to
+   *  it on Escape. */
+  export async function ask(anchor: HTMLElement) {
+    opener = anchor
+    placeBy(anchor.getBoundingClientRect())
+    asking = true
+    await tick()
+    placeBy(anchor.getBoundingClientRect())
+    keep?.focus()
+  }
 
   async function press(e: MouseEvent) {
     if (e.shiftKey) return onConfirm()
@@ -56,13 +73,13 @@
 </script>
 
 <span class="del">
-  <button bind:this={opener} class="trigger" aria-label="Delete" aria-haspopup="dialog" aria-expanded={asking} data-menu-toggle onclick={press}><Icon name="trash" size={16} /></button>
+  {#if trigger}<button bind:this={opener} class="trigger" aria-label="Delete" aria-haspopup="dialog" aria-expanded={asking} data-menu-toggle onclick={press}><Icon name="trash" size={16} /></button>{/if}
   {#if asking}
     <div bind:this={box} class="ask menu-surface pop-in" role="alertdialog" aria-label="Delete {what}" style={place} use:portal use:clickOutside={close}>
       <p>Delete this {what}?{note ? ` ${note}` : ''}</p>
       <button bind:this={keep} type="button" class="btn btn-secondary" onclick={() => close()}>Cancel</button>
       <button type="button" class="btn btn-danger go" onclick={confirm}>Delete</button>
-      <small>Shift+click Delete to skip this.</small>
+      {#if trigger}<small>Shift+click Delete to skip this.</small>{/if}
     </div>
   {/if}
 </span>

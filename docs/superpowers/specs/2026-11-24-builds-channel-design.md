@@ -148,8 +148,9 @@ remove), Notes.
   check).
 - Deleting a build: the author or the server owner. It asks to confirm, and removes the build, its screenshots and
   its comments.
-- Comments follow chat rules exactly: only a comment's author edits or deletes it (no one moderates others'
-  comments in phase 1, as in chat today).
+- Comments follow chat rules: only a comment's author edits one. The author deletes their own; the build's author
+  and the server owner can also delete anyone's comment on that build (#622: "Delete comment" in its right-click
+  menu, asked first), never edit it.
 
 ### 5.2 Archive
 - Archiving sets `archived_at` and who archived it. Restoring clears both.

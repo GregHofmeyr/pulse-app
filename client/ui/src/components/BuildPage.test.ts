@@ -275,6 +275,40 @@ describe('BuildPage', () => {
     expect(calls('delete_build')).toHaveLength(0)
   })
 
+  /** Right-click a comment: its menu's items. */
+  function commentMenu(text: string): string[] {
+    const row = [...document.querySelectorAll<HTMLElement>('.msg')].find((r) => r.querySelector('.content')?.textContent?.trim() === text)!
+    row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    flushSync()
+    return [...document.querySelectorAll<HTMLElement>('[role=menu][aria-label="Message actions"] [role=menuitem]')].map((e) => e.textContent?.trim() ?? '')
+  }
+
+  it("the build's author deletes someone else's comment from its menu, asked first (#622)", async () => {
+    replies = [comment('R0001', 'U3', 'spam')]
+    await page(build('M001', {}, { author_id: 'U1' }))
+    expect(commentMenu('spam')).toContain('Delete comment')
+    ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find((e) => e.textContent?.trim() === 'Delete comment')!.click()
+    await flush()
+    const ask = document.querySelector<HTMLElement>('[role=alertdialog][aria-label="Delete comment"]')!
+    expect(ask.querySelector('p')?.textContent).toBe('Delete this comment?')
+    expect(calls('delete_message')).toHaveLength(0)
+    ask.querySelector<HTMLButtonElement>('.btn-danger')!.click()
+    await flush()
+    expect(calls('delete_message')[0][1]).toEqual({ messageId: 'R0001' })
+  })
+
+  it("the server's owner may too; anyone else's menu has no Delete comment (#622)", async () => {
+    replies = [comment('R0001', 'U3', 'spam')]
+    start('U1')
+    await page(build('M001'))
+    expect(commentMenu('spam')).toContain('Delete comment')
+    if (cmp) unmount(cmp)
+    document.body.innerHTML = ''
+    start('U3')
+    await page(build('M001'))
+    expect(commentMenu('spam')).not.toContain('Delete comment')
+  })
+
   it("the author's comments are tagged author", async () => {
     replies = [comment('R0002', 'U3', 'nice one'), comment('R0001', 'U2', 'thanks')]
     await page(build('M001'))
