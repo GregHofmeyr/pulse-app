@@ -1,7 +1,6 @@
 //! A sender/receiver PeerConnection pair on one factory, playing a tone, for the WebRTC audio
 //! device tests (webrtc_adm_restart, webrtc_adm_pump_idle), plus the synthetic audio device's pump
 //! wakeups counted from /proc on Linux (#705). Each test binary uses part of it.
-#![allow(dead_code)]
 
 use std::time::Duration;
 

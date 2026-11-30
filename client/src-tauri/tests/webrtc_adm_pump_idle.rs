@@ -43,8 +43,8 @@ async fn the_pump_stops_with_playout_and_restarts_with_the_next() {
     for n in 1..=2 {
         let r = round(&factory).await;
         println!(
-            "round {n}: frames {}, with sound {}, packetsReceived {}, pump wakeups {:?}",
-            r.frames, r.sound, r.packets, r.pump_wakeups
+            "round {n}: frames {}, with sound {}, packetsReceived {}, totalSamplesReceived {}, pump wakeups {:?}",
+            r.frames, r.sound, r.packets, r.samples, r.pump_wakeups
         );
         assert!(
             r.packets > 0,
