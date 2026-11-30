@@ -130,8 +130,9 @@
   .row { display: flex; gap: 8px; min-width: 0; }
   .cell { position: relative; flex: 0 0 auto; min-width: 0; }
   .cell.wide { flex: 1 1 0; }
-  .tile { position: relative; display: grid; place-items: center; min-width: 0; height: 76px; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--bg-3); color: var(--text); font: inherit; cursor: pointer; }
-  .tile:hover { background: var(--bg-4); }
+  /* --ring: Classic's gap ring is the tile's own surface, not a dark halo on it */
+  .tile { --ring: var(--bg-3); position: relative; display: grid; place-items: center; min-width: 0; height: 76px; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--bg-3); color: var(--text); font: inherit; cursor: pointer; }
+  .tile:hover { --ring: var(--bg-4); background: var(--bg-4); }
   .tile:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .tile.square { flex: 0 0 76px; aspect-ratio: 1; }
   .row > .tile { flex: 1 1 0; }
@@ -145,11 +146,14 @@
   .tile[aria-expanded='true'] { border-color: var(--focus-ring); }
   .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .none { width: 100%; height: 100%; background: repeating-linear-gradient(135deg, var(--bg-4) 0 6px, var(--bg-3) 6px 12px); }
-  .face-name { max-width: 100%; padding: 0 12px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 16px; }
+  .face-name { display: block; max-width: 100%; padding: 0 14px; box-sizing: border-box; font-weight: 600; font-size: 16px; }
+  /* the name ellipses itself (Name.svelte); the tile's padding is the room its glow reaches into */
+  .face-name :global(.name) { display: block; max-width: 100%; margin-inline: auto; }
   /* the glow, drawn from the card's own colours, when on; a flat card when off */
   .glow-demo { display: block; width: 100%; height: 100%; border-radius: var(--radius-md); }
   .glow-demo.on { box-shadow: 0 0 5px 1px var(--glow-top-a), 0 1px 6px 1px var(--glow-bottom-a); }
   .tile.mini[aria-checked='false'] .glow-demo { filter: saturate(.4); opacity: .7; }
-  .ring-stage { position: relative; display: block; width: var(--d); height: var(--d); }
+  /* isolate: Halo and Liquid draw behind the avatar (z-index -1), which must stay in front of the tile */
+  .ring-stage { position: relative; display: block; width: var(--d); height: var(--d); isolation: isolate; }
   .swatch { width: 36px; height: 36px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px var(--line-strong); }
 </style>

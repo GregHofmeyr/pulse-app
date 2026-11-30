@@ -33,7 +33,8 @@
 
 <style>
   .typing { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  /* the section heading, as the Looks and Badges groups set theirs */
+  h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
   .count { margin: 0; font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
   .count { text-align: right; }
   .typing-row { display: flex; align-items: center; gap: 8px; min-width: 0; }

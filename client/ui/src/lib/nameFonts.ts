@@ -3,6 +3,8 @@
 export type NameFont = { key: string; label: string; family: string; weight: number; scale: number; tall?: boolean }
 /** Vertical room (em) a tall font gets round its name, so ascenders, swashes and descenders never clip (#727). */
 export const TALL_NAME_PAD = 0.24
+/** Side room (em) a tall font gets: its script swashes and slant reach past the first and last letter (#727). */
+export const TALL_NAME_PAD_X = 0.16
 
 const stack = (family: string) => `'${family}', 'Onest', system-ui, sans-serif`
 

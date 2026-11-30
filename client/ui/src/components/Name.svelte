@@ -52,20 +52,32 @@
 <style>
   /* The font scale evens out the fonts; the line height stays at the parent's, so rows keep their height.
      fit-content: a stretching parent (a flex column) would widen the box, and a gradient spans the box, not the text. */
-  .name { display: inline-block; width: fit-content; font-size: calc(1em * var(--name-scale, 1)); line-height: calc(1.4em / var(--name-scale, 1)); vertical-align: bottom; max-width: 100%; white-space: nowrap;
-    /* never clips (#727): room above and below inside the box (a tall font sets --name-pad), and glows, strokes and bounces
-       are clipped a little further out than the box. Rows that hold a name grow by it (min-height), a few px. */
-    padding-block: var(--name-pad, .14em); overflow: clip; overflow-clip-margin: .35em; text-overflow: ellipsis; }
+  .name { display: inline-block; width: fit-content; font-size: calc(1em * var(--name-scale, 1)); line-height: calc(1.4em / var(--name-scale, 1)); vertical-align: bottom; white-space: nowrap;
+    /* never clips (#727): room inside the box on every side. Above and below, --name-pad (a tall font sets more) grows
+       the row a few px; an effect's glow, stroke or bounce adds --fx-pad-x / --fx-pad-y, and a script font's swashes
+       --name-pad-x, given back by negative margins so they take no room. WebKitGTK has no overflow-clip-margin, so this
+       padding is what keeps a name whole there; the margin is extra room where the engine has it. */
+    --name-px: max(var(--name-pad-x, .08em), var(--fx-pad-x, 0em)); --name-py: var(--fx-pad-y, 0em);
+    padding-block: calc(var(--name-pad, .14em) + var(--name-py)); margin-block: calc(-1 * var(--name-py));
+    padding-inline: var(--name-px); margin-inline: calc(-1 * var(--name-px)); max-width: calc(100% + 2 * var(--name-px));
+    overflow: clip; overflow-clip-margin: .35em; text-overflow: ellipsis; }
   /* line height in the card's own em: still the parent's 1.4 */
-  .name.flow { margin-block: calc(-1 * var(--name-pad, .14em)); }
+  .name.flow { margin-block: calc(-1 * (var(--name-pad, .14em) + var(--name-py))); }
   .name.card { font-size: calc(1.15em * var(--name-scale, 1)); line-height: calc(1.4em / (1.15 * var(--name-scale, 1))); }
-  button.name { background: none; border: 0; padding-inline: 0; margin-inline: 0; font-family: inherit; font-weight: inherit; color: inherit; cursor: pointer; text-align: left; }
+  button.name { background: none; border: 0; font-family: inherit; font-weight: inherit; color: inherit; cursor: pointer; text-align: left; }
   button.name:hover { text-decoration: underline; }
 
   /* ---- Name effects (#468): a still look everywhere; the moving one plays on hover, or with .fx-play (the editor,
      a full profile). The colours come from lib/nameEffects.ts as --fx-*: the name's own colour where it has one,
      else the text colour it sits in. ---- */
   .name[data-fx] { position: relative; }
+  /* each effect's paint room past the glyphs (see .name) */
+  .name[data-fx='neon'] { --fx-pad-x: .45em; --fx-pad-y: .35em; }
+  .name[data-fx='ember'] { --fx-pad-x: .3em; --fx-pad-y: .3em; }
+  .name[data-fx='glitch'] { --fx-pad-x: .14em; --fx-pad-y: .06em; }
+  .name[data-fx='toon'] { --fx-pad-x: .12em; --fx-pad-y: .1em; }
+  .name[data-fx='pop'] { --fx-pad-y: .26em; }
+  .name[data-fx='gummy'] { --fx-pad-x: .06em; --fx-pad-y: .1em; }
   button.name[data-fx]:hover { text-decoration: none; }
 
   .name[data-fx='neon'] { text-shadow: 0 0 1px var(--fx-hi), 0 0 5px var(--fx-a, currentColor), 0 0 12px var(--fx-glow, currentColor); }
@@ -82,7 +94,8 @@
     to { text-shadow: -.08em .08em 0 var(--fx-b, var(--bg-0)); transform: rotate(1.5deg); }
   }
 
-  .fx-l { display: inline-block; }
+  /* pre: a space is a letter of its own here, and an inline-block holding only a space would collapse to nothing */
+  .fx-l { display: inline-block; white-space: pre; }
   .name[data-fx='pop'] { text-shadow: 0 .1em 0 var(--fx-dark, var(--bg-0)); }
   .name[data-fx='pop']:hover .fx-l, .name[data-fx='pop'].fx-play .fx-l { animation: fx-pop .9s cubic-bezier(.3, 1.6, .5, 1) infinite; animation-delay: calc(var(--i) * 60ms); }
   @keyframes fx-pop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-.22em); } }

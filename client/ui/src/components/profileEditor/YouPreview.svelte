@@ -20,7 +20,7 @@
     <div class="line" role="group" aria-label="In chat">
       <Avatar id={me.id} name={pu.display_name} user={pu} size={32} />
       <div class="said">
-        <Name userId={me.id} serverId={null} user={pu} text={pu.display_name} interactive={false} />
+        <span class="who"><Name userId={me.id} serverId={null} user={pu} text={pu.display_name} interactive={false} /></span>
         <p>Looking good!</p>
       </div>
     </div>
@@ -34,8 +34,11 @@
 <style>
   .you { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; max-width: 100%; }
   .line { align-self: stretch; display: flex; gap: 10px; align-items: flex-start; min-width: 0; padding: 10px; border-radius: var(--radius-lg); background: var(--bg-2); }
-  .said { min-width: 0; display: flex; flex-direction: column; font-weight: 600; overflow: hidden; }
+  /* names are never wrapped in a clipping box: each Name ellipses itself, with its font's and effect's room inside its
+     own box (Name.svelte), which these paddings leave space for */
+  .said { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 600; }
   .said p { margin: 2px 0 0; font-weight: 400; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row { align-self: stretch; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border-radius: var(--radius-md); background: var(--bg-3); }
-  .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .who { display: block; min-width: 0; font-weight: 600; }
+  .row .who { flex: 1 1 auto; }
 </style>

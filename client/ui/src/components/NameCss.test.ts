@@ -16,7 +16,7 @@ describe('Name CSS', () => {
 
   it('every_name_gets_vertical_room', () => {
     const b = body(css, '.name')
-    const m = b.match(/padding-block:\s*var\(--name-pad,\s*([\d.]+)em\)/)
+    const m = b.match(/padding-block:\s*calc\(var\(--name-pad,\s*([\d.]+)em\) \+ var\(--name-py\)\)/)
     expect(m, '.name padding-block').not.toBeNull()
     expect(Number(m![1])).toBeGreaterThanOrEqual(0.12)
     expect(b).toMatch(/overflow:\s*clip/)
@@ -30,8 +30,21 @@ describe('Name CSS', () => {
     expect(b).not.toMatch(/(^|[;\s])margin:/)
     expect(b).not.toMatch(/padding-block/)
     expect(b).not.toMatch(/margin-block/)
-    expect(b).toMatch(/padding-inline:\s*0/)
-    expect(b).toMatch(/margin-inline:\s*0/)
+    // and their side room (#727): the button resets nothing on the inline axis, so .name's padding applies
+    expect(b).not.toMatch(/padding-inline|margin-inline/)
+  })
+
+  it('names_get_side_room_given_back_by_margins_so_webkit_never_cuts_a_glow (#727)', () => {
+    const b = body(css, '.name')
+    expect(b).toMatch(/--name-px:\s*max\(var\(--name-pad-x, \.08em\), var\(--fx-pad-x, 0em\)\)/)
+    expect(b).toMatch(/padding-inline:\s*var\(--name-px\)/)
+    expect(b).toMatch(/margin-inline:\s*calc\(-1 \* var\(--name-px\)\)/)
+    expect(b).toMatch(/max-width:\s*calc\(100% \+ 2 \* var\(--name-px\)\)/)
+    // an effect's room above and below is given back too: it never grows the row
+    expect(b).toMatch(/margin-block:\s*calc\(-1 \* var\(--name-py\)\)/)
+    for (const fx of ['neon', 'ember', 'glitch', 'toon', 'pop', 'gummy']) expect(body(css, `.name[data-fx='${fx}']`), fx).toMatch(/--fx-pad-(x|y):/)
+    // Pop's letters are inline-blocks: a space among them must not collapse
+    expect(body(css, '.fx-l')).toMatch(/white-space:\s*pre/)
   })
 
   it('tall_fonts_get_more_room', () => {
@@ -42,6 +55,8 @@ describe('Name CSS', () => {
       const pad = nameCss(resolveNameStyle(u, { roleColor: null, showStyles: true }), true).match(/--name-pad:\s*([\d.]+)em/)
       expect(pad, f.key).not.toBeNull()
       expect(Number(pad![1])).toBeGreaterThanOrEqual(0.2)
+      // and side room for swashes and slant (#727)
+      expect(Number(nameCss(resolveNameStyle(u, { roleColor: null, showStyles: true }), true).match(/--name-pad-x:\s*([\d.]+)em/)?.[1]), f.key).toBeGreaterThanOrEqual(0.12)
     }
   })
 
@@ -57,7 +72,7 @@ describe('Name CSS', () => {
   })
 
   it('inline_names_dont_grow_the_line', () => {
-    expect(body(css, '.name.flow')).toMatch(/margin-block:\s*calc\(-1 \* var\(--name-pad, \.14em\)\)/)
+    expect(body(css, '.name.flow')).toMatch(/margin-block:\s*calc\(-1 \* \(var\(--name-pad, \.14em\) \+ var\(--name-py\)\)\)/)
     // every Name mid-sentence ("X is spinning ...", "X spun ..."); the other sites are labels on a row of their own
     // (message meta, reply, quote speaker, clip person zone, composer option) and keep their padding
     for (const f of ['WheelLine.svelte', 'QuietSpinCard.svelte']) {

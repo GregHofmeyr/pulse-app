@@ -144,20 +144,21 @@
   .group:last-child { margin-bottom: 0; }
   h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; min-width: 0; }
-  .tile { display: grid; place-items: center; min-width: 0; height: 68px; padding: 0 8px; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--bg-3); color: var(--text); font: inherit; font-size: 20px; font-weight: 600; cursor: pointer; }
+  .tile { display: grid; place-items: center; min-width: 0; height: 68px; padding: 0 12px; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--bg-3); color: var(--text); font: inherit; font-size: 20px; font-weight: 600; cursor: pointer; }
   .tile:hover { background: var(--bg-4); }
   .tile:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .tile[aria-checked='true'] { border-color: var(--focus-ring); }
-  .tile :global(.name) { max-width: 100%; }
+  /* centred in the tile: the tile's padding is the room a glow or swash reaches into (Name.svelte keeps it inside) */
+  .tile :global(.name) { max-width: 100%; margin-inline: 0; }
   .none-text { font-size: 14px; font-weight: 500; color: var(--text-2); }
   .swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
-  .swatch { flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid transparent; outline: 1px solid var(--line-strong); outline-offset: -1px; cursor: pointer; }
+  /* as the ring colours: a flat disc with a 1px inset edge, the chosen one a 2px ring 2px outside it (whole px, crisp) */
+  .swatch { flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; }
+  .swatch[aria-checked='true'] { outline: 2px solid var(--text); outline-offset: 2px; }
   .swatch:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-  .swatch[aria-checked='true'] { outline: none; border-color: var(--text); box-shadow: 0 0 0 2px var(--focus-ring) inset; }
-  .swatch.none { border-color: var(--bg-4); background: linear-gradient(135deg, transparent calc(50% - 1px), var(--text-3) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }
-  .swatch.pick { border-color: var(--bg-4); background: var(--bg-3); color: var(--text-2); display: grid; place-items: center; }
+  .swatch.none { box-shadow: inset 0 0 0 2px var(--bg-4); background: linear-gradient(135deg, transparent calc(50% - 1px), var(--text-3) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }
+  .swatch.pick { box-shadow: inset 0 0 0 2px var(--bg-4); background: var(--bg-3); color: var(--text-2); display: grid; place-items: center; }
   .swatch.pick:hover { color: var(--text); }
-  .swatch.none[aria-checked='true'], .swatch.pick[aria-checked='true'] { border-color: var(--text); }
   .custom { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; min-width: 0; }
   .pickers { display: flex; gap: 8px; }
   .hint { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--text-3); }
