@@ -441,8 +441,8 @@ pub fn webp_size(head: &[u8]) -> Option<(u32, u32)> {
             let bits = u32::from_le_bytes([head[21], head[22], head[23], head[24]]);
             Some((1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff)))
         }
-        // flags (4 bytes), then 24-bit canvas width - 1 and height - 1
-        b"VP8X" => Some((1 + u24le(24), 1 + u24le(27))),
+        // flags (4 bytes), then 24-bit canvas width - 1 and height - 1; an animation is never a display copy
+        b"VP8X" if head[20] & 0x02 == 0 => Some((1 + u24le(24), 1 + u24le(27))),
         _ => None,
     }
 }
@@ -786,6 +786,10 @@ mod tests {
         // short, not WebP, or an unknown chunk
         assert_eq!(webp_size(&vp8x(10, 10)[..20]), None);
         assert_eq!(webp_size(&[7u8; 40]), None);
+        // an animated canvas (VP8X animation flag) is refused
+        let mut animated = vp8x(864, 432);
+        animated[20] |= 0x02;
+        assert_eq!(webp_size(&animated), None);
         let mut odd = vp8x(10, 10);
         odd[12..16].copy_from_slice(b"ALPH");
         assert_eq!(webp_size(&odd), None);
