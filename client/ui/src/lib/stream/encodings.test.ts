@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { encodingFor, LOW_LAYER, MID_LAYER, resolutionsFor, simulcastLayersFor, type Fps, type Res } from './encodings'
+import { captureConstraintsFor, encodingFor, LOW_LAYER, MID_LAYER, resolutionsFor, simulcastLayersFor, type Fps, type Res } from './encodings'
 
 describe('encodingFor', () => {
   it('matches the spec table and tunes games for motion', () => {
@@ -57,5 +57,20 @@ describe('resolutionsFor', () => {
   })
   it('a source under 720 still offers 720', () => {
     expect(resolutionsFor(540)).toEqual([720])
+  })
+})
+
+describe('captureConstraintsFor', () => {
+  // the capture is narrowed to the top layer: nothing above it is captured or scaled down (#766)
+  it('caps_the_capture_at_the_top_layer_never_above_it', () => {
+    for (const res of [720, 1080, 1440] as Res[])
+      for (const fps of [15, 30, 60] as Fps[]) {
+        expect(captureConstraintsFor(res, fps)).toEqual({ height: { max: res }, frameRate: { max: fps } })
+        expect(encodingFor(res, fps).maxFramerate).toBe(fps)
+        for (const l of simulcastLayersFor(res, fps)) expect(l.height).toBeLessThan(res + 1)
+      }
+  })
+  it('leaves_the_width_to_the_sources_aspect_ratio', () => {
+    expect(captureConstraintsFor(1080, 60)).not.toHaveProperty('width')
   })
 })

@@ -3,6 +3,7 @@
   import { app } from '../lib/store.svelte'
   import { liveIn, displayName } from '../lib/selectors'
   import { selfPreview, setSelfPreviewHidden } from '../lib/stream/selfTile.svelte'
+  import { showOwnCapture } from '../lib/stream/ownCapture'
   import { liveMediaTrack, stream, streamApi } from '../lib/stream/stream.svelte'
   import { ghostCount } from '../lib/stream/viewer'
   import { openOwnFull } from '../lib/stream/viewer.svelte'
@@ -27,11 +28,8 @@
     // the element this run set up: by teardown the binding may already be cleared (the preview went with Stop)
     const v = video
     if (!v) return
-    const t = liveMediaTrack()
-    v.srcObject = t ? new MediaStream([t]) : null
-    return () => {
-      v.srcObject = null
-    }
+    // plays only while it can be seen (#766)
+    return showOwnCapture(v, liveMediaTrack())
   })
 
   const toggleHidden = () => setSelfPreviewHidden(!hidden)
