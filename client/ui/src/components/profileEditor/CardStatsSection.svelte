@@ -1,12 +1,13 @@
 <script lang="ts">
   // The Card stats section's right panel (#727): the lines of the stats panel on your card, each with a switch, in the
-  // order they show. Drag a row (railDrag) or press the arrow keys on its handle to reorder; the switched-off ones sit
-  // below, in the server's order. Steam completion also carries the perfect games, one line on the card. Everything
-  // goes into the editor's draft; nothing saves until Save.
+  // order they show. Drag a row (railDrag) or press the arrow keys on its handle to reorder; a switch never moves a row
+  // (a switched-off one keeps its slot, held in the editor's `statOrder` while it is open). Steam completion also
+  // carries the perfect games, under its value on the card. The shown ones go into the editor's draft in order;
+  // nothing saves until Save.
   import { flushSync } from 'svelte'
   import { flip as flipMove } from 'svelte/animate'
   import { motion } from '../../lib/animate.svelte'
-  import { CARD_STATS, CARD_STAT_LABELS, shownStats, type CardStat } from '../../lib/cardStats'
+  import { CARD_STAT_LABELS, shownStats, statOrder, type CardStat } from '../../lib/cardStats'
   import { DRAG_THRESHOLD } from '../../lib/drag'
   import type { ProfileEditorState } from '../../lib/profileEditor.svelte'
   import { railDrag } from '../../lib/railDrag'
@@ -14,8 +15,8 @@
   let { state: st }: { state: ProfileEditorState } = $props()
 
   const on = $derived(shownStats(st.draft.cardStats))
-  // the shown ones in their order, then the rest as the server lists them
-  const rows = $derived<string[]>([...on, ...CARD_STATS.filter((k) => !on.includes(k))])
+  // every row where it sits on screen: the shown ones in their saved order, the switched-off ones in their own slots
+  const rows = $derived<string[]>(statOrder(st.statOrder, on))
   let list = $state<HTMLOListElement>()
   const label = (k: string) => CARD_STAT_LABELS[k as CardStat]
 
@@ -27,21 +28,25 @@
     move(key, to)
     requestAnimationFrame(() => (settling = false))
   }
+  /** Puts the row at `to` among all rows; the shown ones, in the new order, are what the card shows. */
   function move(key: string, to: number) {
-    const list = on.filter((k) => k !== key)
-    list.splice(Math.max(0, Math.min(to, list.length)), 0, key)
-    st.draft.cardStats = list
+    const order = rows.filter((k) => k !== key)
+    order.splice(Math.max(0, Math.min(to, order.length)), 0, key)
+    commit(order, on)
   }
-  // a switch pressed back on joins the end of the shown ones
+  // a switch changes only whether its row shows: every row stays where it is
   function toggle(key: string) {
-    st.draft.cardStats = on.includes(key) ? on.filter((k) => k !== key) : [...on, key]
+    commit(rows, on.includes(key) ? on.filter((k) => k !== key) : [...on, key])
+  }
+  function commit(order: string[], shown: string[]) {
+    st.statOrder = [...order]
+    st.draft.cardStats = order.filter((k) => shown.includes(k))
   }
 
   function handleKeys(e: KeyboardEvent, key: string) {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault()
-    if (!on.includes(key)) return
-    move(key, on.indexOf(key) + (e.key === 'ArrowUp' ? -1 : 1))
+    move(key, rows.indexOf(key) + (e.key === 'ArrowUp' ? -1 : 1))
     flushSync()
     list?.querySelector<HTMLElement>(`[data-stat="${CSS.escape(key)}"] .handle`)?.focus()
   }
@@ -71,11 +76,11 @@
 
 <section class="stats-section">
   <h2>Card stats</h2>
-  <ol class="stats" bind:this={list} aria-label="Card stats" onpointerdown={pressed} onpointerup={released} onpointercancel={() => (press = null)} use:railDrag={{ item: 'stat', axis: 'y', onDrop: dropped, disabled: on.length < 2 }}>
+  <ol class="stats" bind:this={list} aria-label="Card stats" onpointerdown={pressed} onpointerup={released} onpointercancel={() => (press = null)} use:railDrag={{ item: 'stat', axis: 'y', onDrop: dropped, disabled: rows.length < 2 }}>
     {#each rows as key (key)}
       {@const shown = on.includes(key)}
-      <li class="row" class:off={!shown} data-stat={shown ? key : undefined} data-row={key} animate:flipMove={{ duration: motion.reducedMotion || settling ? 0 : 180 }}>
-        <button type="button" class="handle" disabled={!shown} aria-label="Move {label(key)}" data-tip="Drag, or use the arrow keys" onkeydown={(e) => handleKeys(e, key)}>
+      <li class="row" class:off={!shown} data-stat={key} data-row={key} animate:flipMove={{ duration: motion.reducedMotion || settling ? 0 : 180 }}>
+        <button type="button" class="handle" aria-label="Move {label(key)}" data-tip="Drag, or use the arrow keys" onkeydown={(e) => handleKeys(e, key)}>
           <svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><circle cx="3" cy="3" r="1.4" /><circle cx="7" cy="3" r="1.4" /><circle cx="3" cy="8" r="1.4" /><circle cx="7" cy="8" r="1.4" /><circle cx="3" cy="13" r="1.4" /><circle cx="7" cy="13" r="1.4" /></svg>
         </button>
         <span class="name" data-tip={key.startsWith('steam') ? 'Shows only while you share Steam' : undefined}>{label(key)}</span>
@@ -88,16 +93,16 @@
 
 <style>
   .stats-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  /* the section heading, as the Looks and Badges groups set theirs */
+  h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
   .stats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .row { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; padding: 6px 12px 6px 6px; border-radius: var(--radius-md); background: var(--bg-3); touch-action: none; }
-  .row[data-stat] { cursor: grab; }
+  .row { cursor: grab; }
   .row.off .name { color: var(--text-3); }
   .name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
   .handle { flex: none; display: grid; place-items: center; width: 24px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-3); cursor: grab; }
-  .handle:disabled { opacity: .35; cursor: default; }
   .handle svg { fill: currentColor; }
-  .handle:hover:not(:disabled) { color: var(--text); }
+  .handle:hover { color: var(--text); }
   .handle:focus-visible, .switch:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .stats :global(.lifted) { position: relative; z-index: 2; box-shadow: var(--shadow-2); transition: none; }
   .stats:global(.dragging) { cursor: grabbing; }

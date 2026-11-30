@@ -7,6 +7,7 @@ import { api, errorText } from './tauri'
 import { typingTextProblem } from './typingLine'
 import { BIO_LINE_BREAKS_MAX, BIO_MAX, charCount, draftFrom, editsSince, isDirty, nameProblem, normalBio, PRONOUNS_MAX, toRequest, type Draft } from './profileDraft'
 import { defaultShowcase } from './badges.svelte'
+import { shownStats, statOrder } from './cardStats'
 import type { CropRect } from './crop'
 import type { Profile } from './protocol/Profile'
 
@@ -35,6 +36,9 @@ export class ProfileEditorState {
   savedShowcase = $state.raw<string[] | 'auto'>('auto')
   uploading = $state<Record<Kind, boolean>>({ avatar: false, banner: false })
   uploadErrors = $state<Record<Kind, string | null>>({ avatar: null, banner: null })
+  /** The Card stats list's order on screen, every stat (#727): a switched-off row keeps its slot for as long as the
+   *  editor is open; only the shown ones, in this order, are saved (`draft.cardStats`). */
+  statOrder = $state<string[]>([])
   saving = $state(false)
   error = $state('')
   /** What the last successful Save left on top of the answer (edits made while it was on its way); null before any. */
@@ -77,6 +81,7 @@ export class ProfileEditorState {
     this.profile = p
     this.saved = draftFrom(p)
     this.draft = draftFrom(p)
+    this.statOrder = statOrder(this.statOrder.length ? this.statOrder : null, shownStats(this.draft.cardStats))
     const mine = new Set(p.badges.map((b) => b.key))
     this.savedShowcase = p.showcase_chosen ? (p.showcase ?? []).filter((k) => mine.has(k)) : 'auto'
     this.showcase = this.savedShowcase === 'auto' ? 'auto' : [...this.savedShowcase]

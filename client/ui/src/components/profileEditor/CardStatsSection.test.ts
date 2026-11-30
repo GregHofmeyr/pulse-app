@@ -127,19 +127,21 @@ describe('the Card stats section (#727)', () => {
   it('toggle_and_reorder_update_card_live', async () => {
     show(profile(), CardEditor)
     const card = () => [...document.querySelectorAll('.info dt')].map((d) => d.textContent)
-    expect(card()).toEqual(['Member since', 'Voice', 'Steam', 'Steam, 2 weeks'])
+    expect(card()).toEqual(['Member since', 'Voice', 'Steam completion', 'Steam, 2 weeks'])
     unmount(cmp!)
     show()
     click(sw('voice'))
     expect(st.draft.cardStats).toEqual(['member_since', 'steam_completion', 'steam_recent'])
     expect(sw('voice').getAttribute('aria-checked')).toBe('false')
-    expect(rowKeys()).toEqual(['member_since', 'steam_completion', 'steam_recent', 'voice'])
-    // switched back on, it joins the end of the shown ones
+    // a switch never moves a row: off, it keeps its slot
+    expect(rowKeys()).toEqual(['member_since', 'voice', 'steam_completion', 'steam_recent'])
+    // switched back on, it is back where it was
     click(sw('voice'))
-    expect(st.draft.cardStats).toEqual(['member_since', 'steam_completion', 'steam_recent', 'voice'])
+    expect(st.draft.cardStats).toEqual(['member_since', 'voice', 'steam_completion', 'steam_recent'])
+    expect(rowKeys()).toEqual(['member_since', 'voice', 'steam_completion', 'steam_recent'])
     // keyboard: arrows on the handle move a row
     key(q('[data-stat="voice"] .handle'), 'ArrowUp')
-    expect(st.draft.cardStats).toEqual(['member_since', 'steam_completion', 'voice', 'steam_recent'])
+    expect(st.draft.cardStats).toEqual(['voice', 'member_since', 'steam_completion', 'steam_recent'])
     expect(document.activeElement).toBe(q('[data-stat="voice"] .handle'))
     key(q('[data-stat="member_since"] .handle'), 'ArrowUp')
     expect(st.draft.cardStats![0]).toBe('member_since')
@@ -149,13 +151,35 @@ describe('the Card stats section (#727)', () => {
     pointer('pointermove', q('.stats'), 20, 70)
     pointer('pointerup', q('.stats'), 20, 70)
     flushSync()
-    expect(st.draft.cardStats).toEqual(['steam_completion', 'member_since', 'voice', 'steam_recent'])
+    expect(st.draft.cardStats).toEqual(['voice', 'member_since', 'steam_completion', 'steam_recent'])
     expect(st.dirty).toBe(true)
     // the click a drag ends with is swallowed by the drag; a later one is a fresh click
     await new Promise((r) => setTimeout(r, 0))
     // all off is allowed
     for (const k of ['steam_completion', 'member_since', 'voice', 'steam_recent']) click(sw(k))
     expect(st.draft.cardStats).toEqual([])
+  })
+
+  it('an_off_row_keeps_its_slot_moves_only_by_drag_or_arrows_and_the_slot_lasts_the_session', () => {
+    show()
+    click(sw('voice'))
+    click(sw('member_since'))
+    expect(rowKeys()).toEqual(['member_since', 'voice', 'steam_completion', 'steam_recent'])
+    // saved: only the shown ones, in order
+    expect(st.draft.cardStats).toEqual(['steam_completion', 'steam_recent'])
+    // an off row can be moved too; the saved list doesn't change
+    key(q('[data-stat="voice"] .handle'), 'ArrowDown')
+    expect(rowKeys()).toEqual(['member_since', 'steam_completion', 'voice', 'steam_recent'])
+    expect(st.draft.cardStats).toEqual(['steam_completion', 'steam_recent'])
+    // switched on in its new slot, it shows there
+    click(sw('voice'))
+    expect(st.draft.cardStats).toEqual(['steam_completion', 'voice', 'steam_recent'])
+    // leaving the section and coming back (a new mount over the same editor state) keeps every slot
+    click(sw('voice'))
+    unmount(cmp!)
+    cmp = mount(CardStatsSection, { target: document.body, props: { state: st } })
+    flushSync()
+    expect(rowKeys()).toEqual(['member_since', 'steam_completion', 'voice', 'steam_recent'])
   })
 
   it('card_follows_the_draft', () => {
@@ -190,5 +214,6 @@ describe('the Card stats section (#727)', () => {
     pointer('pointerup', sw('voice'), 20, 60)
     click(sw('voice'))
     expect(st.draft.cardStats).toEqual(['member_since', 'steam_completion', 'steam_recent'])
+    expect(rowKeys()).toEqual(['member_since', 'voice', 'steam_completion', 'steam_recent'])
   })
 })
