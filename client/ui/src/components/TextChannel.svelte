@@ -994,7 +994,7 @@
   {:else if farUp}<button class="jump" onclick={jump}>Jump to present</button>{/if}
   {#if jumpNotice}<p class="jump-notice" role="status">{jumpNotice}</p>{/if}
   {#if dragging}<div class="drop-zone" aria-hidden="true"><span>Drop files to send them</span></div>{/if}
-  <TypingIndicator line={typing} />
+  <TypingIndicator line={typing} serverId={serverId || null} />
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if isQuotes}
     <!-- the new-quote composer stays mounted (hidden) while one is edited, so its draft survives -->
@@ -1027,7 +1027,7 @@
   {#if scheduledOpen && scheduledBtn && scheduledHere.length}
     <ScheduledPopover anchor={scheduledBtn} {channelId} onClose={() => (scheduledOpen = false)} />
   {/if}
-  <Composer bind:this={composer} draftKey={channelId} placeholder={isPrivate || isVoice ? `Message ${title}` : `Message #${title}`} replyingTo={replyTo ? nameOf(replyTo.author_id) : null}
+  <Composer bind:this={composer} draftKey={channelId} placeholder={isPrivate || isVoice ? `Message ${title}` : `Message #${title}`} replyingTo={replyTo ? nameOf(replyTo.author_id) : null} replyingToId={replyTo?.author_id ?? null}
     onCancelReply={() => (replyTo = null)} onSend={send} onTyping={() => void api.sendTyping(channelId)} {mentionables} {serverId} wheelChannel={channelId} pollChannel={channelId} planChannel={channelId} inviteChannel={isPrivate && !notes ? channelId : null} {commands} onSendGif={sendGif} {stageNudge} files
     onSchedule={schedule} scheduledCount={scheduledHere.length} onShowScheduled={() => (scheduledOpen = true)} />
   {/if}

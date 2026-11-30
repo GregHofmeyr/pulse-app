@@ -118,6 +118,18 @@ impl From<OpenedFormat> for InputFormat {
 #[serde(default)]
 pub struct ReportUi {
     pub stream: Option<StreamUi>,
+    /// #607: the page's own memory (none from an older page).
+    pub page: Option<PageUi>,
+}
+
+/// The page's JS heap (WebView2 says; WebKit doesn't) and DOM size.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PageUi {
+    pub js_heap_used_mb: Option<u32>,
+    pub js_heap_total_mb: Option<u32>,
+    pub js_heap_limit_mb: Option<u32>,
+    pub dom_nodes: Option<u32>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,7 +204,14 @@ pub fn network(
 /// The server refuses a meta over 16 KB, and a crash report adds up to ~2 KB to this one: keep the base under
 /// [`META_BUDGET`] by dropping the least needed extras first.
 pub const META_BUDGET: usize = 12 * 1024;
-const DROP_ORDER: [&str; 5] = ["warnings", "network", "system", "audio_devices", "streams"];
+const DROP_ORDER: [&str; 6] = [
+    "warnings",
+    "network",
+    "system",
+    "audio_devices",
+    "streams",
+    "page",
+];
 
 pub fn fit(meta: &mut serde_json::Value, budget: usize) {
     for key in DROP_ORDER {
@@ -383,6 +402,24 @@ mod tests {
         );
         assert_eq!(back["stream"]["live"]["source"], "window");
         assert_eq!(back["stream"]["watching"], 1);
+    }
+
+    /// #607: the page's memory arrives typed; an older page without it is fine.
+    #[test]
+    fn the_pages_memory_is_typed() {
+        let ui: ReportUi = serde_json::from_value(serde_json::json!({
+            "page": { "js_heap_used_mb": 120, "js_heap_total_mb": 180, "js_heap_limit_mb": null,
+                      "dom_nodes": 5321, "url": "https://example.test/alex" },
+        }))
+        .unwrap();
+        let page = ui.page.unwrap();
+        assert_eq!(page.js_heap_used_mb, Some(120));
+        assert_eq!(page.js_heap_limit_mb, None);
+        assert_eq!(page.dom_nodes, Some(5321));
+        assert!(!serde_json::to_string(&page).unwrap().contains("alex"));
+        let old: ReportUi =
+            serde_json::from_value(serde_json::json!({ "stream": { "watching": 1 } })).unwrap();
+        assert_eq!(old.page, None);
     }
 
     #[test]

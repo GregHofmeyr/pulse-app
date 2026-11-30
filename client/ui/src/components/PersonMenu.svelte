@@ -5,7 +5,7 @@
   import type { PersonMenuAt } from '../lib/participantMenu'
   import MemberMenu from './MemberMenu.svelte'
 
-  let { menu, onClose, onMessage, onRemove, onUnban, onViewProfile, muteChannelId = null }: {
+  let { menu, onClose, onMessage, onRemove, onUnban, onViewProfile, onPicked, muteChannelId = null }: {
     menu: PersonMenuAt | null
     onClose: () => void
     onMessage?: (userId: string) => void
@@ -17,13 +17,15 @@
     muteChannelId?: string | null
     /** Inside a full profile (#335): View profile switches it to them (their card can't open over it). */
     onViewProfile?: (userId: string) => void
+    /** After any entry acts: the quick switcher closes (#335). */
+    onPicked?: () => void
   } = $props()
 </script>
 
 {#if menu}
   {#key menu}
     <div class="person-menu" role="presentation" onkeydown={(e) => { if (e.key === 'Escape') e.stopPropagation() }}>
-      <MemberMenu serverId={menu.serverId} userId={menu.userId} x={menu.x} y={menu.y} opener={menu.opener} {onMessage} {onRemove} {onUnban} {onViewProfile} {muteChannelId} {onClose} />
+      <MemberMenu serverId={menu.serverId} userId={menu.userId} x={menu.x} y={menu.y} opener={menu.opener} {onMessage} {onRemove} {onUnban} {onViewProfile} {onPicked} {muteChannelId} {onClose} />
     </div>
   {/key}
 {/if}

@@ -1,6 +1,9 @@
 <script lang="ts">
   // The pinned build (#619, spec §4.4) in the right column: a bar with its title, Open (its page) and × (unpin), then
   // the build as BuildView reads it, scrolling. Gone (deleted, or out of reach) it says so, with Dismiss.
+  import PersonMenu from './PersonMenu.svelte'
+  import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
+  import { messagePerson } from '../lib/messagePerson'
   import BuildView from './BuildView.svelte'
   import Icon from './Icon.svelte'
   import ImageViewer from './ImageViewer.svelte'
@@ -33,6 +36,8 @@
   })
   const screenshots = $derived<BuildScreenshot[]>(shots.map((a) => ({ id: a.id, url: urls[a.id] ?? null, w: a.width, h: a.height })))
   let viewing = $state<number | null>(null)
+  // who saved it, from the meta line (#335)
+  let authorMenu = $state<PersonMenuAt | null>(null)
 </script>
 
 <aside class="pinned-build" aria-label="Pinned build">
@@ -51,7 +56,7 @@
     </div>
   {:else if message && b}
     <div class="scroll">
-      <BuildView title={b.title} gameName={buildGameName(app.state, serverId, message)} guessed={b.game_guessed} authorName={nameOf(message.author_id)}
+      <BuildView title={b.title} gameName={buildGameName(app.state, serverId, message)} guessed={b.game_guessed} authorName={nameOf(message.author_id)} onAuthorMenu={(e) => (authorMenu = personMenuAt(e, message.author_id, serverId || null, e.currentTarget as HTMLElement) ?? authorMenu)}
         savedAt={relativeTime(message.created_at, now)} updatedAt={b.updated_at ? relativeTime(b.updated_at, now) : null} notes={b.notes}
         {screenshots} link={b.link} archived={isArchived(message)} quickDrop={isQuickDrop(message)} onImage={(i) => (viewing = i)} />
     </div>
@@ -63,6 +68,7 @@
 {#if viewing !== null && message}
   <ImageViewer images={shots} messageId={message.id} start={viewing} onClose={() => (viewing = null)} />
 {/if}
+<PersonMenu menu={authorMenu} onMessage={messagePerson} onClose={() => (authorMenu = null)} />
 
 <style>
   .pinned-build { width: var(--right-w, 320px); flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; background: var(--bg-1); border-radius: var(--radius); overflow: hidden; }

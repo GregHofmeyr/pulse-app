@@ -4,8 +4,15 @@
   // changing) crossfade, the old line fading out over the new one in the same place; the last one fades out.
   import { exitFade } from '../lib/exit'
   import { swapTracker, type TypingLine } from '../lib/typingLine'
+  import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
+  import { messagePerson } from '../lib/messagePerson'
+  import PersonMenu from './PersonMenu.svelte'
 
-  let { line }: { line: TypingLine | null } = $props()
+  let { line, serverId = null }: { line: TypingLine | null; serverId?: string | null } = $props()
+
+  // Each name opens that person's menu on a right-click (#335). Pointer only: the line is a passing live region, so
+  // nothing in it takes focus (the person is a Tab away in the chat or the member list).
+  let menu = $state<PersonMenuAt | null>(null)
 
   const track = swapTracker()
   const swap = $derived(track(line?.key ?? null))
@@ -23,9 +30,11 @@
   <!-- a keyed one-item list, so the outro is local: a line that goes (or gives way to new words) fades, but a chat
        being destroyed around it (a channel switch, closing the chat) never waits for it -->
   {#each line ? [line] : [] as l (l.key)}
-    <span class="typing-line" use:enter={swap} out:exitFade={{ fadeWhenReduced: true }}><strong class="name-clip">{l.names}</strong> {l.rest}</span>
+    <span class="typing-line" use:enter={swap} out:exitFade={{ fadeWhenReduced: true }}><strong class="name-clip">{#each l.people as p, i (p.id)}{i ? ', ' : ''}<span class="typer" role="presentation" oncontextmenu={(e) => (menu = personMenuAt(e, p.id, serverId, e.currentTarget) ?? menu)}>{p.name}</span>{/each}</strong> {l.rest}</span>
   {/each}
 </div>
+<!-- outside the clipped line, so it's never cut off -->
+<PersonMenu {menu} onMessage={messagePerson} onClose={() => (menu = null)} />
 
 <style>
   .typing { position: relative; height: 22px; overflow: hidden; font-size: 12px; color: var(--text-3); }

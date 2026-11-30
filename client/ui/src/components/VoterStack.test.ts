@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from 'svelte'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined) }))
 import VoterStack from './VoterStack.svelte'
+import { app } from '../lib/store.svelte'
+import { emptyState } from '../lib/state'
 
 let cmp: ReturnType<typeof mount> | undefined
 const names: Record<string, string> = { U1: 'alex', U2: 'sam', U3: 'kim', U4: 'jo', U5: 'member5', U6: 'member6', U7: 'member7' }
@@ -42,5 +46,49 @@ describe('VoterStack', () => {
       expect(t).not.toContain('other')
     }
     expect(stack.getAttribute('tabindex')).toBe('0')
+  })
+})
+
+describe('VoterStack person menus (#335)', () => {
+  const person = (id: string) => ({ user: { id, username: names[id], display_name: names[id], avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }, online: true, last_seen_at: null })
+  const menuOf = () => document.querySelector('[role=menu]')?.getAttribute('aria-label')
+  const list = () => document.querySelector('[role=dialog]')
+  const rc = (el: Element) => el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
+  const withPeople = () => {
+    app.state = { ...emptyState(), me: person('U1').user, people: Object.fromEntries(Object.keys(names).map((id) => [id, person(id)])) } as never
+  }
+
+  it("right-click an avatar opens that voter's menu", () => {
+    withPeople()
+    show(['U2', 'U3'])
+    rc(document.querySelectorAll('.stack .av')[1])
+    flushSync()
+    expect(menuOf()).toBe('Actions for kim')
+  })
+
+  it('right-click +N lists everyone; right-click a row opens their menu', () => {
+    withPeople()
+    show(['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7'], 3)
+    rc(document.querySelector('.more')!)
+    flushSync()
+    expect(list()?.querySelectorAll('li')).toHaveLength(7)
+    rc(list()!.querySelectorAll('.who')[6])
+    flushSync()
+    expect(menuOf()).toBe('Actions for member7')
+  })
+
+  it('Shift+F10 on the stack opens the list; Escape closes it and focus goes back to the stack', () => {
+    withPeople()
+    show(['U2', 'U3'])
+    const stack = document.querySelector<HTMLElement>('.stack')!
+    stack.focus()
+    stack.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }))
+    flushSync()
+    expect(list()).not.toBeNull()
+    expect(list()!.contains(document.activeElement)).toBe(true)
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    flushSync()
+    expect(list()).toBeNull()
+    expect(document.activeElement).toBe(stack)
   })
 })

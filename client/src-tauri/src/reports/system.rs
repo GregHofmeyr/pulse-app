@@ -1,6 +1,7 @@
-//! The machine and this process, for bug reports (#605): memory, CPU, uptime and (on Windows) battery. Read from
-//! the OS directly (`/proc` on Linux, a handful of Win32 calls on Windows): no system-info crate. Nothing here names
-//! the machine or the person: no hostname, user name or path.
+//! The machine and this process, for bug reports (#605): memory, CPU, uptime, battery and power profile, and the
+//! whole process tree (#607: the page runs in WebView2 / WebKit processes of its own). Read from the OS directly
+//! (`/proc` and `/sys` on Linux, a handful of Win32 calls on Windows): no system-info crate. Nothing here names the
+//! machine or the person: no hostname, user name or path (child processes go by their file name only).
 
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -30,12 +31,16 @@ pub struct System {
     /// What the OS says is available (Linux `MemAvailable`, Windows `ullAvailPhys`).
     pub ram_free_mb: Option<u64>,
     pub process: Process,
-    /// Windows only (none on a desktop without a battery).
+    /// This process and everything it started (#607): the WebView2 processes on Windows, WebKit's web and network
+    /// processes on Linux. That's where the page's memory is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub process_tree: Option<ProcessTree>,
+    /// None on a desktop without a battery (or power profile, on Linux).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub power: Option<Power>,
 }
 
-/// This process only: on Windows the WebView2 processes (the page) are separate and not counted.
+/// This process only: [`ProcessTree`] has the page's.
 #[derive(Debug, Default, Clone, PartialEq, Serialize)]
 pub struct Process {
     /// Resident set (Linux `VmRSS`) / working set (Windows).
@@ -48,18 +53,48 @@ pub struct Process {
     pub cpu_avg_pct: Option<f64>,
 }
 
+/// The app's processes added up: this one and all its descendants.
+#[derive(Debug, Default, Clone, PartialEq, Serialize)]
+pub struct ProcessTree {
+    /// Counting this one.
+    pub processes: usize,
+    pub memory_mb: u64,
+    pub private_mb: u64,
+    /// The whole tree's CPU over the same sample as [`Process::cpu_pct`] (the processes it could read).
+    pub cpu_pct: Option<f64>,
+    /// The biggest descendants (not this process), largest first.
+    pub children: Vec<Child>,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Serialize)]
+pub struct Child {
+    /// The executable's file name (`msedgewebview2.exe`, `WebKitWebProcess`).
+    pub name: String,
+    pub memory_mb: u64,
+    pub private_mb: u64,
+}
+
+/// How many children a report lists.
+const CHILDREN_LISTED: usize = 10;
+
 #[derive(Debug, Default, Clone, PartialEq, Serialize)]
 pub struct Power {
     pub on_battery: Option<bool>,
     pub battery_pct: Option<u8>,
-    /// Windows' battery saver is on.
+    /// Windows' battery saver, or Linux's power-saver profile, is on.
     pub battery_saver: bool,
+    /// Linux: power-profiles-daemon's active profile (`power-saver`, `balanced`, `performance`), else the
+    /// kernel's platform profile.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub power_profile: Option<String>,
 }
 
 /// Everything above, sampling the CPU for [`CPU_SAMPLE`].
 pub async fn gather() -> System {
+    let tree0 = tokio::task::spawn_blocking(|| (Instant::now(), tree_now()));
     let t0 = (Instant::now(), process_cpu_time());
-    tokio::time::sleep(CPU_SAMPLE).await;
+    let profile = power_profile();
+    let (tree0, profile, ()) = tokio::join!(tree0, profile, tokio::time::sleep(CPU_SAMPLE));
     let t1 = (Instant::now(), process_cpu_time());
     let cpus = std::thread::available_parallelism().ok().map(|n| n.get());
     let up = uptime();
@@ -75,11 +110,24 @@ pub async fn gather() -> System {
     let rest = tokio::task::spawn_blocking(move || {
         let (memory, private) = process_memory();
         let (total, free) = ram();
-        (memory, private, total, free, cpu_model(), power())
+        let tree1 = (Instant::now(), tree_now());
+        (memory, private, total, free, cpu_model(), power(), tree1)
     })
     .await;
-    let (memory, private, total, free, model, power) =
-        rest.unwrap_or((None, None, None, None, None, None));
+    let (memory, private, total, free, model, power, tree1) = rest.unwrap_or((
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        (Instant::now(), Vec::new()),
+    ));
+    let process_tree = tree0.ok().and_then(|(at0, tree0)| {
+        let (at1, tree1) = tree1;
+        summarize_tree(&tree0, &tree1, at1 - at0, cpus.unwrap_or(0))
+    });
+    let power = with_profile(power, profile);
     System {
         uptime_s: up.as_secs(),
         logical_cpus: cpus,
@@ -92,8 +140,105 @@ pub async fn gather() -> System {
             cpu_pct,
             cpu_avg_pct,
         },
+        process_tree,
         power,
     }
+}
+
+/// One process of the tree as read at one moment. `start` tells a process from a later one that reused its id.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Proc {
+    pub pid: u32,
+    pub ppid: u32,
+    pub start: u64,
+    pub name: String,
+    pub cpu: Option<Duration>,
+    pub memory: Option<u64>,
+    pub private: Option<u64>,
+}
+
+/// `root` and everything under it in `all`, root first. A child that started before its parent can't be its
+/// child: its parent died and the id went to one of ours.
+pub fn descendants(all: &[Proc], root: u32) -> Vec<&Proc> {
+    let Some(r) = all.iter().find(|p| p.pid == root) else {
+        return Vec::new();
+    };
+    let mut out = vec![r];
+    let mut i = 0;
+    while i < out.len() {
+        let parent = out[i];
+        for p in all {
+            if p.ppid == parent.pid
+                && p.pid != parent.pid
+                && p.start >= parent.start
+                && !out.iter().any(|o| o.pid == p.pid)
+            {
+                out.push(p);
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The tree's totals from two reads `wall` apart (`t1` is the one reported; CPU counts the processes in both).
+pub fn summarize_tree(
+    t0: &[Proc],
+    t1: &[Proc],
+    wall: Duration,
+    cpus: usize,
+) -> Option<ProcessTree> {
+    if t1.is_empty() {
+        return None;
+    }
+    let mut used = Duration::ZERO;
+    let mut any_cpu = false;
+    for p in t1 {
+        let before = t0.iter().find(|q| q.pid == p.pid && q.start == p.start);
+        if let (Some(a), Some(b)) = (before.and_then(|q| q.cpu), p.cpu) {
+            used += b.saturating_sub(a);
+            any_cpu = true;
+        }
+    }
+    let mut children: Vec<Child> = t1
+        .iter()
+        .skip(1)
+        .map(|p| Child {
+            name: p.name.clone(),
+            memory_mb: mb(p.memory.unwrap_or(0)),
+            private_mb: mb(p.private.unwrap_or(0)),
+        })
+        .collect();
+    children.sort_by_key(|c| std::cmp::Reverse(c.memory_mb));
+    children.truncate(CHILDREN_LISTED);
+    Some(ProcessTree {
+        processes: t1.len(),
+        memory_mb: mb(t1.iter().filter_map(|p| p.memory).sum()),
+        private_mb: mb(t1.iter().filter_map(|p| p.private).sum()),
+        cpu_pct: if any_cpu {
+            cpu_share(used, wall, cpus)
+        } else {
+            None
+        },
+        children,
+    })
+}
+
+/// A file name for the report: no directories, at most 40 characters.
+fn exe_name(raw: &str) -> String {
+    let base = raw.rsplit(['/', '\\']).next().unwrap_or(raw).trim();
+    base.chars().take(40).collect()
+}
+
+/// Linux's power profile on top of what [`power`] found; a machine with only a profile still reports one.
+fn with_profile(power: Option<Power>, profile: Option<String>) -> Option<Power> {
+    let Some(profile) = profile else {
+        return power;
+    };
+    let mut p = power.unwrap_or_default();
+    p.battery_saver |= profile == "power-saver" || profile == "low-power";
+    p.power_profile = Some(profile);
+    Some(p)
 }
 
 fn mb(bytes: u64) -> u64 {
@@ -142,7 +287,111 @@ fn cpu_model() -> Option<String> {
 
 #[cfg(target_os = "linux")]
 fn power() -> Option<Power> {
-    None
+    let mut supplies = Vec::new();
+    for e in std::fs::read_dir("/sys/class/power_supply").ok()?.flatten() {
+        let read = |f: &str| {
+            std::fs::read_to_string(e.path().join(f))
+                .ok()
+                .map(|s| s.trim().to_string())
+        };
+        supplies.push(Supply {
+            kind: read("type").unwrap_or_default(),
+            scope: read("scope"),
+            online: read("online"),
+            status: read("status"),
+            capacity: read("capacity"),
+        });
+    }
+    power_from_supplies(&supplies)
+}
+
+/// power-profiles-daemon's active profile over D-Bus (both its names), else the kernel's platform profile.
+#[cfg(target_os = "linux")]
+async fn power_profile() -> Option<String> {
+    let ppd = async {
+        let conn = zbus::Connection::system().await.ok()?;
+        for (name, path, iface) in [
+            (
+                "org.freedesktop.UPower.PowerProfiles",
+                "/org/freedesktop/UPower/PowerProfiles",
+                "org.freedesktop.UPower.PowerProfiles",
+            ),
+            (
+                "net.hadess.PowerProfiles",
+                "/net/hadess/PowerProfiles",
+                "net.hadess.PowerProfiles",
+            ),
+        ] {
+            let Ok(props) = zbus::fdo::PropertiesProxy::builder(&conn)
+                .destination(name)
+                .and_then(|b| b.path(path))
+                .map(|b| b.cache_properties(zbus::proxy::CacheProperties::No))
+            else {
+                continue;
+            };
+            let Ok(props) = props.build().await else {
+                continue;
+            };
+            let Ok(iface) = zbus::names::InterfaceName::try_from(iface) else {
+                continue;
+            };
+            if let Ok(v) = props.get(iface, "ActiveProfile").await
+                && let Ok(s) = String::try_from(v)
+            {
+                return Some(s);
+            }
+        }
+        None
+    };
+    // the system bus answers at once or not at all: don't hold up the report for it
+    if let Ok(Some(p)) = tokio::time::timeout(Duration::from_millis(500), ppd).await
+        && let Some(p) = clean_profile(&p)
+    {
+        return Some(p);
+    }
+    let raw = tokio::task::spawn_blocking(|| {
+        std::fs::read_to_string("/sys/firmware/acpi/platform_profile").ok()
+    })
+    .await
+    .ok()
+    .flatten()?;
+    clean_profile(&raw)
+}
+
+/// This process and its descendants, from `/proc` (stat for all, status for ours).
+#[cfg(target_os = "linux")]
+fn tree_now() -> Vec<Proc> {
+    // SAFETY: sysconf only reads a configuration value; getpid can't fail.
+    let (ticks, me) = unsafe { (libc::sysconf(libc::_SC_CLK_TCK), libc::getpid()) };
+    let (Ok(ticks), Ok(me)) = (u64::try_from(ticks), u32::try_from(me)) else {
+        return Vec::new();
+    };
+    let Ok(dir) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    let all: Vec<Proc> = dir
+        .flatten()
+        .filter_map(|e| e.file_name().to_str()?.parse::<u32>().ok())
+        .filter_map(|pid| {
+            let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+            parse_stat_proc(pid, &stat, ticks)
+        })
+        .collect();
+    descendants(&all, me)
+        .into_iter()
+        .map(|p| {
+            let (memory, private) = match std::fs::read_to_string(format!("/proc/{}/status", p.pid))
+            {
+                Ok(s) => (kb_field(&s, "VmRSS:"), kb_field(&s, "RssAnon:")),
+                Err(_) => (None, None),
+            };
+            Proc {
+                memory,
+                private,
+                ..p.clone()
+            }
+        })
+        .collect()
 }
 
 /// utime + stime from `/proc/<pid>/stat` (fields 14 and 15, counted after the `(comm)`, which may hold spaces).
@@ -159,6 +408,79 @@ pub fn parse_stat_cpu(stat: &str, ticks_per_sec: u64) -> Option<Duration> {
     Some(Duration::from_secs_f64(
         (utime + stime) as f64 / ticks_per_sec as f64,
     ))
+}
+
+/// pid, ppid (field 4), name (the comm), CPU (14 + 15) and start time (22, in ticks) from `/proc/<pid>/stat`.
+#[cfg(any(target_os = "linux", test))]
+pub fn parse_stat_proc(pid: u32, stat: &str, ticks_per_sec: u64) -> Option<Proc> {
+    let open = stat.find('(')?;
+    let close = stat.rfind(')')?;
+    let name = exe_name(stat.get(open + 1..close)?);
+    let f: Vec<&str> = stat[close + 1..].split_whitespace().collect();
+    // f[0] is field 3 (state)
+    Some(Proc {
+        pid,
+        ppid: f.get(1)?.parse().ok()?,
+        start: f.get(19)?.parse().ok()?,
+        name,
+        cpu: parse_stat_cpu(stat, ticks_per_sec),
+        memory: None,
+        private: None,
+    })
+}
+
+/// One `/sys/class/power_supply/*` entry's files.
+#[cfg(any(target_os = "linux", test))]
+#[derive(Debug, Default, Clone)]
+pub struct Supply {
+    pub kind: String,
+    pub scope: Option<String>,
+    pub online: Option<String>,
+    pub status: Option<String>,
+    pub capacity: Option<String>,
+}
+
+/// On battery when the machine has one (not a mouse's: scope `Device`) and no mains supply is online.
+#[cfg(any(target_os = "linux", test))]
+pub fn power_from_supplies(supplies: &[Supply]) -> Option<Power> {
+    let battery = supplies
+        .iter()
+        .find(|s| s.kind == "Battery" && s.scope.as_deref() != Some("Device"))?;
+    let mains: Vec<&Supply> = supplies
+        .iter()
+        .filter(|s| {
+            s.kind == "Mains" || (s.kind.starts_with("USB") && s.scope.as_deref() != Some("Device"))
+        })
+        .collect();
+    let plugged = mains.iter().any(|s| s.online.as_deref() == Some("1"));
+    let on_battery = if plugged {
+        Some(false)
+    } else {
+        match battery.status.as_deref() {
+            Some("Discharging") => Some(true),
+            Some("Charging" | "Full" | "Not charging") => Some(false),
+            _ if !mains.is_empty() => Some(true),
+            _ => None,
+        }
+    };
+    Some(Power {
+        on_battery,
+        battery_pct: battery
+            .capacity
+            .as_deref()
+            .and_then(|c| c.parse::<u8>().ok())
+            .filter(|p| *p <= 100),
+        battery_saver: false,
+        power_profile: None,
+    })
+}
+
+/// A profile name as reported: one short word of letters and dashes, else nothing.
+#[cfg(any(target_os = "linux", test))]
+pub fn clean_profile(raw: &str) -> Option<String> {
+    let p = raw.trim();
+    (!p.is_empty() && p.len() <= 32 && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+        .then(|| p.to_string())
 }
 
 /// A `Name:   1234 kB` line's value in bytes.
@@ -278,6 +600,102 @@ fn cpu_model() -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
+/// This process and its descendants: a Toolhelp snapshot for the parent links, then each one's times and memory.
+#[cfg(windows)]
+fn tree_now() -> Vec<Proc> {
+    use windows::Win32::Foundation::{CloseHandle, FILETIME};
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+    use windows::Win32::System::ProcessStatus::{
+        GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
+    };
+    use windows::Win32::System::Threading::{
+        GetCurrentProcessId, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    // SAFETY: a process snapshot, closed below.
+    let Ok(snap) = (unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }) else {
+        return Vec::new();
+    };
+    let mut all = Vec::new();
+    let mut e = PROCESSENTRY32W {
+        dwSize: size_of::<PROCESSENTRY32W>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `e` has its size set, as the walk requires; `snap` is live until closed.
+    let mut more = unsafe { Process32FirstW(snap, &mut e) }.is_ok();
+    while more {
+        let n = e
+            .szExeFile
+            .iter()
+            .position(|c| *c == 0)
+            .unwrap_or(e.szExeFile.len());
+        all.push(Proc {
+            pid: e.th32ProcessID,
+            ppid: e.th32ParentProcessID,
+            name: exe_name(&String::from_utf16_lossy(&e.szExeFile[..n])),
+            ..Default::default()
+        });
+        // SAFETY: as above.
+        more = unsafe { Process32NextW(snap, &mut e) }.is_ok();
+    }
+    // SAFETY: the snapshot handle from above, closed once.
+    let _ = unsafe { CloseHandle(snap) };
+    // SAFETY: no arguments.
+    let me = unsafe { GetCurrentProcessId() };
+    // by parent link first (start times unknown, so nothing is ruled out), then read each and check again
+    let filled: Vec<Proc> = descendants(&all, me)
+        .into_iter()
+        .map(|p| {
+            let mut p = p.clone();
+            // SAFETY: a query-only handle, closed below; failure (gone, not ours) leaves the figures empty.
+            if let Ok(h) = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, p.pid) } {
+                let (mut created, mut exited, mut kernel, mut user) = (
+                    FILETIME::default(),
+                    FILETIME::default(),
+                    FILETIME::default(),
+                    FILETIME::default(),
+                );
+                // SAFETY: a live handle; four FILETIMEs to fill.
+                if unsafe { GetProcessTimes(h, &mut created, &mut exited, &mut kernel, &mut user) }
+                    .is_ok()
+                {
+                    p.start = filetime(created).as_nanos() as u64;
+                    p.cpu = Some(filetime(kernel) + filetime(user));
+                }
+                let mut c = PROCESS_MEMORY_COUNTERS_EX {
+                    cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32,
+                    ..Default::default()
+                };
+                // SAFETY: as in `process_memory`, with this handle.
+                if unsafe {
+                    GetProcessMemoryInfo(
+                        h,
+                        (&mut c as *mut PROCESS_MEMORY_COUNTERS_EX)
+                            .cast::<PROCESS_MEMORY_COUNTERS>(),
+                        c.cb,
+                    )
+                }
+                .is_ok()
+                {
+                    p.memory = Some(c.WorkingSetSize as u64);
+                    p.private = Some(c.PrivateUsage as u64);
+                }
+                // SAFETY: opened above, closed once.
+                let _ = unsafe { CloseHandle(h) };
+            }
+            p
+        })
+        .collect();
+    descendants(&filled, me).into_iter().cloned().collect()
+}
+
+#[cfg(windows)]
+async fn power_profile() -> Option<String> {
+    None
+}
+
 #[cfg(windows)]
 fn power() -> Option<Power> {
     use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
@@ -306,6 +724,7 @@ pub fn power_from(ac_line: u8, battery_flag: u8, pct: u8, status_flag: u8) -> Op
         },
         battery_pct: (pct <= 100).then_some(pct),
         battery_saver: status_flag == 1,
+        power_profile: None,
     })
 }
 
@@ -332,6 +751,16 @@ fn cpu_model() -> Option<String> {
 #[cfg(not(any(target_os = "linux", windows)))]
 fn power() -> Option<Power> {
     None
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+async fn power_profile() -> Option<String> {
+    None
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn tree_now() -> Vec<Proc> {
+    Vec::new()
 }
 
 #[cfg(test)]
@@ -388,11 +817,174 @@ mod tests {
                 on_battery: Some(true),
                 battery_pct: Some(42),
                 battery_saver: true,
+                power_profile: None,
             })
         );
         let unknown = power_from(255, 0, 255, 0).unwrap();
         assert_eq!(unknown.on_battery, None);
         assert_eq!(unknown.battery_pct, None);
+    }
+
+    fn proc(pid: u32, ppid: u32, start: u64, name: &str, mem_mb: u64, cpu_ms: u64) -> Proc {
+        Proc {
+            pid,
+            ppid,
+            start,
+            name: name.into(),
+            cpu: Some(Duration::from_millis(cpu_ms)),
+            memory: Some(mem_mb * 1024 * 1024),
+            private: Some(mem_mb * 512 * 1024),
+        }
+    }
+
+    /// #607: the WebView2 browser is our child and its renderers its children: all of them count, nothing else does.
+    #[test]
+    fn descendants_take_the_whole_tree_and_nothing_else() {
+        let all = vec![
+            proc(1, 0, 0, "explorer.exe", 100, 0),
+            proc(10, 1, 5, "pulse-app.exe", 200, 0),
+            proc(11, 10, 6, "msedgewebview2.exe", 150, 0),
+            proc(12, 11, 7, "msedgewebview2.exe", 400, 0),
+            proc(13, 11, 7, "msedgewebview2.exe", 80, 0),
+            proc(20, 1, 8, "other.exe", 900, 0),
+            // its parent (id 12) died before ours got that id: not ours
+            proc(30, 12, 2, "stale.exe", 50, 0),
+        ];
+        let d: Vec<u32> = descendants(&all, 10).iter().map(|p| p.pid).collect();
+        assert_eq!(d, vec![10, 11, 12, 13]);
+        assert!(descendants(&all, 99).is_empty());
+        // a loop in the parent links can't spin forever
+        let looped = vec![proc(1, 2, 0, "a", 1, 0), proc(2, 1, 0, "b", 1, 0)];
+        assert_eq!(descendants(&looped, 1).len(), 2);
+    }
+
+    #[test]
+    fn the_tree_adds_up_memory_and_cpu() {
+        let t0 = vec![
+            proc(10, 1, 5, "pulse-app.exe", 200, 1_000),
+            proc(11, 10, 6, "msedgewebview2.exe", 150, 500),
+            proc(12, 11, 7, "msedgewebview2.exe", 400, 2_000),
+        ];
+        let mut t1 = vec![
+            proc(10, 1, 5, "pulse-app.exe", 210, 1_100),
+            proc(11, 10, 6, "msedgewebview2.exe", 150, 550),
+            proc(12, 11, 7, "msedgewebview2.exe", 420, 2_100),
+            // started during the sample: memory counts, CPU doesn't
+            proc(14, 11, 9, "msedgewebview2.exe", 30, 5_000),
+        ];
+        t1[1].private = None;
+        let t = summarize_tree(&t0, &t1, Duration::from_millis(250), 4).unwrap();
+        assert_eq!(t.processes, 4);
+        assert_eq!(t.memory_mb, 210 + 150 + 420 + 30);
+        assert_eq!(t.private_mb, (210 + 420 + 30) / 2);
+        // 250 ms of CPU over 250 ms on 4 cores
+        assert_eq!(t.cpu_pct, Some(25.0));
+        assert_eq!(t.children.len(), 3);
+        assert_eq!(t.children[0].memory_mb, 420);
+        assert_eq!(t.children[2].name, "msedgewebview2.exe");
+        assert_eq!(
+            summarize_tree(&t0, &[], Duration::from_millis(250), 4),
+            None
+        );
+    }
+
+    #[test]
+    fn the_tree_lists_only_the_biggest_children() {
+        let mut t1 = vec![proc(10, 1, 5, "pulse-app", 200, 0)];
+        t1.extend((0..20).map(|i| proc(100 + i, 10, 6, "WebKitWebProcess", u64::from(i), 0)));
+        let t = summarize_tree(&[], &t1, Duration::from_millis(250), 4).unwrap();
+        assert_eq!(t.processes, 21);
+        assert_eq!(t.children.len(), CHILDREN_LISTED);
+        assert_eq!(t.children[0].memory_mb, 19);
+        assert_eq!(t.cpu_pct, None, "no earlier read to compare with");
+        // the meta has a 12 KB budget: the tree stays a small part of it
+        let len = serde_json::to_string(&t).unwrap().len();
+        assert!(len < 1024, "{len}");
+    }
+
+    #[test]
+    fn stat_reads_parent_start_and_name() {
+        // ... field 22 (starttime) is the 20th after the comm
+        let stat = "4242 (WebKitWebProcess) S 4000 4242 4242 0 -1 4194560 100 0 0 0 250 50 0 0 20 0 30 0 987654 0 0";
+        let p = parse_stat_proc(4242, stat, 100).unwrap();
+        assert_eq!((p.pid, p.ppid, p.start), (4242, 4000, 987654));
+        assert_eq!(p.name, "WebKitWebProcess");
+        assert_eq!(p.cpu, Some(Duration::from_secs(3)));
+        assert_eq!(parse_stat_proc(1, "1 (x) S", 100), None);
+    }
+
+    #[test]
+    fn names_are_file_names_only() {
+        assert_eq!(exe_name("C:\\Users\\alex\\AppData\\x.exe"), "x.exe");
+        assert_eq!(exe_name("/home/alex/bin/tool"), "tool");
+        assert_eq!(exe_name(&"a".repeat(80)).len(), 40);
+    }
+
+    fn supply(
+        kind: &str,
+        scope: Option<&str>,
+        online: Option<&str>,
+        status: Option<&str>,
+        cap: Option<&str>,
+    ) -> Supply {
+        Supply {
+            kind: kind.into(),
+            scope: scope.map(Into::into),
+            online: online.map(Into::into),
+            status: status.map(Into::into),
+            capacity: cap.map(Into::into),
+        }
+    }
+
+    /// #607: Linux reads the battery from `/sys/class/power_supply`, like Windows' `GetSystemPowerStatus`.
+    #[test]
+    fn linux_power_from_the_supplies() {
+        let plugged = [
+            supply("Mains", None, Some("1"), None, None),
+            supply("Battery", None, None, Some("Not charging"), Some("100")),
+            supply("USB", Some("System"), Some("0"), None, None),
+        ];
+        let p = power_from_supplies(&plugged).unwrap();
+        assert_eq!((p.on_battery, p.battery_pct), (Some(false), Some(100)));
+        let unplugged = [
+            supply("Mains", None, Some("0"), None, None),
+            supply("Battery", None, None, Some("Discharging"), Some("57")),
+        ];
+        let p = power_from_supplies(&unplugged).unwrap();
+        assert_eq!((p.on_battery, p.battery_pct), (Some(true), Some(57)));
+        // a desktop with only a wireless mouse's battery has none
+        assert_eq!(
+            power_from_supplies(&[supply(
+                "Battery",
+                Some("Device"),
+                None,
+                Some("Discharging"),
+                Some("80")
+            )]),
+            None
+        );
+        assert_eq!(power_from_supplies(&[]), None);
+    }
+
+    #[test]
+    fn the_power_profile_joins_the_battery() {
+        let p = with_profile(None, Some("power-saver".into())).unwrap();
+        assert!(p.battery_saver);
+        assert_eq!(p.power_profile.as_deref(), Some("power-saver"));
+        assert_eq!(p.on_battery, None);
+        let base = Power {
+            on_battery: Some(true),
+            battery_pct: Some(40),
+            ..Default::default()
+        };
+        let p = with_profile(Some(base.clone()), Some("balanced".into())).unwrap();
+        assert!(!p.battery_saver);
+        assert_eq!(p.on_battery, Some(true));
+        assert_eq!(with_profile(Some(base.clone()), None), Some(base));
+        assert_eq!(clean_profile("balanced\n").as_deref(), Some("balanced"));
+        assert_eq!(clean_profile("low-power"), Some("low-power".into()));
+        assert_eq!(clean_profile("/home/alex"), None);
+        assert_eq!(clean_profile(""), None);
     }
 
     #[tokio::test]
@@ -404,6 +996,12 @@ mod tests {
             assert!(s.ram_total_mb.is_some_and(|t| t > 0));
             assert!(s.process.memory_mb.is_some());
             assert!(s.process.cpu_pct.is_some());
+            let tree = s
+                .process_tree
+                .as_ref()
+                .expect("the tree has at least this process");
+            assert!(tree.processes >= 1);
+            assert!(tree.memory_mb > 0);
         }
         let v = serde_json::to_value(&s).unwrap();
         assert!(v["process"].is_object());

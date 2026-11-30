@@ -6,6 +6,9 @@
   // The layout comes from the page's own width (a ResizeObserver on its body, never the window's), #618 testing:
   // with room, the spec's media row (video left, 2×2 screenshots right, notes under); with Comments shown and too little
   // room beside them, the media stacks; with too little room for a Comments column at all, Comments go under the build.
+  import PersonMenu from './PersonMenu.svelte'
+  import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
+  import { messagePerson } from '../lib/messagePerson'
   import BuildActions from './BuildActions.svelte'
   import BuildForm from './BuildForm.svelte'
   import BuildVideo from './BuildVideo.svelte'
@@ -93,6 +96,8 @@
     if (isPinned(message.id)) unpinBuild()
     else pinBuild(message.channel_id, message.id, message)
   }
+  // who saved it, from the meta line (#335)
+  let authorMenu = $state<PersonMenuAt | null>(null)
 </script>
 
 <div class="build-page" data-testid="build-page">
@@ -112,7 +117,7 @@
   {:else}
     <div class="body" class:stack bind:this={body}>
       <div class="main">
-        <BuildView {layout} {fill} videoEnlarged={enlarged && layout === 'wide' && !!b.link} title={b.title} gameName={buildGameName(app.state, serverId, message)} guessed={b.game_guessed} authorName={nameOf(message.author_id)}
+        <BuildView {layout} {fill} videoEnlarged={enlarged && layout === 'wide' && !!b.link} title={b.title} gameName={buildGameName(app.state, serverId, message)} guessed={b.game_guessed} authorName={nameOf(message.author_id)} onAuthorMenu={(e) => (authorMenu = personMenuAt(e, message.author_id, serverId, e.currentTarget as HTMLElement) ?? authorMenu)}
           savedAt={relativeTime(message.created_at, now)} updatedAt={b.updated_at ? relativeTime(b.updated_at, now) : null} notes={b.notes}
           {screenshots} link={b.link} archived={isArchived(message)} quickDrop={isQuickDrop(message)} onImage={(i) => (viewing = i)}>
           {#snippet video()}
@@ -139,6 +144,7 @@
 {#if viewing !== null}
   <ImageViewer images={shots} messageId={message.id} start={viewing} onClose={() => (viewing = null)} />
 {/if}
+<PersonMenu menu={authorMenu} onMessage={messagePerson} onClose={() => (authorMenu = null)} />
 
 <style>
   .build-page { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }

@@ -3,6 +3,7 @@
   // invite is for), uses, when it expires, and Revoke while it still lets someone in. The owner sees everyone's, a
   // member their own (the server decides). Asked when the pane opens and again on InvitesChanged (made, used, revoked
   // anywhere). "+ Invite people" opens the Invite dialog.
+  import PersonZone from './PersonZone.svelte'
   import { untrack } from 'svelte'
   import Name from './Name.svelte'
   import Icon from './Icon.svelte'
@@ -59,8 +60,8 @@
         <li class="row" class:dead={!live} data-invite={i.code}>
           <span class="code">{i.code}</span>
           <span class="who name-room">
-            <Name userId={i.created_by} serverId={server.id} text={displayName(app.state, server.id, i.created_by)} interactive={false} />
-            {#if i.for_user}<small>for {displayName(app.state, server.id, i.for_user)}</small>{/if}
+            <PersonZone userId={i.created_by} serverId={server.id}><Name userId={i.created_by} serverId={server.id} text={displayName(app.state, server.id, i.created_by)} interactive={false} /></PersonZone>
+            {#if i.for_user}<PersonZone userId={i.for_user} serverId={server.id}><small>for {displayName(app.state, server.id, i.for_user)}</small></PersonZone>{/if}
           </span>
           <span class="uses" data-tip="Uses">{usesText(i.uses, i.max_uses)}</span>
           <span class="exp">{live ? expiresText(i.expires_at, Date.parse(clock.nowIso)) : STATE[i.state] ?? ''}</span>

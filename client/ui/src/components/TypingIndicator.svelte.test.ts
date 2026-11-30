@@ -5,12 +5,16 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { flushSync, mount, unmount } from 'svelte'
 import { compile } from 'svelte/compiler'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined) }))
 import TypingIndicator from './TypingIndicator.svelte'
 import { typingLine, type Typer } from '../lib/typingLine'
 import { DUR_EXIT, exitFade } from '../lib/exit'
 import { motion } from '../lib/animate.svelte'
 import { windowFocus } from '../lib/windowFocus.svelte'
+import { app } from '../lib/store.svelte'
+import { emptyState } from '../lib/state'
 
 const sam: Typer = { id: 'U2', name: 'sam', custom: 'cooking' }
 const kim: Typer = { id: 'U3', name: 'kim', custom: 'barking' }
@@ -80,6 +84,24 @@ describe('TypingIndicator', () => {
     expect(text()).toBe('')
     show([jo])
     expect(lines().at(-1)!.classList.contains('rise')).toBe(true)
+  })
+
+  it("right-click a name opens that person's menu (#335), drawn outside the clipped line; nothing in the line takes focus", () => {
+    const person = (id: string, name: string) => ({ user: { id, username: name, display_name: name, avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }, online: true, last_seen_at: null })
+    app.state = { ...emptyState(), people: { U2: person('U2', 'sam'), U3: person('U3', 'kim') } } as never
+    start()
+    show([sam, kim])
+    expect(text()).toBe('sam, kim are typing…')
+    const names = [...document.querySelectorAll<HTMLElement>('.typing-line .typer')]
+    expect(names.map((n) => n.textContent)).toEqual(['sam', 'kim'])
+    expect(document.querySelector('.typing [tabindex], .typing button')).toBeNull()
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    names[1].dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    const menu = document.querySelector('[role=menu]')
+    expect(menu?.getAttribute('aria-label')).toBe('Actions for kim')
+    expect(menu?.closest('.typing')).toBeNull()
   })
 })
 

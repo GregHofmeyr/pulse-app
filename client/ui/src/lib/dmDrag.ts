@@ -1,5 +1,6 @@
 // Drag a conversation onto a section of your list (#419): one of your categories, Pinned, or the main list. Within a
-// section conversations stay newest first, so a drag only changes where one sits, never its order. Hand-built on
+// category or the main list conversations stay newest first, so a drag only changes where one sits; within Pinned it
+// also picks the place (#185): a line (`insert-before` / `insert-after` on a pinned row) shows where it goes. Hand-built on
 // pointer events like the rail's drag (lib/railDrag.ts): a press becomes a drag only past DRAG_THRESHOLD, so a click
 // still opens the conversation and right-click still opens its menu; the click a drag ends with is swallowed. The
 // lifted row follows the pointer; the section under it is marked (`drop-here` on its `[data-drop]` element). Escape
@@ -7,7 +8,7 @@
 import { DRAG_THRESHOLD } from './drag'
 
 /** Where a conversation can be dropped: a category of yours (by id), Pinned, or the main list. */
-export type DropTarget = { kind: 'category'; id: string } | { kind: 'pinned' } | { kind: 'rest' }
+export type DropTarget = { kind: 'category'; id: string } | { kind: 'pinned'; index?: number } | { kind: 'rest' }
 
 export type Placement = { pinned: boolean; category_id: string | null }
 
@@ -39,7 +40,25 @@ export type ConvDragOptions = {
   hitTest?: (x: number, y: number) => Element[]
 }
 
-type Drag = { id: string; pointerId: number; startX: number; startY: number; row: HTMLElement; live: boolean; over: HTMLElement | null }
+type Drag = {
+  id: string
+  pointerId: number
+  startX: number
+  startY: number
+  row: HTMLElement
+  live: boolean
+  over: HTMLElement | null
+  /** over Pinned (#185): the place among the other pinned rows, and the row its line is drawn on */
+  index: number | null
+  line: HTMLElement | null
+}
+
+/** Over Pinned (#185): where among `rows` (the other pinned rows, top to bottom) a pointer at `y` drops: before the
+ *  first whose middle is below it. */
+export function pinnedSlot(rows: { top: number; height: number }[], y: number): number {
+  const i = rows.findIndex((r) => y < r.top + r.height / 2)
+  return i < 0 ? rows.length : i
+}
 
 export function convDrag(node: HTMLElement, options: ConvDragOptions) {
   let opts = options
@@ -54,12 +73,21 @@ export function convDrag(node: HTMLElement, options: ConvDragOptions) {
     drag.over = el
   }
 
+  function line(index: number | null, rows: HTMLElement[]) {
+    if (!drag) return
+    drag.line?.classList.remove('insert-before', 'insert-after')
+    drag.index = index
+    drag.line = index === null ? null : (rows[index] ?? rows.at(-1) ?? null)
+    drag.line?.classList.add(index !== null && index < rows.length ? 'insert-before' : 'insert-after')
+  }
+
   function clear() {
     if (drag?.live) opts.onLift?.(false)
     if (drag) {
       drag.row.classList.remove('lifted')
       drag.row.style.transform = ''
       drag.over?.classList.remove('drop-here')
+      drag.line?.classList.remove('insert-before', 'insert-after')
     }
     node.classList.remove('dragging')
     drag = null
@@ -93,6 +121,10 @@ export function convDrag(node: HTMLElement, options: ConvDragOptions) {
     const below = hit(e.clientX, e.clientY).find((el) => !row.contains(el))
     const under = below?.closest<HTMLElement>('[data-drop]') ?? null
     mark(under && node.contains(under) ? under : null)
+    if (drag.over?.dataset.drop === 'pinned') {
+      const rows = [...drag.over.querySelectorAll<HTMLElement>('[data-conv]')].filter((r) => r !== row)
+      line(pinnedSlot(rows.map((r) => r.getBoundingClientRect()), e.clientY), rows)
+    } else line(null, [])
   }
 
   function up(e: PointerEvent) {
@@ -105,7 +137,8 @@ export function convDrag(node: HTMLElement, options: ConvDragOptions) {
     // the click this press ends with is the drag's, not a click on the conversation
     window.addEventListener('click', swallow, { capture: true, once: true })
     setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0)
-    const target = parseDrop(d.over?.dataset.drop)
+    const parsed = parseDrop(d.over?.dataset.drop)
+    const target = parsed?.kind === 'pinned' && d.index !== null ? { ...parsed, index: d.index } : parsed
     clear()
     if (target) opts.onDrop(d.id, target)
   }
@@ -126,7 +159,7 @@ export function convDrag(node: HTMLElement, options: ConvDragOptions) {
     if (opts.disabled || e.button !== 0 || drag) return
     const row = (e.target as Element).closest?.<HTMLElement>('[data-conv]')
     if (!row || !node.contains(row)) return
-    drag = { id: row.dataset.conv!, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, row, live: false, over: null }
+    drag = { id: row.dataset.conv!, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, row, live: false, over: null, index: null, line: null }
   }
 
   function cancel(e: PointerEvent) {

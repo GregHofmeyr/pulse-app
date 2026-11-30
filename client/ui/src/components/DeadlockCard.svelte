@@ -2,12 +2,13 @@
   // A Deadlock card (#390), a system line in a server's Deadlock channel: a match (one row per linked friend in it:
   // hero art, K/D/A, win or loss, rank change), the weekly rank movers, or a patch (the start of its notes, the heroes
   // it names, a link). Pictures are the server's copies: no third party is contacted.
+  import PersonZone from './PersonZone.svelte'
   import type { DeadlockCard } from '../lib/protocol/DeadlockCard'
   import { safeHref } from '../lib/safeHref'
   import { thumbUrl } from '../lib/achievements'
   import { deltaText, durationText, kdaText, rankText, stepsText } from '../lib/deadlock'
 
-  let { card, nameOf, time, messageId }: { card: DeadlockCard; nameOf: (userId: string) => string; time: string; messageId: string } = $props()
+  let { card, nameOf, time, messageId, serverId = null }: { card: DeadlockCard; nameOf: (userId: string) => string; time: string; messageId: string; serverId?: string | null } = $props()
 </script>
 
 {#if card.kind === 'match'}
@@ -20,7 +21,7 @@
         <li class:won={p.won} data-result={p.won ? 'win' : 'loss'}>
           {#if art}<img class="hero" src={art} alt="" />{:else}<span class="hero none" aria-hidden="true">⚔️</span>{/if}
           <span class="what">
-            <span><strong class="who">{nameOf(p.user_id)}</strong> as <span class="hero-name">{p.hero}</span></span>
+            <span><PersonZone userId={p.user_id} {serverId}><strong class="who">{nameOf(p.user_id)}</strong></PersonZone> as <span class="hero-name">{p.hero}</span></span>
             <span class="kda">{kdaText(p.kills, p.deaths, p.assists)}</span>
           </span>
           {#if p.rank}
@@ -42,7 +43,7 @@
         {@const badge = thumbUrl(m.to.image)}
         <li data-up={m.steps > 0}>
           {#if badge}<img class="badge" src={badge} alt="" />{:else}<span class="badge none" aria-hidden="true"></span>{/if}
-          <span class="what"><strong class="who">{nameOf(m.user_id)}</strong> <span class="move">{rankText(m.from)} → {rankText(m.to)}</span></span>
+          <span class="what"><PersonZone userId={m.user_id} {serverId}><strong class="who">{nameOf(m.user_id)}</strong></PersonZone> <span class="move">{rankText(m.from)} → {rankText(m.to)}</span></span>
           <span class="steps" class:up={m.steps > 0}>{stepsText(m.steps)}</span>
         </li>
       {/each}

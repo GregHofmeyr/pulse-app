@@ -23,7 +23,7 @@
   import { DM_CATEGORY_CHARS, categoryNameOk, categoryNameReserved, placementOf } from '../lib/dmLayout'
   import { moveConversation, moveToNewCategory, pinConversation } from '../lib/dmLayout.svelte'
 
-  let { channel, muted, show, at = null, anchor = null, onClose, onRename, onLeft }: {
+  let { channel, muted, show, at = null, anchor = null, onClose, onRename, onLeft, onMoveUp, onMoveDown }: {
     channel: Channel
     muted: boolean
     /** 'mute' = the bell's popover, 'manage' = the ⋯ menu, 'all' = right-click on a conversation. */
@@ -36,6 +36,10 @@
     onRename?: () => void
     /** Called after leaving or closing the conversation (the view should move away). */
     onLeft: () => void
+    /** A pinned one, a place up or down among your pinned (#185: dragging's keyboard and menu way); only where it can
+     *  go. */
+    onMoveUp?: () => void
+    onMoveDown?: () => void
   } = $props()
 
   let confirmLeave = $state(false)
@@ -174,6 +178,8 @@
     {#if withLayout && at}
       <span class="menu-sep"></span>
       <button class="menu-item" role="menuitem" onclick={() => run(() => pinConversation(channel.id, !placed?.pinned))}>{placed?.pinned ? 'Unpin' : 'Pin to top'}</button>
+      {#if placed?.pinned && onMoveUp}<button class="menu-item" role="menuitem" onclick={() => { onMoveUp(); onClose() }}>Move up</button>{/if}
+      {#if placed?.pinned && onMoveDown}<button class="menu-item" role="menuitem" onclick={() => { onMoveDown(); onClose() }}>Move down</button>{/if}
       <MenuFlyout bind:this={moveFlyout} label="Move to category" flyoutLabel="Move {conversationName(app.state, channel.id)} to" menuLeft={at.x} menuTop={at.y}
         choices={moveChoices} onPick={pickMove} />
     {/if}

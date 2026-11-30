@@ -121,7 +121,7 @@
       {/if}
       <div class="tally">
         <small>{plural(card.votes, 'vote', 'votes')} · {card.reason === 'early' ? 'ended early' : 'ended by time'}</small>
-        <VoterStack userIds={card.voters} {nameOf} />
+        <VoterStack userIds={card.voters} {nameOf} {serverId} />
       </div>
       {#if reopenable}<button type="button" class="qoty-btn reopen" onclick={() => (reopening = true)}>Reopen voting</button>{/if}
     </div>
