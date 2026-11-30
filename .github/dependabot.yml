@@ -2,6 +2,7 @@ version: 2
 updates:
   - package-ecosystem: cargo
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -20,6 +21,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /client/ui
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -29,6 +31,7 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -39,6 +42,7 @@ updates:
   # deploy/server.Dockerfile (the server image built by release-server.yml)
   - package-ecosystem: docker
     directory: /deploy
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -50,6 +54,7 @@ updates:
   # identical to prod: deploy-selftest.sh fails CI if they differ). The group puts both in one PR.
   - package-ecosystem: docker-compose
     directories: [/deploy, /]
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -60,6 +65,7 @@ updates:
   # rust-toolchain.toml (exact version used by CI, the Windows release and local builds)
   - package-ecosystem: rust-toolchain
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
