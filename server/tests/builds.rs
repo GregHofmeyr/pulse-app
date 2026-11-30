@@ -922,8 +922,7 @@ async fn a_retried_create_gets_the_same_build() {
     assert_eq!(list(&w.app, &w.alex.1, w.ch.id, "").await.len(), 1);
 }
 
-/// A forward names its original's kind of chat, which a version-4 client can't read: nothing leaves a builds channel
-/// by forward yet (#616).
+/// A build itself isn't forwarded, as a quote or a clip isn't (#631).
 #[tokio::test]
 async fn a_build_isnt_forwarded() {
     let w = world().await;
@@ -937,6 +936,38 @@ async fn a_build_isnt_forwarded() {
     )
     .await;
     assert_eq!(r.status(), 400);
+}
+
+/// A comment on a build is forwarded as any reply is (#631): the forward names the builds channel and the build.
+#[tokio::test]
+async fn a_comment_on_a_build_is_forwarded() {
+    let w = world().await;
+    let text = general(&w.app, &w.alex.1, w.server).await;
+    let m = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "Raven crit" })).await;
+    let r = post_json(
+        &w.app,
+        &w.sam.1,
+        &format!("/channels/{}/messages", w.ch.id),
+        json!({ "content": "try the crit module", "thread_root_id": m.id }),
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    let c: Message = r.json().await.unwrap();
+    let r = post_json(
+        &w.app,
+        &w.alex.1,
+        &format!("/messages/{}/forward", c.id),
+        json!({ "channel_id": text.id }),
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    let fwd: Message = r.json().await.unwrap();
+    let f = fwd.forwarded.unwrap();
+    assert_eq!(f.message_id, c.id);
+    assert_eq!(f.channel_kind, ChannelKind::Builds);
+    assert_eq!(f.thread_root_id, Some(m.id));
+    assert_eq!(f.content, "try the crit module");
+    assert!(!f.unavailable);
 }
 
 // ---- Edit by the author (Task 4) ----

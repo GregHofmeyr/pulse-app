@@ -253,7 +253,8 @@
   const unsave = () => savedOne && removeBookmark(savedOne.id).then(() => (ui.notice = 'Removed from saved'), (e) => showError(errorText(e)))
   // Forward… (#302): words, files or a GIF (not a poll or plan, nor a forward whose original is gone), to a chat picked
   // by where the menu opened from
-  // view-once files (#311) can't be forwarded (the server refuses it too)
+  // view-once files (#311) can't be forwarded (the server refuses it too). A comment on a build can be (#631); a quote's
+  // or clip's reply menu doesn't offer it.
   const forwardable = $derived(!message.poll && !message.plan && !message.server_invite && !message.forwarded?.unavailable && !message.attachments?.some((a) => a.view_once))
   let forwardAt = $state<HTMLElement | null>(null)
   const openForward = (opener: HTMLElement) =>
@@ -563,6 +564,7 @@
   {#if cardReply}
     {#key msgMenu}<MessageMenu pinned={false} x={msgMenu.x} y={msgMenu.y} opener={msgMenu.opener}
       onRemind={(at) => msgMenu && remind(at, msgMenu.opener)} {onEditHistory}
+      onForward={forwardable && channelKind === 'builds' ? () => msgMenu && openForward(msgMenu.opener) : undefined}
       onDeleteComment={moderable ? () => msgMenu && askModerate(msgMenu.opener) : undefined} onClose={() => (msgMenu = null)} />{/key}
   {:else}
     {#key msgMenu}<MessageMenu pinned={!!pin} x={msgMenu.x} y={msgMenu.y} opener={msgMenu.opener}

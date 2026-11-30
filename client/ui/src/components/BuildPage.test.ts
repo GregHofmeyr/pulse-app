@@ -309,6 +309,12 @@ describe('BuildPage', () => {
     expect(commentMenu('spam')).not.toContain('Delete comment')
   })
 
+  it('a comment can be forwarded from its menu (#631)', async () => {
+    replies = [comment('R0001', 'U3', 'try the crit module')]
+    await page(build('M001'))
+    expect(commentMenu('try the crit module')).toContain('Forward…')
+  })
+
   it("the author's comments are tagged author", async () => {
     replies = [comment('R0002', 'U3', 'nice one'), comment('R0001', 'U2', 'thanks')]
     await page(build('M001'))
