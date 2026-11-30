@@ -2,13 +2,14 @@
   // The visual harness's page (#727): one view at a time, picked by the query string, with a small control bar (bottom
   // left; `shot` in the query hides it for screenshots). Every choice reloads the page with the new query, so a view
   // can be linked and screenshotted as it is.
-  //   view:   looks | badges | stats | typing | namestyle | ring | showup | matrix | full | full-server
+  //   view:   looks | badges | stats | typing | namestyle | ring | showup | matrix | full | full-server | leaderboard
   //   theme:  any theme key;  font, effect: a name font / effect key or none;  colors: none | solid | gradient
   //   name:   short | long;   ring: a speaking ring style key;   webkit: clip as WebKitGTK does (no overflow-clip-margin)
   import { tick } from 'svelte'
   import ProfileEditor from '../src/components/profileEditor/ProfileEditor.svelte'
   import ShowUp from '../src/components/profileEditor/ShowUp.svelte'
   import FullProfile from '../src/components/FullProfile.svelte'
+  import Leaderboard from '../src/components/Leaderboard.svelte'
   import { profileEditor, ProfileEditorState, type EditorSection } from '../src/lib/profileEditor.svelte'
   import { app } from '../src/lib/store.svelte'
   import { emptyState } from '../src/lib/state'
@@ -31,7 +32,9 @@
   const themeKey = (q.get('theme') ?? 'dark') as ThemeKey
   setTheme(themeKey)
 
-  app.state = { ...emptyState(), me, servers, people, profiles: { [me.id]: profile } } as never
+  // everyone is a member of both servers, so the leaderboard and the archive find their names
+  const members = Object.values(people).map((p) => ({ user: p.user, nickname: null }))
+  app.state = { ...emptyState(), me, servers, people, members: { S1: members, S2: members }, profiles: { [me.id]: profile } } as never
 
   const EDITOR: Record<string, EditorSection> = { looks: 'looks', badges: 'badges', stats: 'stats', typing: 'typing', namestyle: 'looks', ring: 'looks' }
   const section = EDITOR[view]
@@ -79,6 +82,9 @@
       <figure><figcaption>{m.font} · {m.effect ?? 'none'}</figcaption><ShowUp state={m.s} /></figure>
     {/each}
   </div>
+{:else if view === 'leaderboard'}
+  <!-- the panel sits at the right of a quotes channel, under its header -->
+  <div class="quotes"><Leaderboard serverId="S1" onOpen={() => {}} onClose={() => {}} /></div>
 {:else if view === 'full' || view === 'full-server'}
   <FullProfile userId={me.id} serverId={view === 'full-server' ? 'S1' : null} onClose={() => {}} />
 {/if}
@@ -86,7 +92,7 @@
 {#if !shot}
   <div class="bar">
     <select aria-label="View" value={view} onchange={(e) => go('view', e.currentTarget.value)}>
-      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server'] as v (v)}<option>{v}</option>{/each}
+      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server', 'leaderboard'] as v (v)}<option>{v}</option>{/each}
     </select>
     <select aria-label="Theme" value={themeKey} onchange={(e) => go('theme', e.currentTarget.value)}>
       {#each THEMES as t (t.key)}<option value={t.key}>{t.label}</option>{/each}
@@ -116,6 +122,7 @@
   :global(body) { background: var(--bg-0); }
   :global(html.page), :global(html.page body), :global(html.page #app) { height: auto; overflow: visible; }
   .pad { padding: 24px; }
+  .quotes { position: relative; height: 100vh; max-width: 760px; margin-left: auto; background: var(--bg-2); }
   .col { width: 420px; padding: 16px; background: var(--bg-1); }
   .matrix { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
   figure { margin: 0; padding: 12px; border-radius: var(--radius-md); background: var(--bg-1); }

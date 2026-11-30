@@ -1,7 +1,7 @@
 // Styled names never clip (#727): every Name gets vertical room inside its own clipping box, tall fonts get more,
 // and the rows that hold a name grow (min-height) instead of pinning a height that cuts it.
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NAME_FONTS } from '../lib/nameFonts'
 import { nameCss, resolveNameStyle } from '../lib/nameStyle'
@@ -107,4 +107,42 @@ describe('Name CSS', () => {
       }
     }
   })
+
+  // Name's padding and its negative margins are one pair (#727): an override elsewhere that zeroes the padding but leaves
+  // the margins pulls the name into its neighbour, overflows the other side and squashes an effect to a sliver (the
+  // leaderboard's podium did). An override may set both on an axis, or neither.
+  it('no_override_zeroes_a_names_padding_and_keeps_its_margins (#727)', () => {
+    const files: string[] = []
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.isDirectory()) walk(join(dir, e.name))
+        else if (e.name.endsWith('.svelte') && e.name !== 'Name.svelte') files.push(join(dir, e.name))
+      }
+    }
+    walk(resolve(__dirname, '..'))
+    expect(files.length).toBeGreaterThan(50)
+    const bad: string[] = []
+    for (const f of files) {
+      const css = readFileSync(f, 'utf8').match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1]
+      if (!css) continue
+      for (const r of rules(css)) {
+        if (!r.sels.some((sel) => /:global\([^)]*\.name\b/.test(sel))) continue
+        const has = (re: RegExp) => re.test(r.body)
+        const padAll = has(/(^|[;\s])padding\s*:/)
+        const marAll = has(/(^|[;\s])margin\s*:/)
+        for (const axis of ['inline', 'block']) {
+          const pad = padAll || has(new RegExp(`(^|[;\\s])padding-${axis}(-start|-end)?\\s*:`)) || (axis === 'block' ? has(/padding-(top|bottom)\s*:/) : has(/padding-(left|right)\s*:/))
+          const mar = marAll || has(new RegExp(`(^|[;\\s])margin-${axis}(-start|-end)?\\s*:`)) || (axis === 'block' ? has(/margin-(top|bottom)\s*:/) : has(/margin-(left|right)\s*:/))
+          if (pad && !mar) bad.push(`${f.slice(f.indexOf('src/'))} ${r.sels.join(', ')} (${axis})`)
+        }
+      }
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('the_override_check_catches_the_leaderboards_old_rule', () => {
+    const old = rules('.who-col :global(.name) { border: 0; padding: 0; background: none; }')[0]
+    expect(/(^|[;\s])padding\s*:/.test(old.body) && !/(^|[;\s])margin/.test(old.body)).toBe(true)
+  })
 })
+

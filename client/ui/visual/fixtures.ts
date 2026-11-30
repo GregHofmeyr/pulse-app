@@ -3,6 +3,7 @@
 // look: `font`, `effect`, `colors` (none | solid | gradient), `name` (short | long).
 import type { Badge } from '../src/lib/protocol/Badge'
 import type { BadgeCatalogue } from '../src/lib/protocol/BadgeCatalogue'
+import type { Leaderboard } from '../src/lib/protocol/Leaderboard'
 import type { NameArchivePage } from '../src/lib/protocol/NameArchivePage'
 import type { Person } from '../src/lib/protocol/Person'
 import type { Profile } from '../src/lib/protocol/Profile'
@@ -93,3 +94,11 @@ export const serverArchive: NameArchivePage = {
   total: 5,
   next_cursor: null,
 }
+
+/** The quotes leaderboard (Leaderboard.svelte): the worst-case names on the podium and in the rows. */
+export const leaderboard: Leaderboard = {
+  winners: [], top_year: [], top_all_time: [], top: [],
+  most_quoted: [me, ...others].map((u, i) => ({ user_id: u.id, name: null, count: 40 - i * 4 })),
+  most_awarded: [...others].reverse().map((u, i) => ({ user_id: u.id, name: null, count: 12 - i })),
+}
+export const steamHours = { entries: [me, ...others].slice(0, 5).map((u, i) => ({ user_id: u.id, minutes: 3000 - i * 400 })) }
