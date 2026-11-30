@@ -142,8 +142,15 @@ describe('the Speaking ring popover, as the old tab behaved', () => {
     flushSync()
   }
 
-  it('the_help_is_a_tooltip_on_the_caption_not_text', () => {
-    const tip = q('.caption').dataset.tip!
+  it('the_help_is_a_tooltip_on_a_focusable_info_button_not_text', () => {
+    const btn = q<HTMLButtonElement>('.cap button.info')
+    expect(btn.tagName).toBe('BUTTON')
+    expect(btn.tabIndex).toBe(0)
+    expect(btn.getAttribute('aria-label')).toBeTruthy()
+    expect(q('.caption').dataset.tip).toBeUndefined()
+    btn.focus()
+    expect(document.activeElement).toBe(btn)
+    const tip = btn.dataset.tip!
     expect(tip).toContain('How your avatar lights up when you talk. Everyone in the call sees it.')
     expect(tip).toContain('With reduced motion on, everyone sees the still version of each ring. In big calls some rings show still to keep things smooth.')
     expect(document.body.textContent).not.toContain('How your avatar lights up')
@@ -187,6 +194,20 @@ describe('the Speaking ring popover, as the old tab behaved', () => {
     flushSync()
     tick(300)
     expect(stage().style.getPropertyValue('--lvl')).not.toBe('')
+  })
+
+  it('the_envelope_interval_is_cleared_on_unmount (#729)', () => {
+    st.draft.ringStyle = 'dots'
+    flushSync()
+    seen()
+    tick(300)
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    const el = stage()
+    expect(el.style.getPropertyValue('--lvl')).not.toBe('')
+    unmount(cmp!)
+    cmp = undefined
+    expect(vi.getTimerCount()).toBe(0)
+    expect(el.style.getPropertyValue('--lvl')).toBe('')
   })
 
   it('style_and_colour_radios_have_one_tab_stop_and_the_arrows_cross_groups_and_pick', () => {

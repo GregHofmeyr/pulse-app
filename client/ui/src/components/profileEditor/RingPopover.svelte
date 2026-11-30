@@ -8,6 +8,7 @@
   import EditorPopover from './EditorPopover.svelte'
   import YouPreview from './YouPreview.svelte'
   import Avatar from '../Avatar.svelte'
+  import Icon from '../Icon.svelte'
   import SpeakingRing from '../SpeakingRing.svelte'
   import { motion, observe } from '../../lib/animate.svelte'
   import { previewUser } from '../../lib/profileDraft'
@@ -116,7 +117,10 @@
         <Avatar id={me.id} name={pu.display_name} user={pu} size={PREVIEW_D} />
         <SpeakingRing userId={me.id} d={PREVIEW_D} speaking place="preview" style={st.draft.ringStyle} color={st.draft.ringColor} user={pu} />
       </div>
-      <p class="caption" data-tip={CAPTION_TIP}>{caption}</p>
+      <div class="cap">
+        <p class="caption">{caption}</p>
+        <button type="button" class="info" aria-label="About the speaking ring" data-tip={CAPTION_TIP}><Icon name="info" size={14} /></button>
+      </div>
     </div>
   {/if}
   <YouPreview state={st} />
@@ -144,5 +148,9 @@
   .swatch[aria-checked='true'] { outline: none; border-color: var(--text); box-shadow: 0 0 0 2px var(--focus-ring) inset; }
   .big { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
   .ring-stage { position: relative; flex: none; width: 96px; height: 96px; margin: calc(96px * .16); isolation: isolate; border-radius: 50%; }
-  .caption { margin: 0; max-width: 100%; text-align: center; font-size: 12px; color: var(--text-3); }
+  .cap { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; max-width: 100%; }
+  .caption { margin: 0; min-width: 0; text-align: center; font-size: 12px; color: var(--text-3); }
+  .info { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: help; }
+  .info:hover { color: var(--text); }
+  .info:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 </style>
