@@ -12,12 +12,14 @@ pub const MAIN_LABEL: &str = "main";
 /// The build pop-out's window label (build_window.rs). No capability names it (tests/capabilities.rs).
 pub const BUILD_LABEL: &str = "build";
 
-/// All the build pop-out may call: its own build's snapshot, fresh links to that build's screenshots, and its
-/// always-on-top switch.
-pub const BUILD_COMMANDS: [&str; 3] = [
+/// All the build pop-out may call: its own build's snapshot, fresh links to that build's screenshots, its
+/// always-on-top switch, and where the video player's page loads from (#627: the main window's read-only
+/// `embed_origin`, so the build's video plays in place as it does on the build page).
+pub const BUILD_COMMANDS: [&str; 4] = [
     "build_window_snapshot",
     "build_window_image_urls",
     "set_build_window_on_top",
+    "embed_origin",
 ];
 
 /// Whether the window labelled `label` may call the app command `command`.
@@ -57,7 +59,7 @@ mod tests {
     }
 
     #[test]
-    fn the_build_window_may_call_only_its_three_commands() {
+    fn the_build_window_may_call_only_its_four_commands() {
         for c in BUILD_COMMANDS {
             assert!(allowed(BUILD_LABEL, c), "{c}");
         }
@@ -66,6 +68,7 @@ mod tests {
             "attachment_urls",
             "get_build",
             "open_build_window",
+            "open_embed_window",
             "update_build_window",
             "close_build_window",
             "logout",
@@ -97,9 +100,9 @@ mod tests {
     }
 
     /// Fail closed for every command registered now and any added later: of everything in `generate_handler!`, the
-    /// pop-out passes exactly its three (which are therefore registered), and nothing passes for `embed`.
+    /// pop-out passes exactly its four (which are therefore registered), and nothing passes for `embed`.
     #[test]
-    fn of_every_registered_command_the_build_window_passes_only_its_three() {
+    fn of_every_registered_command_the_build_window_passes_only_its_four() {
         let all: Vec<&str> = crate::registered_commands().collect();
         assert!(
             all.len() > 300,

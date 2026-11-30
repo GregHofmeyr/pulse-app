@@ -15,6 +15,7 @@ vi.mock('./lib/store.svelte', () => {
 
 import BuildPopout from './BuildPopout.svelte'
 import { settleTimers } from './lib/testSettle'
+import { forgetEmbedOrigin } from './lib/linkPreviews.svelte'
 
 const snap = (s: Partial<BuildSnapshot> = {}): BuildSnapshot => ({
   message_id: 'M1', title: 'Bunny crit', game_name: 'The First Descendant', game_guessed: false, author_name: 'sam',
@@ -23,6 +24,8 @@ const snap = (s: Partial<BuildSnapshot> = {}): BuildSnapshot => ({
   screenshots: [{ id: 'A1', width: 1600, height: 900 }], archived: false, quick_drop: false, ...s,
 })
 let current: BuildSnapshot | null = snap()
+/** What `embed_origin` answers: where the player's page loads from (null: no inline players). */
+let origin: string | null = 'https://pulsechat.co.za'
 
 let cmp: ReturnType<typeof mount> | undefined
 const show = async () => {
@@ -35,10 +38,14 @@ const text = () => document.body.textContent ?? ''
 beforeEach(() => {
   vi.useFakeTimers()
   current = snap()
+  origin = 'https://pulsechat.co.za'
+  // a fresh window: the origin asked for again, no player, no provider fallen back
+  forgetEmbedOrigin()
   invoke.mockReset()
   invoke.mockImplementation(async (cmd: string, args?: unknown) => {
     if (cmd === 'build_window_snapshot') return current
     if (cmd === 'set_build_window_on_top') return true
+    if (cmd === 'embed_origin') return origin
     if (cmd === 'build_window_image_urls') {
       const id = (args as { messageId: string }).messageId
       return [{ id: 'A1', url: `https://x.r2.cloudflarestorage.com/${id}/A1?n=${calls('build_window_image_urls').length}`, expires_at: null }]
@@ -64,9 +71,9 @@ describe('BuildPopout', () => {
     // the stacked media rules, never the build page's filling row (#618)
     expect(document.querySelector('.build-view')?.getAttribute('data-layout')).toBe('stacked')
     expect(document.querySelector('.build-view .media.fill, .build-view .media.wide')).toBeNull()
-    // only the pop-out's own three commands are ever called
+    // only the pop-out's own four commands are ever called
     const used = new Set(invoke.mock.calls.map(([c]) => c))
-    for (const c of used) expect(['build_window_snapshot', 'build_window_image_urls', 'set_build_window_on_top']).toContain(c)
+    for (const c of used) expect(['build_window_snapshot', 'build_window_image_urls', 'set_build_window_on_top', 'embed_origin']).toContain(c)
   })
 
   it('asks for its screenshots by its own build, and again before the links lapse', async () => {
@@ -79,13 +86,49 @@ describe('BuildPopout', () => {
     expect(document.querySelector<HTMLImageElement>('.build-view .tile img')?.src).not.toContain('?n=1')
   })
 
-  it('the video shows as a link card that opens in the browser', async () => {
+  it('the video plays in place through the embed page, as on the build page (#627)', async () => {
+    await show()
+    expect(document.querySelector('iframe')).toBeNull()
+    document.querySelector<HTMLButtonElement>('.build-video button.play')!.click()
+    flushSync()
+    const frame = document.querySelector<HTMLIFrameElement>('.build-video iframe')!
+    expect(frame.src).toBe('https://pulsechat.co.za/embed/youtube/dQw4w9WgXcQ')
+    expect(frame.getAttribute('sandbox')).toBeTruthy()
+    // Close player: back to the thumbnail
+    document.querySelector<HTMLButtonElement>('.build-video .stop')!.click()
+    flushSync()
+    expect(document.querySelector('iframe')).toBeNull()
+    // it only ever calls the commands its window may (ipc_gate.rs BUILD_COMMANDS)
+    const allowed = ['build_window_snapshot', 'build_window_image_urls', 'set_build_window_on_top', 'embed_origin']
+    for (const [cmd] of invoke.mock.calls) expect(allowed, cmd).toContain(cmd)
+  })
+
+  it('YouTube refusing to play framed falls back to the browser there, never the provider pop-out window (#627)', async () => {
+    await show()
+    document.querySelector<HTMLButtonElement>('.build-video button.play')!.click()
+    flushSync()
+    const frame = document.querySelector<HTMLIFrameElement>('.build-video iframe')!
+    window.dispatchEvent(new MessageEvent('message', { origin: 'https://pulsechat.co.za', source: frame.contentWindow, data: { pulse: 'player', state: 'error', code: 153 } }))
+    flushSync()
+    expect(document.querySelector('iframe')).toBeNull()
+    expect(calls('open_embed_window')).toHaveLength(0)
+    const play = document.querySelector<HTMLAnchorElement>('.build-video a.play')!
+    expect(play.href).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    expect(play.target).toBe('_blank')
+  })
+
+  it('with no inline players (another server), play opens the browser; a non-video link is a card', async () => {
+    origin = null
+    await show()
+    expect(document.querySelector<HTMLAnchorElement>('.build-video a.play')?.target).toBe('_blank')
+    unmount(cmp!)
+    cmp = undefined
+    current = snap({ link: { url: 'https://planner.example/raven', title: 'Raven planner', thumb: null, provider: 'generic', provider_id: null } })
     await show()
     const card = document.querySelector<HTMLAnchorElement>('a.link-card')!
-    expect(card.href).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    expect(card.href).toBe('https://planner.example/raven')
     expect(card.target).toBe('_blank')
     expect(card.textContent).toContain('opens in your browser')
-    expect(document.querySelector('iframe')).toBeNull()
   })
 
   it('a new snapshot updates it', async () => {
@@ -191,8 +234,9 @@ describe('BuildPopout at its narrowest', () => {
       /\.tiles\)? ?[^{]*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/,
       /pre\)? ?[^{]*\{[^}]*overflow-x: auto/,
       /img\)? ?[^{]*\{[^}]*max-width: 100%/,
-      /\.link-card \{[^}]*max-width: 100%/,
-      /\.link-card \.host \{[^}]*text-overflow: ellipsis/,
+      /\.link-card\)? \{[^}]*max-width: 100%/,
+      /\.link-card \.host\)? \{[^}]*text-overflow: ellipsis/,
+      /\.build-video\)? \{[^}]*max-width: 100%/,
       /\.scroll \{[^}]*overflow-x: hidden/,
     ]) {
       expect(css, String(needle)).toMatch(needle)

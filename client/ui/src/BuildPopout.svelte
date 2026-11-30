@@ -3,18 +3,17 @@
   // its title and the always-on-top switch (labelled, and only where the window can be kept on top: QPMKJE), then the
   // build as BuildView reads it (title, media and notes, scrolling; never its comments). It never loads the app's
   // store: everything comes from the core, which keeps the snapshot the main window handed it. This window may call
-  // only the three commands used here (ipc_gate.rs) and has no events, so it looks for a newer snapshot every couple of
+  // only the four commands used here (ipc_gate.rs) and has no events, so it looks for a newer snapshot every couple of
   // seconds, and at once when it's brought forward (Pop out again switches it in place: #639). Screenshot links last
-  // an hour: asked for again every 50 minutes. The video is its link card, opening in the browser (inline playback
-  // here is #627).
+  // an hour: asked for again every 50 minutes. The video plays in place as on the build page (#627: BuildVideo, the
+  // same embed page and sandbox, its origin from `embed_origin`); any other link is a card opening in the browser.
   import { onMount } from 'svelte'
+  import BuildVideo from './components/BuildVideo.svelte'
   import BuildView from './components/BuildView.svelte'
   import Icon from './components/Icon.svelte'
   import type { BuildScreenshot } from './lib/builds'
   import type { BuildSnapshot } from './lib/buildSnapshot'
   import { relativeTime } from './lib/conversations'
-  import { isMediaHash, mediaUrl } from './lib/emoji'
-  import { safeHref } from './lib/safeHref'
   import { api } from './lib/tauri'
   import { installTooltips } from './lib/tooltip'
 
@@ -93,14 +92,6 @@
 
   const screenshots = $derived<BuildScreenshot[]>(snap ? snap.screenshots.map((x) => ({ id: x.id, url: urls[x.id] ?? null, w: x.width, h: x.height })) : [])
   const link = $derived(snap?.link ?? null)
-  const thumbSrc = $derived(link?.thumb && isMediaHash(link.thumb.hash) ? mediaUrl(link.thumb.hash) : null)
-  const host = $derived.by(() => {
-    try {
-      return link ? new URL(link.url).hostname.replace(/^www\./, '') : ''
-    } catch {
-      return ''
-    }
-  })
 </script>
 
 <div class="build-popout">
@@ -118,14 +109,8 @@
         savedAt={relativeTime(snap.saved_at, now)} updatedAt={snap.updated_at ? relativeTime(snap.updated_at, now) : null} notes={snap.notes}
         {screenshots} {link} archived={snap.archived} quickDrop={snap.quick_drop}>
         {#snippet video()}
-          {#if link}
-            <a class="link-card" href={safeHref(link.url)} target="_blank" rel="noopener noreferrer">
-              <span class="thumb">{#if thumbSrc}<img src={thumbSrc} alt="" loading="lazy" />{:else}<Icon name={link.provider === 'generic' ? 'unlink' : 'play'} size={20} />{/if}</span>
-              <span class="text">
-                <span class="title">{link.title ?? link.url}</span>
-                <span class="host">{host ? `${host} · ` : ''}opens in your browser</span>
-              </span>
-            </a>
+          {#if link && snap}
+            {#key snap.message_id}<BuildVideo {link} messageId={snap.message_id} inPopout />{/key}
           {/if}
         {/snippet}
       </BuildView>
@@ -154,11 +139,11 @@
   .scroll :global(.build-view .notes pre) { overflow-x: auto; max-width: 100%; }
   .scroll :global(.build-view .notes img) { max-width: 100%; height: auto; }
   .scroll :global(.build-view .notes table) { display: block; max-width: 100%; overflow-x: auto; }
-  .link-card { display: flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; box-sizing: border-box; padding: 8px; border-radius: var(--radius-md); border: 1px solid var(--bg-3); background: var(--bg-2); color: inherit; text-decoration: none; }
-  .link-card:hover { border-color: var(--bg-4); }
-  .link-card .thumb { flex-shrink: 0; width: 72px; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-3); display: flex; align-items: center; justify-content: center; color: var(--text-3); }
-  .link-card .thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .link-card .text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .link-card .title { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .link-card .host { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* the player and a link's card take the window's width, never more (a narrow window: the card's text ellipsises) */
+  .scroll :global(.build-video) { max-width: 100%; min-width: 0; }
+  .scroll :global(.link-card) { max-width: 100%; min-width: 0; box-sizing: border-box; padding: 8px; gap: 10px; }
+  .scroll :global(.link-card .thumb) { width: 72px; }
+  .scroll :global(.link-card .text) { flex: 1; }
+  .scroll :global(.link-card .title) { font-size: 13px; }
+  .scroll :global(.link-card .host) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
