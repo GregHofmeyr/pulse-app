@@ -64,7 +64,11 @@
     padding-block: calc(var(--name-pad, .14em) + var(--name-py)); margin-block: calc(-1 * var(--name-py));
     padding-inline: var(--name-px); margin-inline: calc(-1 * var(--name-px)); max-width: calc(100% + 2 * var(--name-px));
     overflow: clip; overflow-clip-margin: .35em; text-overflow: ellipsis; pointer-events: none; }
-  .fx-t, .fx-letters { pointer-events: auto; }
+  /* The click target is the letters' box, grown to the full line (#739): an inline box's own height is the font's
+     ascent + descent, a px or two under the line in a tight row. A little vertical padding on an inline box takes clicks without
+     changing the line, so it makes up the difference; the sides get none. (Not inline-block: an atomic inline loses
+     the ellipsis, a long name would end in nothing.) */
+  .fx-t, .fx-letters { pointer-events: auto; padding-block: .05em; }
   /* line height in the card's own em: still the parent's 1.4 */
   .name.flow { margin-block: calc(-1 * (var(--name-pad, .14em) + var(--name-py))); }
   .name.card { font-size: calc(1.15em * var(--name-scale, 1)); line-height: calc(1.4em / (1.15 * var(--name-scale, 1))); }
@@ -87,11 +91,11 @@
   /* Neon's glow is a drop-shadow filter, not text-shadow (#727): a text-shadow paints over a gradient name's clipped
      fill, so the letters went white and fuzzy as the glow grew and crisp as it shrank. A filter's shadow sits under the
      letters, which stay sharp; playing, only the glow flickers like a tube (the letters never move or blur). */
-  .name[data-fx='neon'] { filter: drop-shadow(0 0 2px var(--fx-a, currentColor)) drop-shadow(0 0 6px var(--fx-glow, currentColor)); }
+  .name[data-fx='neon'] { filter: drop-shadow(0 0 2px var(--fx-a, currentColor)) drop-shadow(0 0 2px var(--fx-neon-b, transparent)) drop-shadow(0 0 6px var(--fx-glow, currentColor)) drop-shadow(0 0 6px var(--fx-glow-b, transparent)); }
   .name[data-fx='neon']:hover, .name[data-fx='neon'].fx-play { animation: fx-neon 3.2s linear infinite; }
   @keyframes fx-neon {
-    0%, 17%, 21%, 24%, 61%, 65%, 100% { filter: drop-shadow(0 0 2px var(--fx-a, currentColor)) drop-shadow(0 0 6px var(--fx-glow, currentColor)); }
-    19%, 22.5%, 63% { filter: drop-shadow(0 0 1px var(--fx-a, currentColor)) drop-shadow(0 0 0 transparent); }
+    0%, 17%, 21%, 24%, 61%, 65%, 100% { filter: drop-shadow(0 0 2px var(--fx-a, currentColor)) drop-shadow(0 0 2px var(--fx-neon-b, transparent)) drop-shadow(0 0 6px var(--fx-glow, currentColor)) drop-shadow(0 0 6px var(--fx-glow-b, transparent)); }
+    19%, 22.5%, 63% { filter: drop-shadow(0 0 1px var(--fx-a, currentColor)) drop-shadow(0 0 1px var(--fx-neon-b, transparent)) drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent); }
   }
 
   .name[data-fx='toon'] { -webkit-text-stroke: .05em var(--fx-dark, var(--bg-0)); paint-order: stroke fill; text-shadow: .08em .08em 0 var(--fx-b, var(--bg-0)); }

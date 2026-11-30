@@ -106,12 +106,33 @@ describe('Name CSS', () => {
     expect(css).not.toMatch(/will-change/)
   })
 
+  // Neon's glow has a drop-shadow for each colour of a gradient (#739): the second colour glows too. Still and playing,
+  // the same number of shadows (so the flicker interpolates), and a solid name gets transparent ones.
+  it('neon_glows_in_both_colours_of_a_gradient (#739)', () => {
+    const still = rules(css).filter((r) => r.sels.includes(".name[data-fx='neon']")).map((r) => r.body).join(';')
+    const frames = css.match(/@keyframes fx-neon \{([\s\S]*?)\n {2}\}/)![1]
+    for (const f of [still, ...frames.split(/\n/).filter((l) => /filter:/.test(l))]) {
+      expect(f).toContain('var(--fx-neon-b')
+      expect((f.match(/drop-shadow\(/g) ?? []).length).toBe(4)
+    }
+    expect(still).toContain('var(--fx-glow-b')
+    const u = { id: 'u', style: { font: null, colors: ['#ff5f6d', '#4fa8ff'], effect: 'neon' } } as unknown as User
+    const out = nameCss(resolveNameStyle(u, { roleColor: null, showStyles: true }), true)
+    expect(out).toMatch(/--fx-b: (#[0-9a-f]{6}); .*--fx-neon-b: \1;/)
+    expect(out).not.toContain('--fx-glow-b: transparent')
+  })
+
   // A slanted font with Neon has .79em of room each side; on the whole box it covered the avatar, time or words beside
   // it (#727). The room takes no pointer: only the letters do, and a click on them still bubbles to the button.
   it('a_names_room_takes_no_clicks_only_its_letters_do (#727)', () => {
     expect(body(css, '.name')).toMatch(/pointer-events:\s*none/)
     const letters = rules(css).find((r) => r.sels.includes('.fx-t') && r.sels.includes('.fx-letters'))
     expect(letters?.body).toMatch(/pointer-events:\s*auto/)
+    // the letters' box spans the line, not just the font's ascent + descent (#739), and only vertically: the sides
+    // stay click-free. Not inline-block: an atomic inline loses its ellipsis.
+    expect(letters?.body).toMatch(/padding-block:\s*[\d.]+em/)
+    expect(letters?.body).not.toMatch(/padding(-inline|-left|-right)?:/)
+    expect(letters?.body).not.toMatch(/margin|display:\s*inline-block/)
     const src = readFileSync(resolve(__dirname, 'Name.svelte'), 'utf8')
     expect(src).toMatch(/\{:else\}<span class="fx-t">\{label\}<\/span>\{\/if\}/)
     expect(src).toMatch(/<span class="fx-letters" aria-hidden="true">/)
@@ -136,8 +157,10 @@ describe('Name CSS', () => {
       const src = readFileSync(f, 'utf8')
       const own = src.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? ''
       const clips = (cls: string) => rules(own).some((r) => r.sels.some((sel) => new RegExp(`\\.${cls}$`).test(sel)) && /overflow(-x)?:\s*(hidden|clip)/.test(r.body))
-      // an element whose first child is a Name (or an {#if} that starts with one)
-      for (const m of src.matchAll(/<(span|div)\s+class="([^"{}]*)"[^>]*>\s*(?:\{#if [^}]*\}\s*)?<Name\b/g)) {
+      // an element with a Name among its own children, not in a child element (that one is the Name's box): before
+      // the Name there are only {#if}/{:else} blocks, components, text and childless elements (a Name behind an {#if}/{:else}, or after
+      // other components counts too: #739)
+      for (const m of src.matchAll(/<(span|div)\s+class="([^"{}]*)"[^>]*>(?=(?:<([a-z]+)\b[^>]*>[^<]*<\/\3>|(?!<\/\1>|<[a-z])[\s\S])*?<Name\b)/g)) {
         const classes = m[2].split(/\s+/)
         if (!classes.some(clips)) continue
         found++
