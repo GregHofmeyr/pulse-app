@@ -75,7 +75,9 @@ describe('the Speaking ring popover never spills (#651)', () => {
     // the caption may wrap inside its panel; the stage keeps a fixed box and reserves its ring's outset by margin
     expect(rule(ring, '.big')).toMatch(/max-width:\s*100%/)
     expect(rule(ring, '.ring-stage')).toMatch(/margin:\s*calc\(/)
-    expect(rule(ring, '.caption')).toMatch(/max-width:\s*100%/)
+    expect(rule(ring, '.cap')).toMatch(/max-width:\s*100%/)
+    expect(rule(ring, '.caption')).toMatch(/min-width:\s*0/)
+    expect(rule(ring, '.info')).toMatch(/flex:\s*none/)
   })
 })
 
@@ -90,12 +92,42 @@ describe('the typing text row fits a narrow window (#652)', () => {
     const input = typing.match(new RegExp(`\\.typing-row\\.${scope} \\.input:where\\(\\.${scope}\\) \\{([^}]*)\\}`))?.[1]
     expect(input).toMatch(/flex:\s*1 1 0/)
     expect(input).toMatch(/min-width:\s*0/)
-    for (const sel of ['.typing-who', '.typing-preview']) {
+    // the preview line: the name is cut first, at 45%, and the typed text after it (#729)
+    expect(scoped('.typing-preview')).toMatch(/overflow:\s*hidden/)
+    for (const sel of ['.typing-who']) {
       expect(scoped(sel), sel).toMatch(/overflow:\s*hidden/)
       expect(scoped(sel), sel).toMatch(/text-overflow:\s*ellipsis/)
       expect(scoped(sel), sel).toMatch(/white-space:\s*nowrap/)
     }
+    const name = typing.match(/\.typing-preview\.svelte-test strong[^{]*\{([^}]*)\}/)?.[1] ?? ''
+    expect(name).toMatch(/max-width:\s*45%/)
+    expect(name).toMatch(/text-overflow:\s*ellipsis/)
+    expect(scoped('.said')).toMatch(/text-overflow:\s*ellipsis/)
+    expect(scoped('.said')).toMatch(/overflow:\s*hidden/)
     expect(scoped('.chips')).toMatch(/flex-wrap:\s*wrap/)
   })
 })
 
+
+// #729: the popovers' narrow-window stacking, from EditorPopover's own compiled CSS.
+describe('the editor popover stacks at a narrow width (#729)', () => {
+  const pop = compiled('EditorPopover.svelte')
+  const narrowPop = pop.match(/@media\s*\(max-width:\s*760px\)\s*\{([\s\S]*)\}\s*$/)?.[1] ?? ''
+  it('the_columns_stack_and_the_popover_scrolls_as_one', () => {
+    expect(narrowPop).toMatch(/\.cols\.svelte-test\s*\{[^}]*flex-direction:\s*column/)
+    expect(narrowPop).toMatch(/\.cols\.svelte-test\s*\{[^}]*overflow-y:\s*auto/)
+    // neither half keeps its own scroll or a fixed basis once stacked
+    expect(narrowPop).toMatch(/\.tiles\.svelte-test,\s*\.preview\.svelte-test\s*\{[^}]*flex:\s*none/)
+    expect(narrowPop).toMatch(/\.tiles\.svelte-test,\s*\.preview\.svelte-test\s*\{[^}]*overflow:\s*visible/)
+  })
+  it('wide_it_is_two_columns_that_cannot_push_the_panel_wider', () => {
+    expect(rule(pop, '.cols')).toMatch(/display:\s*flex/)
+    expect(rule(pop, '.cols')).not.toMatch(/flex-direction/)
+    expect(rule(pop, '.tiles')).toMatch(/min-width:\s*0/)
+    expect(rule(pop, '.preview')).toMatch(/min-width:\s*0/)
+    expect(rule(pop, '.preview')).toMatch(/flex:\s*0 1 380px/)
+    expect(rule(pop, '.panel')).toMatch(/width:\s*min\(960px,\s*100%\)/)
+    expect(rule(pop, '.panel')).toMatch(/max-height:\s*100%/)
+    expect(rule(pop, '.actions')).toMatch(/flex-wrap:\s*wrap/)
+  })
+})
