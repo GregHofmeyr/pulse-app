@@ -22,3 +22,15 @@ export function hideLaunchScreen(doc: Document = document): void {
 export function armLaunchScreen(doc: Document = document): void {
   el(doc)?.addEventListener('click', () => removeLaunchScreen(doc), { once: true })
 }
+
+/** Whether something the user must see (an update installing, a failed update, a boot error) needs the splash gone. */
+export function launchScreenBlocksUi(v: { installing: boolean; failedUpdate: boolean; bootError: string }): boolean {
+  return v.installing || v.failedUpdate || !!v.bootError
+}
+
+/** Page errors never leave the splash up over a frameless window. */
+export function hideOnPageErrors(win: Window = window): void {
+  const hide = () => hideLaunchScreen(win.document)
+  win.addEventListener('error', hide)
+  win.addEventListener('unhandledrejection', hide)
+}

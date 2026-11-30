@@ -23,7 +23,15 @@ Pulse opens to a blank window until the JS bundle loads and the app draws. Show 
 
 ## Calls made
 - CSP has no `script-src`, so `default-src 'self'` blocks inline scripts. There is none; the hide logic is in `main.ts`/`launchScreen.ts`. Inline style is allowed (`style-src 'unsafe-inline'`).
-- Wordmark is included, in a system font stack (Onest isn't loaded at first paint). Its colour is a fixed mid grey `#7d8091`: the theme isn't applied at first paint, and it reads on dark and light window colours (large 36px text, roughly 4.6:1 on `#141519`, 3.5:1 on light pastels).
+- Wordmark is included, in a system font stack (Onest isn't loaded at first paint). Its colour is a fixed mid grey `#7b7e90`: the theme isn't applied at first paint. Measured against every theme's `--bg-0`: 4.5 to 5.2:1 on the dark themes, 3.1 to 3.5:1 on light and pastel themes (Pastel is the lowest, 3.1:1). It is large text (36px bold), where 3:1 is the bar. Going darker (e.g. `#6f7385`) would drop dark themes below 4.5:1 (3.9:1), so `#7b7e90` is the balance.
 - The mark stays put while the wordmark fades in (its space is reserved), so nothing jumps.
 - Under reduced motion the fade-out still runs (200ms opacity only).
 - Tests: markup (no background, no inline script, reduced-motion rule) and hide logic (`lib/launchScreen.test.ts`).
+
+## Safety nets (never block the window)
+The window is frameless and the splash sits at the top, so it must not stick:
+- CSS only: `ls-giveup` fades it out, hides it and releases the pointer after 20s, even if no JS runs.
+- `lib/launchScreenEarly.ts` is imported first in `main.ts`: arms click-skip and hides on window `error` / `unhandledrejection` (or removes it for the build pop-out) before any other module can throw. Both dynamic imports hide it on failure.
+- `App.svelte` hides it when an update is installing, a failed-update notice shows, or a boot error appears. A rejected startup `Promise.all` now sets `bootError` and ends `booting`, so the login screen shows with the error.
+- The app's own `.boot` screen is hidden while the splash is up (`#launch-screen:not(.ls-out) ~ #app .boot`), so two marks never overlap; it reappears after a click-skip.
+- The splash is a window drag region (`data-tauri-drag-region`); its children ignore the pointer so drags and clicks land on it.

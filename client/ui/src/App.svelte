@@ -24,7 +24,7 @@
   import { hasUnsavedEdits } from './lib/openEdits'
   import UpdateFailed from './components/UpdateFailed.svelte'
   import { hasUnsentDrafts } from './components/Composer.svelte'
-  import { hideLaunchScreen } from './lib/launchScreen'
+  import { hideLaunchScreen, launchScreenBlocksUi } from './lib/launchScreen'
   import { stream } from './lib/stream/stream.svelte'
   import type { FailedUpdate } from './lib/tauri'
   import { startMediaActivity } from './lib/activityPrefs.svelte'
@@ -76,6 +76,11 @@
     })
   })
 
+  // #722: an update screen, a failed-update notice or a boot error must never sit under the launch screen.
+  $effect(() => {
+    if (launchScreenBlocksUi({ installing: updates.installing, failedUpdate: !!failedUpdate, bootError })) hideLaunchScreen()
+  })
+
   onMount(() => {
     let off: (() => void) | undefined
     // Listen before restoring so the first Ready can't slip past us.
@@ -123,6 +128,10 @@
       } finally {
         booting = false
       }
+    }).catch((e) => {
+      // A listener failed to start: show the login screen with the error rather than booting forever.
+      bootError = errorText(e)
+      booting = false
     })
     return () => off?.()
   })

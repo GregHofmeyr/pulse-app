@@ -2,13 +2,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { armLaunchScreen, FADE_MS, hideLaunchScreen, LAUNCH_ID, removeLaunchScreen } from './launchScreen'
+import { armLaunchScreen, FADE_MS, hideLaunchScreen, hideOnPageErrors, LAUNCH_ID, launchScreenBlocksUi, removeLaunchScreen } from './launchScreen'
 
 const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8')
 
 describe('launch screen markup (index.html)', () => {
   it('is in the page, hidden from the a11y tree, before the app root', () => {
-    expect(html).toMatch(/<div id="launch-screen" aria-hidden="true">/)
+    expect(html).toMatch(/<div id="launch-screen" aria-hidden="true"/)
     expect(html.indexOf('id="launch-screen"')).toBeLessThan(html.indexOf('id="app"'))
   })
   it('has no background of its own and no inline script', () => {
@@ -16,6 +16,29 @@ describe('launch screen markup (index.html)', () => {
     expect(rule).not.toMatch(/background/)
     expect(rule).toMatch(/position: fixed/)
     expect(html).not.toMatch(/<script(?![^>]*src=)/)
+  })
+  it('is a window drag region and takes the pointer itself, not its children', () => {
+    expect(html).toMatch(/<div id="launch-screen" aria-hidden="true" data-tauri-drag-region>/)
+    expect(html).toMatch(/#launch-screen \* \{ pointer-events: none; \}/)
+  })
+  it('stops taking pointer events once fading (.ls-out)', () => {
+    expect(html.match(/#launch-screen\.ls-out \{([^}]*)\}/)![1]).toMatch(/pointer-events: none/)
+  })
+  it('gives up after 20s in pure CSS, hiding and releasing the pointer', () => {
+    expect(html.match(/#launch-screen \{([^}]*)\}/)![1]).toMatch(/animation: ls-giveup 0s linear 20s forwards/)
+    const kf = html.match(/@keyframes ls-giveup \{([^}]*\}[^}]*)\}/)![1]
+    expect(kf).toMatch(/opacity: 0/)
+    expect(kf).toMatch(/visibility: hidden/)
+    expect(kf).toMatch(/pointer-events: none/)
+  })
+  it("hides the app's own boot screen while the splash is up, and the splash comes before #app", () => {
+    expect(html).toMatch(/#launch-screen:not\(\.ls-out\) ~ #app \.boot \{ visibility: hidden; \}/)
+    expect(html.indexOf('id="launch-screen"')).toBeLessThan(html.indexOf('id="app"'))
+    // sibling selector matches in the real DOM order, and stops matching once the splash is removed (click-skip)
+    document.body.innerHTML = '<div id="launch-screen"></div><div id="app"><div class="boot"></div></div>'
+    expect(document.querySelector('#launch-screen:not(.ls-out) ~ #app .boot')).not.toBeNull()
+    removeLaunchScreen()
+    expect(document.querySelector('#launch-screen:not(.ls-out) ~ #app .boot')).toBeNull()
   })
   it('shows a static logo under prefers-reduced-motion', () => {
     const block = html.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n      \}/)![1]
@@ -62,5 +85,45 @@ describe('hide logic', () => {
       removeLaunchScreen()
       armLaunchScreen()
     }).not.toThrow()
+  })
+})
+
+describe('safety nets', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    document.body.innerHTML = `<div id="${LAUNCH_ID}"></div>`
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('hides on a page error and on an unhandled rejection', () => {
+    hideOnPageErrors()
+    window.dispatchEvent(new Event('error'))
+    vi.advanceTimersByTime(FADE_MS)
+    expect(document.getElementById(LAUNCH_ID)).toBeNull()
+    document.body.innerHTML = `<div id="${LAUNCH_ID}"></div>`
+    window.dispatchEvent(new Event('unhandledrejection'))
+    vi.advanceTimersByTime(FADE_MS)
+    expect(document.getElementById(LAUNCH_ID)).toBeNull()
+  })
+  it('hides when an update is installing, an update failed, or boot failed', () => {
+    const none = { installing: false, failedUpdate: false, bootError: '' }
+    expect(launchScreenBlocksUi(none)).toBe(false)
+    expect(launchScreenBlocksUi({ ...none, installing: true })).toBe(true)
+    expect(launchScreenBlocksUi({ ...none, failedUpdate: true })).toBe(true)
+    expect(launchScreenBlocksUi({ ...none, bootError: 'boom' })).toBe(true)
+  })
+  it('the early module arms click-skip and error hiding for the main window, removes the splash for the pop-out', async () => {
+    vi.resetModules()
+    document.body.innerHTML = `<div id="${LAUNCH_ID}"></div>`
+    await import('./launchScreenEarly')
+    document.getElementById(LAUNCH_ID)!.click()
+    expect(document.getElementById(LAUNCH_ID)).toBeNull()
+
+    vi.resetModules()
+    document.body.innerHTML = `<div id="${LAUNCH_ID}"></div>`
+    window.history.pushState({}, '', '/index.html?window=build')
+    await import('./launchScreenEarly')
+    expect(document.getElementById(LAUNCH_ID)).toBeNull()
+    window.history.pushState({}, '', '/')
   })
 })

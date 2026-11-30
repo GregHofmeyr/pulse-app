@@ -8,7 +8,13 @@
     <style>
       /* Launch screen (#722): paints in the first frame, before any bundle. No background of its own: it sits on the
          window colour Rust already painted in the last theme. Hidden by lib/launchScreen.ts. */
-      #launch-screen { position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; opacity: 1; transition: opacity 200ms ease-out; }
+      #launch-screen { position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; opacity: 1; transition: opacity 200ms ease-out;
+        /* Last resort, CSS only (works if no JS ever runs): give up after 20s so a frameless window is never blocked. */
+        animation: ls-giveup 0s linear 20s forwards; }
+      /* Children don't take pointer events, so a click or window drag lands on the splash itself. */
+      #launch-screen * { pointer-events: none; }
+      /* The app's own boot screen would show through (no background): hide it while the splash is up. */
+      #launch-screen:not(.ls-out) ~ #app .boot { visibility: hidden; }
       #launch-screen.ls-out { opacity: 0; pointer-events: none; }
       #launch-screen .ls-stage { display: flex; align-items: center; gap: 18px; }
       #launch-screen .ls-tile { position: relative; width: 84px; height: 84px; display: flex; align-items: center; justify-content: center; gap: 7px; }
@@ -19,7 +25,8 @@
       #launch-screen .ls-b2, #launch-screen .ls-b4 { height: 44px; animation-delay: 0.05s, 0s, 1.2s; }
       #launch-screen .ls-b3 { height: 60px; animation-delay: 0s, 0s, 1.1s; }
       /* Mid grey, not the theme text colour (the theme isn't applied yet): large text, readable on dark and light. */
-      #launch-screen .ls-word { font: 700 36px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: -0.02em; color: #7d8091; animation: ls-word 0.3s ease-out 0.75s both; }
+      #launch-screen .ls-word { font: 700 36px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: -0.02em; color: #7b7e90; animation: ls-word 0.3s ease-out 0.75s both; }
+      @keyframes ls-giveup { to { opacity: 0; visibility: hidden; pointer-events: none; } }
       @keyframes ls-bg { 0%, 55% { opacity: 0; transform: scale(0.6); } 100% { opacity: 1; transform: scale(1); } }
       @keyframes ls-bar { 0% { opacity: 0; transform: scaleY(0.18); } 10%, 35% { opacity: 1; transform: scaleY(0.18); } 100% { opacity: 1; transform: scaleY(1); } }
       @keyframes ls-col { 0%, 60% { background: #8b9cff; } 100% { background: #141519; } }
@@ -31,7 +38,7 @@
     </style>
   </head>
   <body>
-    <div id="launch-screen" aria-hidden="true"><div class="ls-stage"><div class="ls-tile"><span class="ls-bg"></span><span class="ls-bar ls-b1"></span><span class="ls-bar ls-b2"></span><span class="ls-bar ls-b3"></span><span class="ls-bar ls-b4"></span><span class="ls-bar ls-b5"></span></div><span class="ls-word">Pulse</span></div></div>
+    <div id="launch-screen" aria-hidden="true" data-tauri-drag-region><div class="ls-stage"><div class="ls-tile"><span class="ls-bg"></span><span class="ls-bar ls-b1"></span><span class="ls-bar ls-b2"></span><span class="ls-bar ls-b3"></span><span class="ls-bar ls-b4"></span><span class="ls-bar ls-b5"></span></div><span class="ls-word">Pulse</span></div></div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
