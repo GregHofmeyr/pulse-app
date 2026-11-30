@@ -12,11 +12,14 @@
   import type { Category } from '../lib/protocol/Category'
   import { app, clock, ui } from '../lib/store.svelte'
   import { isBlocked } from '../lib/blocks'
-  import { resetPersonalOrder, savePersonalOrder } from '../lib/channelOrder.svelte'
+  import { hasPersonalOrder, resetPersonalOrder, savePersonalOrder } from '../lib/channelOrder.svelte'
   import { callRoster, isMember, serverVoiceTip, type Occupant } from '../lib/selectors'
   import { stageShareIn } from '../lib/state'
   import { stageCard } from '../lib/stageShare'
   import Avatar from './Avatar.svelte'
+  import { userOf } from '../lib/selectors'
+  import { ringColorOf, speakCss } from '../lib/speakingRing'
+  import { nameBg } from '../lib/theme.svelte'
   import Name from './Name.svelte'
   import { api, errorText } from '../lib/tauri'
   import { chatBadge, isMuted } from '../lib/conversations'
@@ -82,7 +85,7 @@
     return draft && l.live ? applyOrder(l, draft) : l
   })
   /** Your own order is in force (#304): moves change only yours, never the server's layout. */
-  const personal = $derived(!!app.state.channelOrders[serverId] && layout.live)
+  const personal = $derived(hasPersonalOrder(serverId) && layout.live)
   /** Save a move to your own order; a refusal says why (the list goes back). */
   const savePersonal = (next: Order) => savePersonalOrder(serverId, next).catch((e: unknown) => (ui.notice = errorText(e)))
   const resetPersonal = () => void resetPersonalOrder(serverId).catch((e: unknown) => (ui.notice = errorText(e)))
@@ -96,6 +99,11 @@
   const prefetch = hoverPrefetch((id) => voiceApi.prefetch(id))
   /** Hover and focus both start a prefetch; the channel you're already in needs no token. */
   const restOn = (id: string) => { if (member && id !== voiceChannelId) prefetch.enter(id) }
+  /** The occupant's ring colour (#651): their pick, static here at 22px whatever their style. */
+  const speakOf = (userId: string) => {
+    const u = userOf(app.state, userId)
+    return speakCss(u, ringColorOf(u), nameBg('side'))
+  }
   const mutedForMe = (userId: string) => !!voice.localMutes[userId] && userId !== app.state.me?.id
   /** A voice row is a button: its label is all a screen reader reads, so it carries the state too. */
   const occupantLabel = (p: Occupant) =>
@@ -630,9 +638,9 @@
       onclick={(e) => { if (!p.pending) openMenu(c.id, p.userId, e, e.currentTarget) }}
       onkeydown={(e) => occupantKey(e, c.id, p)}
       onpointerenter={() => (hoveredOccupant = p.userId)} onpointerleave={() => { if (hoveredOccupant === p.userId) hoveredOccupant = null }}>
-      <span class="ring" class:speaking={speaking.has(p.userId)}><Avatar id={p.userId} name={p.name} size={22} hovered={() => hoveredOccupant === p.userId} /></span>
+      <span class="ring" class:speaking={speaking.has(p.userId)} style:--speak={speakOf(p.userId)}><Avatar id={p.userId} name={p.name} size={22} hovered={() => hoveredOccupant === p.userId} /></span>
       <!-- someone you've blocked (#474): not their name, and you can't hear them -->
-      <span class="grow">{#if isBlocked(app.state, p.userId)}<span class="blocked-name">Blocked person · can't hear</span>{:else}<Name userId={p.userId} {serverId} interactive={false} surface="side" />{/if}</span>
+      <span class="grow name-room">{#if isBlocked(app.state, p.userId)}<span class="blocked-name">Blocked person · can't hear</span>{:else}<Name userId={p.userId} {serverId} interactive={false} surface="side" />{/if}</span>
       {#if p.pending}
         <span class="joining">Joining…</span><span class="spinner" role="progressbar" aria-label="Joining"></span>
       {:else}
@@ -756,7 +764,7 @@
   .row.renaming { padding-right: 4px; }
   .row.renaming:hover { background: transparent; }
   .err { padding: 0 10px; color: var(--danger-text); font-size: 12px; }
-  .row { height: 34px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-row); display: flex; align-items: center; gap: 8px; text-align: left; font-size: 14px; }
+  .row { min-height: 34px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-row); display: flex; align-items: center; gap: 8px; text-align: left; font-size: 14px; }
   .row:hover, .row.hover { background: var(--bg-2); color: var(--text); }
   /* background and colour only: a bolder weight would widen the name */
   .row.active { background: var(--bg-3); color: var(--text); }
@@ -779,10 +787,10 @@
   .chat-btn.lit { color: var(--text-2); }
   .chat-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--ring); }
   .chat-pill { position: absolute; top: -4px; right: -6px; box-shadow: 0 0 0 2px var(--ring); }
-  .occupant { cursor: default; border-radius: var(--radius-sm); height: 30px; padding: 0 8px 0 38px; display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--text-2); }
+  .occupant { cursor: default; border-radius: var(--radius-sm); min-height: 30px; padding: 0 8px 0 38px; display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--text-2); }
   /* the ring snaps with speaking, as the voice tile's border does (no box-shadow transition: a repaint per frame) */
   .ring { display: flex; flex-shrink: 0; border-radius: 50%; }
-  .ring.speaking { box-shadow: 0 0 0 2px var(--ring), 0 0 0 4px var(--ok); }
+  .ring.speaking { box-shadow: 0 0 0 2px var(--ring), 0 0 0 4px var(--speak); }
   .occupant:hover { background: var(--bg-2); }
   /* someone just joined (#219): the row slides in and fades up, and a soft accent wash behind it fades away. The
      wash is its own layer whose opacity fades (no background repaint per frame); the row's own paint stays on top. */

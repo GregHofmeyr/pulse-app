@@ -34,6 +34,15 @@ describe('name effects (#468)', () => {
     expect(effectCss(fx('shimmer'), gradient).css.join(';')).toMatch(/#ffbe7a 0%.*#ff7fae 100%/)
   })
 
+  it("a gradient's second colour glows for Neon, a solid name has no second glow (#739)", () => {
+    const g = vars(effectCss(fx('neon'), gradient).css)
+    expect(g['--fx-neon-b']).toBe('#ff7fae')
+    expect(g['--fx-glow-b']).toMatch(/^#[0-9a-f]{6}$/)
+    const s = vars(effectCss(fx('neon'), solid).css)
+    expect(s['--fx-neon-b']).toBe('transparent')
+    expect(s['--fx-glow-b']).toBe('transparent')
+  })
+
   it('Prism keeps its rainbow and Ember its fire, whatever the name colour', () => {
     for (const p of [solid, gradient, plain]) {
       expect(effectCss(fx('prism'), p).css.join(';')).toContain('#ff5f6d, #ffc371, #47e6a0, #4fa8ff, #b16cff, #ff5f6d')

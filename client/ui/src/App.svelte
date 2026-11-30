@@ -24,6 +24,7 @@
   import { hasUnsavedEdits } from './lib/openEdits'
   import UpdateFailed from './components/UpdateFailed.svelte'
   import { hasUnsentDrafts } from './components/Composer.svelte'
+  import { hideLaunchScreen, launchScreenBlocksUi } from './lib/launchScreen'
   import { stream } from './lib/stream/stream.svelte'
   import type { FailedUpdate } from './lib/tauri'
   import { startMediaActivity } from './lib/activityPrefs.svelte'
@@ -69,7 +70,15 @@
     if (painted || screen === 'boot') return
     painted = true
     const shown = screen
-    requestAnimationFrame(() => void invoke('ui_painted', { screen: shown }).catch(() => {}))
+    requestAnimationFrame(() => {
+      hideLaunchScreen() // #722: real content is on screen; fade the launch screen now, never later
+      void invoke('ui_painted', { screen: shown }).catch(() => {})
+    })
+  })
+
+  // #722: an update screen, a failed-update notice or a boot error must never sit under the launch screen.
+  $effect(() => {
+    if (launchScreenBlocksUi({ installing: updates.installing, failedUpdate: !!failedUpdate, bootError })) hideLaunchScreen()
   })
 
   onMount(() => {
@@ -119,6 +128,10 @@
       } finally {
         booting = false
       }
+    }).catch((e) => {
+      // A listener failed to start: show the login screen with the error rather than booting forever.
+      bootError = errorText(e)
+      booting = false
     })
     return () => off?.()
   })

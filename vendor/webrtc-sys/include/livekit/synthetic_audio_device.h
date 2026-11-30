@@ -118,12 +118,16 @@ class SyntheticAudioDevice : public webrtc::AudioDeviceModule {
   int32_t SetObserver(webrtc::AudioDeviceObserver* sink) override;
 
  private:
+  // Pulse (#705): starts the 10 ms pump if initialized and not already running.
+  void StartPumpLocked() RTC_EXCLUSIVE_LOCKS_REQUIRED(mutex_);
+
   // Pulse (#216): Init and Terminate may now alternate for the device's whole
   // life (WebRTC terminates the ADM with the last PeerConnection and inits it
-  // for the next), so the state below is guarded and the 10 ms pump (the task
-  // on audio_queue_) is recreated by every Init. Init, Terminate and the
-  // destructor must run on one thread (the worker: AdmProxy marshals them),
-  // as TaskQueueBase::Delete requires. Upstream: livekit/rust-sdks#1468.
+  // for the next), so the state below is guarded; audio_queue_ is recreated by
+  // every Init, and the 10 ms pump on it by every StartPlayout (#705). Init,
+  // Terminate and the destructor must run on one thread (the worker: AdmProxy
+  // marshals them), as TaskQueueBase::Delete requires. Upstream:
+  // livekit/rust-sdks#1468.
   mutable webrtc::Mutex mutex_;
   std::vector<int16_t> data_ RTC_GUARDED_BY(mutex_);
   std::unique_ptr<webrtc::TaskQueueBase, webrtc::TaskQueueDeleter> audio_queue_
@@ -135,5 +139,8 @@ class SyntheticAudioDevice : public webrtc::AudioDeviceModule {
   const webrtc::Environment env_;
   bool playing_ RTC_GUARDED_BY(mutex_) = false;
   bool initialized_ RTC_GUARDED_BY(mutex_) = false;
+  // Pulse (#705): the pump task is running (from StartPlayout until it sees
+  // playing_ off, or Terminate).
+  bool pumping_ RTC_GUARDED_BY(mutex_) = false;
 };
 }  // namespace livekit_ffi

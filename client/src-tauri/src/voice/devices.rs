@@ -54,30 +54,10 @@ pub struct AudioConfig {
     /// round trip, the leveller). Off by default; only the mic test reads it.
     #[serde(default)]
     pub mic_test_as_others_hear: bool,
-    /// Pre-2026-10 on/off noise toggle: only read, to migrate old settings (see `normalized`).
-    #[serde(default, skip_serializing)]
-    pub noise_suppress: Option<bool>,
-    /// Pre-#76 on/off echo toggle: only read, to migrate old settings (see `normalized`).
-    #[serde(default, skip_serializing)]
-    pub echo_cancel: Option<bool>,
 }
 
 fn default_true() -> bool {
     true
-}
-
-impl AudioConfig {
-    /// Fold legacy fields into the current ones.
-    pub fn normalized(mut self) -> Self {
-        if self.noise_suppress.take() == Some(false) {
-            self.noise_suppression = NsLevel::Off;
-        }
-        // switched off by hand stays off; the old default (on) becomes Auto
-        if self.echo_cancel.take() == Some(false) && self.echo_mode == EchoMode::Auto {
-            self.echo_mode = EchoMode::Off;
-        }
-        self
-    }
 }
 
 impl Default for AudioConfig {
@@ -94,8 +74,6 @@ impl Default for AudioConfig {
             even_out_voices: true,
             voice_clarity_eq: true,
             mic_test_as_others_hear: false,
-            noise_suppress: None,
-            echo_cancel: None,
         }
     }
 }
@@ -386,6 +364,15 @@ pub struct Shared {
     /// Speaker callbacks that found the mixer busy and played silence (diagnostics).
     mix_busy: AtomicU64,
     pub(crate) apm: Mutex<AudioProcessingModule>,
+    /// Deafened (#705), the mic runs through this instead: the same high-pass and gain control
+    /// with no echo canceller, as nothing plays to cancel. Built on first deafen (and again if
+    /// auto gain changes), kept for the pipeline's life. `apm` is left untouched meanwhile, so its
+    /// echo canceller picks up where it was on undeafen rather than starting from scratch. With
+    /// auto gain on (off by default), this one's gain control starts from WebRTC's default on the
+    /// first deafen instead of the main one's: the APM binding can neither read nor set that
+    /// state. It only feeds the muted-talk judgement (nothing is sent while deafened), and is
+    /// kept, so later deafens carry on from where it was.
+    deaf_apm: Mutex<Option<(bool, AudioProcessingModule)>>,
     /// What the APM is built from, and the (echo, agc) it was built with: rebuilt only when that
     /// changes (rebuilding resets AEC).
     apm_cfg: Mutex<ApmCfg>,
@@ -445,6 +432,7 @@ impl Shared {
                 APM_HIGH_PASS,
                 false,
             )),
+            deaf_apm: Mutex::new(None),
             apm_cfg: Mutex::new(ApmCfg {
                 mode: cfg.echo_mode,
                 output: Output::Unknown,
@@ -505,7 +493,8 @@ impl Shared {
         drop(old);
     }
 
-    /// (mic rms, speaker rms) since the last call.
+    /// RMS of what the mic really sent since the last call. Read-and-reset, so one caller: the
+    /// ring tick in `voice/mod.rs` (#651).
     pub fn take_sent_level(&self) -> f32 {
         relock(&self.sent_meter).take().0
     }
@@ -559,14 +548,10 @@ impl Shared {
         // Real-time: never wait on a lock another thread may hold (a preempted holder costs a
         // scheduler quantum, an underrun click).
         let on = match self.controls.try_lock() {
-            Ok(c) => {
-                let on = c.playout_on();
-                self.playout_on.store(on, Ordering::Relaxed);
-                on
-            }
+            Ok(c) => c.playout_on(),
             Err(_) => self.playout_on.load(Ordering::Relaxed), // a toggle in progress
         };
-        let master = if on { 1.0 } else { 0.0 };
+        let was_on = self.playout_on.swap(on, Ordering::Relaxed);
         let ch = channels.max(1);
         let frames = out.len() / ch;
         let mixer = match self.mixer.try_lock() {
@@ -580,13 +565,28 @@ impl Shared {
             }
             Err(std::sync::TryLockError::WouldBlock) => None,
         };
+        if !on {
+            // Deafened (#705): nothing is mixed, resampled or handed to the echo canceller (the
+            // processor skips it too). What's queued is dropped so undeafening plays only new
+            // audio; the receive side still meters it for the speaking rings.
+            if was_on {
+                playout.reset();
+            }
+            if let Some(mut mixer) = mixer {
+                mixer.discard(frames * INTERNAL_RATE as usize / rate.max(1) as usize);
+            } else {
+                self.mix_busy.fetch_add(1, Ordering::Relaxed);
+            }
+            out.fill(0.0);
+            return;
+        }
         match mixer {
             Some(mut mixer) => {
                 if rate == INTERNAL_RATE || frames == 0 {
-                    mixer.mix_into(out, channels, master);
+                    mixer.mix_into(out, channels, 1.0);
                 } else {
                     scratch.resize(frames, 0.0);
-                    playout.fill(scratch, |buf| mixer.mix_into(buf, 1, master));
+                    playout.fill(scratch, |buf| mixer.mix_into(buf, 1, 1.0));
                     for (frame, v) in out.chunks_mut(ch).zip(scratch.iter()) {
                         super::mixer::fill_front(frame, *v);
                     }
@@ -626,6 +626,31 @@ impl Shared {
         for c in played.chunks_mut(chunk) {
             let r = apm.process_reverse_stream(c, rate as i32, 1);
             self.warn_apm_once(r, "playback");
+        }
+    }
+
+    /// Deafened (#705): the speakers aren't feeding the echo reference; throw away what they fed
+    /// before, so the echo canceller resumes on undeafen with only what plays from then on.
+    pub(crate) fn discard_echo_reference(&self) {
+        let mut played = relock(&self.echo_buf);
+        self.echo_ref.drain_into(&mut played);
+        played.clear();
+    }
+
+    /// One capture block while deafened (#705): high-pass and gain control as configured, no
+    /// echo cancellation (nothing plays). Same i16 contract as `apm.process_stream`.
+    pub(crate) fn process_deafened(&self, block: &mut [i16], rate: i32) {
+        let agc = relock(&self.apm_cfg).agc;
+        let mut deaf = relock(&self.deaf_apm);
+        if deaf.as_ref().is_none_or(|(built, _)| *built != agc) {
+            *deaf = Some((
+                agc,
+                AudioProcessingModule::new(false, agc, APM_HIGH_PASS, false),
+            ));
+        }
+        if let Some((_, apm)) = deaf.as_mut() {
+            let r = apm.process_stream(block, rate, 1);
+            self.warn_apm_once(r, "capture");
         }
     }
 
@@ -1789,6 +1814,89 @@ mod tests {
         }
     }
 
+    /// Deafened (#705): the speakers play silence without mixing, feed the echo canceller
+    /// nothing, and keep nothing queued; undeafening plays only what arrives from then on, at
+    /// 48 kHz and through the resampler alike.
+    #[test]
+    fn deafened_speakers_mix_nothing_and_undeafening_plays_only_new_audio() {
+        for rate in [48_000u32, 44_100] {
+            let s = Shared::new(&AudioConfig::default(), Default::default(), 200);
+            s.mix_in
+                .add_source(s.mix_in.generation(), "a", "a", SourceKind::Voice);
+            let mut playout = super::super::playout::Playout::new(rate);
+            let frames = (rate / 100) as usize;
+            let call = |s: &Shared, v: i16, playout: &mut super::super::playout::Playout| {
+                s.mix_in.push("a", &[v; 480]);
+                let mut out = vec![0.5f32; frames];
+                s.on_output(&mut out, 1, rate, &mut Vec::new(), playout);
+                out
+            };
+            // hearing alex: the resampler and the queue hold their audio
+            for _ in 0..30 {
+                call(&s, 3000, &mut playout);
+            }
+            s.feed_echo_reference();
+            s.controls.lock().unwrap().toggle_deafen();
+            for _ in 0..20 {
+                let out = call(&s, 3000, &mut playout);
+                assert!(
+                    out.iter().all(|v| *v == 0.0),
+                    "{rate}: deafened but not silent"
+                );
+            }
+            assert_eq!(
+                s.echo_ref.queued(),
+                0,
+                "{rate}: echo reference fed while deafened"
+            );
+            assert_eq!(
+                s.mixer.lock().unwrap().buffered("a"),
+                0,
+                "{rate}: kept stale audio"
+            );
+            s.controls.lock().unwrap().toggle_deafen();
+            let mut heard = Vec::new();
+            for _ in 0..40 {
+                heard.extend(call(&s, 2000, &mut playout));
+            }
+            let (old, new) = (3000.0 / i16::MAX as f32, 2000.0 / i16::MAX as f32);
+            let loudest = heard.iter().fold(0f32, |m, v| m.max(v.abs()));
+            assert!(
+                loudest < (old + new) / 2.0,
+                "{rate}: audio from before the deafen played ({loudest})"
+            );
+            assert!(
+                (heard.last().unwrap() - new).abs() < 2e-3,
+                "{rate}: new audio didn't play ({})",
+                heard.last().unwrap()
+            );
+        }
+    }
+
+    /// Deafened (#705): what the speakers fed before is thrown away, and capture runs a separate
+    /// processor without echo cancellation (rebuilt when auto gain changes), leaving the echo
+    /// canceller as it was.
+    #[test]
+    fn deafened_capture_skips_the_echo_canceller() {
+        let s = Shared::new(&AudioConfig::default(), Default::default(), 200);
+        play(&s, 50);
+        assert!(s.echo_ref.queued() > 0);
+        s.discard_echo_reference();
+        assert_eq!(s.echo_ref.queued(), 0);
+        let mut block = [100i16; 480];
+        s.process_deafened(&mut block, INTERNAL_RATE as i32);
+        assert_eq!(
+            s.deaf_apm.lock().unwrap().as_ref().map(|d| d.0),
+            Some(false)
+        );
+        s.apply_config(&AudioConfig {
+            auto_gain: true,
+            ..AudioConfig::default()
+        });
+        s.process_deafened(&mut block, INTERNAL_RATE as i32);
+        assert_eq!(s.deaf_apm.lock().unwrap().as_ref().map(|d| d.0), Some(true));
+    }
+
     #[test]
     fn echo_reference_is_fed_in_whole_10ms_chunks() {
         let s = Shared::new(&AudioConfig::default(), Default::default(), 200);
@@ -1812,34 +1920,26 @@ mod tests {
         assert_eq!(out.len(), 9600);
     }
 
+    /// #703: the pre-0.2.17 on/off toggles are no longer read; a stored config still holding them parses and they
+    /// change nothing (no `deny_unknown_fields` on `AudioConfig`).
     #[test]
-    fn legacy_noise_toggle_off_migrates_to_off() {
+    fn stale_pre_0_2_17_toggles_are_ignored() {
         let old = r#"{"input":null,"output":null,"input_gain_pct":100,"sensitivity":0.02,
-                      "echo_cancel":true,"noise_suppress":false,"auto_gain":false}"#;
-        let cfg: AudioConfig = serde_json::from_str::<AudioConfig>(old)
-            .unwrap()
-            .normalized();
-        assert_eq!(cfg.noise_suppression, NsLevel::Off);
-        assert!(cfg.auto_sensitivity, "new field defaults on");
-    }
-
-    #[test]
-    fn legacy_echo_toggle_off_stays_off_and_on_becomes_auto() {
-        let old = |on: bool| {
-            format!(
-                r#"{{"input":null,"output":null,"input_gain_pct":100,"sensitivity":0.02,
-                    "echo_cancel":{on},"noise_suppression":"strong","auto_gain":false}}"#
-            )
-        };
-        let read = |s: &str| serde_json::from_str::<AudioConfig>(s).unwrap().normalized();
-        assert_eq!(read(&old(false)).echo_mode, EchoMode::Off);
-        assert_eq!(read(&old(true)).echo_mode, EchoMode::Auto);
-        // a saved mode wins; the legacy field is never written back
-        let both = r#"{"input":null,"output":null,"input_gain_pct":100,"sensitivity":0.02,
-                       "echo_mode":"on","echo_cancel":false,"auto_gain":false}"#;
-        let cfg = read(both);
-        assert_eq!(cfg.echo_mode, EchoMode::On);
-        assert!(!serde_json::to_string(&cfg).unwrap().contains("echo_cancel"));
+                      "echo_cancel":false,"noise_suppress":false,"auto_gain":false}"#;
+        let cfg: AudioConfig = serde_json::from_str(old).unwrap();
+        assert_eq!(cfg.noise_suppression, NsLevel::default());
+        assert_eq!(cfg.echo_mode, EchoMode::Auto);
+        let saved = serde_json::to_string(&cfg).unwrap();
+        assert!(!saved.contains("noise_suppress\""), "{saved}");
+        assert!(!saved.contains("echo_cancel"), "{saved}");
+        // a saved level and mode win over the stale toggles
+        let both = r#"{"input":null,"output":null,"input_gain_pct":100,"sensitivity":0.02,"echo_mode":"on",
+                       "noise_suppression":"light","noise_suppress":false,"echo_cancel":false,"auto_gain":false}"#;
+        let cfg: AudioConfig = serde_json::from_str(both).unwrap();
+        assert_eq!(
+            (cfg.noise_suppression, cfg.echo_mode),
+            (NsLevel::Light, EchoMode::On)
+        );
         assert_eq!(AudioConfig::default().echo_mode, EchoMode::Auto);
     }
 
@@ -1931,9 +2031,7 @@ mod tests {
                 r#"{{"input":"Mic","output":null,"input_gain_pct":150,"sensitivity":0.05,"echo_mode":"on",
                     "noise_suppression":"{name}","auto_sensitivity":false,"auto_gain":true}}"#
             );
-            let cfg = serde_json::from_str::<AudioConfig>(&saved)
-                .unwrap()
-                .normalized();
+            let cfg = serde_json::from_str::<AudioConfig>(&saved).unwrap();
             assert_eq!(cfg.noise_suppression, level, "{name}");
             assert_eq!(
                 (
@@ -1949,16 +2047,6 @@ mod tests {
                 serde_json::from_str(&serde_json::to_string(&cfg).unwrap()).unwrap();
             assert_eq!(again.noise_suppression, level, "{name} round-trips");
         }
-    }
-
-    #[test]
-    fn legacy_noise_toggle_on_gets_the_default_level() {
-        let old = r#"{"input":null,"output":null,"input_gain_pct":100,"sensitivity":0.02,
-                      "echo_cancel":true,"noise_suppress":true,"auto_gain":false}"#;
-        let cfg: AudioConfig = serde_json::from_str::<AudioConfig>(old)
-            .unwrap()
-            .normalized();
-        assert_eq!(cfg.noise_suppression, NsLevel::default());
     }
 
     #[test]
@@ -2464,7 +2552,7 @@ mod tests {
     /// Real devices: run explicitly (`--ignored`).
     #[cfg(target_os = "linux")]
     #[test]
-    #[ignore]
+    #[ignore = "needs this machine's sound server: run by hand"]
     fn linux_lists_real_devices_from_the_sound_server() {
         let inputs = list_inputs();
         let outputs = list_outputs();
@@ -2756,7 +2844,7 @@ mod tests {
 mod smoke {
     /// `cargo test -p pulse-client -- --ignored print_devices --nocapture` — lists devices, opens nothing.
     #[test]
-    #[ignore]
+    #[ignore = "prints this machine's devices (opens nothing): run by hand with --nocapture"]
     fn print_devices() {
         println!("inputs: {:?}", super::list_inputs());
         println!("outputs: {:?}", super::list_outputs());

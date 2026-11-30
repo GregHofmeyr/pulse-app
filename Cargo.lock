@@ -456,7 +456,7 @@ dependencies = [
  "sha1 0.10.7",
  "sync_wrapper",
  "tokio",
- "tokio-tungstenite",
+ "tokio-tungstenite 0.29.0",
  "tower",
  "tower-layer",
  "tower-service",
@@ -3722,7 +3722,7 @@ dependencies = [
  "rustls-native-certs",
  "tokio",
  "tokio-rustls",
- "tokio-tungstenite",
+ "tokio-tungstenite 0.29.0",
  "url",
 ]
 
@@ -5197,11 +5197,11 @@ dependencies = [
 
 [[package]]
 name = "pulse-client"
-version = "0.2.20"
+version = "0.2.22"
 dependencies = [
  "anyhow",
  "audioadapter-buffers",
- "base64 0.22.1",
+ "base64 0.23.1",
  "cpal",
  "deep_filter",
  "futures",
@@ -5221,7 +5221,7 @@ dependencies = [
  "pulse-server",
  "pulseaudio",
  "qrcode",
- "rand 0.9.5",
+ "rand 0.10.3",
  "reqwest 0.12.28",
  "rtrb 0.4.1",
  "rubato 5.1.0",
@@ -5239,7 +5239,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
- "tokio-tungstenite",
+ "tokio-tungstenite 0.30.0",
  "totp-rs",
  "tracing",
  "tracing-appender",
@@ -5261,7 +5261,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-protocol"
-version = "0.2.20"
+version = "0.2.22"
 dependencies = [
  "serde",
  "serde_json",
@@ -5271,12 +5271,12 @@ dependencies = [
 
 [[package]]
 name = "pulse-server"
-version = "0.2.20"
+version = "0.2.22"
 dependencies = [
  "anyhow",
  "argon2",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "chacha20poly1305",
  "clap",
@@ -5291,7 +5291,7 @@ dependencies = [
  "prost 0.14.6",
  "pulse-protocol",
  "pulse-server",
- "rand 0.9.5",
+ "rand 0.10.3",
  "reqwest 0.12.28",
  "rustix",
  "rusty-s3",
@@ -5302,7 +5302,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
- "tokio-tungstenite",
+ "tokio-tungstenite 0.30.0",
  "totp-rs",
  "tower",
  "tower-http 0.7.1",
@@ -7440,7 +7440,23 @@ dependencies = [
  "rustls-pki-types",
  "tokio",
  "tokio-rustls",
- "tungstenite",
+ "tungstenite 0.29.0",
+]
+
+[[package]]
+name = "tokio-tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71"
+dependencies = [
+ "futures-util",
+ "log",
+ "rustls",
+ "rustls-native-certs",
+ "rustls-pki-types",
+ "tokio",
+ "tokio-rustls",
+ "tungstenite 0.30.0",
 ]
 
 [[package]]
@@ -7944,6 +7960,24 @@ dependencies = [
  "sha1 0.10.7",
  "thiserror 2.0.21",
  "url",
+]
+
+[[package]]
+name = "tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e48ac77174b19c110a50ab2128b24215ac9cb40e0e12e093fb602d175c569d22"
+dependencies = [
+ "bytes",
+ "data-encoding",
+ "http",
+ "httparse",
+ "log",
+ "rand 0.10.3",
+ "rustls",
+ "rustls-pki-types",
+ "sha1 0.11.0",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
