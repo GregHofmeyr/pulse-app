@@ -19,5 +19,7 @@ describe('card stats (#727)', () => {
     expect(statOrder(['member_since', 'voice', 'steam_completion', 'steam_recent'], ['steam_recent', 'member_since'])).toEqual(['steam_recent', 'member_since', 'voice', 'steam_completion'])
     // an order missing a stat or holding a stranger: rebuilt
     expect(statOrder(['voice', 'member_since'], ['voice'])).toEqual(['voice', 'member_since', 'steam_completion', 'steam_recent'])
+    // the right length but a stat twice (and so one missing): rebuilt
+    expect(statOrder(['voice', 'voice', 'member_since', 'steam_recent'], ['member_since'])).toEqual(['member_since', 'voice', 'steam_completion', 'steam_recent'])
   })
 })

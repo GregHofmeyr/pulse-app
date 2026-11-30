@@ -22,6 +22,6 @@ export const statShown = (shown: readonly string[] | null | undefined, key: stri
  *  leaves every row where it is; only a drag or the arrow keys move one. */
 export function statOrder(prev: readonly string[] | null, shown: readonly string[]): string[] {
   const all = new Set<string>(CARD_STATS)
-  if (prev && prev.length === all.size && prev.every((k) => all.has(k)) && prev.filter((k) => shown.includes(k)).join() === shown.join()) return [...prev]
+  if (prev && prev.length === all.size && new Set(prev).size === all.size && prev.every((k) => all.has(k)) && prev.filter((k) => shown.includes(k)).join() === shown.join()) return [...prev]
   return [...shown, ...CARD_STATS.filter((k) => !shown.includes(k))]
 }
