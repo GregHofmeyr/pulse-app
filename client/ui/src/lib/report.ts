@@ -7,6 +7,40 @@ export type ReportUi = {
     watching: number
     watching_ghost: number
   }
+  /** #607: the page's own memory (absent from an older page). */
+  page?: PageUi
+}
+
+/** JS heap in MB where the engine says (WebView2 does, WebKit doesn't), and the DOM's size. */
+export type PageUi = {
+  js_heap_used_mb: number | null
+  js_heap_total_mb: number | null
+  js_heap_limit_mb: number | null
+  dom_nodes: number | null
+}
+
+type HeapLike = { usedJSHeapSize?: number; totalJSHeapSize?: number; jsHeapSizeLimit?: number }
+
+const mb = (b: number | undefined) => (typeof b === 'number' && Number.isFinite(b) ? Math.round(b / (1024 * 1024)) : null)
+
+/** `perf`/`doc`: the page's `performance` and `document` (passed in for tests). */
+export function pageUi(
+  perf: { memory?: HeapLike } | undefined = globalThis.performance as { memory?: HeapLike } | undefined,
+  doc: { getElementsByTagName(t: string): { length: number } } | undefined = globalThis.document,
+): PageUi {
+  let dom: number | null = null
+  try {
+    dom = doc ? doc.getElementsByTagName('*').length : null
+  } catch {
+    dom = null
+  }
+  const m = perf?.memory
+  return {
+    js_heap_used_mb: mb(m?.usedJSHeapSize),
+    js_heap_total_mb: mb(m?.totalJSHeapSize),
+    js_heap_limit_mb: mb(m?.jsHeapSizeLimit),
+    dom_nodes: dom,
+  }
 }
 
 type LiveLike = { res: number; fps: number; audio: boolean; sound?: string; reconnecting?: boolean }

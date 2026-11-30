@@ -49,6 +49,40 @@ pub fn end_reason(reason: DisconnectReason) -> Option<EndReason> {
     }
 }
 
+/// LiveKit's reason as a fixed word for a bug report (#607); `None` for a leave of our own.
+pub fn drop_word(reason: DisconnectReason) -> Option<&'static str> {
+    use DisconnectReason::*;
+    Some(match reason {
+        ClientInitiated => return None,
+        UnknownReason => "unknown",
+        DuplicateIdentity => "duplicate_identity",
+        ServerShutdown => "server_shutdown",
+        ParticipantRemoved => "participant_removed",
+        RoomDeleted => "room_deleted",
+        StateMismatch => "state_mismatch",
+        JoinFailure => "join_failure",
+        Migration => "migration",
+        SignalClose => "signal_close",
+        RoomClosed => "room_closed",
+        UserUnavailable => "user_unavailable",
+        UserRejected => "user_rejected",
+        SipTrunkFailure => "sip_trunk_failure",
+        ConnectionTimeout => "connection_timeout",
+        MediaFailure => "media_failure",
+        AgentError => "agent_error",
+    })
+}
+
+/// How a rejoin ended the call, for a bug report (#607).
+pub fn gave_up_word(reason: EndReason) -> &'static str {
+    match reason {
+        EndReason::ConnectionLost => "rejoin_failed",
+        EndReason::Removed => "rejoin_refused_removed",
+        EndReason::OtherDevice => "rejoin_refused_other_device",
+        EndReason::ChannelDeleted => "rejoin_refused_channel_deleted",
+    }
+}
+
 /// A rejoin error that asking again won't fix (signed out, not allowed, the channel gone or any
 /// other 4xx): stop rejoining, and say why. `None`: worth another attempt.
 pub fn stop_rejoining(e: &VoiceError) -> Option<EndReason> {
@@ -151,6 +185,18 @@ mod tests {
         ] {
             assert_eq!(end_reason(r), Some(EndReason::ConnectionLost), "{r:?}");
         }
+    }
+
+    /// #607: each LiveKit reason has its own word, and our own leave none.
+    #[test]
+    fn drop_words_name_livekits_reason() {
+        use DisconnectReason::*;
+        assert_eq!(drop_word(ClientInitiated), None);
+        assert_eq!(drop_word(SignalClose), Some("signal_close"));
+        assert_eq!(drop_word(ConnectionTimeout), Some("connection_timeout"));
+        assert_eq!(drop_word(DuplicateIdentity), Some("duplicate_identity"));
+        assert_eq!(gave_up_word(EndReason::ConnectionLost), "rejoin_failed");
+        assert_eq!(gave_up_word(EndReason::Removed), "rejoin_refused_removed");
     }
 
     /// #352: a rejoin the server refuses for good stops at once (and says why); anything else
