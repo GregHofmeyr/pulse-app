@@ -76,11 +76,23 @@ describe('#156: the glow is a choice, the quick card a little bigger', () => {
   })
   it('the card is 10–15% bigger than the old 300px quick card, every size from one scale; the full profile draws it the same (#330)', () => {
     const base = rule(/\.card\.svelte-test/)!
-    const k = Number(base.match(/--k:\s*([\d.]+)/)?.[1])
+    const tokens = readFileSync(resolve(__dirname, '../app.css'), 'utf8')
+    const k = Number(tokens.match(/--card-k:\s*([\d.]+)/)?.[1])
     expect(k).toBeGreaterThanOrEqual(1.1)
     expect(k).toBeLessThanOrEqual(1.15)
-    expect(base).toMatch(/width:\s*calc\(300px \* var\(--k\)\)/)
+    expect(tokens).toMatch(/@property --card-w\s*\{[^}]*syntax:\s*'<length>'[^}]*initial-value:\s*336px/)
+    expect(tokens).toMatch(/--card-w:\s*calc\(300px \* var\(--card-k\)\)/)
+    expect(base).toMatch(/--k:\s*var\(--card-k\)/)
+    expect(base).toMatch(/width:\s*var\(--card-w\)/)
     expect(css).not.toMatch(/\.card\.full/)
+  })
+  it('nothing else repeats the card width literal (#729)', () => {
+    for (const f of ['FullProfile.svelte', 'ProfileCardPopover.svelte', 'profileEditor/CardEditor.svelte', 'profileEditor/ShowUp.svelte', 'ProfileCard.svelte']) {
+      const text = readFileSync(resolve(__dirname, f), 'utf8')
+      // a bare 336 anywhere is a copy of the token; the popover's FALLBACK_WIDTH is the one allowed
+      const bare = text.replace(/const FALLBACK_WIDTH = 336/, '')
+      expect(bare, f).not.toMatch(/300px\s*\*\s*1\.12|\b336\b/)
+    }
   })
   it('the gradient is drawn in OKLab (no grey, dark middle between saturated ends), after a plain one for an older engine (#330)', () => {
     const base = rule(/\.card\.svelte-test/)!
@@ -93,5 +105,14 @@ describe('#156: the glow is a choice, the quick card a little bigger', () => {
     expect(rule(/\.card\.svelte-test/)).toMatch(/linear-gradient\(var\(--card-border-top\), var\(--card-border-bottom\)\) border-box/)
     expect(rule(/\.panel\.svelte-test/)).toMatch(/background:\s*var\(--card-panel\)/)
     expect(rule(/\.msg\.svelte-test/)).toMatch(/background:\s*var\(--card-field\)/)
+  })
+})
+
+describe('the editable card (#727)', () => {
+  it('the handle row wraps, so a problem line under the pronouns field stays inside the card', () => {
+    const r = rule(/\.handle\.edit\.svelte-test/)
+    expect(r).toMatch(/display:\s*flex/)
+    expect(r).toMatch(/flex-wrap:\s*wrap/)
+    expect(r).toMatch(/min-width:\s*0/)
   })
 })
