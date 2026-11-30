@@ -27,6 +27,8 @@ import { emptyState } from '../lib/state'
 import type { User } from '../lib/protocol/User'
 import { speakCss, type RingColor, type RingPlace, type RingStyle } from '../lib/speakingRing'
 import { nameBg } from '../lib/theme.svelte'
+import { windowFocus } from '../lib/windowFocus.svelte'
+import { invoke } from '@tauri-apps/api/core'
 
 const person = (ring_style?: string, ring_color?: string): User => ({
   id: 'U1',
@@ -62,6 +64,7 @@ afterEach(() => {
   document.body.innerHTML = ''
   Object.assign(motion, { reducedMotion: false, streaming: false })
   ringPrefs.classic = false
+  windowFocus.focused = true
 })
 
 describe('SpeakingRing (#651)', () => {
@@ -260,5 +263,47 @@ describe('SpeakingRing (#651)', () => {
     h.watching.length = 0
     render()
     expect(last()).toBe(false)
+  })
+
+  // #705: Pulse behind a game: every lit ring goes still (still lit = speaking), the core stops sending levels, and
+  // focus back resumes both at once
+  it('an_unfocused_window_stills_every_ring_and_stops_levels', () => {
+    const watchCalls = () => vi.mocked(invoke).mock.calls.filter(([c]) => c === 'watch_voice_rings').map(([, a]) => a)
+    vi.mocked(invoke).mockClear()
+    withUser(person('bars'))
+    const box = render({ speaking: true })
+    expect(box.dataset.ring).toBe('on')
+    expect(watchCalls()).toEqual([{ on: true }])
+
+    windowFocus.focused = false
+    flushSync()
+    expect(box.dataset.ring).toBe('still')
+    expect(h.watching.at(-1)?.[1]).toBe(false)
+    expect(watchCalls()).toEqual([{ on: true }, { on: false }])
+    // a stray in-flight frame leaves the still ring still
+    apply({ U1: 0.9 })
+    expect(box.dataset.ring).toBe('still')
+
+    // someone who stops while unfocused goes off; starting again is still
+    props.speaking = false
+    flushSync()
+    expect(box.dataset.ring).toBe('off')
+    props.speaking = true
+    flushSync()
+    expect(box.dataset.ring).toBe('still')
+
+    windowFocus.focused = true
+    flushSync()
+    expect(box.dataset.ring).toBe('on')
+    expect(watchCalls()).toEqual([{ on: true }, { on: false }, { on: true }])
+  })
+
+  it('an_unfocused_window_stills_non_reactive_styles_too', () => {
+    withUser(person('ripple'))
+    const box = render({ speaking: true })
+    expect(box.dataset.ring).toBe('on')
+    windowFocus.focused = false
+    flushSync()
+    expect(box.dataset.ring).toBe('still')
   })
 })

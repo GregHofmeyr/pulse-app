@@ -19,6 +19,7 @@
   import { isAnimating, ringPrefs } from '../lib/speakingRing.svelte'
   import { app } from '../lib/store.svelte'
   import { nameBg } from '../lib/theme.svelte'
+  import { windowFocus } from '../lib/windowFocus.svelte'
   import type { User } from '../lib/protocol/User'
 
   let {
@@ -51,8 +52,8 @@
   const preview = $derived(place === 'preview')
   const eff = $derived(preview || own ? (style ?? ringStyleOf(user)) : effectiveStyle(style ?? ringStyleOf(user), { classicForAll: ringPrefs.classic }))
   const css = $derived(speakCss(user, color ?? ringColorOf(user), nameBg('side')))
-  const ringNow = $derived(ringState({ lit: speaking, place, style: eff, reducedMotion: motion.reducedMotion, streaming: motion.streaming, animating: preview || isAnimating(userId) }))
-  const watches = $derived(watchesLevels(eff, { reducedMotion: motion.reducedMotion, streaming: motion.streaming, place }))
+  const ringNow = $derived(ringState({ lit: speaking, place, style: eff, reducedMotion: motion.reducedMotion, streaming: motion.streaming, focused: windowFocus.focused, animating: preview || isAnimating(userId) }))
+  const watches = $derived(watchesLevels(eff, { reducedMotion: motion.reducedMotion, streaming: motion.streaming, focused: windowFocus.focused, place }))
   const small = $derived(d < 48)
   const dots = $derived(small ? 12 : 24)
   const bars = $derived(small ? BAR_LIST.filter((b) => b.i % 2 === 0) : BAR_LIST)

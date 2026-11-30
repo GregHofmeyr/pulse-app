@@ -89,7 +89,7 @@ describe('speaking rings (#651)', () => {
   })
 
   it('ring_state_table', () => {
-    const base = { lit: true, place: 'stage' as RingPlace, style: 'classic' as RingStyle, reducedMotion: false, streaming: false, animating: true }
+    const base = { lit: true, place: 'stage' as RingPlace, style: 'classic' as RingStyle, reducedMotion: false, streaming: false, animating: true, focused: true }
     expect(ringState({ ...base, lit: false })).toBe('off')
     expect(ringState(base)).toBe('on')
     expect(ringState({ ...base, style: 'bars' })).toBe('on')
@@ -100,6 +100,15 @@ describe('speaking rings (#651)', () => {
     expect(ringState({ ...base, place: 'list', lit: false })).toBe('off')
   })
 
+  // #705: behind a game every lit ring is still (lit = speaking), unlit stays off, and focus back animates at once
+  it('an_unfocused_window_shows_every_lit_ring_still', () => {
+    const base = { lit: true, place: 'stage' as RingPlace, style: 'bars' as RingStyle, reducedMotion: false, streaming: false, animating: true, focused: false }
+    for (const s of RING_STYLES) expect(ringState({ ...base, style: s.key }), s.key).toBe('still')
+    for (const place of ['stage', 'strip', 'band', 'preview'] as RingPlace[]) expect(ringState({ ...base, place }), place).toBe('still')
+    expect(ringState({ ...base, lit: false })).toBe('off')
+    expect(ringState({ ...base, focused: true })).toBe('on')
+  })
+
   it('classic_for_all_forces_the_style_but_keeps_the_colour', () => {
     expect(effectiveStyle('bars', { classicForAll: true })).toBe('classic')
     expect(effectiveStyle('bars', { classicForAll: false })).toBe('bars')
@@ -108,10 +117,11 @@ describe('speaking rings (#651)', () => {
   })
 
   it('only_visible_reactive_effective_styles_watch_levels', () => {
-    const o = { reducedMotion: false, streaming: false, place: 'stage' as RingPlace }
+    const o = { reducedMotion: false, streaming: false, focused: true, place: 'stage' as RingPlace }
     for (const s of RING_STYLES) expect(watchesLevels(s.key, o), s.key).toBe(s.reactive)
     expect(watchesLevels('bars', { ...o, reducedMotion: true })).toBe(false)
     expect(watchesLevels('bars', { ...o, streaming: true })).toBe(false)
+    for (const s of RING_STYLES) expect(watchesLevels(s.key, { ...o, focused: false }), s.key).toBe(false) // #705
     expect(watchesLevels('bars', { ...o, place: 'list' })).toBe(false)
     expect(watchesLevels('bars', { ...o, place: 'preview' })).toBe(false)
     expect(watchesLevels('dots', { ...o, place: 'band' })).toBe(true)

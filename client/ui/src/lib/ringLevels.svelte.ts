@@ -4,7 +4,8 @@
 //
 // Watching: the core sends levels only while `watch_voice_rings` is on, a flag (not a counter) that it resets when
 // the page reloads. Each visible reactive ring counts here; the core hears only the 0 ↔ 1 changes, and nothing while
-// the window is hidden.
+// the window is hidden. An unfocused window (Pulse behind a game) draws every ring still, so its rings stop watching
+// (watchesLevels, #705) and the 70 ms level events stop crossing IPC until focus returns.
 import { invoke } from '@tauri-apps/api/core'
 import { rings } from './soundRings.svelte'
 

@@ -89,17 +89,19 @@ export function effectiveStyle(style: RingStyle, o: { classicForAll: boolean }):
   return o.classicForAll ? 'classic' : style
 }
 
-/** `animating`: within the 8-ring cap. The channel list is always still. */
-export function ringState(o: { lit: boolean; place: RingPlace; style: RingStyle; reducedMotion: boolean; streaming: boolean; animating: boolean }): RingState {
+/** `animating`: within the 8-ring cap. `focused`: the Pulse window has focus; behind a game or another app every lit
+ * ring shows still (lit still = speaking), so the WebView stops producing frames (#705). The channel list is always
+ * still. */
+export function ringState(o: { lit: boolean; place: RingPlace; style: RingStyle; reducedMotion: boolean; streaming: boolean; animating: boolean; focused: boolean }): RingState {
   if (!o.lit) return 'off'
-  if (o.place === 'list' || o.reducedMotion || o.streaming || !o.animating) return 'still'
+  if (o.place === 'list' || o.reducedMotion || o.streaming || !o.focused || !o.animating) return 'still'
   return 'on'
 }
 
-/** Whether a visible ring of this (effective) style asks the core for levels: reactive, moving, and a call tile (the
- * preview fakes its own; the list is still). */
-export function watchesLevels(style: RingStyle, o: { reducedMotion: boolean; streaming: boolean; place: RingPlace }): boolean {
-  return isReactive(style) && !o.reducedMotion && !o.streaming && o.place !== 'list' && o.place !== 'preview'
+/** Whether a visible ring of this (effective) style asks the core for levels: reactive, moving, in a focused window
+ * (an unfocused one shows every ring still, #705), and a call tile (the preview fakes its own; the list is still). */
+export function watchesLevels(style: RingStyle, o: { reducedMotion: boolean; streaming: boolean; focused: boolean; place: RingPlace }): boolean {
+  return isReactive(style) && !o.reducedMotion && !o.streaming && o.focused && o.place !== 'list' && o.place !== 'preview'
 }
 
 /** The Profile settings preview (§3.3, §7.1): a 96px avatar, whose 1.32 D ring box (127px) fits the 200px panel. */
