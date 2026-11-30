@@ -32,7 +32,11 @@ describe('launch screen markup (index.html)', () => {
     expect(kf).toMatch(/pointer-events: none/)
   })
   it("hides the app's own boot screen while the splash is up, and the splash comes before #app", () => {
-    expect(html).toMatch(/#launch-screen:not\(\.ls-out\) ~ #app \.boot \{ visibility: hidden; \}/)
+    expect(html).toMatch(/#launch-screen:not\(\.ls-out\) ~ #app \.boot \{ visibility: hidden; animation: ls-boot-hide 20s linear forwards; \}/)
+    // ...and the hiding ends at the 20s give-up (CSS only), ending visible
+    const kf = html.match(/@keyframes ls-boot-hide \{([^}]*\}[^}]*)\}/)![1]
+    expect(kf).toMatch(/0%, 99\.9% \{ visibility: hidden/)
+    expect(kf).toMatch(/100% \{ visibility: visible/)
     expect(html.indexOf('id="launch-screen"')).toBeLessThan(html.indexOf('id="app"'))
     // sibling selector matches in the real DOM order, and stops matching once the splash is removed (click-skip)
     document.body.innerHTML = '<div id="launch-screen"></div><div id="app"><div class="boot"></div></div>'
