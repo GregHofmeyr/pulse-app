@@ -188,7 +188,8 @@ describe('VoiceSettings echo cancellation (#76)', () => {
     const radios = () => [...document.querySelectorAll<HTMLButtonElement>('[role=radiogroup][aria-label="Echo cancellation"] [role=radio]')]
     expect(radios().map((r) => r.textContent)).toEqual(['Auto', 'On', 'Off'])
     expect(radios().map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
-    expect(document.body.textContent).toContain('Auto keeps it on for every output, headsets included')
+    // the detail is the helper line's tooltip
+    expect(document.querySelector('[data-tip*="Auto keeps it on for every output, headsets included"]')).not.toBeNull()
     // no on/off switch for it any more
     expect(document.querySelector('button.switch[aria-label="Echo cancellation"]')).toBeNull()
     radios()[2].click()
@@ -698,7 +699,8 @@ describe("VoiceSettings: show everyone's rings as Classic (#651)", () => {
     // after the audio toggles, in the same list
     const rows = [...document.querySelectorAll('.toggles .row')]
     expect(rows.at(-1)!.contains(sw())).toBe(true)
-    expect(rows.at(-1)!.textContent).toContain('Shows every speaking ring as the plain ring. Lighter on slower PCs, and calmer if motion distracts you.')
+    expect(rows.at(-1)!.textContent).toContain('Every speaking ring as the plain ring.')
+    expect(rows.at(-1)!.querySelector('[data-tip]')!.getAttribute('data-tip')).toBe('Lighter on slower PCs, and calmer if motion distracts you.')
     sw().click()
     flushSync()
     await Promise.resolve()

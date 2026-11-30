@@ -190,6 +190,10 @@
         {/if}
       {/if}
       {#if dmWith}
+        <!-- in groups, as the other person menus: invites, then what you call them and hear from them, then Block -->
+        <GameInviteItem userId={dmWith} pick={(action) => { void action(); onClose() }} />
+        <ServerInviteItem bind:this={inviteFlyout} userId={dmWith} pick={(action) => { void action(); onClose() }} menuLeft={place?.left ?? 0} menuTop={place?.top ?? 0} />
+        <span class="menu-sep"></span>
         <button class="menu-item" role="menuitem" onclick={() => { openRename({ kind: 'private', userId: dmWith }); onClose() }}>Change nickname</button>
         <LiveNotifyItem userId={dmWith} pick={(action) => { void action(); onClose() }} />
         <JoinSoundMuteItem userId={dmWith} pick={(action) => { void action(); onClose() }} />
@@ -197,11 +201,11 @@
         <PersonDndItem bind:this={dndFlyout} userId={dmWith} pick={(action) => { void action(); onClose() }} menuLeft={place?.left ?? 0} menuTop={place?.top ?? 0} />
         <AppearOfflineItem userId={dmWith} pick={(action) => { void action(); onClose() }} />
         <HideGameItem userId={dmWith} pick={(action) => { void action(); onClose() }} />
+        <span class="menu-sep"></span>
         <BlockItem userId={dmWith} pick={(action) => { void action(); onClose() }} />
-        <GameInviteItem userId={dmWith} pick={(action) => { void action(); onClose() }} />
-        <ServerInviteItem bind:this={inviteFlyout} userId={dmWith} pick={(action) => { void action(); onClose() }} menuLeft={place?.left ?? 0} menuTop={place?.top ?? 0} />
       {/if}
       {#if isPrivate}
+        <span class="menu-sep"></span>
         <button class="menu-item" role="menuitem" onclick={() => run(() => api.closeConversation(channel.id), onLeft)}>Close conversation</button>
       {/if}
       {#if group}

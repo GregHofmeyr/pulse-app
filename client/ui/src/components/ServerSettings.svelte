@@ -39,6 +39,10 @@
     ...(isMember(app.state, server.id) ? (['Leave server'] as const) : []),
     ...(owner ? (['Transfer ownership', 'Delete server'] as const) : []),
   ])
+  // the nav in short groups, each under a small label; the leave, hand-over and delete pages after a line
+  const HEAD: Partial<Record<Section, string>> = { Emoji: 'Extras', Achievements: 'Feed channels', Notifications: 'Manage', Members: 'People' }
+  const DANGER: Section[] = ['Leave server', 'Transfer ownership', 'Delete server']
+  const firstDanger = $derived(sections.find((s) => DANGER.includes(s)))
   let section = $state<Section>('Overview')
   // Handed over while on an owner's section: Leave server is what's left to do there
   $effect(() => {
@@ -52,7 +56,9 @@
   <nav aria-label="Server settings sections">
     <h1>{server.name}</h1>
     {#each sections as s (s)}
-      <button class:on={section === s} class:danger={s === 'Delete server' || s === 'Leave server' || s === 'Transfer ownership'} aria-current={section === s ? 'page' : undefined} onclick={() => (section = s)}>{s}</button>
+      {#if HEAD[s]}<span class="nav-label">{HEAD[s]}</span>{/if}
+      {#if s === firstDanger}<span class="nav-sep" role="separator"></span>{/if}
+      <button class:on={section === s} class:danger={DANGER.includes(s)} aria-current={section === s ? 'page' : undefined} onclick={() => (section = s)}>{s}</button>
     {/each}
   </nav>
   <div class="content">
@@ -66,17 +72,23 @@
   .overlay { position: fixed; inset: 0; z-index: 20; padding: 32px 16px; }
   /* a window like Settings: bg-1, nav and content set their own padding */
   .modal { width: min(940px, calc(100vw - 32px)); height: min(720px, calc(100vh - 64px)); flex-direction: row; gap: 0; padding: 0; background: var(--bg-1); overflow: hidden; }
-  nav { width: 200px; flex-shrink: 0; padding: 24px 12px; background: var(--bg-0); display: flex; flex-direction: column; gap: 2px; }
+  nav { width: 200px; flex-shrink: 0; padding: 24px 12px; background: var(--bg-0); display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
   h1 { margin: 0 10px 12px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  nav button { text-align: left; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-weight: 600; }
+  nav button { flex-shrink: 0; text-align: left; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-weight: 600; }
   nav button:hover { background: var(--bg-2); color: var(--text); }
   nav button.on { background: var(--bg-3); color: var(--text); }
   nav button.danger { color: var(--danger-text); }
+  /* a group's label, as the window's title (smaller), and the line before the danger pages, as Settings' Log out */
+  .nav-label { margin: 14px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  .nav-sep { height: 1px; flex-shrink: 0; margin: 8px 10px; background: var(--line-soft); }
   .content { position: relative; flex: 1; min-width: 0; overflow-y: auto; padding: 28px 32px; }
   .close { position: absolute; top: 20px; right: 20px; z-index: 1; }
   @media (max-width: 640px) {
     .modal { flex-direction: column; }
-    nav { width: auto; flex-direction: row; padding: 12px; }
-    h1 { display: none; }
+    /* a row that scrolls sideways: every page stays reachable, each label on one line */
+    nav { width: auto; flex-direction: row; flex-shrink: 0; padding: 12px; overflow-x: auto; }
+    nav button { flex-shrink: 0; white-space: nowrap; }
+    h1, .nav-label { display: none; }
+    .nav-sep { width: 1px; height: auto; margin: 4px; }
   }
 </style>

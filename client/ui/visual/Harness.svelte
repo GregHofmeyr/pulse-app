@@ -6,6 +6,8 @@
   //   (rows: a styled name in the real rows that clip: a voice channel's occupants, stage tiles, a DM's header and list)
   //   theme:  any theme key;  font, effect: a name font / effect key or none;  colors: none | solid | gradient
   //   name:   short | long | swash (capitals and f's that reach past their letter);   ring: a speaking ring style key;   webkit: clip as WebKitGTK does (no overflow-clip-margin)
+  //   settings: Settings on `section` (voice, chat, notifications, ...);   server: Server settings (you own it) on `section`
+  //   (its nav label, e.g. Overview, Emoji);   menu: a right-click menu, `menu` = participant | member | message | conversation
   import { tick } from 'svelte'
   import ProfileEditor from '../src/components/profileEditor/ProfileEditor.svelte'
   import ShowUp from '../src/components/profileEditor/ShowUp.svelte'
@@ -15,6 +17,12 @@
   import ConversationList from '../src/components/ConversationList.svelte'
   import TextChannel from '../src/components/TextChannel.svelte'
   import UserTile from '../src/components/UserTile.svelte'
+  import Settings, { type Section } from '../src/components/Settings.svelte'
+  import ServerSettings from '../src/components/ServerSettings.svelte'
+  import ParticipantMenu from '../src/components/ParticipantMenu.svelte'
+  import MemberMenu from '../src/components/MemberMenu.svelte'
+  import MessageMenu from '../src/components/MessageMenu.svelte'
+  import ConversationMenu from '../src/components/ConversationMenu.svelte'
   import { profileEditor, ProfileEditorState, type EditorSection } from '../src/lib/profileEditor.svelte'
   import { app } from '../src/lib/store.svelte'
   import { emptyState } from '../src/lib/state'
@@ -40,7 +48,7 @@
   // everyone is a member of both servers, so the leaderboard and the archive find their names
   const members = Object.values(people).map((p) => ({ user: p.user, nickname: null }))
   app.state = { ...emptyState(), me, servers, people, members: { S1: members, S2: members }, profiles: { [me.id]: profile } } as never
-  if (view === 'rows') {
+  if (view === 'rows' || view === 'menu') {
     const ch = (id: string, kind: string, name: string | null, position: number) => ({ id, server_id: kind === 'dm' ? null : 'S1', kind, name, position })
     app.state = {
       ...app.state,
@@ -49,6 +57,19 @@
       dmMembers: { D1: [me.id, twin.id] },
     } as never
   }
+
+  // Server settings and the menus: you own the first server (every owner's section shows) and sit in its Lounge
+  const owned = { ...servers[0], owner_id: me.id }
+  if (view === 'server') app.state = { ...app.state, servers: [owned, servers[1]] } as never
+  const settingsSection = (q.get('section') ?? 'voice') as Section
+  // Server settings keeps its section to itself: its nav button is clicked
+  $effect(() => {
+    if (view !== 'server' || !q.get('section')) return
+    void tick().then(() => [...document.querySelectorAll<HTMLElement>('nav button')].find((b) => b.textContent?.trim() === q.get('section'))?.click())
+  })
+  const menu = q.get('menu') ?? 'participant'
+  const opener = document.body
+  const noop = () => {}
 
   const EDITOR: Record<string, EditorSection> = { looks: 'looks', badges: 'badges', stats: 'stats', typing: 'typing', namestyle: 'looks', ring: 'looks' }
   const section = EDITOR[view]
@@ -108,6 +129,20 @@
     </section>
     <section class="dm"><TextChannel channelId="D1" serverId={null} /></section>
   </div>
+{:else if view === 'settings'}
+  <Settings section={settingsSection} onClose={noop} onLogout={noop} />
+{:else if view === 'server'}
+  <ServerSettings server={owned as never} onClose={noop} />
+{:else if view === 'menu'}
+  {#if menu === 'participant'}
+    <ParticipantMenu channelId="V1" serverId="S1" userId="U2" x={24} y={24} {opener} onClose={noop} onMessage={noop} onVoiceSettings={noop} />
+  {:else if menu === 'member'}
+    <MemberMenu serverId="S1" userId="U2" x={24} y={24} {opener} onClose={noop} onMessage={noop} onViewProfile={noop} />
+  {:else if menu === 'message'}
+    <MessageMenu pinned={false} x={24} y={24} {opener} onPin={noop} onRemind={noop} onSave={noop} onForward={noop} onEditHistory={noop} onEditPoll={noop} onEndPoll={noop} onShowPreviews={noop} onQuote={noop} quotesChannels={[{ id: 'Q1' }] as never} onClose={noop} />
+  {:else if menu === 'conversation'}
+    <ConversationMenu channel={{ id: 'D1', server_id: null, kind: 'dm', name: null, position: 0 } as never} muted={false} show="all" at={{ x: 24, y: 24 }} onClose={noop} onLeft={noop} />
+  {/if}
 {:else if view === 'full' || view === 'full-server'}
   <FullProfile userId={me.id} serverId={view === 'full-server' ? 'S1' : null} onClose={() => {}} />
 {/if}
@@ -115,7 +150,7 @@
 {#if !shot}
   <div class="bar">
     <select aria-label="View" value={view} onchange={(e) => go('view', e.currentTarget.value)}>
-      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server', 'leaderboard', 'rows'] as v (v)}<option>{v}</option>{/each}
+      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server', 'leaderboard', 'rows', 'settings', 'server', 'menu'] as v (v)}<option>{v}</option>{/each}
     </select>
     <select aria-label="Theme" value={themeKey} onchange={(e) => go('theme', e.currentTarget.value)}>
       {#each THEMES as t (t.key)}<option value={t.key}>{t.label}</option>{/each}

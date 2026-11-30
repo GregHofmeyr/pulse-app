@@ -60,13 +60,16 @@
 
 <section class="settings-pane">
   <h2>Notifications</h2>
+  <!-- in short groups: each helper is one line, its detail in the line's tooltip -->
+  <div class="settings-group">
+  <h3 class="settings-section-title">Desktop</h3>
   <div class="settings-field">
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={notifyPrefs.enabled} aria-describedby="{uid}-on-help"
         onchange={(e) => setNotificationsEnabled(e.currentTarget.checked)} />
       <span>Desktop notifications</span>
     </label>
-    <small id="{uid}-on-help">While Pulse isn't in focus, a message that would ding (a DM, a group, a mention) also shows a system notification. Click it to open the conversation.</small>
+    <small id="{uid}-on-help" data-tip="A message that would ding (a DM, a group, a mention) also shows a system notification. Click it to open the conversation.">For DMs, groups and mentions while Pulse isn't in focus.</small>
   </div>
   <div class="settings-field">
     <label class="row">
@@ -74,7 +77,7 @@
         onchange={(e) => setNotificationText(e.currentTarget.checked)} />
       <span>Show message text</span>
     </label>
-    <small id="{uid}-text-help">Off: notifications say who and where, but only "New message" or "Mentioned you".</small>
+    <small id="{uid}-text-help" data-tip={'Off, they say who and where, but only "New message" or "Mentioned you".'}>Off: just who and where.</small>
   </div>
   <div class="settings-field">
     <label class="row">
@@ -82,7 +85,8 @@
         onchange={(e) => setReminderAlerts(e.currentTarget.checked)} />
       <span>Reminder alerts</span>
     </label>
-    <small id="{uid}-remind-help">When a message reminder comes due: the message sound, and a desktop notification while Pulse isn't in focus. Off: it only lands in your inbox.</small>
+    <small id="{uid}-remind-help" data-tip="When a message reminder comes due: the message sound, and a desktop notification while Pulse isn't in focus.">Sound and notification when a reminder is due. Off: inbox only.</small>
+  </div>
   </div>
 
   <!-- in-app toasts (#166): their own prefs, apart from desktop notifications -->
@@ -105,7 +109,7 @@
 
   <div class="settings-field">
     <h3 class="settings-section-title">Go-live notifications</h3>
-    <small>When one of these people goes live anywhere you can see, you get a notification and the live toast. Do Not Disturb holds them back.</small>
+    <small data-tip="When one of these people goes live anywhere you can see, you get a notification and the live toast. Do Not Disturb holds them back.">A ping when they go live.</small>
     {#if following.length}
       <ul class="follow-list settings-list">
         {#each following as p (p.id)}
@@ -124,7 +128,7 @@
 
   <div class="settings-field">
     <h3 class="settings-section-title">Do Not Disturb for people</h3>
-    <small>Their messages make no sound and no desktop notification, mentions included. Their calls don't ring, and their going live doesn't notify you. Their messages still arrive and count as unread. They're never told.</small>
+    <small data-tip="Their messages make no sound and no desktop notification, mentions included. Their calls don't ring, and their going live doesn't notify you. Their messages still arrive and count as unread.">No sounds, rings or notifications from them. They're never told.</small>
     <button type="button" class="btn btn-secondary add" onclick={() => (pickingQuiet = true)}><Icon name="plus" size={14} /> Add person</button>
     {#if quiet.length}
       <ul class="quiet-list settings-list">
