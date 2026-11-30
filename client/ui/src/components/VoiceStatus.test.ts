@@ -15,7 +15,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 import VoiceStatus from './VoiceStatus.svelte'
 import { app } from '../lib/store.svelte'
 import { applyReady, emptyState } from '../lib/state'
-import { startVoiceListening, voice } from '../lib/voice.svelte'
+import { startVoiceListening, voice, voiceApi } from '../lib/voice.svelte'
 import { windowFocus } from '../lib/windowFocus.svelte'
 import type { Ready } from '../lib/protocol/Ready'
 
@@ -54,6 +54,8 @@ beforeEach(async () => {
   voice.link = null
   voice.connection = 'disconnected'
   voice.micSilent = false
+  voice.echoDetected = false
+  voice.echoHintDismissed = false
   voice.deviceGaps = { input: null, output: null }
   voice.micError = null
   voice.ended = null
@@ -314,6 +316,40 @@ describe('VoiceStatus panel behaviour', () => {
     emit({ kind: 'state', channel_id: 'V2', connection: 'connected', controls: { muted: true, deafened: false } })
     expect(voice.micClipping, 'the same channel keeps it').toBe(true)
     voice.micClipping = false
+  })
+
+  it('echo_detected_shows_a_dismissible_hint_for_the_call', () => {
+    // #565: the core's debounced AEC3 judgement
+    connect()
+    expect(document.querySelector('.vc-echo')).toBeNull()
+    emit({ kind: 'echo_detected', detected: true })
+    flushSync()
+    const hint = document.querySelector('.vc-echo')
+    expect(hint?.getAttribute('role')).toBe('status')
+    expect(hint?.textContent).toContain('Echo detected')
+    expect(hint?.textContent).toContain('headphones')
+    emit({ kind: 'echo_detected', detected: false })
+    flushSync()
+    expect(document.querySelector('.vc-echo')).toBeNull()
+    // dismissed, it stays away while the call lasts, even if echo comes back
+    emit({ kind: 'echo_detected', detected: true })
+    flushSync()
+    ;(document.querySelector('.vc-echo [aria-label="Dismiss"]') as HTMLButtonElement).click()
+    flushSync()
+    expect(document.querySelector('.vc-echo')).toBeNull()
+    emit({ kind: 'echo_detected', detected: false })
+    emit({ kind: 'echo_detected', detected: true })
+    flushSync()
+    expect(document.querySelector('.vc-echo')).toBeNull()
+  })
+
+  it('echo_hint_is_judged_afresh_in_each_call', () => {
+    connect()
+    emit({ kind: 'echo_detected', detected: true })
+    voiceApi.dismissEchoHint()
+    emit({ kind: 'state', channel_id: null, connection: 'disconnected', controls: { muted: false, deafened: false } })
+    expect(voice.echoDetected).toBe(false)
+    expect(voice.echoHintDismissed, 'the next call can show it again').toBe(false)
   })
 
   it('the_mic_warning_sits_above_the_call_row', () => {

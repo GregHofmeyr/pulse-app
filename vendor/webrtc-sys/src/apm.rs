@@ -16,6 +16,25 @@ use crate::impl_thread_safety;
 
 #[cxx::bridge(namespace = "livekit_ffi")]
 pub mod ffi {
+    /// What AEC3 reports about the echo it sees (Pulse's patch, #565): the fields of webrtc's
+    /// `AudioProcessingStats` this libwebrtc fills, each with whether it's set. Only the echo
+    /// canceller fills them (nothing while it's off). `divergent_filter_fraction` and the delay
+    /// median/deviation belonged to the old AEC and stay empty under AEC3, and
+    /// `residual_echo_likelihood` needs a ResidualEchoDetector, which this archive doesn't ship
+    /// (no `CreateEchoDetector`), so they aren't bridged.
+    #[derive(Clone, Copy, Debug, Default, PartialEq)]
+    pub struct ApmStats {
+        pub has_echo_return_loss: bool,
+        /// ERL = 10 log10(P_far / P_echo), dB: how much quieter the echo is than what played.
+        pub echo_return_loss: f64,
+        pub has_echo_return_loss_enhancement: bool,
+        /// ERLE = 10 log10(P_echo / P_out), dB: how much the linear filter took off the echo.
+        pub echo_return_loss_enhancement: f64,
+        pub has_delay_ms: bool,
+        /// The echo path delay AEC3 estimates right now, ms.
+        pub delay_ms: i32,
+    }
+
     unsafe extern "C++" {
         include!("livekit/apm.h");
 
@@ -42,6 +61,10 @@ pub mod ffi {
         ) -> i32;
 
         fn set_stream_delay_ms(self: Pin<&mut AudioProcessingModule>, delay: i32) -> i32;
+
+        /// The latest statistics (Pulse's patch, #565). Cheap: libwebrtc hands over the last
+        /// capture frame's figures through a queue.
+        fn get_statistics(self: Pin<&mut AudioProcessingModule>) -> ApmStats;
 
         fn create_apm(
             echo_canceller_enabled: bool,

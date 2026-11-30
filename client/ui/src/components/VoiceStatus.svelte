@@ -94,6 +94,12 @@
       Check it isn't muted on the headset{isWindows() ? ", and that Windows lets apps use the microphone (Settings → Privacy → Microphone)" : ''}.
     </p>
   {/if}
+  {#if voice.echoDetected && !voice.echoHintDismissed && voice.channelId}
+    <p class="vc-mic vc-echo" role="status">
+      <span>Echo detected — try headphones or lower your speaker volume.</span>
+      <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissEchoHint()}><Icon name="x" size={14} /></button>
+    </p>
+  {/if}
   <!-- the call card: its connection details, then (in a call) Go Live and Soundboard (#221), right above the account
        row's mute and deafen -->
   <div class="vc-card">
@@ -148,4 +154,6 @@
   .vc-note :global(svg) { flex-shrink: 0; margin-top: 2px; }
   .vc-kicked, .vc-ended { align-items: center; }
   .vc-mic { margin: 0 8px 6px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--warn-soft); font-size: 12px; line-height: 1.4; color: var(--warn-text); }
+  .vc-echo { display: flex; align-items: center; gap: 8px; }
+  .vc-echo span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 </style>
