@@ -77,6 +77,8 @@ export function effectCss(effect: NameEffect, paint: Paint): { css: string[]; re
     const [a, b] = s
     const partner = paint.kind === 'gradient' ? b : turn(a, 150)
     css.push(`--fx-a: ${a}`, `--fx-b: ${partner}`, `--fx-dark: ${shade(a, BLACK, 62)}`, `--fx-glow: ${shade(a, BLACK, 20)}`)
+    // a gradient's second colour glows too (Neon): its own core and halo; a solid name has none, so nothing doubles up
+    css.push(`--fx-neon-b: ${paint.kind === 'gradient' ? b : 'transparent'}`, `--fx-glow-b: ${paint.kind === 'gradient' ? shade(b, BLACK, 20) : 'transparent'}`)
     if (effect.key === 'glitch') css.push(`--fx-g1: ${turn(a, 60)}`, `--fx-g2: ${turn(a, -60)}`)
   }
   const fill = (image: string, size?: string) => [
