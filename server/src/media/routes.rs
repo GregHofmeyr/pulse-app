@@ -249,12 +249,25 @@ async fn upload_sound(
     Ok(Json(info))
 }
 
+/// `?size=96`: a still avatar's small copy instead (see [`super::avatar_small`]). Any other size, or a file with no
+/// small copy, gets the original, so a client can always ask.
+#[derive(Deserialize)]
+struct FetchQuery {
+    size: Option<String>,
+}
+
 async fn fetch(
     State(s): State<AppState>,
     AuthUser(_): AuthUser,
     Path(hash): Path<String>,
+    Query(q): Query<FetchQuery>,
 ) -> AppResult<impl IntoResponse> {
     let path = super::path_for(&s.cfg.media_dir, &hash).ok_or(AppError::NotFound)?;
+    if q.size.as_deref() == Some(process::AVATAR_SMALL_SIDE.to_string().as_str())
+        && let Some(bytes) = super::avatar_small(&s.db, &s.cfg.media_dir, &hash).await?
+    {
+        return Ok(media_response(CONTENT_TYPE.to_string(), bytes));
+    }
     let bytes = match tokio::fs::read(path).await {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(AppError::NotFound),
@@ -267,17 +280,21 @@ async fn fetch(
             .fetch_optional(&s.db)
             .await?;
     let content_type = content_type.unwrap_or_else(|| CONTENT_TYPE.to_string());
-    Ok((
+    Ok(media_response(content_type, bytes))
+}
+
+fn media_response(content_type: String, bytes: Vec<u8>) -> impl IntoResponse {
+    (
         [
             (header::CONTENT_TYPE, content_type),
-            // Content-addressed: the bytes behind a hash never change.
+            // Content-addressed: the bytes behind a hash never change, nor does the small copy made from them.
             (
                 header::CACHE_CONTROL,
                 "private, max-age=31536000, immutable".to_string(),
             ),
         ],
         bytes,
-    ))
+    )
 }
 
 #[cfg(test)]

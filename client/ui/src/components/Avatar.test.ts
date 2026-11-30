@@ -19,6 +19,8 @@ watchMotion()
 const A = 'a'.repeat(64)
 const S = 'b'.repeat(64)
 const url = (h: string) => `pulse-media://localhost/${h}`
+// a list's still is the server's 96 px copy
+const small = (h: string) => `${url(h)}/96`
 let cmp: ReturnType<typeof mount> | undefined
 const origAdd = EventTarget.prototype.addEventListener
 const origRemove = EventTarget.prototype.removeEventListener
@@ -70,7 +72,7 @@ describe('Avatar', () => {
     const img = document.querySelector('img')!
     FakeIntersectionObserver.set(img, true)
     flushSync()
-    expect(img.getAttribute('src')).toBe(url(S))
+    expect(img.getAttribute('src')).toBe(small(S))
     img.closest('.av')!.dispatchEvent(new Event('pointerenter'))
     flushSync()
     expect(img.getAttribute('src')).toBe(url(A))
@@ -99,11 +101,11 @@ describe('Avatar', () => {
     expect(img.getAttribute('src')).toBe(url(A))
     av.dispatchEvent(Object.assign(new Event('pointerup', { bubbles: true }), { pointerType: 'touch' }))
     flushSync()
-    expect(img.getAttribute('src')).toBe(url(S))
+    expect(img.getAttribute('src')).toBe(small(S))
     av.dispatchEvent(new Event('pointerenter'))
     av.dispatchEvent(new Event('pointercancel'))
     flushSync()
-    expect(img.getAttribute('src')).toBe(url(S))
+    expect(img.getAttribute('src')).toBe(small(S))
     // a mouse button release over it keeps it playing
     av.dispatchEvent(new Event('pointerenter'))
     av.dispatchEvent(Object.assign(new Event('pointerup', { bubbles: true }), { pointerType: 'mouse' }))
@@ -158,7 +160,32 @@ describe('Avatar', () => {
     const again = document.querySelector('img')!
     FakeIntersectionObserver.set(again, true)
     flushSync()
-    expect(again.getAttribute('src')).toBe(url(S))
+    expect(again.getAttribute('src')).toBe(small(S))
+  })
+  it('small slots get the 96 px copy; the card, big tiles and an animation the full picture (B2)', () => {
+    const N = 'c'.repeat(64)
+    const src = (props: Record<string, unknown>, dpr = 1) => {
+      vi.stubGlobal('devicePixelRatio', dpr)
+      try {
+        mountAv(props, { avatar_hash: N, avatar_still: null })
+        return document.querySelector('img')!.getAttribute('src')
+      } finally {
+        unmount(cmp!)
+        cmp = undefined
+        document.body.innerHTML = ''
+        vi.unstubAllGlobals()
+        vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
+        vi.stubGlobal('matchMedia', fakeMatchMedia(false).matchMedia)
+      }
+    }
+    expect(src({})).toBe(small(N)) // 30 px
+    expect(src({ size: 48 }, 2)).toBe(small(N)) // 96 device px: the copy is exactly sharp
+    expect(src({ size: 96 }, 1)).toBe(small(N))
+    expect(src({ size: 56 }, 2)).toBe(url(N)) // bigger than the copy on this screen
+    expect(src({ size: 40 }, 3)).toBe(url(N))
+    expect(src({ size: 64 }, 1.5)).toBe(small(N)) // 96 device px
+    expect(src({ size: 72 }, 1.5)).toBe(url(N))
+    expect(src({ size: 32, place: 'card' })).toBe(url(N)) // a card always shows the full picture
   })
   it('swaps the picture live on a ProfileUpdated', () => {
     const N = 'c'.repeat(64)

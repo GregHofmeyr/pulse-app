@@ -46,6 +46,9 @@ pub const PROFILE_MAX_FRAMES: u32 = 200;
 pub const AVATAR_SIDE: u32 = 256;
 pub const AVATAR_MAX_OUTPUT: usize = 512 * 1024;
 pub const AVATAR_ANIM_MAX_OUTPUT: usize = 1024 * 1024;
+/// The small copy of a still avatar (`GET /media/{hash}?size=96`): sharp at 48 css px on a 2x screen, where lists and
+/// messages draw avatars at 16–40 px. Made on first request from the stored 256 px picture (see `media::avatar_small`).
+pub const AVATAR_SMALL_SIDE: u32 = 96;
 /// Banner: 960×384 still; an animation is smaller (600×240), since every frame is held.
 pub const BANNER_W: u32 = 960;
 pub const BANNER_H: u32 = 384;
@@ -360,6 +363,22 @@ pub fn badge_art(input: &[u8]) -> Result<Processed, ProcessError> {
         BADGE_ART_SIDE,
         BADGE_ART_MAX_OUTPUT,
     )
+}
+
+/// The small copy of a stored still avatar: the 256 px WebP the server made, scaled to [`AVATAR_SMALL_SIDE`] square
+/// (it is already square) and re-encoded. `None` for anything that isn't a still WebP of the stored avatar's shape,
+/// so only what [`avatar`] made is ever scaled. CPU-bound: call it off the async runtime.
+pub fn avatar_small(stored: &[u8]) -> Option<Vec<u8>> {
+    if stored.len() > AVATAR_MAX_OUTPUT || image::guess_format(stored).ok()? != ImageFormat::WebP {
+        return None;
+    }
+    let decoder = WebPDecoder::new(Cursor::new(stored)).ok()?;
+    if decoder.has_animation() || decoder.dimensions() != (AVATAR_SIDE, AVATAR_SIDE) {
+        return None;
+    }
+    let img = DynamicImage::from_decoder(decoder).ok()?.into_rgba8();
+    let small = resize(&img, AVATAR_SMALL_SIDE, AVATAR_SMALL_SIDE);
+    encode(&[(small, 0)]).ok()
 }
 
 /// PNG, JPEG, GIF or WebP up to `max_input` bytes, the first frame of an animation only, fitted
@@ -1280,6 +1299,41 @@ mod tests {
         assert_eq!((p.width, p.height, p.frames), (256, 256, 1));
         assert!(p.still.is_none());
         assert_eq!(dims(&p.webp), (256, 256));
+    }
+
+    #[test]
+    fn a_still_avatar_has_a_96_px_copy_of_the_same_picture() {
+        let p = avatar(&png(300, 150), None).unwrap();
+        let small = avatar_small(&p.webp).unwrap();
+        assert!(is_webp(&small));
+        assert_eq!(dims(&small), (96, 96));
+        assert!(small.len() < p.webp.len());
+        // the same picture: png() is one colour, so the centre keeps it (within lossy rounding)
+        let (a, b) = (centre(&p.webp), centre(&small));
+        assert!(
+            a.iter().zip(b).all(|(x, y)| x.abs_diff(y) <= 6),
+            "{a:?} vs {b:?}"
+        );
+    }
+
+    #[test]
+    fn only_a_stored_still_avatar_gets_a_small_copy() {
+        // an animation (an animated avatar's full file) stays as it is
+        let anim = avatar(&gif(3, 40), None).unwrap();
+        assert!(anim.frames > 1);
+        assert_eq!(avatar_small(&anim.webp), None);
+        // but its still does
+        assert_eq!(
+            dims(&avatar_small(anim.still.as_ref().unwrap()).unwrap()),
+            (96, 96)
+        );
+        // not the avatar's shape (a banner, an emoji), not WebP, or not an image at all
+        let banner = banner(&png(300, 150), None).unwrap();
+        assert_eq!(avatar_small(&banner.webp), None);
+        assert_eq!(avatar_small(&emoji(&png(64, 64)).unwrap().webp), None);
+        assert_eq!(avatar_small(&png(256, 256)), None);
+        assert_eq!(avatar_small(b"not an image"), None);
+        assert_eq!(avatar_small(&[]), None);
     }
 
     #[test]

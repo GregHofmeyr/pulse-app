@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { byShortcode, canonicalKey, customToken, groups, mediaUrl, reactionKey, search, standard, TOKEN_RE, twemojiUrl, withSkin } from './emoji'
+import { byShortcode, canonicalKey, customToken, groups, mediaUrl, reactionKey, smallAvatarFits, smallMediaUrl, search, standard, TOKEN_RE, twemojiUrl, withSkin } from './emoji'
 import type { CustomEmoji } from './protocol/CustomEmoji'
 
 const custom = (name: string, over: Partial<CustomEmoji> = {}): CustomEmoji => ({
@@ -20,6 +20,21 @@ describe('mediaUrl', () => {
   it('uses the custom scheme elsewhere', () => {
     const ua = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15'
     expect(mediaUrl(hash, ua)).toBe(`pulse-media://localhost/${hash}`)
+  })
+})
+
+describe('smallMediaUrl (B2)', () => {
+  it('is the media URL with the small size on both platforms', () => {
+    expect(smallMediaUrl(hash, 'Windows NT 10.0')).toBe(`http://pulse-media.localhost/${hash}/96`)
+    expect(smallMediaUrl(hash, 'X11; Linux')).toBe(`pulse-media://localhost/${hash}/96`)
+  })
+  it('fits an avatar drawn at up to 96 device px', () => {
+    expect(smallAvatarFits(30, 1)).toBe(true)
+    expect(smallAvatarFits(48, 2)).toBe(true)
+    expect(smallAvatarFits(40, 2.5)).toBe(false)
+    expect(smallAvatarFits(64, 1.5)).toBe(true)
+    expect(smallAvatarFits(90, 1.25)).toBe(false)
+    expect(smallAvatarFits(30, 0)).toBe(true) // no ratio known: 1
   })
 })
 

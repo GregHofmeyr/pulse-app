@@ -2,7 +2,7 @@
   import { avatarColor, initial } from '../lib/avatar'
   import { app } from '../lib/store.svelte'
   import { userOf } from '../lib/selectors'
-  import { mediaUrl } from '../lib/emoji'
+  import { mediaUrl, smallAvatarFits, smallMediaUrl } from '../lib/emoji'
   import { shouldAnimateProfile, wireAnimated } from '../lib/animate.svelte'
   import { openCard } from '../lib/profileCard.svelte'
   import type { Attachment } from 'svelte/attachments'
@@ -30,11 +30,16 @@
   const hash = $derived(user?.avatar_hash ?? null)
   const still = $derived(user?.avatar_still ?? null)
   const animated = $derived(!!hash && !!still && still !== hash)
+  // Lists, messages and small tiles draw the server's 96 px copy of the still (sharp up to 48 css px on a 2x screen)
+  // instead of decoding the 256 px picture; the profile card and big tiles keep the full one. An animation itself is
+  // only ever the full file.
+  const small = $derived(place !== 'card' && smallAvatarFits(size, globalThis.devicePixelRatio ?? 1))
+  const stillSrc = $derived(still ?? hash ? (small ? smallMediaUrl(still ?? hash!) : mediaUrl(still ?? hash!)) : null)
   let over = $state(false)
 
   // An animated avatar shows its still until the rule says otherwise; a still-only one never changes.
   const wire = $derived<Attachment<HTMLImageElement>>((img) => {
-    if (animated) return wireAnimated(img, mediaUrl(hash!), mediaUrl(still!), (s) => shouldAnimateProfile(place, s), () => over || !!hovered?.())
+    if (animated) return wireAnimated(img, mediaUrl(hash!), stillSrc!, (s) => shouldAnimateProfile(place, s), () => over || !!hovered?.())
   })
   // Only an animated avatar watches the pointer (it plays while hovered). A touch tap ends with the touch.
   const track: Attachment<HTMLElement> = (el) => {
@@ -60,7 +65,7 @@
 {#snippet face()}
   <span class="av" style:width="{size}px" style:height="{size}px" style:font-size="{Math.round(size * 0.42)}px" style:background={hash ? undefined : avatarColor(id)} {@attach animated && track}>
     {#if hash}
-      <img src={mediaUrl(still ?? hash)} alt="" draggable="false" {@attach wire} />
+      <img src={stillSrc} alt="" draggable="false" {@attach wire} />
     {:else}
       {initial(name)}
     {/if}

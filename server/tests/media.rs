@@ -902,3 +902,140 @@ async fn cleanup_keeps_live_avatars_and_banners() {
     assert_eq!(media::cleanup(&app.db, dir, grace).await.unwrap(), 4);
     assert_eq!(media_rows(&app).await, 0);
 }
+
+async fn fetch_media(app: &TestApp, token: &str, path: &str) -> reqwest::Response {
+    app.http
+        .get(app.url(path))
+        .bearer_auth(token)
+        .send()
+        .await
+        .unwrap()
+}
+
+fn webp_dims(b: &[u8]) -> (u32, u32) {
+    let img = image::load_from_memory_with_format(b, ImageFormat::WebP).unwrap();
+    (img.width(), img.height())
+}
+
+#[tokio::test]
+async fn a_still_avatar_is_served_small_on_request_and_kept() {
+    let app = spawn().await;
+    let (_, token) = register(&app, "alex").await;
+    let av: MediaInfo = upload_to(&app, "/media/avatar", &token, png())
+        .await
+        .json()
+        .await
+        .unwrap();
+    let small_file = media::small_path_for(&app.cfg.media_dir, &av.hash).unwrap();
+    assert!(!small_file.exists(), "made on first request, not at upload");
+
+    let r = fetch_media(&app, &token, &format!("/media/{}?size=96", av.hash)).await;
+    assert_eq!(r.status(), 200);
+    assert_eq!(r.headers()["content-type"], "image/webp");
+    assert_eq!(
+        r.headers()["cache-control"],
+        "private, max-age=31536000, immutable"
+    );
+    let small = r.bytes().await.unwrap();
+    assert_eq!(webp_dims(&small), (96, 96));
+    assert!(small_file.is_file());
+    assert_eq!(std::fs::read(&small_file).unwrap(), small);
+    // no new row: the small copy is part of its original
+    assert_eq!(media_rows(&app).await, 1);
+
+    // again from disk, the same bytes
+    let again = fetch_media(&app, &token, &format!("/media/{}?size=96", av.hash))
+        .await
+        .bytes()
+        .await
+        .unwrap();
+    assert_eq!(again, small);
+
+    // the plain URL (what older clients ask for) is the 256 px original, unchanged
+    let full = fetch_media(&app, &token, &format!("/media/{}", av.hash))
+        .await
+        .bytes()
+        .await
+        .unwrap();
+    assert_eq!(webp_dims(&full), (256, 256));
+    assert_eq!(
+        media::path_for(&app.cfg.media_dir, &av.hash)
+            .map(std::fs::read)
+            .unwrap()
+            .unwrap(),
+        full
+    );
+}
+
+#[tokio::test]
+async fn what_has_no_small_copy_is_served_whole() {
+    let app = spawn().await;
+    let (_, token) = register(&app, "alex").await;
+    let emoji = upload_ok(&app, &token).await;
+    let anim: MediaInfo = upload_to(&app, "/media/avatar", &token, gif(3))
+        .await
+        .json()
+        .await
+        .unwrap();
+    let whole = |hash: String| {
+        let (app, token) = (&app, &token);
+        async move {
+            let plain = fetch_media(app, token, &format!("/media/{hash}"))
+                .await
+                .bytes()
+                .await
+                .unwrap();
+            for size in ["96", "64", "x"] {
+                let r = fetch_media(app, token, &format!("/media/{hash}?size={size}")).await;
+                assert_eq!(r.status(), 200, "{size}");
+                assert_eq!(r.bytes().await.unwrap(), plain, "{hash} at {size}");
+            }
+            assert!(
+                !media::small_path_for(&app.cfg.media_dir, &hash)
+                    .unwrap()
+                    .exists()
+            );
+        }
+    };
+    // an emoji, and an animated avatar's animation, stay as they are
+    whole(emoji.hash.clone()).await;
+    whole(anim.hash.clone()).await;
+    // the animated avatar's still is a still avatar: it has one
+    let still = anim.still_hash.unwrap();
+    let r = fetch_media(&app, &token, &format!("/media/{still}?size=96")).await;
+    assert_eq!(webp_dims(&r.bytes().await.unwrap()), (96, 96));
+    // an unknown or malformed hash is still a 404, small or not
+    let r = fetch_media(&app, &token, &format!("/media/{}?size=96", "ab".repeat(32))).await;
+    assert_eq!(r.status(), 404);
+    let r = fetch_media(&app, &token, "/media/nothex?size=96").await;
+    assert_eq!(r.status(), 404);
+}
+
+#[tokio::test]
+async fn a_small_copy_needs_login_and_goes_with_its_avatar() {
+    let app = spawn().await;
+    let (_, token) = register(&app, "alex").await;
+    let av: MediaInfo = upload_to(&app, "/media/avatar", &token, png())
+        .await
+        .json()
+        .await
+        .unwrap();
+    let r = app
+        .http
+        .get(app.url(&format!("/media/{}?size=96", av.hash)))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 401);
+    fetch_media(&app, &token, &format!("/media/{}?size=96", av.hash)).await;
+    let dir = &app.cfg.media_dir;
+    let small = media::small_path_for(dir, &av.hash).unwrap();
+    assert!(small.is_file());
+    // unused past the grace period: the original and its small copy both go
+    assert_eq!(
+        media::cleanup(&app.db, dir, Duration::ZERO).await.unwrap(),
+        1
+    );
+    assert!(!media::path_for(dir, &av.hash).unwrap().exists());
+    assert!(!small.exists());
+}

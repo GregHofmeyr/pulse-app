@@ -2726,6 +2726,22 @@ impl Api {
         Ok(bytes.to_vec())
     }
 
+    /// A still avatar's small copy (`?size=96`); the server answers with the original when it has none, and a server
+    /// from before small copies ignores the query, so this always gets a picture of `hash`.
+    pub async fn media_small(&self, token: &str, hash: &str) -> Result<Vec<u8>, ApiError> {
+        let r = self
+            .media_request(token, hash)?
+            .query(&[("size", crate::media::SMALL_SIDE)])
+            .send()
+            .await;
+        let bytes = Self::checked(r)
+            .await?
+            .bytes()
+            .await
+            .map_err(|e| ApiError::Network(failure_text(e)))?;
+        Ok(bytes.to_vec())
+    }
+
     /// The GET of a stored file, unsent: `media` reads it into memory, Save image (#206) streams it
     /// to disk. Refuses anything but a hash.
     pub fn media_request(

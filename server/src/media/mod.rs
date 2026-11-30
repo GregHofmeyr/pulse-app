@@ -144,6 +144,54 @@ pub fn path_for(dir: &Path, hash: &str) -> Option<PathBuf> {
     valid_hash(hash).then(|| dir.join(&hash[..2]).join(format!("{hash}.webp")))
 }
 
+/// `dir/ab/abcdef….96.webp`: the small copy of a still avatar (see [`avatar_small`]), beside its original. Not a
+/// content address and never a `media` row: it is derived from the row's file and goes with it (see [`cleanup`]).
+pub fn small_path_for(dir: &Path, hash: &str) -> Option<PathBuf> {
+    valid_hash(hash).then(|| {
+        dir.join(&hash[..2])
+            .join(format!("{hash}.{}.webp", process::AVATAR_SMALL_SIDE))
+    })
+}
+
+/// The small copy of the avatar stored as `hash` (`GET /media/{hash}?size=96`): from disk, else made from the
+/// original on first request and kept. `None` when there is none to give (not a still avatar, its file is gone, or it
+/// couldn't be scaled): the caller serves the original, so a picture never fails to show because of its small copy.
+///
+/// Made lazily rather than backfilled: no migration or startup job, every avatar ever stored (and any stored later)
+/// gets one the first time a list asks, under the same two processing slots as uploads; a burst of first requests
+/// costs one 256 px decode and resize each. Two at once both write the same bytes; the rename makes that harmless.
+pub async fn avatar_small(db: &SqlitePool, dir: &Path, hash: &str) -> AppResult<Option<Vec<u8>>> {
+    let (Some(small), Some(original)) = (small_path_for(dir, hash), path_for(dir, hash)) else {
+        return Ok(None);
+    };
+    if let Ok(bytes) = tokio::fs::read(&small).await {
+        return Ok(Some(bytes));
+    }
+    let row: Option<(String, u32)> =
+        sqlx::query_as("SELECT kind, frames FROM media WHERE hash = ?")
+            .bind(hash)
+            .fetch_optional(db)
+            .await?;
+    if !matches!(&row, Some((kind, 1)) if kind == MediaKind::Avatar.as_str()) {
+        return Ok(None);
+    }
+    let Ok(stored) = tokio::fs::read(&original).await else {
+        return Ok(None);
+    };
+    let Some(bytes) = routes::run_processing(move || process::avatar_small(&stored)).await? else {
+        tracing::warn!(
+            hash,
+            "an avatar's small copy couldn't be made; serving the original"
+        );
+        return Ok(None);
+    };
+    if let Err(e) = ensure_file(&small, hash, &bytes).await {
+        // still served: only the next request pays for it again
+        tracing::warn!(error = %e, hash, "an avatar's small copy couldn't be kept");
+    }
+    Ok(Some(bytes))
+}
+
 /// What a stored hash looks like; anything else never reaches the filesystem.
 pub fn valid_hash(hash: &str) -> bool {
     hash.len() == 64 && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
@@ -403,14 +451,19 @@ pub async fn cleanup(db: &SqlitePool, dir: &Path, grace: Duration) -> AppResult<
     .fetch_all(&mut *tx)
     .await?;
     for hash in &gone {
-        let Some(path) = path_for(dir, hash) else {
+        let (Some(path), Some(small)) = (path_for(dir, hash), small_path_for(dir, hash)) else {
             tracing::warn!(hash, "media row with a malformed hash; no file removed");
             continue;
         };
-        match tokio::fs::remove_file(&path).await {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => tracing::warn!(error = %e, path = %path.display(), "media file not removed"),
+        // an avatar's small copy (if one was made) goes with it
+        for path in [path, small] {
+            match tokio::fs::remove_file(&path).await {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => {
+                    tracing::warn!(error = %e, path = %path.display(), "media file not removed")
+                }
+            }
         }
     }
     tx.commit().await?;
@@ -498,6 +551,11 @@ mod tests {
             assert_eq!(path_for(Path::new("/m"), bad), None, "{bad:?}");
         }
         assert_eq!(path_for(Path::new("/m"), &"AB".repeat(32)), None);
+        assert_eq!(
+            small_path_for(Path::new("/m"), &h),
+            Some(Path::new("/m/ab").join(format!("{h}.96.webp")))
+        );
+        assert_eq!(small_path_for(Path::new("/m"), "../etc/passwd"), None);
         assert!(valid_hash(&h));
         assert!(!valid_hash(&"AB".repeat(32)));
         assert!(!valid_hash("../etc/passwd"));

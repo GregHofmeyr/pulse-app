@@ -1,6 +1,7 @@
 //! The `pulse-media` URI scheme: emoji images for the webview. The webview can't send our bearer
 //! token, so the core fetches each hash once, keeps it on disk and serves it from there.
 //! (Windows: `http://pulse-media.localhost/<hash>`; elsewhere `pulse-media://localhost/<hash>`.)
+//! `/<hash>/96` asks for a still avatar's 96 px copy instead (`GET /media/{hash}?size=96`), for avatars drawn small.
 //! Each account on each server has its own cache: nothing fetched under one login is served
 //! under another without that login's own authorised fetch. Signing out deletes it.
 
@@ -43,14 +44,40 @@ pub fn is_hash(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// The hash in a `/<hash>` request path.
-pub fn parse_path(path: &str) -> Option<&str> {
-    path.strip_prefix('/').filter(|h| is_hash(h))
+/// The side of an avatar's small copy, as the server makes it (`server/src/media/process.rs` `AVATAR_SMALL_SIDE`).
+pub const SMALL_SIDE: u32 = 96;
+
+/// The hash in a `/<hash>` request path, and whether it asks for the small copy (`/<hash>/96`).
+pub fn parse_path(path: &str) -> Option<(&str, bool)> {
+    let rest = path.strip_prefix('/')?;
+    let (hash, small) = match rest.split_once('/') {
+        Some((hash, size)) if size == SMALL_SIDE.to_string() => (hash, true),
+        Some(_) => return None,
+        None => (rest, false),
+    };
+    is_hash(hash).then_some((hash, small))
 }
 
-/// `scope/ab/abcdef….webp`, sharded like the server's store. `hash` comes from `parse_path`.
-fn cache_path(scope: &Path, hash: &str) -> PathBuf {
-    scope.join(&hash[..2]).join(format!("{hash}.webp"))
+/// `scope/ab/abcdef….webp` (`….96.webp` for the small copy), sharded like the server's store. `hash` comes from
+/// `parse_path`.
+fn cache_path(scope: &Path, hash: &str, small: bool) -> PathBuf {
+    let name = if small {
+        format!("{hash}.{SMALL_SIDE}.webp")
+    } else {
+        format!("{hash}.webp")
+    };
+    scope.join(&hash[..2]).join(name)
+}
+
+/// A small copy's bytes: made by the server from the file `hash` names, so not that hash's content. They pass when
+/// they are a whole WebP file (its RIFF header's length matches), or the original itself (a server from before small
+/// copies, or a file that has none, answers with that).
+pub fn verify_small(hash: &str, bytes: &[u8]) -> bool {
+    let whole_webp = bytes.len() >= 12
+        && &bytes[0..4] == b"RIFF"
+        && &bytes[8..12] == b"WEBP"
+        && u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize + 8 == bytes.len();
+    whole_webp || verify(hash, bytes)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -110,7 +137,14 @@ fn status(code: StatusCode) -> Response<Vec<u8>> {
 /// The image behind `path`: from this session's cache, else fetched, checked and cached. Signed
 /// out serves nothing, not even what's cached.
 pub async fn serve(session: Option<Session>, path: &str) -> Result<Vec<u8>, StatusCode> {
-    let hash = parse_path(path).ok_or(StatusCode::NOT_FOUND)?;
+    let (hash, small) = parse_path(path).ok_or(StatusCode::NOT_FOUND)?;
+    let check = |bytes: &[u8]| {
+        if small {
+            verify_small(hash, bytes)
+        } else {
+            verify(hash, bytes)
+        }
+    };
     let Session {
         api,
         token,
@@ -119,11 +153,11 @@ pub async fn serve(session: Option<Session>, path: &str) -> Result<Vec<u8>, Stat
     } = session.ok_or(StatusCode::UNAUTHORIZED)?;
     // A session that ended meanwhile gets nothing: the webview was told to forget its images.
     let ended = || !alive.load(Ordering::SeqCst);
-    let file = cache.map(|scope| cache_path(&scope, hash));
+    let file = cache.map(|scope| cache_path(&scope, hash, small));
     // checked on the way out too: a cache file that went bad is fetched again
     if let Some(file) = &file
         && let Ok(bytes) = tokio::fs::read(file).await
-        && verify(hash, &bytes)
+        && check(&bytes)
     {
         return if ended() {
             Err(StatusCode::UNAUTHORIZED)
@@ -131,14 +165,23 @@ pub async fn serve(session: Option<Session>, path: &str) -> Result<Vec<u8>, Stat
             Ok(bytes)
         };
     }
-    let bytes = match api.media(&token, hash).await {
+    let fetched = if small {
+        api.media_small(&token, hash).await
+    } else {
+        api.media(&token, hash).await
+    };
+    let bytes = match fetched {
         Ok(b) => b,
         Err(ApiError::Unauthorized) => return Err(StatusCode::UNAUTHORIZED),
         Err(ApiError::Rejected(_) | ApiError::Forbidden(_)) => return Err(StatusCode::NOT_FOUND),
         Err(_) => return Err(StatusCode::BAD_GATEWAY),
     };
-    if !verify(hash, &bytes) {
-        tracing::warn!(hash, "media: the server's bytes don't match their hash");
+    if !check(&bytes) {
+        tracing::warn!(
+            hash,
+            small,
+            "media: the server's bytes don't match their hash"
+        );
         return Err(StatusCode::BAD_GATEWAY);
     }
     keep(file.as_deref(), bytes, ended).await
@@ -381,7 +424,11 @@ pub(crate) mod tests {
 
     #[test]
     fn parses_only_hex_hashes() {
-        assert_eq!(parse_path(&format!("/{HASH}")), Some(HASH));
+        assert_eq!(parse_path(&format!("/{HASH}")), Some((HASH, false)));
+        assert_eq!(parse_path(&format!("/{HASH}/96")), Some((HASH, true)));
+        assert_eq!(parse_path(&format!("/{HASH}/64")), None);
+        assert_eq!(parse_path(&format!("/{HASH}/96/")), None);
+        assert_eq!(parse_path(&format!("/{}/96", &HASH[1..])), None);
         assert_eq!(parse_path(HASH), None, "the path starts with a slash");
         assert_eq!(parse_path(&format!("/{}", HASH.to_uppercase())), None);
         assert_eq!(parse_path(&format!("/{}", &HASH[1..])), None);
@@ -395,8 +442,12 @@ pub(crate) mod tests {
     fn cache_path_is_sharded() {
         let scope = Path::new("scope");
         assert_eq!(
-            cache_path(scope, HASH),
+            cache_path(scope, HASH, false),
             scope.join("ab").join(format!("{HASH}.webp"))
+        );
+        assert_eq!(
+            cache_path(scope, HASH, true),
+            scope.join("ab").join(format!("{HASH}.96.webp"))
         );
     }
 
@@ -445,7 +496,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn signed_out_serves_nothing_even_when_cached() {
         let dir = tempfile::tempdir().unwrap();
-        let file = cache_path(dir.path(), HASH);
+        let file = cache_path(dir.path(), HASH, false);
         store(&file, b"cached").await.unwrap();
         assert_eq!(
             serve(None, &format!("/{HASH}")).await,
@@ -467,7 +518,7 @@ pub(crate) mod tests {
             .await
             .unwrap();
         assert!(verify(&info.hash, &first));
-        assert!(cache_path(dir.path(), &info.hash).exists());
+        assert!(cache_path(dir.path(), &info.hash, false).exists());
 
         // the server is gone: the cache answers
         let offline = Api::new("http://localhost:9");
@@ -485,6 +536,73 @@ pub(crate) mod tests {
             .await,
             Err(StatusCode::BAD_GATEWAY)
         );
+    }
+
+    #[tokio::test]
+    async fn an_avatars_small_copy_is_fetched_cached_and_kept_apart() {
+        let app = testing::spawn().await;
+        let (_, token) = testing::register(&app, "alex").await;
+        let api = Api::new(&format!("http://{}", app.addr));
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(300, 200, image::Rgba([20, 120, 200, 255]))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        let info = api
+            .upload_profile_media(
+                &token,
+                crate::api::ProfileMediaKind::Avatar,
+                png.into_inner(),
+                None,
+            )
+            .await
+            .unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let dims = |b: &[u8]| {
+            let i = image::load_from_memory(b).unwrap();
+            (i.width(), i.height())
+        };
+
+        let small = serve(
+            session(&api, &token, Some(dir.path())),
+            &format!("/{}/96", info.hash),
+        )
+        .await
+        .unwrap();
+        assert_eq!(dims(&small), (96, 96));
+        assert!(verify_small(&info.hash, &small) && !verify(&info.hash, &small));
+        assert!(cache_path(dir.path(), &info.hash, true).exists());
+        // the full picture is its own file, still checked against its hash
+        assert!(!cache_path(dir.path(), &info.hash, false).exists());
+        let full = serve(
+            session(&api, &token, Some(dir.path())),
+            &format!("/{}", info.hash),
+        )
+        .await
+        .unwrap();
+        assert_eq!(dims(&full), (256, 256));
+
+        // offline, the cache answers the small one
+        let offline = Api::new("http://localhost:9");
+        let again = serve(
+            session(&offline, &token, Some(dir.path())),
+            &format!("/{}/96", info.hash),
+        )
+        .await
+        .unwrap();
+        assert_eq!(again, small);
+    }
+
+    #[test]
+    fn a_small_copy_must_be_a_whole_webp_or_the_original() {
+        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert!(verify_small(abc, b"abc"), "the original passes");
+        let mut webp = b"RIFF\x04\x00\x00\x00WEBP".to_vec();
+        assert!(verify_small(HASH, &webp));
+        webp.push(0);
+        assert!(!verify_small(HASH, &webp), "longer than its header says");
+        assert!(!verify_small(HASH, &webp[..11]), "cut short");
+        assert!(!verify_small(HASH, b"RIFF\x04\x00\x00\x00WAVE"));
+        assert!(!verify_small(HASH, b""));
     }
 
     #[tokio::test]
@@ -515,12 +633,12 @@ pub(crate) mod tests {
             serve(session(&api, "garbage", Some(&sam_here)), &path).await,
             Err(StatusCode::UNAUTHORIZED)
         );
-        assert!(!cache_path(&sam_here, &info.hash).exists());
+        assert!(!cache_path(&sam_here, &info.hash, false).exists());
         let bytes = serve(session(&api, &sam, Some(&sam_here)), &path)
             .await
             .unwrap();
         assert!(verify(&info.hash, &bytes));
-        assert!(cache_path(&sam_here, &info.hash).exists());
+        assert!(cache_path(&sam_here, &info.hash, false).exists());
 
         // the same account on another server starts empty too
         assert_eq!(
@@ -559,7 +677,7 @@ pub(crate) mod tests {
             serve(ended(&api), &path).await,
             Err(StatusCode::UNAUTHORIZED)
         );
-        assert!(!cache_path(dir.path(), &info.hash).exists());
+        assert!(!cache_path(dir.path(), &info.hash, false).exists());
         // nor is what it had cached
         serve(session(&api, &token, Some(dir.path())), &path)
             .await
@@ -573,7 +691,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn signed_out_while_storing_takes_the_file_back() {
         let dir = tempfile::tempdir().unwrap();
-        let file = cache_path(dir.path(), HASH);
+        let file = cache_path(dir.path(), HASH, false);
         // alive at the first check, ended by the second (after the store)
         let checks = std::cell::Cell::new(0);
         let ended = || {
@@ -618,7 +736,7 @@ pub(crate) mod tests {
         let api = Api::new(&format!("http://{}", app.addr));
         let info = api.upload_emoji_media(&token, PNG.to_vec()).await.unwrap();
         let dir = tempfile::tempdir().unwrap();
-        let file = cache_path(dir.path(), &info.hash);
+        let file = cache_path(dir.path(), &info.hash, false);
         store(&file, b"truncated").await.unwrap();
         let bytes = serve(
             session(&api, &token, Some(dir.path())),

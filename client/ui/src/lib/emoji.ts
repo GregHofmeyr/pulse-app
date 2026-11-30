@@ -9,6 +9,16 @@ export function mediaUrl(hash: string, ua: string = navigator.userAgent): string
   return ua.includes('Windows') ? `http://pulse-media.localhost/${hash}` : `pulse-media://localhost/${hash}`
 }
 
+/** The side of a still avatar's small copy, as the server makes it (`AVATAR_SMALL_SIDE`). */
+export const SMALL_AVATAR_SIDE = 96
+
+/** A still avatar's small copy (`<mediaUrl>/96`): the core asks the server for `?size=96`, and gets the original back
+ *  from a server without small copies, so it always shows the picture. */
+export const smallMediaUrl = (hash: string, ua: string = navigator.userAgent): string => `${mediaUrl(hash, ua)}/${SMALL_AVATAR_SIDE}`
+
+/** Whether an avatar drawn `size` css px across on a `dpr` screen is sharp from the small copy: at most 96 device px. */
+export const smallAvatarFits = (size: number, dpr: number): boolean => size * (dpr > 0 ? dpr : 1) <= SMALL_AVATAR_SIDE
+
 /** A stored image's URL through the core's scheme, as `mediaUrl` builds it (either platform's form). */
 const MEDIA_URL = /^(pulse-media:\/\/localhost|http:\/\/pulse-media\.localhost)\/[0-9a-f]{64}$/
 export const isMediaUrl = (src: string): boolean => MEDIA_URL.test(src)

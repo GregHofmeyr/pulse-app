@@ -452,7 +452,7 @@ describe('voice occupant names', () => {
     expect(name.textContent).toBe('sam')
     expect(name.getAttribute('style')).toContain('Fredoka')
     const img = occ.querySelector('img')!
-    expect(img.getAttribute('src')).toBe(`pulse-media://localhost/${S}`)
+    expect(img.getAttribute('src')).toBe(`pulse-media://localhost/${S}/96`)
     occ.dispatchEvent(new Event('pointerenter'))
     flushSync()
     expect(img.getAttribute('src')).toBe(`pulse-media://localhost/${A}`)

@@ -512,14 +512,14 @@ describe('MessageItem names and avatars', () => {
   it('an animated avatar shows its still in chat', () => {
     showStyled('hello', { avatar_hash: A, avatar_still: S })
     const img = document.querySelector<HTMLImageElement>('.row .av img')!
-    expect(img.getAttribute('src')).toBe(url(S))
+    expect(img.getAttribute('src')).toBe(`${url(S)}/96`)
     // it animates while the pointer is anywhere over the message's row, not only the avatar
     document.querySelector('.msg')!.dispatchEvent(new Event('pointerenter'))
     flushSync()
     expect(img.getAttribute('src')).toBe(url(A))
     document.querySelector('.msg')!.dispatchEvent(new Event('pointerleave'))
     flushSync()
-    expect(img.getAttribute('src')).toBe(url(S))
+    expect(img.getAttribute('src')).toBe(`${url(S)}/96`)
   })
 
   it('mention pills take the mentioned person\'s font and colour', () => {

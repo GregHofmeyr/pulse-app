@@ -20,6 +20,8 @@ import { resetDeadlockRanks } from '../lib/deadlock.svelte'
 const A = 'a'.repeat(64)
 const S = 'b'.repeat(64)
 const url = (h: string) => `pulse-media://localhost/${h}`
+// a list's still is the server's 96 px copy
+const small = (h: string) => `${url(h)}/96`
 const alex = { id: 'U1', username: 'alex', display_name: 'alex', avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }
 const sam = { id: 'U2', username: 'sam', display_name: 'sam', avatar_hash: A, avatar_still: S, style: { font: 'fredoka', colors: ['#ffc4a3'] } }
 
@@ -91,7 +93,7 @@ describe('MemberList', () => {
     const img = r.querySelector('img')!
     FakeIntersectionObserver.set(img, true)
     flushSync()
-    expect(img.getAttribute('src')).toBe(url(S))
+    expect(img.getAttribute('src')).toBe(small(S))
     name.click()
     flushSync()
     expect(profileUi.card).toMatchObject({ userId: 'U2', serverId: 'S1' })
@@ -106,7 +108,7 @@ describe('MemberList', () => {
     expect(img.getAttribute('src')).toBe(url(A))
     r.dispatchEvent(new Event('pointerleave'))
     flushSync()
-    expect(img.getAttribute('src')).toBe(url(S))
+    expect(img.getAttribute('src')).toBe(small(S))
   })
   it('a profile change restyles the row live', () => {
     app.state = { ...app.state, members: { S1: [app.state.members.S1[0], { user: { ...sam, style: { font: null, colors: ['#a3d8ff'] } }, nickname: 'Sammy' }] } }
