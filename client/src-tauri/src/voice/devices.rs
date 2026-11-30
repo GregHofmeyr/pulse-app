@@ -364,6 +364,11 @@ pub struct Shared {
     /// Speaker callbacks that found the mixer busy and played silence (diagnostics).
     mix_busy: AtomicU64,
     pub(crate) apm: Mutex<AudioProcessingModule>,
+    /// Deafened (#705), the mic runs through this instead: the same high-pass and gain control
+    /// with no echo canceller, as nothing plays to cancel. Built on first deafen (and again if
+    /// auto gain changes), kept for the pipeline's life. `apm` is left untouched meanwhile, so its
+    /// echo canceller picks up where it was on undeafen rather than starting from scratch.
+    deaf_apm: Mutex<Option<(bool, AudioProcessingModule)>>,
     /// What the APM is built from, and the (echo, agc) it was built with: rebuilt only when that
     /// changes (rebuilding resets AEC).
     apm_cfg: Mutex<ApmCfg>,
@@ -423,6 +428,7 @@ impl Shared {
                 APM_HIGH_PASS,
                 false,
             )),
+            deaf_apm: Mutex::new(None),
             apm_cfg: Mutex::new(ApmCfg {
                 mode: cfg.echo_mode,
                 output: Output::Unknown,
@@ -538,14 +544,10 @@ impl Shared {
         // Real-time: never wait on a lock another thread may hold (a preempted holder costs a
         // scheduler quantum, an underrun click).
         let on = match self.controls.try_lock() {
-            Ok(c) => {
-                let on = c.playout_on();
-                self.playout_on.store(on, Ordering::Relaxed);
-                on
-            }
+            Ok(c) => c.playout_on(),
             Err(_) => self.playout_on.load(Ordering::Relaxed), // a toggle in progress
         };
-        let master = if on { 1.0 } else { 0.0 };
+        let was_on = self.playout_on.swap(on, Ordering::Relaxed);
         let ch = channels.max(1);
         let frames = out.len() / ch;
         let mixer = match self.mixer.try_lock() {
@@ -559,13 +561,28 @@ impl Shared {
             }
             Err(std::sync::TryLockError::WouldBlock) => None,
         };
+        if !on {
+            // Deafened (#705): nothing is mixed, resampled or handed to the echo canceller (the
+            // processor skips it too). What's queued is dropped so undeafening plays only new
+            // audio; the receive side still meters it for the speaking rings.
+            if was_on {
+                playout.reset();
+            }
+            if let Some(mut mixer) = mixer {
+                mixer.discard(frames * INTERNAL_RATE as usize / rate.max(1) as usize);
+            } else {
+                self.mix_busy.fetch_add(1, Ordering::Relaxed);
+            }
+            out.fill(0.0);
+            return;
+        }
         match mixer {
             Some(mut mixer) => {
                 if rate == INTERNAL_RATE || frames == 0 {
-                    mixer.mix_into(out, channels, master);
+                    mixer.mix_into(out, channels, 1.0);
                 } else {
                     scratch.resize(frames, 0.0);
-                    playout.fill(scratch, |buf| mixer.mix_into(buf, 1, master));
+                    playout.fill(scratch, |buf| mixer.mix_into(buf, 1, 1.0));
                     for (frame, v) in out.chunks_mut(ch).zip(scratch.iter()) {
                         super::mixer::fill_front(frame, *v);
                     }
@@ -605,6 +622,31 @@ impl Shared {
         for c in played.chunks_mut(chunk) {
             let r = apm.process_reverse_stream(c, rate as i32, 1);
             self.warn_apm_once(r, "playback");
+        }
+    }
+
+    /// Deafened (#705): the speakers aren't feeding the echo reference; throw away what they fed
+    /// before, so the echo canceller resumes on undeafen with only what plays from then on.
+    pub(crate) fn discard_echo_reference(&self) {
+        let mut played = relock(&self.echo_buf);
+        self.echo_ref.drain_into(&mut played);
+        played.clear();
+    }
+
+    /// One capture block while deafened (#705): high-pass and gain control as configured, no
+    /// echo cancellation (nothing plays). Same i16 contract as `apm.process_stream`.
+    pub(crate) fn process_deafened(&self, block: &mut [i16], rate: i32) {
+        let agc = relock(&self.apm_cfg).agc;
+        let mut deaf = relock(&self.deaf_apm);
+        if deaf.as_ref().is_none_or(|(built, _)| *built != agc) {
+            *deaf = Some((
+                agc,
+                AudioProcessingModule::new(false, agc, APM_HIGH_PASS, false),
+            ));
+        }
+        if let Some((_, apm)) = deaf.as_mut() {
+            let r = apm.process_stream(block, rate, 1);
+            self.warn_apm_once(r, "capture");
         }
     }
 
@@ -1766,6 +1808,89 @@ mod tests {
             let mut out = vec![0.1f32; 480];
             s.on_output(&mut out, 1, 48_000, &mut Vec::new(), &mut playout);
         }
+    }
+
+    /// Deafened (#705): the speakers play silence without mixing, feed the echo canceller
+    /// nothing, and keep nothing queued; undeafening plays only what arrives from then on, at
+    /// 48 kHz and through the resampler alike.
+    #[test]
+    fn deafened_speakers_mix_nothing_and_undeafening_plays_only_new_audio() {
+        for rate in [48_000u32, 44_100] {
+            let s = Shared::new(&AudioConfig::default(), Default::default(), 200);
+            s.mix_in
+                .add_source(s.mix_in.generation(), "a", "a", SourceKind::Voice);
+            let mut playout = super::super::playout::Playout::new(rate);
+            let frames = (rate / 100) as usize;
+            let call = |s: &Shared, v: i16, playout: &mut super::super::playout::Playout| {
+                s.mix_in.push("a", &[v; 480]);
+                let mut out = vec![0.5f32; frames];
+                s.on_output(&mut out, 1, rate, &mut Vec::new(), playout);
+                out
+            };
+            // hearing alex: the resampler and the queue hold their audio
+            for _ in 0..30 {
+                call(&s, 3000, &mut playout);
+            }
+            s.feed_echo_reference();
+            s.controls.lock().unwrap().toggle_deafen();
+            for _ in 0..20 {
+                let out = call(&s, 3000, &mut playout);
+                assert!(
+                    out.iter().all(|v| *v == 0.0),
+                    "{rate}: deafened but not silent"
+                );
+            }
+            assert_eq!(
+                s.echo_ref.queued(),
+                0,
+                "{rate}: echo reference fed while deafened"
+            );
+            assert_eq!(
+                s.mixer.lock().unwrap().buffered("a"),
+                0,
+                "{rate}: kept stale audio"
+            );
+            s.controls.lock().unwrap().toggle_deafen();
+            let mut heard = Vec::new();
+            for _ in 0..40 {
+                heard.extend(call(&s, 2000, &mut playout));
+            }
+            let (old, new) = (3000.0 / i16::MAX as f32, 2000.0 / i16::MAX as f32);
+            let loudest = heard.iter().fold(0f32, |m, v| m.max(v.abs()));
+            assert!(
+                loudest < (old + new) / 2.0,
+                "{rate}: audio from before the deafen played ({loudest})"
+            );
+            assert!(
+                (heard.last().unwrap() - new).abs() < 2e-3,
+                "{rate}: new audio didn't play ({})",
+                heard.last().unwrap()
+            );
+        }
+    }
+
+    /// Deafened (#705): what the speakers fed before is thrown away, and capture runs a separate
+    /// processor without echo cancellation (rebuilt when auto gain changes), leaving the echo
+    /// canceller as it was.
+    #[test]
+    fn deafened_capture_skips_the_echo_canceller() {
+        let s = Shared::new(&AudioConfig::default(), Default::default(), 200);
+        play(&s, 50);
+        assert!(s.echo_ref.queued() > 0);
+        s.discard_echo_reference();
+        assert_eq!(s.echo_ref.queued(), 0);
+        let mut block = [100i16; 480];
+        s.process_deafened(&mut block, INTERNAL_RATE as i32);
+        assert_eq!(
+            s.deaf_apm.lock().unwrap().as_ref().map(|d| d.0),
+            Some(false)
+        );
+        s.apply_config(&AudioConfig {
+            auto_gain: true,
+            ..AudioConfig::default()
+        });
+        s.process_deafened(&mut block, INTERNAL_RATE as i32);
+        assert_eq!(s.deaf_apm.lock().unwrap().as_ref().map(|d| d.0), Some(true));
     }
 
     #[test]

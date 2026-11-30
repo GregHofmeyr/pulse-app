@@ -24,6 +24,13 @@ impl Playout {
         }
     }
 
+    /// Drop what's resampled but not played yet (deafening, #705): nothing from before plays when
+    /// the speakers are next filled. No allocation: called from the audio callback.
+    pub fn reset(&mut self) {
+        self.rs.reset();
+        self.fifo.clear();
+    }
+
     /// Fill mono `out` at the device rate; `pull` mixes 48 kHz mono into the buffer it's given.
     pub fn fill(&mut self, out: &mut [f32], mut pull: impl FnMut(&mut [f32])) {
         if self.passthrough {

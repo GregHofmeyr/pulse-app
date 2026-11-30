@@ -1123,16 +1123,35 @@ fn run(shared: Arc<Shared>, rx: &mut RawRx) {
                 raw_copy.clear();
                 raw_copy.extend_from_slice(&block);
             }
-            // render before capture: what the speakers played up to now is the echo reference
-            shared.feed_echo_reference();
+            let (mic_open, denoise, muted_talk, muted_cue, playout_on) = {
+                let c = relock(&shared.controls);
+                (
+                    c.mic_open(),
+                    c.denoise_needed(),
+                    c.counts_muted_talk(),
+                    c.cues_muted_talk(),
+                    c.playout_on(),
+                )
+            };
             // WebRTC APM (HPF, AEC, AGC) works on i16
             for (d, v) in i16buf.iter_mut().zip(&block) {
                 *d = to_i16(*v);
             }
             let apm_started = Instant::now();
-            let r = relock(&shared.apm).process_stream(&mut i16buf, INTERNAL_RATE as i32, 1);
+            if playout_on {
+                // render before capture: what the speakers played up to now is the echo reference
+                shared.feed_echo_reference();
+                let r = relock(&shared.apm).process_stream(&mut i16buf, INTERNAL_RATE as i32, 1);
+                shared.warn_apm_once(r, "capture");
+            } else {
+                // Deafened (#705): nothing plays, so no echo to cancel. The speakers feed no
+                // reference; the echo canceller is left as it was (no render, no capture) and
+                // resumes on undeafen, while high-pass and gain control run as configured so the
+                // muted-talk judgement below sees the same signal.
+                shared.discard_echo_reference();
+                shared.process_deafened(&mut i16buf, INTERNAL_RATE as i32);
+            }
             shared.stats.apm.record(apm_started.elapsed());
-            shared.warn_apm_once(r, "capture");
             for (d, v) in block.iter_mut().zip(&i16buf) {
                 *d = *v as f32 / 32767.0;
             }
@@ -1140,15 +1159,6 @@ fn run(shared: Arc<Shared>, rx: &mut RawRx) {
             // input, the call playing through speakers would read as you talking.
             let echo_free_rms = mutedtalk::rms(&block);
 
-            let (mic_open, denoise, muted_talk, muted_cue) = {
-                let c = relock(&shared.controls);
-                (
-                    c.mic_open(),
-                    c.denoise_needed(),
-                    c.counts_muted_talk(),
-                    c.cues_muted_talk(),
-                )
-            };
             relock(&shared.mic_silence).block(raw_peak, mic_open, Instant::now());
             relock(&shared.muted_talk)
                 // your own mute only: server-muted time is never "talking while muted" (#140)
