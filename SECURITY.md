@@ -662,6 +662,10 @@ and the app frames it, so the player gets an HTTPS parent with a real origin.
     accepted, because a local process can already do that and worse to the app, so it is outside what this server
     defends against. Nothing in a request is used as a file path. A test (`client/src-tauri/tests/csp.rs`) keeps the
     Linux CSP equal to the base CSP plus that one source.
+- **Frozen prototype.** Tauri's `freezePrototype` is on: `Object.prototype` is frozen before any page script runs, so a
+  script that got into the page cannot pollute it. It applies to the top frame of every window (the provider players
+  inside the embed page are frames of their own). A test (`client/src-tauri/tests/csp.rs`) fails if any config turns
+  it off.
 - **Tauri capabilities.** The main window gets an explicit list, not `core:default`. It is exactly:
   - `core:event:allow-listen` and `core:event:allow-unlisten` (the UI listens to events from the Rust core);
   - `core:window:allow-is-focused` (focus state);

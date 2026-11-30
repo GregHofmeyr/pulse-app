@@ -131,3 +131,17 @@ fn every_csp_loads_images_from_wherever_it_loads_media() {
         }
     }
 }
+
+/// `Object.prototype` is frozen before any page script runs (#574), so a script that got into the
+/// page can't pollute it. Set once in the base config; no other config may turn it off.
+#[test]
+fn every_config_freezes_the_object_prototype() {
+    assert_eq!(
+        config("tauri.conf.json")["app"]["security"]["freezePrototype"],
+        serde_json::json!(true)
+    );
+    for name in ALL.into_iter().chain(["tauri.windows.conf.json"]) {
+        let v = &config(name)["app"]["security"]["freezePrototype"];
+        assert!(v.is_null() || *v == serde_json::json!(true), "{name}");
+    }
+}
