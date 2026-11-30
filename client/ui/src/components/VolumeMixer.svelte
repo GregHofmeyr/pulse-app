@@ -93,10 +93,14 @@
   .lede { margin: -8px 0 0; font-size: 12px; color: var(--text-3); }
   .sections { display: flex; flex-direction: column; gap: 12px; }
   .mix-section { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: var(--bg-2); border-radius: var(--radius-lg); }
-  .head { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) 3.5em auto; align-items: center; gap: 10px; padding-bottom: 6px; }
+  /* the name column (10rem, the rows' too, so the sliders line up) has room for the longest title, "Stream sounds",
+     with some to spare for the platforms' text rendering (#755) */
+  .head { display: grid; grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) 3.5em auto; align-items: center; gap: 10px; padding-bottom: 6px; }
   .head h4 { margin: 0; font-size: 14px; font-weight: 700; color: var(--text); grid-column: 1; min-width: 0; }
-  /* one line, whatever the width: "Stream sounds" wrapped and made its row taller than the rest (#173) */
-  .fold { display: flex; align-items: center; gap: 6px; max-width: 100%; white-space: nowrap; margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  /* one line, whatever the width: "Stream sounds" wrapped and made its row taller than the rest (#173). Its hover
+     pad bleeds 6px past the column on each side (the negative margin), so it may be that much wider than the column:
+     capped at 100% it lost those 12px to its padding and "Stream sounds" read "Stream soun…" at every width (#755). */
+  .fold { display: flex; align-items: center; gap: 6px; max-width: calc(100% + 12px); box-sizing: border-box; white-space: nowrap; margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .fold:hover { background: var(--bg-3); }
   .fold:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .fold :global(svg) { flex-shrink: 0; color: var(--text-3); transition: transform var(--dur) var(--ease); }
@@ -109,7 +113,7 @@
   .rows.shut { grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--dur) var(--ease), visibility var(--dur) step-end; }
   .fold-inner { min-height: 0; overflow: hidden; }
   .head .reset { grid-column: 4; padding: 4px 10px; font-size: 12px; }
-  .row { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) 3.5em 28px; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line-soft); }
+  .row { display: grid; grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) 3.5em 28px; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line-soft); }
   .name { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pct { font-size: 12px; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
   strong.pct { color: var(--accent-text); }
@@ -119,5 +123,10 @@
   .play:focus-visible, .reset:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   @media (max-width: 520px) {
     .head, .row { grid-template-columns: minmax(0, 6rem) minmax(0, 1fr) 3em auto; gap: 8px; }
+    /* too narrow a column for the titles (#755): each takes its own line, its slider and Reset under it, lined up
+       with the rows' */
+    .head h4 { grid-column: 1 / -1; }
+    .head .master { grid-column: 2; }
+    .head .pct { grid-column: 3; }
   }
 </style>
