@@ -1203,7 +1203,44 @@ async fn steam_stat_shown_only_while_shared_even_if_on() {
     let p = profile_of(&app, &sam, alex_id).await;
     assert_eq!(p.stats.steam_completion, None);
     assert_eq!(p.stats.steam_recent_minutes, None);
-    assert_eq!(p.stats.shown, keys(&["steam_completion", "steam_recent"]));
+    // the owner's switches are not shown to others while nothing is shared
+    assert_eq!(p.stats.shown, Some(vec![]));
+    let own = profile_of(&app, &alex, alex_id).await;
+    assert_eq!(own.stats.shown, keys(&["steam_completion", "steam_recent"]));
+}
+
+/// #729: a stored list that is damaged reads as the default (all shown), and a repeated key counts once.
+#[tokio::test]
+async fn damaged_or_repeated_stored_stats_read_safely() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let (_, sam) = register(&app, "sam").await;
+    acquaint(&app, &alex, &[&sam]).await;
+    exec(
+        &app,
+        "UPDATE users SET card_stats = ? WHERE id = ?",
+        &[r#"["voice","voice","sparkles","member_since"]"#, &alex_id.to_string()],
+    )
+    .await;
+    assert_eq!(
+        profile_of(&app, &alex, alex_id).await.stats.shown,
+        keys(&["voice", "member_since"])
+    );
+    exec(
+        &app,
+        "UPDATE users SET card_stats = ? WHERE id = ?",
+        &["{not json", &alex_id.to_string()],
+    )
+    .await;
+    // the owner gets the default, so the editor opens
+    let p = profile_of(&app, &alex, alex_id).await;
+    assert_eq!(p.stats.shown, None);
+    assert!(!p.stats.member_since.is_empty());
+    // anyone else sees nothing: damaged data never shows more than the owner chose
+    let seen = profile_of(&app, &sam, alex_id).await;
+    assert_eq!(seen.stats.shown, Some(vec![]));
+    assert_eq!(seen.stats.voice_seconds, 0);
+    assert!(seen.stats.member_since.is_empty());
 }
 
 #[tokio::test]
@@ -1219,4 +1256,32 @@ async fn absent_field_keeps_setting() {
         profile_of(&app, &alex, alex_id).await.stats.shown,
         keys(&["member_since"])
     );
+}
+
+/// #729: someone you blocked sees neither a hidden stat's value nor a Steam switch that isn't shared.
+#[tokio::test]
+async fn hidden_stats_stay_hidden_from_a_blocked_viewer() {
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let (sam_id, sam) = register(&app, "sam").await;
+    acquaint(&app, &alex, &[&sam]).await;
+    link_steam(&app, alex_id, false).await;
+    let mut req = request();
+    req.card_stats = keys(&["steam_recent", "member_since"]);
+    assert_eq!(put_profile(&app, &alex, &req).await.status(), 200);
+    let r = app
+        .http
+        .put(app.url(&format!("/me/blocks/{sam_id}")))
+        .bearer_auth(&alex)
+        .json(&serde_json::json!({ "mode": "line" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 200);
+
+    let p = profile_of(&app, &sam, alex_id).await;
+    assert_eq!(p.stats.voice_seconds, 0);
+    assert_eq!(p.stats.steam_recent_minutes, None);
+    assert_eq!(p.stats.steam_completion, None);
+    assert_eq!(p.stats.shown, keys(&["member_since"]));
 }

@@ -74,10 +74,16 @@ describe('FullProfile', () => {
 
   it('hides the stat rows the owner switched off', () => {
     show(profile({ stats: { ...profile().stats, shown: ['steam_completion'] } }))
+    // nothing else to show: no empty "Stats" heading either (#729)
+    expect(panel('Stats')).toBeUndefined()
+    expect(document.body.textContent).not.toContain('Invalid Date')
+  })
+
+  it('keeps the Stats section when a hidden-voice profile still has a reaction', () => {
+    show(profile({ stats: { ...profile().stats, shown: [], top_reaction: '🔥' } }))
     const s = panel('Stats')!.textContent!
+    expect(s).toContain('Most-used reaction')
     expect(s).not.toContain('Voice')
-    expect(s).not.toContain('Member since')
-    expect(s).not.toContain('Invalid Date')
   })
 
   it('shows only the voice row when only voice is shown', () => {

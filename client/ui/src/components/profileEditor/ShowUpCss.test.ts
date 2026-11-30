@@ -15,8 +15,8 @@ const rule = (sel: string) => css.match(new RegExp(`(?:^|\\}|\\*/)\\s*${sel}\\s*
 describe('the where-you-show-up CSS', () => {
   it('width_matches_the_card_and_no_labels_or_boxes', () => {
     const r = rule('\\.show-up\\.svelte-\\w+')!
-    expect(r).toMatch(/width:\s*min\(100%,\s*calc\(300px \* var\(--k\)\)\)/)
-    expect(r).toMatch(/--k:\s*1\.12/)
+    expect(r).toMatch(/width:\s*min\(100%,\s*var\(--card-w\)\)/)
+    expect(r).toMatch(/--k:\s*var\(--card-k\)/)
     expect(r.replace('box-sizing: border-box', '')).not.toMatch(/border|background|box-shadow|outline/)
     const markup = src.split('<style>')[0]
     expect(markup).not.toMatch(/<h[1-6][\s>]/)

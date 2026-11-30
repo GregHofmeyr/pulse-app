@@ -34,7 +34,7 @@ describe('Zalgo names are clipped to their own line (#209)', () => {
     ['components/MemberList.svelte', /<small class="name-clip">\{base\}<\/small>/],
     ['components/TypingIndicator.svelte', /<strong class="name-clip">\{l\.names\}<\/strong>/],
     ['components/profileEditor/TypingSection.svelte', /<span class="typing-who name-clip">\{name\}<\/span>/],
-    ['components/profileEditor/TypingSection.svelte', /<strong class="name-clip">\{name\}<\/strong> is/],
+    ['components/profileEditor/TypingSection.svelte', /<strong class="name-clip">\{name\}<\/strong><span class="said">/],
     ['components/Composer.svelte', /Replying to <strong class="name-clip">\{replyingTo\}<\/strong>/],
     ['components/CallRingPopover.svelte', /<strong class="name-clip">\{caller\}<\/strong>/],
     ['components/CallRingPopover.svelte', /<span class="name-clip">\{caller\}<\/span> is calling/],

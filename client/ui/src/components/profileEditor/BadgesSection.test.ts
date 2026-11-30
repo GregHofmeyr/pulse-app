@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { compile } from 'svelte/compiler'
 import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -99,10 +102,21 @@ describe('the Badges section', () => {
     click(tile('d'))
     click(tile('e'))
     expect(slotKeys()).toEqual(['b', 'c', 'a', 'd', 'e'])
-    expect((tile('f') as HTMLButtonElement).disabled).toBe(true)
+    expect(tile('f').getAttribute('aria-disabled')).toBe('true')
+    expect(tile('f').dataset.tip).toBe('Your card holds five') // says why, rather than only dimming
+    expect(tile('a').dataset.tip).toBeUndefined()
+    click(tile('f')) // a click on a dimmed tile adds nothing
+    expect(slotKeys()).toEqual(['b', 'c', 'a', 'd', 'e'])
     // clicking a slot takes it off
     click(q('.slots [data-badge="c"]'))
     expect(slotKeys()).toEqual(['b', 'a', 'd', 'e'])
+  })
+
+  it('tiles_let_the_page_scroll_vertically_and_dimmed_ones_start_no_drag (#729)', () => {
+    const css = compile(readFileSync(resolve(__dirname, 'BadgesSection.svelte'), 'utf8'), { filename: 'BadgesSection.svelte', css: 'external' }).css!.code
+    const tileRule = css.match(/\.tile\.svelte-\w+\s*\{([^}]*)\}/)![1]
+    expect(tileRule).toMatch(/touch-action:\s*pan-y/)
+    expect(tileRule).not.toMatch(/touch-action:\s*none/)
   })
 
   it('drag_reorders_slots', () => {

@@ -285,8 +285,8 @@
      owner's choice; on a light app theme a soft lift too. --k: the card is 12% bigger than the quick card was (300px),
      every size in proportion; the full profile's card is drawn the same (#330). */
   .card {
-    --k: 1.12;
-    width: calc(300px * var(--k)); border-radius: var(--radius-xl); overflow: hidden; color: var(--card-text);
+    --k: var(--card-k);
+    width: var(--card-w); border-radius: var(--radius-xl); overflow: hidden; color: var(--card-text);
     border: 1px solid transparent;
     background: linear-gradient(var(--card-top), var(--card-bottom)) padding-box, linear-gradient(var(--card-border-top), var(--card-border-bottom)) border-box;
     /* drawn in OKLab where the engine can (#330): an sRGB blend of two saturated ends dips grey and dark in the middle

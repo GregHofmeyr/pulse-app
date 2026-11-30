@@ -66,6 +66,15 @@ describe('the Name style popover', () => {
     click(group.querySelector('[aria-label="None"]')!)
     expect(st.draft.effect).toBeNull()
   })
+  it('effect_tile_labels_stay_in_the_default_font_even_with_a_wide_font_picked (#729)', () => {
+    click(q('[aria-label="Name font"] [aria-label="Script"]'))
+    expect(st.draft.font).not.toBeNull()
+    const group = q('[role=radiogroup][aria-label="Name effect"]')
+    for (const e of NAME_EFFECTS) {
+      const name = group.querySelector<HTMLElement>(`[aria-label="${e.label}"] .name`)!
+      expect(name.style.fontFamily, e.label).toBe('')
+    }
+  })
   it('colour_has_solids_gradients_and_custom', () => {
     const group = q('[role=radiogroup][aria-label="Name colour"]')
     expect(group.querySelector('[aria-label="Default"]')).not.toBeNull()
@@ -95,6 +104,40 @@ describe('the Name style popover', () => {
     click(q('button[aria-label="Cancel"]'))
     expect([st.draft.font, st.draft.colors, st.draft.effect]).toEqual([null, [], null])
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+  it('cancel_before_a_pending_picker_write_lands_restores_exactly (#729)', () => {
+    // start from a saved custom gradient so the pickers show at once
+    unmount(cmp!)
+    document.body.innerHTML = ''
+    const saved: Profile = { ...profile, user: { ...alex, style: { font: 'fredoka', colors: ['#112233', '#445566'] } } }
+    st = new ProfileEditorState(saved)
+    app.state = { ...emptyState(), me: saved.user, people: { U1: { user: saved.user, online: true, last_seen_at: null } } } as never
+    cmp = mount(NameStylePopover, { target: document.body, props: { state: st, onClose } })
+    flushSync()
+    click(q('[aria-label="Name colour"] [aria-label="Custom"]'))
+    const pickers = [...document.querySelectorAll<HTMLInputElement>('.custom input[type=color]')]
+    expect(pickers).toHaveLength(2)
+    const frames: FrameRequestCallback[] = []
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
+    const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    try {
+      pickers[0].value = '#ff0000'
+      pickers[0].dispatchEvent(new Event('input', { bubbles: true }))
+      pickers[1].value = '#00ff00'
+      pickers[1].dispatchEvent(new Event('input', { bubbles: true }))
+      expect(frames).toHaveLength(2) // both writes are still waiting for a frame
+      expect(st.draft.colors).toEqual(['#112233', '#445566'])
+      click(q('button[aria-label="Cancel"]'))
+      // the frame lands after Cancel: it must not write
+      frames.forEach((f) => f(0))
+      flushSync()
+      expect(st.draft.colors).toEqual(['#112233', '#445566'])
+      expect(st.draft.font).toBe('fredoka')
+      expect(onClose).toHaveBeenCalledTimes(1)
+    } finally {
+      raf.mockRestore()
+      caf.mockRestore()
+    }
   })
 })
 

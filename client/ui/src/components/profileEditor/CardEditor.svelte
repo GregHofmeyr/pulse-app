@@ -141,7 +141,7 @@
 
 <style>
   .card-editor { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
-  .up-err { margin: 0; max-width: calc(300px * 1.12); text-align: center; font-size: 13px; color: var(--danger-text); overflow-wrap: anywhere; }
+  .up-err { margin: 0; max-width: var(--card-w); text-align: center; font-size: 13px; color: var(--danger-text); overflow-wrap: anywhere; }
   .layer { display: contents; }
 
   /* a field on the card: plain until hovered or focused; a dashed outline invites, a solid accent one says "typing".

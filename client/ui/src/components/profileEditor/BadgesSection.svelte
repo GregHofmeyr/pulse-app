@@ -15,6 +15,9 @@
 
   const held = $derived(new Map<string, Badge>(st.profile.badges.map((b) => [b.key, b])))
   const shown = $derived(st.shown)
+  // aria-disabled, not disabled: a disabled button gets no hover, so it could not say why
+  const FULL_TIP = 'Your card holds five'
+  const full = $derived(shown.length >= SHOWCASE_MAX)
   const auto = $derived(st.showcase === 'auto')
   // the five places; the empty ones draw a dashed target
   const places = $derived(Array.from({ length: SHOWCASE_MAX }, (_, i) => shown[i] ?? null))
@@ -98,7 +101,7 @@
   }
   function tilePress(e: PointerEvent) {
     const el = (e.target as Element).closest?.<HTMLElement>('[data-tile]')
-    tileDown = e.button === 0 && el && !(el as HTMLButtonElement).disabled ? { key: el.dataset.tile!, x: e.clientX, y: e.clientY } : null
+    tileDown = e.button === 0 && el && el.getAttribute('aria-disabled') !== 'true' ? { key: el.dataset.tile!, x: e.clientX, y: e.clientY } : null
   }
   function moved(e: PointerEvent) {
     if (!tileDown) return
@@ -176,7 +179,7 @@
         {#each st.profile.badges as b (b.key)}
           {@const d = badgeStore.def(b.key)}
           {@const on = shown.includes(b.key)}
-          <button type="button" class="tile" class:on class:lifted={dragging === b.key} data-tile={b.key} aria-pressed={on} aria-label={nameOf(b.key)} disabled={!on && shown.length >= SHOWCASE_MAX} onclick={() => toggle(b.key)}>
+          <button type="button" class="tile" class:on class:lifted={dragging === b.key} data-tile={b.key} aria-pressed={on} aria-label={nameOf(b.key)} aria-disabled={full && !on} data-tip={full && !on ? FULL_TIP : undefined} onclick={() => toggle(b.key)}>
             <BadgeIcon icon={d?.icon ?? '🏆'} art={d?.art} rarity={b.rarity} tier={b.tier} tiers={d?.tiers.length ?? 1} first={b.first_earner} hidden={b.hidden} size="case" />
             <span class="name">{nameOf(b.key)}</span>
             {#if holders(b.key)}<span class="count">{holders(b.key)}</span>{/if}
@@ -208,11 +211,11 @@
   .slots:global(.dragging) { cursor: grabbing; }
   .slots:global(.settling) :global(*) { transition: none !important; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; min-width: 0; }
-  .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 14px 8px 10px; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--bg-3); color: var(--text); font: inherit; cursor: pointer; touch-action: none; }
-  .tile:hover:not(:disabled) { background: var(--bg-4); }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 14px 8px 10px; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--bg-3); color: var(--text); font: inherit; cursor: pointer; touch-action: pan-y; }
+  .tile:hover:not([aria-disabled='true']) { background: var(--bg-4); }
   .tile.on { border-color: var(--focus-ring); }
   .tile.lifted { opacity: .55; }
-  .tile:disabled { opacity: .5; cursor: not-allowed; }
+  .tile[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
   .name, .count { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .name { font-size: 13px; font-weight: 600; }
   .count { font-size: 11px; color: var(--text-3); }

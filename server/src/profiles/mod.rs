@@ -117,10 +117,22 @@ pub async fn load_profile(
     tx.commit().await?;
 
     // What the card shows (#727). Someone else's view never carries a hidden stat's value; your own does.
-    let chosen = stored_card_stats(row.card_stats.as_deref());
+    let chosen = stored_card_stats(row.card_stats.as_deref(), user, viewer == user);
     let visible =
         |key: &str| viewer == user || chosen.as_ref().is_none_or(|c| c.iter().any(|k| k == key));
-    let shown = chosen.clone();
+    // For someone else, a Steam stat that is on but not shared is dropped: its switch is the owner's business.
+    let shown = chosen.clone().map(|keys| {
+        keys.into_iter()
+            .filter(|k| {
+                viewer == user
+                    || match k.as_str() {
+                        "steam_completion" => steam_completion.is_some(),
+                        "steam_recent" => steam_recent_minutes.is_some(),
+                        _ => true,
+                    }
+            })
+            .collect()
+    });
     let hidden_from_viewer = crate::blocks::has_blocked(db, user, viewer).await?;
     let profile = Profile {
         user: row.user.into_user()?,
@@ -169,14 +181,25 @@ pub async fn load_profile(
 /// all four, in this order). A literal copy is in the client test.
 pub const CARD_STATS: [&str; 4] = ["member_since", "voice", "steam_completion", "steam_recent"];
 
-/// The saved card stats, if any: keys this server knows, as stored (a newer server's key is dropped).
-fn stored_card_stats(raw: Option<&str>) -> Option<Vec<String>> {
-    let keys: Vec<String> = serde_json::from_str(raw?).ok()?;
-    Some(
-        keys.into_iter()
-            .filter(|k| CARD_STATS.contains(&k.as_str()))
-            .collect(),
-    )
+/// The saved card stats, if any: keys this server knows, once each, in stored order (a newer server's key is
+/// dropped). Malformed JSON is logged and fails closed for anyone else (nothing shown); the owner gets the default
+/// list so their editor still opens and can save over it.
+fn stored_card_stats(raw: Option<&str>, user: UserId, owner: bool) -> Option<Vec<String>> {
+    let raw = raw?;
+    let keys: Vec<String> = match serde_json::from_str(raw) {
+        Ok(keys) => keys,
+        Err(e) => {
+            tracing::warn!(%user, owner, "users.card_stats is not a JSON list: {e}");
+            return if owner { None } else { Some(Vec::new()) };
+        }
+    };
+    let mut seen: Vec<String> = Vec::new();
+    for k in keys {
+        if CARD_STATS.contains(&k.as_str()) && !seen.contains(&k) {
+            seen.push(k);
+        }
+    }
+    Some(seen)
 }
 
 /// The bundled name fonts (plan reconciliation 9; the last six from #142).
