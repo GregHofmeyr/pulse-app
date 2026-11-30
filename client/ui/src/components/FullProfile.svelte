@@ -88,18 +88,21 @@
     else serverArchive = null
   })
   // The card column scrolls without a bar (.scroll-quiet): while more of it lies below, its foot fades out, a cue that
-  // there's more to scroll to. Checked on scroll and when the column or the card changes size.
+  // there's more to scroll to. Checked on scroll and when the column or what it holds changes size (`leftIn`, a stable
+  // wrapper, so a card that mounts later is seen too).
   let leftCol = $state<HTMLElement>()
+  let leftIn = $state<HTMLElement>()
   let more = $state(false)
   $effect(() => {
     const el = leftCol
+    const inner = leftIn
     if (!el) return
     const check = () => (more = el.scrollTop + el.clientHeight < el.scrollHeight - 1)
     check()
     el.addEventListener('scroll', check, { passive: true })
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check)
     ro?.observe(el)
-    for (const c of el.children) ro?.observe(c)
+    if (inner) ro?.observe(inner)
     return () => {
       el.removeEventListener('scroll', check)
       ro?.disconnect()
@@ -141,10 +144,14 @@
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Profile of {user ? displayName(app.state, serverId, user.id) : 'user'}" tabindex="-1" use:modal={onClose} style={vars}>
     <button class="close icon-btn round modal-close" aria-label="Close profile" onclick={onClose}><Icon name="x" size={16} /></button>
     <div class="left scroll-quiet" bind:this={leftCol} data-more={more || undefined}>
-      {#if user}
-        <ProfileCard {user} {card} badges={cached?.badges ?? []} showcase={cached?.showcase ?? []} {stats} {serverId} size="full" loading={!cached && !failed} {onClose} />
-      {/if}
-      {#if failed && !cached}<p class="err" role="alert">{failed} <button type="button" class="retry" onclick={() => load(userId)}>Retry</button></p>{/if}
+      <!-- one stable box round whatever the column holds (the card mounts once the user is known), for the fade's
+           ResizeObserver -->
+      <div class="left-in" bind:this={leftIn}>
+        {#if user}
+          <ProfileCard {user} {card} badges={cached?.badges ?? []} showcase={cached?.showcase ?? []} {stats} {serverId} size="full" loading={!cached && !failed} {onClose} />
+        {/if}
+        {#if failed && !cached}<p class="err" role="alert">{failed} <button type="button" class="retry" onclick={() => load(userId)}>Retry</button></p>{/if}
+      </div>
     </div>
     <div class="right">
       {#if stats && hasStats}
@@ -219,7 +226,8 @@
   /* the card's width (ProfileCard: --card-w, app.css, #330) and its glow's room. It scrolls (a tall card in a short
      window) without a bar (.scroll-quiet, app.css): the bar would sit in the glow's room, over the boards' edge, since that room reaches past
      the gap into the boards' column */
-  .left { flex: 0 0 calc(var(--card-w) + 52px); overflow-y: auto; padding: 26px; margin: -26px; }
+  /* scroll-padding: a focused card action scrolls clear of the 48px fade, which takes it to the end (so the fade drops) */
+  .left { flex: 0 0 calc(var(--card-w) + 52px); overflow-y: auto; padding: 26px; margin: -26px; scroll-padding-bottom: 48px; }
   /* more below: the column's foot fades out (an alpha mask, so it reads the same on every theme and card) */
   .left[data-more] { -webkit-mask: linear-gradient(#000 calc(100% - 48px), transparent); mask: linear-gradient(#000 calc(100% - 48px), transparent); }
   /* A board scrolled half out of view (the trophy case, mostly) keeps its round corners (#131): the column's

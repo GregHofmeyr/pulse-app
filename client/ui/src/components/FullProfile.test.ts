@@ -61,6 +61,41 @@ afterEach(() => {
 })
 
 describe('FullProfile', () => {
+  it('the fade watches a stable wrapper, so a card that mounts later is seen too (#727)', () => {
+    const observed: Element[] = []
+    const checks: (() => void)[] = []
+    const had = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(cb: () => void) { checks.push(cb) }
+      observe(el: Element) { observed.push(el) }
+      disconnect() {}
+    } as never
+    try {
+      // nobody known yet and nothing cached: no card, only the wrapper (the load never answers here)
+      vi.mocked(invoke).mockImplementation((() => new Promise(() => {})) as never)
+      app.state = { ...emptyState(), me: alex, people: { U1: { user: alex, online: true, last_seen_at: null } } } as never
+      cmp = mount(FullProfile, { target: document.body, props: { userId: 'U2', serverId: null, onClose: vi.fn() } })
+      flushSync()
+      const left = document.querySelector<HTMLElement>('.left')!
+      const inner = left.querySelector<HTMLElement>('.left-in')!
+      expect(inner.querySelector('.card')).toBeNull()
+      expect(observed).toContain(left)
+      expect(observed).toContain(inner)
+      // the profile arrives and the card mounts inside the same wrapper, which the observer already watches
+      app.state = { ...app.state, profiles: { U2: profile() } }
+      flushSync()
+      expect(inner.querySelector('.card')).not.toBeNull()
+      expect(left.querySelector('.left-in')).toBe(inner)
+      Object.defineProperty(left, 'scrollHeight', { configurable: true, get: () => 900 })
+      Object.defineProperty(left, 'clientHeight', { configurable: true, get: () => 500 })
+      checks.forEach((c) => c())
+      flushSync()
+      expect(left.hasAttribute('data-more')).toBe(true)
+    } finally {
+      globalThis.ResizeObserver = had
+    }
+  })
+
   it('the card column fades at its foot only while more of it lies below (#727)', () => {
     show()
     const left = document.querySelector<HTMLElement>('.left')!

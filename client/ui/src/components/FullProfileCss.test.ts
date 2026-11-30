@@ -64,6 +64,9 @@ describe('the full profile right column', () => {
     const r = rule(`.left[data-more].${scope}`) ?? rule(`.left.${scope}[data-more]`)!
     expect(r).toMatch(/-webkit-mask:\s*linear-gradient\(#000 calc\(100% - \d+px\), transparent\)/)
     expect(r).toMatch(/(^|;)\s*mask:\s*linear-gradient\(#000 calc\(100% - \d+px\), transparent\)/)
+    // a focused card action scrolls clear of the fade (so focus reaches the end and the fade drops)
+    const fade = Number(r.match(/calc\(100% - (\d+)px\)/)![1])
+    expect(Number(rule(`.left.${scope}`)!.match(/scroll-padding-bottom:\s*(\d+)px/)![1])).toBeGreaterThanOrEqual(fade)
   })
 
   it('name_archive_rows_are_a_clean_grid_name_and_date_then_muted_meta (#727)', () => {
