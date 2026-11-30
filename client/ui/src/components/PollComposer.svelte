@@ -18,7 +18,7 @@
   import { onMount, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Segmented from './Segmented.svelte'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal, tabWrap } from '../lib/actions'
   import { POLL_ENDS, POLL_LIMITS, anonymousGuessable, clearedLabel, clearedVotes, editRows, pollReady } from '../lib/poll'
   import { app } from '../lib/store.svelte'
   import { editPoll, postPoll } from '../lib/polls.svelte'
@@ -145,9 +145,23 @@
       busy = false
     }
   }
+
+  // Drawn out at the page (#790): Tab stays in it (off it would land nowhere near where it opened), and Escape closes
+  // it back on what it opened from.
+  let root: HTMLElement | undefined = $state()
+  function key(e: KeyboardEvent) {
+    if (root && tabWrap(e, root)) return
+    if (e.key !== 'Escape' || e.defaultPrevented) return
+    e.preventDefault()
+    e.stopPropagation()
+    // read first: closing can take the anchor away (an edit's `pollEdit = null`)
+    const back = anchor
+    onClose()
+    if (back?.isConnected) back.focus()
+  }
 </script>
 
-<div class="poll-composer pop-in" role="dialog" aria-label={editing ? 'Edit poll' : 'New poll'} use:clickOutside={onClose} {style}>
+<div use:portal bind:this={root} class="poll-composer pop-in" role="dialog" aria-label={editing ? 'Edit poll' : 'New poll'} tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
   <div class="title">
     <input bind:this={questionField} class="input question" bind:value={question} maxlength={POLL_LIMITS.questionChars} placeholder="Ask a question"
       aria-label="Question" onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); focusOption(0) } }} />
@@ -192,7 +206,7 @@
 
 <style>
   /* the wheel popover's frame: the menus' border, radius and shadow round a bg-2 panel */
-  .poll-composer { width: 420px; max-width: calc(100vw - 12px); height: 480px; display: flex; flex-direction: column; background: var(--bg-2); border: 1px solid var(--line-menu); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); color: var(--text); overflow: hidden; --pop-origin: bottom left; }
+  .poll-composer { outline: none; width: 420px; max-width: calc(100vw - 12px); height: 480px; display: flex; flex-direction: column; background: var(--bg-2); border: 1px solid var(--line-menu); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); color: var(--text); overflow: hidden; --pop-origin: bottom left; }
   /* the question is the title bar, on bg-1 like the wheel popover's stage */
   .title { padding: 12px; background: var(--bg-1); border-bottom: 1px solid var(--line); }
   .question { width: 100%; font-weight: 600; }

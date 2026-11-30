@@ -62,9 +62,11 @@
     if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
+      // read first: closing can take the anchor away (a parent's `remindCustom = null`)
+      const back = anchor
       onClose()
       // drawn out at the page, nothing near takes the focus back: its button does
-      if (portalled && anchor.isConnected) anchor.focus()
+      if (portalled && back?.isConnected) back.focus()
     } else if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault()
       void go()
