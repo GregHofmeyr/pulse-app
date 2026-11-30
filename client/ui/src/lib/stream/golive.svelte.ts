@@ -1,5 +1,5 @@
 // Go Live's picker state, shared by the call controls and the participant menu: the dialog itself renders in the shell.
-import { StreamRoom, type Picked } from './room'
+import type { Picked } from './room'
 import { isWindows } from './platform'
 import { errorText } from '../tauri'
 import { streamApi } from './stream.svelte'
@@ -20,6 +20,8 @@ export async function pickSource(channelId: string): Promise<void> {
   if (streamApi.goLiveClashes(channelId, () => pickSource(channelId))) return
   goLiveUi.error = ''
   try {
+    // `livekit-client` loads only now, not at boot
+    const { StreamRoom } = await import('./room')
     const picked = await StreamRoom.pick()
     goLiveUi.picked = picked
     goLiveUi.channelId = channelId

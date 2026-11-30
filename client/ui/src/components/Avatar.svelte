@@ -65,7 +65,8 @@
 {#snippet face()}
   <span class="av" style:width="{size}px" style:height="{size}px" style:font-size="{Math.round(size * 0.42)}px" style:background={hash ? undefined : avatarColor(id)} {@attach animated && track}>
     {#if hash}
-      <img src={stillSrc} alt="" draggable="false" {@attach wire} />
+      <!-- lazy: the member list and home grid draw every row, most of them off screen -->
+      <img src={stillSrc} alt="" draggable="false" loading="lazy" decoding="async" {@attach wire} />
     {:else}
       {initial(name)}
     {/if}

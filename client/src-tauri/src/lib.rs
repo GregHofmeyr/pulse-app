@@ -21,6 +21,7 @@ pub mod keybinds;
 pub mod links;
 pub mod logging;
 pub mod media;
+pub mod memory;
 pub mod models;
 pub mod netwatch;
 pub mod notify;
@@ -72,6 +73,8 @@ fn create_main_window(
     // If the page's process dies, reload (or restart) instead of leaving a dead window.
     #[cfg(any(target_os = "linux", windows))]
     webview_crash::install(&win)?;
+    #[cfg(target_os = "linux")]
+    webview_memory::lean_webkit(&win)?;
     // Focus decides message sounds and read marking: log each change the window reports (the page
     // logs what it holds, and why each message did or didn't ding), so a missed sound can be told
     // apart from a focus the window never lost.
@@ -512,6 +515,7 @@ pub fn registered_commands() -> impl Iterator<Item = &'static str> {
 
 pub fn run() {
     startup::begin();
+    memory::install_runtime();
     let mut builder = tauri::Builder::default();
     // Must be the first plugin: a second launch exits before anything else starts.
     if session::single_instance(std::env::var("PULSE_PROFILE").ok().as_deref()) {

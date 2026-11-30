@@ -187,6 +187,12 @@ describe('Avatar', () => {
     expect(src({ size: 72 }, 1.5)).toBe(url(N))
     expect(src({ size: 32, place: 'card' })).toBe(url(N)) // a card always shows the full picture
   })
+  it('a list avatar loads lazily and decodes off the main thread', () => {
+    mountAv({}, { avatar_hash: A, avatar_still: null })
+    const img = document.querySelector('img')!
+    expect(img.getAttribute('loading')).toBe('lazy')
+    expect(img.getAttribute('decoding')).toBe('async')
+  })
   it('swaps the picture live on a ProfileUpdated', () => {
     const N = 'c'.repeat(64)
     mountAv({ place: 'card' }, { avatar_hash: A, avatar_still: null })

@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte'
   import Select, { type SelectOption } from './Select.svelte'
   import { modal } from '../lib/actions'
-  import { StreamRoom, type Picked } from '../lib/stream/room'
+  import type { Picked } from '../lib/stream/room'
   import { resolutionsFor, type Fps } from '../lib/stream/encodings'
   import { clampGoLive, loadGoLive, saveGoLive } from '../lib/stream/prefs'
   import { errorText, streamCmd } from '../lib/tauri'
@@ -89,6 +89,7 @@
 
   async function changeSource() {
     try {
+      const { StreamRoom } = await import('../lib/stream/room')
       const next = await StreamRoom.pick()
       if (destroyed) return void next.track.stop()
       track.stop()

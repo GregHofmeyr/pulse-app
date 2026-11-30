@@ -66,6 +66,12 @@ impl Cache {
         Some(samples)
     }
 
+    /// Forget every decoded sound (leaving voice: up to ~27 MB). A sound still playing keeps its own data; the next
+    /// play decodes from the disk cache again, which starts in well under a millisecond.
+    pub fn clear(&self) {
+        self.lru.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
     fn contains(&self, hash: &str) -> bool {
         let c = self.lru.lock().unwrap_or_else(|e| e.into_inner());
         c.iter().any(|(h, _)| h == hash)
@@ -579,6 +585,18 @@ mod tests {
         let (_, second) = c.load("h", || f("h".into())).await.unwrap();
         assert!(second.cached);
         assert_eq!(calls.load(SeqCst), 1);
+    }
+
+    #[test]
+    fn clearing_forgets_every_sound_but_one_playing_keeps_its_data() {
+        let c = Cache::default();
+        let playing = Arc::new(Pcm::complete(&[0.5]));
+        c.put("a", playing.clone());
+        c.put("b", Arc::new(Pcm::complete(&[0.0])));
+        c.clear();
+        assert!(c.get("a").is_none() && c.get("b").is_none());
+        // the audio callback's own clone is untouched
+        assert_eq!(Arc::strong_count(&playing), 1);
     }
 
     #[tokio::test]

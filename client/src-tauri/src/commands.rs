@@ -1816,11 +1816,16 @@ pub async fn set_voice_bitrate(
 
 #[tauri::command]
 pub async fn leave_voice(
+    app: AppHandle,
     voice: State<'_, VoiceManager>,
     stream_audio: State<'_, StreamAudio>,
+    sounds: State<'_, crate::soundboard::Cache>,
 ) -> Result<(), VoiceError> {
     stream_audio.leave().await;
     voice.leave().await;
+    // out of the call: its decoded soundboard sounds (up to ~27 MB) and, on Linux, the memory its audio chain freed
+    sounds.clear();
+    crate::memory::trim_after_call(move || !app.state::<VoiceManager>().busy_with_devices());
     Ok(())
 }
 

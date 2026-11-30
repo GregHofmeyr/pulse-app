@@ -5,6 +5,24 @@
 
 use std::time::Duration;
 
+/// WebKitGTK (Linux): a smaller memory cache and no back/forward page cache. Pulse is one page that never navigates,
+/// so the page cache (wry turns it on) only ever holds memory, and the default Web Browser cache model sizes its
+/// memory cache for many sites. Document Browser keeps a memory cache (images re-rendered still come from it, unlike
+/// Document Viewer, which has none and would refetch every avatar through the core on each re-render).
+#[cfg(target_os = "linux")]
+pub fn lean_webkit(win: &tauri::WebviewWindow) -> tauri::Result<()> {
+    win.with_webview(|wv| {
+        use webkit2gtk::{CacheModel, SettingsExt, WebContextExt, WebViewExt};
+        let view = wv.inner();
+        if let Some(ctx) = view.context() {
+            ctx.set_cache_model(CacheModel::DocumentBrowser);
+        }
+        if let Some(settings) = WebViewExt::settings(&view) {
+            settings.set_enable_page_cache(false);
+        }
+    })
+}
+
 /// Unfocused (but not minimised) this long counts as "in the background".
 pub const BACKGROUND_AFTER: Duration = Duration::from_secs(120);
 

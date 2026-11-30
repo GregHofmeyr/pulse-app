@@ -14,7 +14,8 @@ import { clampVolume, loadAudioConfig, playSound } from '../voiceui'
 import { diag, startDiagnostics } from './diag.svelte'
 import type { Fps, Res } from './encodings'
 import { loadAudioMuted, loadGoLive, loadStreamVolumes, saveAudioMuted, saveGoLive, saveStreamVolumes, type GoLive } from './prefs'
-import { StreamRoom } from './room'
+// `livekit-client` (and `./room`) load only when a stream is watched or started: not at boot
+import type { StreamRoom } from './room'
 import { motion } from '../animate.svelte'
 import { admit, followAlert, layerFor, liveEndSound, liveQuiet, toastFor, voiceOnlyStreamer, type Layer, type Quality, type View } from './viewer'
 import { observeFit } from './fit'
@@ -198,7 +199,7 @@ async function ensureRoom(channelId: string, ghost = false): Promise<StreamRoom>
     }
     await disconnect()
   }
-  const p = StreamRoom.connect(channelId, ghost)
+  const p = import('./room').then(({ StreamRoom }) => StreamRoom.connect(channelId, ghost))
   connecting = { channelId, ghost, p }
   try {
     const room = await p
