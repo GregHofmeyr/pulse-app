@@ -2,6 +2,7 @@
   // The Quote of the Year voting window (spec §5.2): every option with its quote, score, live votes,
   // a bar and who voted; click to vote, again elsewhere to move it, on yours to take it back. Add a
   // quote by search, or end the vote (after asking). Renders nothing once the vote isn't live.
+  import PersonZone from './PersonZone.svelte'
   import Icon from './Icon.svelte'
   import PixelSpill from './PixelSpill.svelte'
   import QuoteItem from './QuoteItem.svelte'
@@ -154,12 +155,12 @@
               <QuoteItem message={o.message} {serverId} {meId} {nameOf} compact />
               <div class="meta">
                 <span>{plural(score(o.message), 'reaction', 'reactions')}</span>
-                {#if o.added_by}<span class="tag">added by {nameOf(o.added_by)}</span>{/if}
+                {#if o.added_by}<PersonZone userId={o.added_by} {serverId}><span class="tag">added by {nameOf(o.added_by)}</span></PersonZone>{/if}
               </div>
             </div>
             <div class="tally">
               <span class="count" aria-hidden="true">{o.votes}</span><span class="sr">{plural(o.votes, 'vote', 'votes')}</span>
-              <VoterStack userIds={o.voters} {nameOf} />
+              <VoterStack userIds={o.voters} {nameOf} {serverId} />
               <button type="button" class="vote" class:on={isMine} aria-pressed={isMine}
                 aria-label="{isMine ? 'Your vote:' : 'Vote for'} {p.said} — {p.by}" disabled={voting} onclick={() => void vote(id)}>{isMine ? 'Your vote' : 'Vote'}</button>
             </div>

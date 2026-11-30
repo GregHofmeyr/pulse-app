@@ -32,7 +32,7 @@ const shown = (s: AppState, at: number) => {
 
 describe('typingLine', () => {
   it('one typer with typing text: "<name> is <text>"', () => {
-    expect(typingLine([{ id: 'U2', name: 'sam', custom: 'cooking' }])).toEqual({ key: 'sam\u0000is cooking', names: 'sam', rest: 'is cooking' })
+    expect(typingLine([{ id: 'U2', name: 'sam', custom: 'cooking' }])).toEqual({ key: 'sam\u0000is cooking', names: 'sam', rest: 'is cooking', people: [{ id: 'U2', name: 'sam' }] })
   })
 
   it('one typer without: "<name> is typing…"', () => {

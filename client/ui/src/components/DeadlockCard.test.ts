@@ -2,8 +2,14 @@
 // A Deadlock card (#390): a match with a row per friend (hero art, K/D/A, win or loss, rank and its change), the weekly
 // rank movers, and a patch (title link, summary, hero chips). Drawn from a system message by MessageItem.
 import { flushSync, mount, unmount } from 'svelte'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined) }))
+
 import DeadlockCard from './DeadlockCard.svelte'
+import { app } from '../lib/store.svelte'
+import { applyReady, emptyState } from '../lib/state'
+import { testMe, testReady } from '../lib/testReady'
 import type { DeadlockCard as Card } from '../lib/protocol/DeadlockCard'
 
 const HASH = 'cd'.repeat(32)
@@ -24,6 +30,34 @@ function show(card: Card) {
 }
 
 describe('DeadlockCard', () => {
+  it("right-click a player's or a mover's name opens their person menu (#335)", () => {
+    const sam = { id: 'U2', username: 'sam', display_name: 'sam', avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }
+    app.state = applyReady(emptyState(), testReady([], { members: [{ server_id: 'S1', members: [{ user: testMe, nickname: null }, { user: sam, nickname: null }] }] }))
+    const menuOf = () => document.querySelector('[role=menu]')?.getAttribute('aria-label')
+    const rightClick = (el: Element) => {
+      const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+      el.dispatchEvent(e)
+      flushSync()
+      return e
+    }
+    const props = { nameOf: (id: string) => names[id] ?? '?', time: '21:00', messageId: 'M1', serverId: 'S1' }
+    cmp = mount(DeadlockCard, { target: document.body, props: { ...props, card: {
+      kind: 'match', match_id: 1, duration_s: 60,
+      players: [{ user_id: 'U2', hero_id: 13, hero: 'Haze', hero_art: null, kills: 4, deaths: 7, assists: 10, won: false, rank_delta: null, rank: null }],
+    } } })
+    flushSync()
+    expect(rightClick(document.querySelector('.who')!).defaultPrevented).toBe(true)
+    expect(menuOf()).toBe('Actions for sam')
+    unmount(cmp)
+    document.body.innerHTML = ''
+    cmp = mount(DeadlockCard, { target: document.body, props: { ...props, card: {
+      kind: 'rank_movers', movers: [{ user_id: 'U1', from: rank(8, 3, 'Oracle'), to: rank(8, 5, 'Oracle'), steps: 2 }],
+    } } })
+    flushSync()
+    expect(rightClick(document.querySelector('.who')!).defaultPrevented).toBe(true)
+    expect(menuOf()).toBe('Actions for alex')
+  })
+
   it('a match: one row per friend, win or loss, rank and its change', () => {
     const el = show({
       kind: 'match',

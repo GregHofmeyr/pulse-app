@@ -19,6 +19,7 @@ import type { StreamRoom } from './room'
 import { motion } from '../animate.svelte'
 import { admit, followAlert, layerFor, liveEndSound, liveQuiet, toastFor, voiceOnlyStreamer, type Layer, type Quality, type View } from './viewer'
 import { observeFit } from './fit'
+import { frameOf } from './ownCapture'
 import { removeToast, showToast } from './viewer.svelte'
 import { liveNotice, liveWhere } from '../notify'
 import { notifyPrefs } from '../notifyPrefs.svelte'
@@ -97,6 +98,8 @@ export function generation() {
 
 const PREVIEW_W = 480
 const PREVIEW_H = 270
+/** How long a preview shot waits for the capture's frame before skipping this one. */
+const PREVIEW_FRAME_WAIT_MS = 2_000
 const PREVIEW_FIRST_MS = 1_000
 const PREVIEW_EVERY_MS = 15_000
 /**
@@ -373,38 +376,43 @@ export function followLiveFreeze(): () => void {
   })
 }
 
-/** Every 15 s while live: a 480×270 WebP (JPEG where the webview has no WebP) of what we share, for the LIVE popover. */
+/**
+ * Every 15 s while live: a 480×270 WebP (JPEG where the webview has no WebP) of what we share, for the LIVE popover.
+ * The capture is attached to a `<video>` only for each shot (#766): a hidden one playing it the whole share took every
+ * frame of it, at full size, between shots.
+ */
 function startPreview(channelId: string, track: MediaStreamTrack): () => void {
   let stopped = false
-  const video = document.createElement('video')
-  video.muted = true
-  video.playsInline = true
-  video.srcObject = new MediaStream([track])
-  void video.play().catch(() => {})
   const canvas = document.createElement('canvas')
   canvas.width = PREVIEW_W
   canvas.height = PREVIEW_H
   const ctx = canvas.getContext('2d')
 
-  const shot = () => {
-    if (stopped || !ctx || !video.videoWidth || !video.videoHeight) return
-    const scale = Math.min(PREVIEW_W / video.videoWidth, PREVIEW_H / video.videoHeight)
-    const w = video.videoWidth * scale
-    const h = video.videoHeight * scale
-    ctx.fillStyle = '#000'
-    ctx.fillRect(0, 0, PREVIEW_W, PREVIEW_H)
-    ctx.drawImage(video, (PREVIEW_W - w) / 2, (PREVIEW_H - h) / 2, w, h)
-    previewBlob(canvas)
-      .then((blob) => (blob && !stopped ? blobBase64(blob).then((b64) => streamCmd.previewPut(channelId, b64)) : undefined))
-      .catch(logError('preview_error'))
+  const shot = async () => {
+    if (stopped || !ctx) return
+    const video = await frameOf(track, PREVIEW_FRAME_WAIT_MS)
+    if (!video) return
+    try {
+      if (stopped) return
+      const scale = Math.min(PREVIEW_W / video.videoWidth, PREVIEW_H / video.videoHeight)
+      const w = video.videoWidth * scale
+      const h = video.videoHeight * scale
+      ctx.fillStyle = '#000'
+      ctx.fillRect(0, 0, PREVIEW_W, PREVIEW_H)
+      ctx.drawImage(video, (PREVIEW_W - w) / 2, (PREVIEW_H - h) / 2, w, h)
+    } finally {
+      video.srcObject = null
+    }
+    const blob = await previewBlob(canvas)
+    if (blob && !stopped) await streamCmd.previewPut(channelId, await blobBase64(blob))
   }
-  const first = setTimeout(shot, PREVIEW_FIRST_MS)
-  const every = setInterval(shot, PREVIEW_EVERY_MS)
+  const run = () => void shot().catch(logError('preview_error'))
+  const first = setTimeout(run, PREVIEW_FIRST_MS)
+  const every = setInterval(run, PREVIEW_EVERY_MS)
   return () => {
     stopped = true
     clearTimeout(first)
     clearInterval(every)
-    video.srcObject = null
   }
 }
 

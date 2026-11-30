@@ -97,3 +97,21 @@ describe('SoundboardSettings', () => {
     expect(document.body.textContent).toContain('No sounds yet.')
   })
 })
+
+describe('SoundboardSettings: who added it (#335)', () => {
+  it("right-click the 'added by' line opens that person's menu; an unknown adder opens none", () => {
+    const line = (name: string) => [...row(name).querySelectorAll('small')].find((s) => s.textContent?.includes('·'))!
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    line('Airhorn').dispatchEvent(e)
+    flushSync()
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.querySelector('[role=menu]')?.getAttribute('aria-label')).toBe('Actions for sam')
+    document.querySelector('[role=menu]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    flushSync()
+    const none = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    line('Bruh').dispatchEvent(none)
+    flushSync()
+    expect(none.defaultPrevented).toBe(false)
+    expect(document.querySelector('[role=menu]')).toBeNull()
+  })
+})

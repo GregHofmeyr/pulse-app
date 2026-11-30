@@ -537,3 +537,67 @@ describe('QuickSwitcher', () => {
     expect(document.activeElement).toBe(document.getElementById('before'))
   })
 })
+
+describe("a person's menu in the switcher (#335)", () => {
+  const menu = () => document.querySelector('[role=menu]')
+  const rc = (el: Element) => {
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+    el.dispatchEvent(e)
+    flushSync()
+    return e
+  }
+
+  it("right-click a DM row opens the other person's menu, inside the switcher", () => {
+    open()
+    type('sam')
+    const e = rc(options()[0])
+    expect(e.defaultPrevented).toBe(true)
+    expect(menu()?.getAttribute('aria-label')).toBe('Actions for sam')
+    expect(document.querySelector('.launcher')!.contains(menu())).toBe(true)
+  })
+
+  it('a row with no person (a channel) opens nothing', () => {
+    open()
+    type('gene')
+    const e = rc(options()[0])
+    expect(e.defaultPrevented).toBe(false)
+    expect(menu()).toBeNull()
+  })
+
+  it('Shift+F10 in the field opens it for the active row; Escape gives the field back, the switcher stays', () => {
+    open()
+    type('sam')
+    press('F10', { shiftKey: true })
+    expect(menu()?.getAttribute('aria-label')).toBe('Actions for sam')
+    menu()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    flushSync()
+    expect(menu()).toBeNull()
+    expect(document.activeElement).toBe(field())
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('picking an entry closes the switcher', () => {
+    open()
+    type('sam')
+    rc(options()[0])
+    ;(document.querySelector('[role=menu] [data-item=message]') as HTMLElement).click()
+    flushSync()
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it("a message row opens its author's menu", async () => {
+    vi.useFakeTimers()
+    try {
+      const m: Messages = { label: 'Messages in Game Night', serverId: 's1', search: vi.fn(async () => [hit('m1', 'setup is done')]), open: vi.fn() }
+      open([], null, m)
+      type('set')
+      await vi.advanceTimersByTimeAsync(MESSAGE_DELAY_MS + 30)
+      flushSync()
+      const row = options().find((o) => o.querySelector('.name')!.textContent === 'setup is done')!
+      rc(row)
+      expect(menu()?.getAttribute('aria-label')).toBe('Actions for sam')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

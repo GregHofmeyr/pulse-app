@@ -92,7 +92,7 @@
     <ul class="who">
       {#each RSVPS as r (r.value)}
         {@const who = answered(plan, r.value)}
-        {#if who.length}<li><span class="who-label">{r.label}</span><VoterStack userIds={who} {nameOf} max={6} /></li>{/if}
+        {#if who.length}<li><span class="who-label">{r.label}</span><VoterStack userIds={who} {nameOf} max={6} serverId={app.state.channels[message.channel_id]?.server_id ?? null} label={r.label} /></li>{/if}
       {/each}
     </ul>
   {/if}

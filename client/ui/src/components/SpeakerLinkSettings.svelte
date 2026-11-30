@@ -1,6 +1,7 @@
 <script lang="ts">
   // Server settings → Quote speakers: plain names linked to members (spec §3.4). Anyone can undo a
   // link or point it at someone else; lines keep their original name either way.
+  import PersonZone from './PersonZone.svelte'
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import { suggest } from '../lib/mentions'
@@ -59,8 +60,8 @@
       {#each links as l (l.name_key)}
         <li class="link settings-list-item">
           <div class="meta">
-            <span><span class="name">{l.name}</span> → {nameOf(l.user_id)}</span>
-            <small>linked by {nameOf(l.linked_by)}</small>
+            <span><span class="name">{l.name}</span> → <PersonZone userId={l.user_id} serverId={server.id}><span class="to">{nameOf(l.user_id)}</span></PersonZone></span>
+            <PersonZone userId={l.linked_by} serverId={server.id}><small>linked by {nameOf(l.linked_by)}</small></PersonZone>
           </div>
           {#if changing === l.name_key}
             <div class="pick">
