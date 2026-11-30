@@ -3,7 +3,8 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    # develop: the pre-main branch the owner tests from; merges there get checked too (no deploys: those are main-only)
+    branches: [main, develop]
   schedule:
     # Weekly (Monday 06:00 UTC): new advisories appear without any code change. Only the
     # dependency jobs run on a schedule; rust/ui/deploy need `changes`, which is skipped.

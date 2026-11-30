@@ -478,7 +478,9 @@
   .face-sm { display: grid; flex-shrink: 0; }
   .who-col { min-width: 0; display: flex; font-size: 14px; font-weight: 600; }
   .prow .who-col { flex: 1; }
-  .who-col :global(.name) { border: 0; padding: 0; background: none; font: inherit; color: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* a name button, reset; its padding and margins stay Name's own (#727): they give a glow and a tall font room inside the
+     box and take it back outside, so zeroing one without the other moves the name and squashes its effect */
+  .who-col :global(.name) { border: 0; background: none; font: inherit; color: inherit; text-align: left; }
   .prow .count { margin-right: 20px; }
 
   /* the podium: second, first, third left to right (first raised and largest), steps in the three quote greens */

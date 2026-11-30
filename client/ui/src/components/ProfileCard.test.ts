@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { flushSync, mount, tick, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeMatchMedia, FakeIntersectionObserver } from '../lib/testMotion'
 
@@ -214,19 +214,42 @@ describe('ProfileCard', () => {
   })
 
   it('shows the Steam completion rate only when they share it (#379)', () => {
-    expect(show().querySelector('[data-steam-completion]')).toBeNull()
+    expect(show().querySelector('[data-stat="steam_completion"]')).toBeNull()
     unmount(cmp!)
     const el = show({ stats: { ...stats, steam_completion: 62.5, steam_perfect_games: 2 } })
-    expect(el.querySelector('[data-steam-completion]')!.textContent).toBe('Steam62.5 % completion · 2 perfect games')
+    // the rate as the value, the perfect games as a second line under it (#727: nothing wraps mid-phrase)
+    const row = el.querySelector('[data-stat="steam_completion"]')!
+    expect(row.querySelector('dt')!.textContent).toBe('Steam completion')
+    expect(row.querySelector('dd')!.firstChild!.textContent).toBe('62.5 %')
+    expect(row.querySelector('dd small')!.textContent).toBe('2 perfect games')
   })
 
   it('shows Steam hours over two weeks only when they share some (#383)', () => {
-    expect(show().querySelector('[data-steam-hours]')).toBeNull()
+    expect(show().querySelector('[data-stat="steam_recent"]')).toBeNull()
     unmount(cmp!)
-    expect(show({ stats: { ...stats, steam_recent_minutes: 0 } }).querySelector('[data-steam-hours]')).toBeNull()
+    expect(show({ stats: { ...stats, steam_recent_minutes: 0 } }).querySelector('[data-stat="steam_recent"]')).toBeNull()
     unmount(cmp!)
     const el = show({ stats: { ...stats, steam_recent_minutes: 1290 } })
-    expect(el.querySelector('[data-steam-hours]')!.textContent).toBe('Steam, 2 weeks21.5 h')
+    expect(el.querySelector('[data-stat="steam_recent"]')!.textContent).toBe('Steam, 2 weeks21.5 h')
+  })
+
+  it('profile_card_renders_only_shown_in_order (#727)', () => {
+    // a hidden stat's neutral 0 / "" never shows; the rows follow `shown`
+    const el = show({ stats: { ...stats, voice_seconds: 0, member_since: '', steam_completion: 50, steam_perfect_games: 1, steam_recent_minutes: 600, shown: ['steam_recent', 'steam_completion'] } })
+    expect([...el.querySelectorAll('.info dt')].map((d) => d.textContent)).toEqual(['Steam, 2 weeks', 'Steam completion'])
+    expect(el.querySelector('.info')!.textContent).not.toContain('Member since')
+    expect(el.querySelector('.info')!.textContent).not.toContain('Voice')
+    unmount(cmp!)
+    // all hidden: no empty panel
+    expect(show({ stats: { ...stats, voice_seconds: 0, member_since: '', shown: [] } }).querySelector('.info')).toBeNull()
+    unmount(cmp!)
+    // shown but nothing to show yet (no Steam data): no blank row
+    expect(show({ stats: { ...stats, shown: ['voice', 'steam_completion'] } }).querySelectorAll('.info dt')).toHaveLength(1)
+  })
+
+  it('old_server_without_shown_shows_today_default (#727)', () => {
+    const el = show({ stats: { ...stats, steam_completion: 62.5, steam_perfect_games: 2, steam_recent_minutes: 1290 } })
+    expect([...el.querySelectorAll('.info dt')].map((d) => d.textContent)).toEqual(['Member since', 'Voice', 'Steam completion', 'Steam, 2 weeks'])
   })
 
   it('Join (#381): on their Playing panel and in the card\'s right-click menu, even with no nickname items', () => {
@@ -577,6 +600,33 @@ describe('ProfileCardPopover', () => {
     expect(calls('get_profile')).toHaveLength(1)
   })
 
+  it('the popover places itself by the --card-w token (#729)', () => {
+    const place = (token: string) => {
+      const real = window.getComputedStyle
+      const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation(((el: Element, pseudo?: string | null) => {
+        const cs = real(el, pseudo)
+        return new Proxy(cs, { get: (t, k) => (k === 'getPropertyValue' ? (n: string) => (n === '--card-w' ? token : t.getPropertyValue(n)) : Reflect.get(t, k)) })
+      }) as never)
+      try {
+        vi.mocked(invoke).mockImplementation((() => new Promise(() => {})) as never)
+        cmp = mount(ProfileCardPopover, { target: document.body })
+        profileUi.card = { userId: 'U2', serverId: null, anchor: new DOMRect(600, 0, 100, 20), opener: document.body }
+        flushSync()
+        return (document.querySelector('.pop') as HTMLElement).style.left
+      } finally {
+        spy.mockRestore()
+        unmount(cmp!)
+        cmp = undefined
+        closeCard()
+        document.body.innerHTML = ''
+      }
+    }
+    // no room to the right of the anchor, so it sits left of it, by the card's width
+    expect(place('420px')).toBe(`${600 - 8 - 420}px`)
+    expect(place('336px')).toBe(`${600 - 8 - 336}px`)
+    expect(place('calc(300px * 1.12)')).toBe(`${600 - 8 - 336}px`) // unreadable: the fallback
+  })
+
   it('shows the user with a skeleton bio while loading', () => {
     vi.mocked(invoke).mockImplementation((() => new Promise(() => {})) as never)
     cmp = mount(ProfileCardPopover, { target: document.body })
@@ -803,5 +853,29 @@ describe('ProfileCardPopover', () => {
     outside.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     flushSync()
     expect(profileUi.card).toBeNull()
+  })
+})
+
+describe('ProfileCard editable (#727)', () => {
+  const snip = (html: string) => createRawSnippet(() => ({ render: () => html }))
+  it('renders the given slots in place of the read-only name, pronouns and bio', () => {
+    const el = show({
+      preview: true,
+      card: card({ pronouns: 'they/them', bio: 'read only bio' }),
+      editable: { name: snip('<input data-slot="name" />'), pronouns: snip('<input data-slot="pronouns" />'), bio: snip('<div data-slot="bio"></div>') },
+    })
+    for (const s of ['name', 'pronouns', 'bio']) expect(el.querySelector(`[data-slot=${s}]`)).not.toBeNull()
+    expect(el.textContent).not.toContain('they/them')
+    expect(el.textContent).not.toContain('read only bio')
+    expect(el.querySelector('.name')).toBeNull()
+    expect(el.querySelector('.handle')!.textContent).toContain('@sam')
+  })
+  it('the avatar and banner slots replace the pencil veils', () => {
+    const el = show({
+      preview: true,
+      editable: { name: snip('<i></i>'), pronouns: snip('<i></i>'), bio: snip('<i></i>'), avatar: snip('<b data-slot="avatar"></b>'), banner: snip('<b data-slot="banner"></b>') },
+    })
+    expect(el.querySelector('.ring [data-slot=avatar]')).not.toBeNull()
+    expect(el.querySelector('.banner [data-slot=banner]')).not.toBeNull()
   })
 })

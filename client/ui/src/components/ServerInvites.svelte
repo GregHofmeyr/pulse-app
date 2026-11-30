@@ -58,7 +58,7 @@
         {@const live = i.state === 'valid'}
         <li class="row" class:dead={!live} data-invite={i.code}>
           <span class="code">{i.code}</span>
-          <span class="who">
+          <span class="who name-room">
             <Name userId={i.created_by} serverId={server.id} text={displayName(app.state, server.id, i.created_by)} interactive={false} />
             {#if i.for_user}<small>for {displayName(app.state, server.id, i.for_user)}</small>{/if}
           </span>
