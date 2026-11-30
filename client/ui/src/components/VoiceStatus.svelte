@@ -8,7 +8,7 @@
   import { conversationName } from '../lib/conversations'
   import { voice, voiceApi } from '../lib/voice.svelte'
   import { stageLabel } from '../lib/voicestage'
-  import { END_TEXT, noMicTip, noSoundTip } from '../lib/voiceui'
+  import { END_TEXT, loadAudioConfig, noMicTip, noSoundTip } from '../lib/voiceui'
   import { isWindows } from '../lib/stream/platform'
 
   // during a switch, the channel being joined
@@ -100,6 +100,13 @@
       <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissEchoHint()}><Icon name="x" size={14} /></button>
     </p>
   {/if}
+  {#if voice.micQuiet && !voice.quietHintDismissed && voice.channelId && !loadAudioConfig().auto_gain}
+    <p class="vc-mic vc-echo vc-quiet" role="status">
+      <span>You sound quiet.</span>
+      <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissQuietHint()}><Icon name="x" size={14} /></button>
+      <button class="btn btn-secondary vc-agc" title="Turn on Automatic gain control" onclick={() => void voiceApi.turnOnAutoGain().catch(() => {})}>Turn on auto gain</button>
+    </p>
+  {/if}
   <!-- the call card: its connection details, then (in a call) Go Live and Soundboard (#221), right above the account
        row's mute and deafen -->
   <div class="vc-card">
@@ -156,4 +163,7 @@
   .vc-mic { margin: 0 8px 6px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--warn-soft); font-size: 12px; line-height: 1.4; color: var(--warn-text); }
   .vc-echo { display: flex; align-items: center; gap: 8px; }
   .vc-echo span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  /* the button under the line, so the text keeps its width in the narrowest sidebar */
+  .vc-quiet { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+  .vc-quiet .vc-agc { grid-row: 2; justify-self: start; display: block; padding: 2px 8px; border: 1px solid var(--warn-text); background: transparent; color: var(--warn-text); font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

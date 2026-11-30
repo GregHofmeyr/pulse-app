@@ -25,6 +25,7 @@ pub mod netstats;
 pub mod opusloop;
 pub mod playout;
 pub mod processor;
+pub mod quiethint;
 pub mod rejoin;
 pub mod resampler;
 pub mod ringlevels;
@@ -979,6 +980,12 @@ pub enum VoiceEvent {
     /// (`echohint::EchoHint`), sent on each change.
     EchoDetected {
         detected: bool,
+    },
+    /// What you send has stayed well below normal speech while you talk, with Automatic gain
+    /// control off (or has stopped: #783): the call offers to turn AGC on. Debounced
+    /// (`quiethint::QuietHint`), sent on each change.
+    MicQuiet {
+        quiet: bool,
     },
     /// We've been talking into a muted mic (reported to the server for The Doos badge).
     MutedTalk,
@@ -2313,6 +2320,11 @@ impl VoiceManager {
                 let mut echo_hint = echohint::EchoHint::default();
                 let mut next_echo = Instant::now() + echohint::SAMPLE_EVERY;
                 let mut echo_samples = 0u32;
+                // "you sound quiet" (#783): the sent blocks add up per tick, judged every few seconds
+                let mut voiced = quiethint::Voiced::default();
+                let mut quiet_hint = quiethint::QuietHint::default();
+                let mut next_quiet = Instant::now() + quiethint::SAMPLE_EVERY;
+                let mut quiet_samples = 0u32;
                 loop {
                     tick.tick().await;
                     if !alive.load(Ordering::SeqCst) {
@@ -2326,7 +2338,8 @@ impl VoiceManager {
                     if !devices::relock(&shared.controls).playout_on() {
                         deafened::sfu_levels_into(&room, &mut peers);
                     }
-                    let me = shared.take_sent_level();
+                    let (me, (sent_rms, sent_blocks)) = shared.take_sent_levels();
+                    voiced.add(sent_rms, sent_blocks);
                     let levels = || {
                         peers
                             .iter()
@@ -2360,6 +2373,30 @@ impl VoiceManager {
                         echo_samples = echo_samples.wrapping_add(1);
                         if let Some(detected) = change {
                             events(VoiceEvent::EchoDetected { detected });
+                        }
+                    }
+                    if Instant::now() >= next_quiet {
+                        next_quiet += quiethint::SAMPLE_EVERY;
+                        let (rms, voiced_secs) = voiced.take();
+                        let sample = quiethint::Sample {
+                            rms,
+                            voiced_secs,
+                            mic_open: devices::relock(&shared.controls).mic_open(),
+                            agc: shared.auto_gain(),
+                        };
+                        let change = quiet_hint.update(&sample);
+                        if quiet_samples.is_multiple_of(quiethint::LOG_EVERY)
+                            || change == Some(true)
+                            || (change == Some(false) && quiet_samples > 0)
+                        {
+                            tracing::info!(
+                                "voice: quiet {}",
+                                quiethint::Summary(&sample, quiet_hint.on())
+                            );
+                        }
+                        quiet_samples = quiet_samples.wrapping_add(1);
+                        if let Some(quiet) = change {
+                            events(VoiceEvent::MicQuiet { quiet });
                         }
                     }
                     let watched = devices::relock(&shared.controls).rings_shown();
