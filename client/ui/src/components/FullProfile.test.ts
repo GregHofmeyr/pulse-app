@@ -61,6 +61,59 @@ afterEach(() => {
 })
 
 describe('FullProfile', () => {
+  it('the fade watches a stable wrapper, so a card that mounts later is seen too (#727)', () => {
+    const observed: Element[] = []
+    const checks: (() => void)[] = []
+    const had = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(cb: () => void) { checks.push(cb) }
+      observe(el: Element) { observed.push(el) }
+      disconnect() {}
+    } as never
+    try {
+      // nobody known yet and nothing cached: no card, only the wrapper (the load never answers here)
+      vi.mocked(invoke).mockImplementation((() => new Promise(() => {})) as never)
+      app.state = { ...emptyState(), me: alex, people: { U1: { user: alex, online: true, last_seen_at: null } } } as never
+      cmp = mount(FullProfile, { target: document.body, props: { userId: 'U2', serverId: null, onClose: vi.fn() } })
+      flushSync()
+      const left = document.querySelector<HTMLElement>('.left')!
+      const inner = left.querySelector<HTMLElement>('.left-in')!
+      expect(inner.querySelector('.card')).toBeNull()
+      expect(observed).toContain(left)
+      expect(observed).toContain(inner)
+      // the profile arrives and the card mounts inside the same wrapper, which the observer already watches
+      app.state = { ...app.state, profiles: { U2: profile() } }
+      flushSync()
+      expect(inner.querySelector('.card')).not.toBeNull()
+      expect(left.querySelector('.left-in')).toBe(inner)
+      Object.defineProperty(left, 'scrollHeight', { configurable: true, get: () => 900 })
+      Object.defineProperty(left, 'clientHeight', { configurable: true, get: () => 500 })
+      checks.forEach((c) => c())
+      flushSync()
+      expect(left.hasAttribute('data-more')).toBe(true)
+    } finally {
+      globalThis.ResizeObserver = had
+    }
+  })
+
+  it('the card column fades at its foot only while more of it lies below (#727)', () => {
+    show()
+    const left = document.querySelector<HTMLElement>('.left')!
+    expect(left.classList.contains('scroll-quiet')).toBe(true)
+    expect(left.hasAttribute('data-more')).toBe(false) // jsdom: nothing overflows
+    let top = 0
+    Object.defineProperty(left, 'scrollHeight', { configurable: true, get: () => 900 })
+    Object.defineProperty(left, 'clientHeight', { configurable: true, get: () => 500 })
+    Object.defineProperty(left, 'scrollTop', { configurable: true, get: () => top })
+    left.dispatchEvent(new Event('scroll'))
+    flushSync()
+    expect(left.hasAttribute('data-more')).toBe(true)
+    top = 400
+    left.dispatchEvent(new Event('scroll'))
+    flushSync()
+    expect(left.hasAttribute('data-more')).toBe(false)
+  })
+
   it('shows stats totals', () => {
     show()
     const s = panel('Stats')!.textContent!
@@ -70,6 +123,27 @@ describe('FullProfile', () => {
     expect(s).toContain('Oct 3, 2026')
     expect(document.querySelector('.card.full')).not.toBeNull()
     expect(calls('get_profile')).toHaveLength(0) // cached: no refetch
+  })
+
+  it('hides the stat rows the owner switched off', () => {
+    show(profile({ stats: { ...profile().stats, shown: ['steam_completion'] } }))
+    // nothing else to show: no empty "Stats" heading either (#729)
+    expect(panel('Stats')).toBeUndefined()
+    expect(document.body.textContent).not.toContain('Invalid Date')
+  })
+
+  it('keeps the Stats section when a hidden-voice profile still has a reaction', () => {
+    show(profile({ stats: { ...profile().stats, shown: [], top_reaction: '🔥' } }))
+    const s = panel('Stats')!.textContent!
+    expect(s).toContain('Most-used reaction')
+    expect(s).not.toContain('Voice')
+  })
+
+  it('shows only the voice row when only voice is shown', () => {
+    show(profile({ stats: { ...profile().stats, shown: ['voice'] } }))
+    const s = panel('Stats')!.textContent!
+    expect(s).toContain('Voice')
+    expect(s).not.toContain('Member since')
   })
 
   it('shows the most-used reaction and times renamed when set', () => {
@@ -227,7 +301,7 @@ describe('FullProfile', () => {
       stale({ entries: [row('Pup', 'U1', '2026-10-10T00:00:00Z')], total: 3, next_cursor: null })
       await tick()
       flushSync()
-      const rows = [...panel('Name Archive')!.querySelectorAll('li')].map((li) => li.querySelector('strong')!.textContent)
+      const rows = [...panel('Name Archive')!.querySelectorAll('li')].map((li) => li.querySelector('.was')!.textContent)
       expect(rows).toEqual(['Captain', 'Big Dog'])
       expect([...panel('Name Archive')!.querySelectorAll('button')].some((b) => b.textContent === 'Load more')).toBe(true)
     })

@@ -14,6 +14,8 @@
     hangup: 'M3 15c5-5 13-5 18 0l-2.5 2.5-3-1.5v-2.5a10 10 0 0 0-7 0V16l-3 1.5z',
     home: 'M3 11 12 4l9 7M5 10v10h14V10',
     plus: 'M12 5v14M5 12h14',
+    // a circled i: a help button whose text is a tooltip (#729)
+    info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8v.01',
     // soundboard: an air horn with sound bursting from its mouth (#221: not the speaker, which is voice); star:
     // favourites; volume: a speaker with one wave (the level slider)
     soundboard: 'M3 10.5v3h3l8 4.5V6l-8 4.5zM7 13.5V17a1.5 1.5 0 0 0 3 0v-1.8M17.5 8.5l2-2M18 12h3M17.5 15.5l2 2',

@@ -89,7 +89,7 @@
     {:else if entry.muted}<span class="badge"><Icon name="micOff" size={badgeIcon} label="Muted" /></span>{/if}
   </button>
   <div class="name" style:font-size={scale ? `${scale.font}px` : undefined}>
-    <span class="text"><Name userId={entry.userId} {serverId} text={entry.name} surface="side" /></span>
+    <span class="text name-room"><Name userId={entry.userId} {serverId} text={entry.name} surface="side" /></span>
     {#if entry.pending}
       <span class="joining">Joining…</span><span class="spinner" role="progressbar" aria-label="Joining"></span>
     {:else}
