@@ -86,7 +86,7 @@ describe('#156: the glow is a choice, the quick card a little bigger', () => {
     expect(css).not.toMatch(/\.card\.full/)
   })
   it('nothing else repeats the card width literal (#729)', () => {
-    for (const f of ['FullProfile.svelte', 'profileEditor/CardEditor.svelte', 'profileEditor/ShowUp.svelte', 'ProfileCard.svelte']) {
+    for (const f of ['FullProfile.svelte', 'ProfileCardPopover.svelte', 'profileEditor/CardEditor.svelte', 'profileEditor/ShowUp.svelte', 'ProfileCard.svelte']) {
       const text = readFileSync(resolve(__dirname, f), 'utf8')
       expect(text, f).not.toMatch(/300px\s*\*\s*1\.12|336px/)
     }

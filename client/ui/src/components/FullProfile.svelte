@@ -30,6 +30,9 @@
   const user = $derived(userOf(app.state, userId) ?? cached?.user ?? null)
   const card = $derived(cached?.card ?? PLACEHOLDER)
   const stats = $derived(cached?.stats ?? null)
+  const showVoice = $derived(!!stats && statShown(stats.shown, 'voice'))
+  const showSince = $derived(!!stats && statShown(stats.shown, 'member_since'))
+  const hasStats = $derived(showVoice || showSince || !!stats?.top_reaction || (stats?.times_renamed ?? 0) > 0)
   // the card's own colours, its text light or dark from them (#156); the boards' names are made readable on the boards
   const look = $derived(cardTheme(card.theme_top, card.theme_bottom, cardLook()))
   const vars = $derived(Object.entries(look.vars).map(([k, v]) => `${k}: ${v}`).join('; '))
@@ -118,12 +121,12 @@
       {#if failed && !cached}<p class="err" role="alert">{failed} <button type="button" class="retry" onclick={() => load(userId)}>Retry</button></p>{/if}
     </div>
     <div class="right">
-      {#if stats && (statShown(stats.shown, 'voice') || statShown(stats.shown, 'member_since') || stats.top_reaction || stats.times_renamed > 0)}
+      {#if stats && hasStats}
         <section class="board">
           <h2>Stats</h2>
           <dl>
-            {#if statShown(stats.shown, 'voice')}<div><dt>Voice</dt><dd>{formatVoice(stats.voice_seconds)}</dd></div>{/if}
-            {#if statShown(stats.shown, 'member_since')}<div><dt>Member since</dt><dd>{formatMemberSince(stats.member_since)}</dd></div>{/if}
+            {#if showVoice}<div><dt>Voice</dt><dd>{formatVoice(stats.voice_seconds)}</dd></div>{/if}
+            {#if showSince}<div><dt>Member since</dt><dd>{formatMemberSince(stats.member_since)}</dd></div>{/if}
             {#if stats.top_reaction}
               {@const key = stats.top_reaction}
               {@const c = key.startsWith('custom:') ? customOf(key) : undefined}

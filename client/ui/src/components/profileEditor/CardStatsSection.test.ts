@@ -3,6 +3,13 @@ import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeMatchMedia, FakeIntersectionObserver } from '../../lib/testMotion'
 
+const flipCalls: { duration?: number }[] = []
+vi.mock('svelte/animate', async (orig) => {
+  const real = await orig<typeof import('svelte/animate')>()
+  return { ...real, flip: (node: Element, from: never, params: { duration?: number }) => (flipCalls.push(params), real.flip(node, from, params)) }
+})
+// jsdom has no Web Animations: a glide that really runs gets a stand-in
+Element.prototype.animate ??= (() => ({ cancel() {}, finish() {}, onfinish: null, currentTime: 0, effect: null })) as never
 vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
 vi.stubGlobal('matchMedia', fakeMatchMedia(false).matchMedia)
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined) }))
@@ -61,7 +68,33 @@ const layout = () => qa('[data-stat]').forEach((r, i) => (r.getBoundingClientRec
 
 describe('the Card stats section (#727)', () => {
   it('a_re_sort_glides_not_jumps_and_stays_still_under_reduced_motion (#729)', () => {
-    expect(source).toMatch(/animate:flipMove=\{\{ duration: motion\.reducedMotion \? 0 : \d+ \}\}/)
+    expect(source).toMatch(/animate:flipMove=\{\{ duration: motion\.reducedMotion \|\| settling \? 0 : \d+ \}\}/)
+  })
+
+  it('a_drop_moves_without_a_glide_but_a_switch_or_arrow_still_glides (#729)', () => {
+    show()
+    const raf: FrameRequestCallback[] = []
+    const spy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => raf.push(cb))
+    try {
+      layout()
+      // rows report where they sit in the DOM now, so a reorder is a real move for flip
+      qa('[data-row]').forEach((r) => (r.getBoundingClientRect = () => rect(0, [...r.parentElement!.children].indexOf(r) * 48, 300, 40)))
+      flipCalls.length = 0
+      pointer('pointerdown', q('[data-stat="member_since"]'), 20, 20)
+      pointer('pointermove', q('.stats'), 20, 70)
+      pointer('pointerup', q('.stats'), 20, 70)
+      flushSync()
+      expect(st.draft.cardStats![1]).toBe('member_since')
+      expect(flipCalls.length).toBeGreaterThan(0)
+      expect(flipCalls.every((p) => p.duration === 0)).toBe(true)
+      raf.splice(0).forEach((f) => f(0))
+      flushSync()
+      flipCalls.length = 0
+      key(q('[data-stat="voice"] .handle'), 'ArrowDown')
+      expect(flipCalls.some((p) => p.duration === 180)).toBe(true)
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('the_refocus_after_an_arrow_move_looks_only_inside_its_own_list (#729)', () => {
