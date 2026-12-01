@@ -4,6 +4,7 @@
 import { emit } from '@tauri-apps/api/event'
 import { mockConvertFileSrc, mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 import { history, me, ready } from './fixtures'
+import { profile } from '../visual/fixtures'
 
 const firstPage = Number(new URLSearchParams(location.search).get('page') ?? 50)
 const unknown = new Set<string>()
@@ -23,6 +24,12 @@ mockIPC(
         return { status: 'ready', user: me }
       case 'update_launch':
         return null
+      // `full=<ms>`: your full profile opens that long after load, with the visual harness's profile (its `banner`,
+      // `avatar` and `glow` query apply)
+      case 'get_profile':
+        return { ...profile, user: me }
+      case 'plugin:window|is_focused':
+        return true
       case 'list_messages': {
         const all = history(a.channelId as string, 200)
         const before = a.before as string | null
@@ -45,3 +52,8 @@ mockIPC(
 )
 
 await import('../src/main')
+const full = new URLSearchParams(location.search).get('full')
+if (full !== null) {
+  const { profileUi } = await import('../src/lib/profileCard.svelte')
+  setTimeout(() => (profileUi.full = { userId: me.id, serverId: null }), Number(full) || 0)
+}

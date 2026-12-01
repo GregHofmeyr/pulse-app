@@ -41,6 +41,9 @@ mockIPC(
         const code = (args as { code: string }).code
         return { code, server_id: 'S9', name: 'Night Shift', member_count: 42, online_count: 7, faces: [], inviter_id: code === 'OPEN' ? me.id : 'U2', inviter_name: 'sam', state: 'valid' }
       }
+      // the window is focused (animated pictures and banners play only then; the mock's null read as unfocused)
+      case 'plugin:window|is_focused':
+        return true
       default:
         return null
     }
