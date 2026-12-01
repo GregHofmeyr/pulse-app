@@ -7,8 +7,11 @@ import '../src/fonts.css'
 import '../src/nameFonts.css'
 import '../src/app.css'
 import { mount } from 'svelte'
+import { markEngine } from '../src/lib/engine'
 import { buildSnapshot, catalogue, leaderboard, profile, serverArchive, steamHours } from './fixtures'
 
+// the engine's class as the app sets it, so WebKitGTK shows (and measures) what the Linux app does
+markEngine()
 mockWindows('main')
 mockConvertFileSrc('linux')
 mockIPC(

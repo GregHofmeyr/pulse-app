@@ -2,6 +2,7 @@
   // The visual harness's page (#727): one view at a time, picked by the query string, with a small control bar (bottom
   // left; `shot` in the query hides it for screenshots). Every choice reloads the page with the new query, so a view
   // can be linked and screenshotted as it is.
+  //   open:   (full views) open the full profile this many ms after load, to measure opening it
   //   view:   looks | badges | stats | typing | namestyle | ring | showup | matrix | full | full-server | leaderboard | rows
   //   (rows: a styled name in the real rows that clip: a voice channel's occupants, stage tiles, a DM's header and list)
   //   theme:  any theme key;  font, effect: a name font / effect key or none;  colors: none | solid | gradient
@@ -111,6 +112,11 @@
     void tick().then(() => setTimeout(() => document.querySelector<HTMLElement>(`[aria-label="${label}"]`)?.click(), 50))
   })
 
+  // `open=<ms>`: the full profile opens that long after the page loads, so opening it can be measured on its own
+  // (the Linux stutter: its name effect playing on)
+  let fullOpen = $state(!q.has('open'))
+  if (!fullOpen) setTimeout(() => (fullOpen = true), Number(q.get('open')) || 0)
+
   function go(k: string, v: string) {
     const next = new URLSearchParams(location.search)
     next.set(k, v)
@@ -171,7 +177,7 @@
   <div class="builds"><BuildsPanel channelId="B1" serverId="S1" facets={{ total: 12, games: [] }} game={undefined} onGame={noop} archived={false} onArchived={noop} sort={(q.get('sort') ?? 'comments') as never} /></div>
 {:else if view === 'popout'}
   <div class="popout"><BuildPopout /></div>
-{:else if view === 'full' || view === 'full-server'}
+{:else if (view === 'full' || view === 'full-server') && fullOpen}
   <FullProfile userId={me.id} serverId={view === 'full-server' ? 'S1' : null} onClose={() => {}} />
 {/if}
 

@@ -22,8 +22,9 @@
     /** Style the name as this user instead of the stored one (the profile editor's preview). */
     user?: User
     /** Its name effect plays (#468): in the profile editor and while a full profile is open. Elsewhere it is still,
-     *  and plays only while the name is hovered. */
-    play?: boolean
+     *  and plays only while the name is hovered. `brief` (a full profile): on WebKitGTK it plays a few seconds, then
+     *  rests until hovered; an endless one there re-composites the whole window every frame (the Linux stutter). */
+    play?: boolean | 'brief'
     /** The name sits inside running text, not a row of its own: its padding gives the glyphs paint room without growing the line (#727). */
     flow?: boolean
   } = $props()
@@ -44,9 +45,9 @@
 {/snippet}
 
 {#if interactive}
-  <button type="button" class="name" class:card={size === 'card'} class:flow class:fx-play={play} data-fx={fx} style={css} onclick={(e) => openCard(userId, serverId, e.currentTarget)}>{@render content()}</button>
+  <button type="button" class="name" class:card={size === 'card'} class:flow class:fx-play={!!play} class:fx-brief={play === 'brief'} data-fx={fx} style={css} onclick={(e) => openCard(userId, serverId, e.currentTarget)}>{@render content()}</button>
 {:else}
-  <span class="name" class:card={size === 'card'} class:flow class:fx-play={play} data-fx={fx} style={css}>{@render content()}</span>
+  <span class="name" class:card={size === 'card'} class:flow class:fx-play={!!play} class:fx-brief={play === 'brief'} data-fx={fx} style={css}>{@render content()}</span>
 {/if}
 
 <style>
@@ -142,6 +143,17 @@
   .name[data-fx='ember']:hover::after, .name[data-fx='ember'].fx-play::after { animation: fx-ash 2.2s linear infinite; }
   @keyframes fx-ember { from { filter: drop-shadow(0 0 2px var(--fx-fire)) brightness(.95); } to { filter: drop-shadow(0 -.1em 7px var(--fx-fire)) brightness(1.12); } }
   @keyframes fx-ash { from { transform: translateY(.5em); opacity: 0; } 30% { opacity: .7; } to { transform: translateY(-.9em); opacity: 0; } }
+
+  /* A brief play (a full profile) on WebKitGTK: about four seconds of the effect, then the still look until hovered.
+     Measured in WebKitGTK 2.54 at 2560x1600: an endless effect costs about 10 ms of CPU a frame, most of it the app
+     process compositing the whole window again, so at 240 Hz a full profile pinned cores (#727's follow-up). Hovered,
+     it plays on as anywhere else. WebView2 composites it on the GPU and keeps the endless play. */
+  .name[data-fx='neon'] { --fx-runs: 1; }
+  .name[data-fx='toon'], .name[data-fx='pop'], .name[data-fx='gummy'], .name[data-fx='ember'] { --fx-runs: 4; }
+  .name[data-fx='prism'], .name[data-fx='shimmer'] { --fx-runs: 2; }
+  .name[data-fx='glitch'] { --fx-runs: 8; }
+  :global(.webkitgtk) .name[data-fx].fx-brief:not(:hover), :global(.webkitgtk) .name[data-fx].fx-brief:not(:hover) .fx-l { animation-iteration-count: var(--fx-runs, 2); }
+  :global(.webkitgtk) .name[data-fx].fx-brief:not(:hover)::after { animation-iteration-count: 2; }
 
   @media (prefers-reduced-motion: reduce) {
     .name[data-fx], .name[data-fx]::after, .name[data-fx] .fx-l { animation: none !important; }
