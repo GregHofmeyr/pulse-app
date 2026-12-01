@@ -114,6 +114,13 @@ describe('FullProfile', () => {
     expect(left.hasAttribute('data-more')).toBe(false)
   })
 
+  it("the card's name effect plays briefly (it rests after a few seconds on WebKitGTK, the Linux stutter)", () => {
+    show()
+    const name = document.querySelector('.card .name')!
+    expect(name.classList.contains('fx-play')).toBe(true)
+    expect(name.classList.contains('fx-brief')).toBe(true)
+  })
+
   it('shows stats totals', () => {
     show()
     const s = panel('Stats')!.textContent!

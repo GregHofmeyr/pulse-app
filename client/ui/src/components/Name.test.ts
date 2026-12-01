@@ -53,6 +53,14 @@ describe('Name effects (#468)', () => {
   it('play makes it move (the editor, a full profile)', () => {
     setup({ font: null, colors: [], effect: 'glitch' })
     expect(show({ interactive: false, play: true }).classList.contains('fx-play')).toBe(true)
+    expect(document.querySelector('.name')!.classList.contains('fx-brief')).toBe(false)
+  })
+
+  it("a brief play (a full profile) still plays, marked to rest after a while on WebKitGTK", () => {
+    setup({ font: null, colors: [], effect: 'ember' })
+    const el = show({ interactive: false, play: 'brief' })
+    expect(el.classList.contains('fx-play')).toBe(true)
+    expect(el.classList.contains('fx-brief')).toBe(true)
   })
 
   it('no effect, or styles off, draws no effect; a role colour keeps it, drawn in the role colour', () => {
@@ -96,6 +104,16 @@ describe('Name effects (#468)', () => {
     const css = readFileSync(resolve(__dirname, 'Name.svelte'), 'utf8')
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.name\[data-fx\], \.name\[data-fx\]::after, \.name\[data-fx\] \.fx-l \{ animation: none !important; \}/)
     for (const m of css.matchAll(/^\s*([^@{}\n]*)\{[^}]*animation: fx-/gm)) expect(m[1], m[1]).toMatch(/(:hover|\.fx-play)/)
+  })
+
+  it('a brief play ends on WebKitGTK unless hovered, after a few runs of every effect (the Linux full-profile stutter)', async () => {
+    const css = readFileSync(resolve(__dirname, 'Name.svelte'), 'utf8')
+    expect(css).toContain(":global(.webkitgtk) .name[data-fx].fx-brief:not(:hover), :global(.webkitgtk) .name[data-fx].fx-brief:not(:hover) .fx-l { animation-iteration-count: var(--fx-runs, 2); }")
+    expect(css).toContain(':global(.webkitgtk) .name[data-fx].fx-brief:not(:hover)::after { animation-iteration-count: 2; }')
+    // only WebKitGTK: no rule outside .webkitgtk limits a play
+    for (const m of css.matchAll(/^\s*([^@{}\n]*)\{[^}]*animation-iteration-count/gm)) expect(m[1]).toContain('.webkitgtk')
+    const { NAME_EFFECTS } = await import('../lib/nameEffects')
+    for (const e of NAME_EFFECTS) expect(css, e.key).toMatch(new RegExp(`\\.name\\[data-fx='${e.key}'\\][^{]*\\{ --fx-runs: \\d+; \\}`))
   })
 })
 

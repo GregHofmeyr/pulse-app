@@ -188,7 +188,7 @@
         {@render editable.name()}
         <div class="handle edit"><span class="at">@{user.username} ·</span>{@render editable.pronouns()}</div>
       {:else}
-        <Name userId={user.id} serverId={null} text={name} interactive={false} size="card" bg={nameBg} user={preview ? user : undefined} play={preview || size === 'full'} />
+        <Name userId={user.id} serverId={null} text={name} interactive={false} size="card" bg={nameBg} user={preview ? user : undefined} play={preview || (size === 'full' && 'brief')} />
         <div class="handle">@{user.username}{card.pronouns ? ` · ${card.pronouns}` : ''}</div>
       {/if}
     </div>
