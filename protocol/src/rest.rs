@@ -2975,6 +2975,29 @@ pub struct CreateReportRequest {
     #[ts(type = "Record<string, unknown>")]
     pub meta: serde_json::Value,
     pub log: String,
+    /// The last "Record a mic sample" (#584), only when the person ticked it for this report. Older clients leave
+    /// it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mic_sample: Option<ReportMicSample>,
+}
+
+/// A mic sample sent with a bug report (#584): the two taps as base64 16 kHz mono 16-bit WAVs (`raw`: the device
+/// before processing, `sent`: what listeners got). It is someone's voice: stored with the report, readable only from
+/// the server's command line, never logged (its `Debug` shows sizes only).
+#[derive(Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct ReportMicSample {
+    pub raw: String,
+    pub sent: String,
+}
+
+impl std::fmt::Debug for ReportMicSample {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ReportMicSample")
+            .field("raw_len", &self.raw.len())
+            .field("sent_len", &self.sent.len())
+            .finish()
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
@@ -3439,6 +3462,19 @@ pub struct BuildBrief {
     pub title: String,
     pub game_id: Option<GameId>,
     pub created_at: String,
+}
+
+/// The order of `GET /channels/{id}/builds` (#623, its `sort`): newest saved first (the default, also for a server
+/// or client from before sorting), most recently changed first (an edit, else when saved), most comments first, or by
+/// title A–Z (ignoring case). Ties go newest saved first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum BuildSort {
+    #[default]
+    Newest,
+    Updated,
+    Comments,
+    Title,
 }
 
 /// `GET /channels/{id}/builds/facets`: a builds channel's build counts per game (`total` counts those with no game

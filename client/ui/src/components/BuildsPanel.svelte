@@ -1,13 +1,16 @@
 <script lang="ts">
   // A builds channel's right panel (#617): Games ("All games", then each game with a build here, with counts that
-  // follow Show archived and the search's words, #664; a click filters the view), the Show archived checkbox, and Archive old builds. The panel
-  // and its Games are the shared GameFilterPanel (#663).
+  // follow Show archived and the search's words, #664; a click filters the view), Sort (#623), the Show archived
+  // checkbox, and Archive old builds. The panel and its Games are the shared GameFilterPanel (#663).
   import BulkArchive from './BulkArchive.svelte'
   import GameFilterPanel from './GameFilterPanel.svelte'
+  import Select from './Select.svelte'
+  import { BUILD_SORTS } from '../lib/builds'
   import { app } from '../lib/store.svelte'
   import type { BuildFacets } from '../lib/protocol/BuildFacets'
+  import type { BuildSort } from '../lib/protocol/BuildSort'
 
-  let { channelId, serverId, id, facets, game, onGame, archived, onArchived }: {
+  let { channelId, serverId, id, facets, game, onGame, archived, onArchived, sort = 'newest', onSort = () => {} }: {
     channelId: string
     /** For the header toggle's `aria-controls`. */
     id?: string
@@ -17,12 +20,19 @@
     onGame: (id: string | undefined) => void
     archived: boolean
     onArchived: (on: boolean) => void
+    sort?: BuildSort
+    onSort?: (sort: BuildSort) => void
   } = $props()
 
   const games = $derived(app.state.games[serverId] ?? [])
 </script>
 
 <GameFilterPanel class="builds-panel" {id} {serverId} games={facets?.games} total={facets?.total} selected={game} onSelect={onGame}>
+  <section class="sort">
+    <h3 class="menu-label">Sort</h3>
+    <Select size="sm" label="Sort builds" value={sort} options={[...BUILD_SORTS]} onchange={(v) => v && onSort(v as BuildSort)} />
+  </section>
+  <div class="sep" role="separator"></div>
   <section>
     <label class="check">
       <input type="checkbox" role="switch" class="switch" checked={archived} onchange={(e) => onArchived(e.currentTarget.checked)} />

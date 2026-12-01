@@ -15,7 +15,7 @@
   import type { Message } from '../lib/protocol/Message'
   import type { Gif } from '../lib/protocol/Gif'
 
-  let { root, serverId, placeholder, authorTag = null, emptyText = 'No replies yet. Say something about it.' }: {
+  let { root, serverId, placeholder, authorTag = null, moderator = false, emptyText = 'No replies yet. Say something about it.' }: {
     /** The message the chat is about (kept current by the caller). */
     root: Message
     serverId: string
@@ -23,6 +23,8 @@
     placeholder: string
     /** The user whose replies are tagged "author" (a build's author); none when unset. */
     authorTag?: string | null
+    /** You may delete anyone's reply here (a build's author or its server's owner, #622): their menus get Delete comment. */
+    moderator?: boolean
     /** What it says with no replies yet. */
     emptyText?: string
   } = $props()
@@ -189,7 +191,8 @@
         mine={m.author_id === meId} {mentionNames} {meId} authorTag={!!authorTag && m.author_id === authorTag}
         onReply={() => (replyTo = m)}
         onEdit={async (c) => { await api.editMessage(m.id, c) }}
-        onDelete={() => api.deleteMessage(m.id)} onEditClosed={() => composer?.focus()} />
+        onDelete={() => api.deleteMessage(m.id)} onModerate={moderator ? () => api.deleteMessage(m.id) : undefined}
+        onEditClosed={() => composer?.focus()} />
     {/each}
     {#each pending as p (p.nonce)}
       <MessageItem message={pendingMessage(p, channelId, meId)} serverId={serverId || null} name={nameOf(meId || null)} {nameOf} grouped={false}

@@ -974,8 +974,11 @@ async fn remove(
         return Err(AppError::TooManyRequests(None));
     }
     // No `access::require_open`: your own message can be deleted even in an archived channel (#418), the one change
-    // allowed there.
-    let (msg, ch) = own_message(&s.db, me, id).await?;
+    // allowed there. Someone else's only as a comment on a build its author or the server's owner removes (#622).
+    let (msg, ch) = match own_message(&s.db, me, id).await {
+        Err(AppError::Forbidden) => crate::builds::moderated_comment(&s.db, me, id).await?,
+        found => found?,
+    };
     // A build (#616) goes with its screenshots and comments (`DELETE /builds/{id}`).
     if msg.build.is_some() {
         return Err(AppError::BadRequest(
@@ -996,11 +999,11 @@ async fn remove(
         _ => None,
     };
     let changed = sqlx::query(
-        "UPDATE messages SET content = '', gif = NULL, deleted_at = ? WHERE id = ? AND author_id = ? AND deleted_at IS NULL",
+        "UPDATE messages SET content = '', gif = NULL, deleted_at = ? WHERE id = ? AND author_id IS ? AND deleted_at IS NULL",
     )
     .bind(now())
     .bind(id.to_string())
-    .bind(me.to_string())
+    .bind(msg.author_id.map(|a| a.to_string()))
     .execute(&mut *tx)
     .await?
     .rows_affected();
@@ -1041,7 +1044,7 @@ async fn remove(
     let mut events = vec![Event::MessageDeleted {
         channel_id: msg.channel_id,
         message_id: id,
-        author_id: Some(me),
+        author_id: msg.author_id,
         // As loaded before the delete (only sending stores mentions): nothing after the
         // commit may fail the request, since the delete has landed.
         mentions: msg.mentions,

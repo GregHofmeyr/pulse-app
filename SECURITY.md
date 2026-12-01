@@ -180,10 +180,10 @@ to it.**
   build read-only: its title, game, author, times, screenshots, notes and link. Never its comments. One at a time: a
   new one replaces it. It is always on top unless the user turns that off in it.
 - **What it can call.** Tauri lets every window on the app's origin call every app command, so a gate in front of the
-  command handler (`client/src-tauri/src/ipc_gate.rs`) decides by window label. The pop-out may call exactly three:
+  command handler (`client/src-tauri/src/ipc_gate.rs`) decides by window label. The pop-out may call exactly four:
   `build_window_snapshot` (the build the main window handed over), `build_window_image_urls` (fresh links to that
-  build's screenshots; any other build id is refused, and only that build's screenshots come back) and
-  `set_build_window_on_top`. Everything else is refused, including commands added later: the gate allows nothing
+  build's screenshots; any other build id is refused, and only that build's screenshots come back),
+  `set_build_window_on_top`, and `embed_origin` (read-only: where the video player's page loads from, #627). Everything else is refused, including commands added later: the gate allows nothing
   it doesn't name, and a test checks it against every registered command. Any window label other than `main` and
   `build` (the link-preview pop-out included) may call no app command at all.
 - **No capability.** No capability file names it, so it can't use any plugin command, events included. That is
@@ -200,8 +200,10 @@ to it.**
   screenshots, and on a fresh fetch of the build after each reconnect.
 - **Where it may go.** Only the app's own page (`tauri://localhost`, `http(s)://tauri.localhost`, and the dev server
   in a dev build only). No `about:`, `file:`, `data:` or `javascript:` page. Links (the build's link card, links in its
-  notes) open in the default browser, as in the main window. Its video plays nowhere in it: the link card opens the
-  browser.
+  notes) open in the default browser, as in the main window. Its video (#627) plays in place exactly as on the build
+  page in the main window: our embed page in a sandboxed iframe, under the same app-wide CSP (`frame-src` names only
+  that origin), and nothing about the window's own navigation or capabilities changes for it. Where the main window
+  would open a provider's pop-out window instead (YouTube refusing to play framed), the pop-out opens the browser.
 
 ## 2. Network
 
@@ -681,7 +683,7 @@ and the app frames it, so the player gets an HTTPS parent with a real origin.
     only. The two pop-outs (`embed`, a provider's page, and `build`, a build, section 1) get no capability.
   - A test (`client/src-tauri/tests/capabilities.rs`) fails if the list changes, or if any file names a pop-out.
 - **App commands by window.** An IPC gate (`client/src-tauri/src/ipc_gate.rs`) runs before every app command: `main`
-  may call all of them, `build` only its three (section 1), any other label none. It fails closed, and a test checks it
+  may call all of them, `build` only its four (section 1), any other label none. It fails closed, and a test checks it
   against every registered command.
 - **Local files by path.** The commands that read a local file the page names by path (queueing files to send, zipping a
   folder, reading a quote's dropped image, opening a clip in the editor) take only files the person chose this session:

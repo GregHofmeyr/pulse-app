@@ -263,6 +263,44 @@ pub(crate) async fn build_channel(
     ))
 }
 
+/// Someone else's live comment on a build that `me` may remove (#622): `me` saved the build or owns its server, and is
+/// still in it. 404 for anyone who can't see it, 403 for anything else (another person's message elsewhere).
+pub(crate) async fn moderated_comment(
+    db: &SqlitePool,
+    me: UserId,
+    id: MessageId,
+) -> AppResult<(Message, pulse_protocol::rest::Channel)> {
+    let msg = crate::messages::routes::load(db, Some(me), id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let ch = crate::access::channel_for(db, me, msg.channel_id).await?;
+    if msg.deleted {
+        return Err(AppError::NotFound);
+    }
+    let (Some(root), Some(server)) = (msg.thread_root_id, ch.server_id) else {
+        return Err(AppError::Forbidden);
+    };
+    if ch.kind != pulse_protocol::rest::ChannelKind::Builds {
+        return Err(AppError::Forbidden);
+    }
+    let build_author: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT m.author_id FROM builds b JOIN messages m ON m.id = b.message_id AND m.deleted_at IS NULL
+         WHERE b.message_id = ?",
+    )
+    .bind(root.to_string())
+    .fetch_optional(db)
+    .await?;
+    let Some(build_author) = build_author else {
+        return Err(AppError::Forbidden);
+    };
+    let allowed = build_author.as_deref() == Some(me.to_string().as_str())
+        || crate::servers::routes::is_owner_in(db, server, me).await?;
+    if !allowed || !crate::servers::routes::is_server_member(db, server, me).await? {
+        return Err(AppError::Forbidden);
+    }
+    Ok((msg, ch))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

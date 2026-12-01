@@ -71,7 +71,8 @@ creating any channel.
 - **Gallery**: a grid of cards. Each card: first screenshot (else the video thumbnail, else a neutral tile), a "▶
   video" tag if it has a link, the game caption, the title, two lines of notes, and "who · when · N comments".
 - **List**: one row per build. Thumbnail, game caption, title, "who · when · N comments", and a notes snippet.
-- Sort: newest first, by when the build was saved. Updating a build does not reorder it.
+- Sort: newest first, by when the build was saved. Updating a build does not reorder it. The right panel's **Sort**
+  (#623) also offers Recently updated, Most comments and Title A–Z, remembered per channel on this device.
 - Quick drops (no details added yet) show a small "QUICK DROP" badge so they're easy to tidy.
 - Archived builds (when shown) are greyed with an ARCHIVED badge.
 - The Gallery/List choice and panel open/closed are remembered per channel on this device.
@@ -148,8 +149,9 @@ remove), Notes.
   check).
 - Deleting a build: the author or the server owner. It asks to confirm, and removes the build, its screenshots and
   its comments.
-- Comments follow chat rules exactly: only a comment's author edits or deletes it (no one moderates others'
-  comments in phase 1, as in chat today).
+- Comments follow chat rules: only a comment's author edits one. The author deletes their own; the build's author
+  and the server owner can also delete anyone's comment on that build (#622: "Delete comment" in its right-click
+  menu, asked first), never edit it.
 
 ### 5.2 Archive
 - Archiving sets `archived_at` and who archived it. Restoring clears both.

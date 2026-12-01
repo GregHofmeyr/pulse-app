@@ -7,8 +7,9 @@ use crate::AppState;
 use crate::auth::AuthUser;
 use crate::error::{AppError, AppResult};
 
-/// Room for a 512 KB log plus text and meta; everything else keeps axum's default.
-const BODY_LIMIT: usize = 1024 * 1024;
+/// Room for a 512 KB log, text and meta, and a mic sample's two 512 KB WAVs as base64 (#584); everything else keeps
+/// axum's default.
+const BODY_LIMIT: usize = 3 * 1024 * 1024;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -26,6 +27,8 @@ async fn create(
     }
     crate::media::writes_ok(&s.cfg)?;
     let id = super::store::insert(&s.db, me, &req).await?;
-    tracing::info!(%me, kind = req.kind.as_str(), %id, "report received");
+    // whether a mic sample came, never anything of it
+    let mic_sample = req.mic_sample.is_some();
+    tracing::info!(%me, kind = req.kind.as_str(), %id, mic_sample, "report received");
     Ok(Json(CreateReportResponse { id }))
 }

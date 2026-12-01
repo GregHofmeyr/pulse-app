@@ -973,6 +973,28 @@ async fn a_friends_line_added_later_drops_the_line_of_someone_who_now_hides_thei
     assert!(msg.content.contains("sam lost as Haze"), "{}", msg.content);
 }
 
+/// #777: the Squad Win count finds who else won a match by `match_id`, through an index rather than a table scan.
+#[tokio::test]
+async fn squad_win_lookups_use_the_match_index() {
+    let (app, _fake) = setup().await;
+    // both take one bind, the user
+    let others =
+        "SELECT user_id FROM deadlock_matches WHERE match_id = 1 AND won = 1 AND user_id != ?";
+    for sql in [others, pulse_server::deadlock::matches::SQUAD_WINS_SQL] {
+        let plan: Vec<(i64, i64, i64, String)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(format!("EXPLAIN QUERY PLAN {sql}")))
+                .bind("x")
+                .fetch_all(&app.db)
+                .await
+                .unwrap();
+        assert!(
+            plan.iter()
+                .any(|(_, _, _, d)| d.contains("USING INDEX deadlock_matches_match")),
+            "{plan:?}"
+        );
+    }
+}
+
 /// A Tuesday morning: three days on is Friday (no movers yet), seven days on is past the next Monday's slot.
 fn tuesday() -> jiff::Timestamp {
     pulse_server::times::parse("2026-11-17T10:00:00Z").unwrap()

@@ -94,6 +94,7 @@
     onDiscard = () => {},
     onEditClosed = () => {},
     authorTag = false,
+    onModerate,
   }: {
     message: Message
     /** The server the message is in (null in DMs and groups): names use its nicknames and role colours. */
@@ -117,6 +118,9 @@
     onEditClosed?: () => void
     /** Tag the name "author" (a build's comments by whoever saved it, spec §4.1). */
     authorTag?: boolean
+    /** Set on someone else's comment that you may remove (a build's author or the server's owner, #622): its menu's
+     *  Delete comment, asked first as a delete is. */
+    onModerate?: () => Promise<void>
   } = $props()
   const uid = $props.id()
 
@@ -198,7 +202,7 @@
   // clip's thread has it with Remind me alone (#412). ---
   let msgMenu = $state<{ x: number; y: number; opener: HTMLElement } | null>(null)
   const pinnable = $derived(pinsPlainMessages(channelKind))
-  const cardReply = $derived(!pinnable && !!message.thread_root_id && (channelKind === 'quotes' || channelKind === 'clips'))
+  const cardReply = $derived(!pinnable && !!message.thread_root_id && (channelKind === 'quotes' || channelKind === 'clips' || channelKind === 'builds'))
   const msgMenuOn = $derived((pinnable || cardReply) && !pending && !message.deleted && !editing)
   function openMsgMenu(e: MouseEvent, opener: HTMLElement) {
     // the author's own menu took it (their name or avatar), or there's nothing to show
@@ -249,7 +253,8 @@
   const unsave = () => savedOne && removeBookmark(savedOne.id).then(() => (ui.notice = 'Removed from saved'), (e) => showError(errorText(e)))
   // Forward… (#302): words, files or a GIF (not a poll or plan, nor a forward whose original is gone), to a chat picked
   // by where the menu opened from
-  // view-once files (#311) can't be forwarded (the server refuses it too)
+  // view-once files (#311) can't be forwarded (the server refuses it too). A comment on a build can be (#631); a quote's
+  // or clip's reply menu doesn't offer it.
   const forwardable = $derived(!message.poll && !message.plan && !message.server_invite && !message.forwarded?.unavailable && !message.attachments?.some((a) => a.view_once))
   let forwardAt = $state<HTMLElement | null>(null)
   const openForward = (opener: HTMLElement) =>
@@ -279,6 +284,18 @@
   async function del() {
     try {
       await onDelete()
+    } catch (e) {
+      showError(errorText(e))
+    }
+  }
+  // Delete comment (#622): someone else's comment on your build (or in your server), from its menu
+  let moderateAsk = $state<ReturnType<typeof DeleteButton>>()
+  const moderable = $derived(!!onModerate && !mine && !pending && !message.deleted)
+  const askModerate = (opener: HTMLElement) =>
+    moderateAsk?.ask(opener.isConnected ? opener : (document.querySelector<HTMLElement>(`[data-message-id="${message.id}"]`) ?? opener))
+  async function moderate() {
+    try {
+      await onModerate?.()
     } catch (e) {
       showError(errorText(e))
     }
@@ -546,7 +563,9 @@
 {#if msgMenu}
   {#if cardReply}
     {#key msgMenu}<MessageMenu pinned={false} x={msgMenu.x} y={msgMenu.y} opener={msgMenu.opener}
-      onRemind={(at) => msgMenu && remind(at, msgMenu.opener)} {onEditHistory} onClose={() => (msgMenu = null)} />{/key}
+      onRemind={(at) => msgMenu && remind(at, msgMenu.opener)} {onEditHistory}
+      onForward={forwardable && channelKind === 'builds' ? () => msgMenu && openForward(msgMenu.opener) : undefined}
+      onDeleteComment={moderable ? () => msgMenu && askModerate(msgMenu.opener) : undefined} onClose={() => (msgMenu = null)} />{/key}
   {:else}
     {#key msgMenu}<MessageMenu pinned={!!pin} x={msgMenu.x} y={msgMenu.y} opener={msgMenu.opener}
       onPin={(d) => report(api.pinMessage(message.id, d))} onUnpin={() => report(api.unpinMessage(message.id))}
@@ -556,6 +575,7 @@
       onEndPoll={endable ? endPoll : undefined} onEditPoll={endable && !archived ? () => editPollCard() : undefined} onEditPlan={planOpen ? () => editPlanCard() : undefined} onCancelPlan={planOpen ? cancelThisPlan : undefined} onShowPreviews={showable ? showEmbeds : undefined} {quotesChannels} onQuote={addToQuotes} onClose={() => (msgMenu = null)} />{/key}
   {/if}
 {/if}
+{#if moderable}<DeleteButton bind:this={moderateAsk} trigger={false} what="comment" onConfirm={() => void moderate()} />{/if}
 {#if remindCustom}
   <WhenPicker anchor={remindCustom} title="Remind me about this" portalled confirm="Set reminder" onPick={remindAt} onClose={() => (remindCustom = null)} />
 {/if}

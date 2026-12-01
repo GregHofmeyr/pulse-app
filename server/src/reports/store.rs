@@ -1,5 +1,6 @@
+use base64::Engine;
 use pulse_protocol::ids::{UserId, next_ulid};
-use pulse_protocol::rest::{CreateReportRequest, ReportKind};
+use pulse_protocol::rest::{CreateReportRequest, ReportKind, ReportMicSample};
 use sqlx::SqlitePool;
 
 use crate::db::now;
@@ -8,6 +9,47 @@ use crate::error::{AppError, AppResult};
 pub const MAX_TEXT_CHARS: usize = 4000;
 pub const MAX_META_BYTES: usize = 16 * 1024;
 pub const MAX_LOG_BYTES: usize = 512 * 1024;
+/// Each of a mic sample's two WAVs (#584): 15 s at 16 kHz mono 16-bit is 469 KB.
+pub const MAX_SAMPLE_BYTES: usize = 512 * 1024;
+
+/// A mic sample's two WAVs, decoded and checked.
+pub struct Sample {
+    pub raw: Vec<u8>,
+    pub sent: Vec<u8>,
+}
+
+fn wav(b64: &str) -> AppResult<Vec<u8>> {
+    // the base64 is 4/3 the size: refuse an oversized one before decoding it
+    if b64.len() > MAX_SAMPLE_BYTES.div_ceil(3) * 4 {
+        return Err(AppError::BadRequest("the mic sample is too large".into()));
+    }
+    let b = base64::engine::general_purpose::STANDARD
+        .decode(b64)
+        .map_err(|_| AppError::BadRequest("the mic sample isn't readable".into()))?;
+    if b.len() > MAX_SAMPLE_BYTES {
+        return Err(AppError::BadRequest("the mic sample is too large".into()));
+    }
+    if b.len() < 44 || &b[0..4] != b"RIFF" || &b[8..12] != b"WAVE" {
+        return Err(AppError::BadRequest("the mic sample isn't a WAV".into()));
+    }
+    Ok(b)
+}
+
+/// The sample decoded, if the report carries one (bug reports only: crashes and ideas never do).
+pub fn sample(req: &CreateReportRequest) -> AppResult<Option<Sample>> {
+    let Some(ReportMicSample { raw, sent }) = &req.mic_sample else {
+        return Ok(None);
+    };
+    if req.kind != ReportKind::Bug {
+        return Err(AppError::BadRequest(
+            "only a bug report can carry a mic sample".into(),
+        ));
+    }
+    Ok(Some(Sample {
+        raw: wav(raw)?,
+        sent: wav(sent)?,
+    }))
+}
 
 pub fn validate(req: &CreateReportRequest) -> AppResult<()> {
     let bad = |m: &str| Err(AppError::BadRequest(m.into()));
@@ -37,7 +79,9 @@ pub fn validate(req: &CreateReportRequest) -> AppResult<()> {
 
 pub async fn insert(db: &SqlitePool, user: UserId, req: &CreateReportRequest) -> AppResult<String> {
     validate(req)?;
+    let sample = sample(req)?;
     let id = next_ulid().to_string();
+    let mut tx = db.begin().await?;
     sqlx::query(
         "INSERT INTO bug_reports (id, user_id, created_at, kind, text, meta, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
@@ -48,9 +92,28 @@ pub async fn insert(db: &SqlitePool, user: UserId, req: &CreateReportRequest) ->
     .bind(req.text.trim())
     .bind(req.meta.to_string())
     .bind(&req.log)
-    .execute(db)
+    .execute(&mut *tx)
     .await?;
+    if let Some(s) = sample {
+        sqlx::query("INSERT INTO report_mic_samples (report_id, raw, sent) VALUES (?, ?, ?)")
+            .bind(&id)
+            .bind(s.raw)
+            .bind(s.sent)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
     Ok(id)
+}
+
+/// The mic sample sent with report `id` (its full id), if any.
+pub async fn mic_sample(db: &SqlitePool, id: &str) -> AppResult<Option<Sample>> {
+    let row: Option<(Vec<u8>, Vec<u8>)> =
+        sqlx::query_as("SELECT raw, sent FROM report_mic_samples WHERE report_id = ?")
+            .bind(id)
+            .fetch_optional(db)
+            .await?;
+    Ok(row.map(|(raw, sent)| Sample { raw, sent }))
 }
 
 #[derive(Debug, Clone)]
@@ -70,6 +133,8 @@ pub struct Full {
     pub text: String,
     pub meta: serde_json::Value,
     pub log: String,
+    /// Whether a mic sample came with it (#584); [`mic_sample`] reads it.
+    pub has_sample: bool,
 }
 
 /// What lists show as a report's id: the random tail of the ULID (its head is a timestamp, so
@@ -151,7 +216,14 @@ pub async fn find(db: &SqlitePool, short_id: &str) -> AppResult<Full> {
                 .bind(id)
                 .fetch_one(db)
                 .await?;
+            let has_sample: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM report_mic_samples WHERE report_id = ?)",
+            )
+            .bind(id)
+            .fetch_one(db)
+            .await?;
             Ok(Full {
+                has_sample,
                 listed: listed(&r),
                 text: r.5.clone(),
                 meta: serde_json::from_str(&r.6).unwrap_or_default(),
@@ -182,4 +254,21 @@ pub async fn mark_seen(db: &SqlitePool, id: &str) -> AppResult<()> {
         .execute(db)
         .await?;
     Ok(())
+}
+
+/// `report-<short>-mic-<tap>.wav` in `dir`, for `report <id> --sample`. Never replaces a file already there.
+pub fn write_sample_file(
+    dir: &std::path::Path,
+    short: &str,
+    tap: &str,
+    bytes: &[u8],
+) -> std::io::Result<std::path::PathBuf> {
+    use std::io::Write;
+    let path = dir.join(format!("report-{short}-mic-{tap}.wav"));
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)?;
+    f.write_all(bytes)?;
+    Ok(path)
 }

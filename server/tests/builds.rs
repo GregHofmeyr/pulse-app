@@ -922,8 +922,7 @@ async fn a_retried_create_gets_the_same_build() {
     assert_eq!(list(&w.app, &w.alex.1, w.ch.id, "").await.len(), 1);
 }
 
-/// A forward names its original's kind of chat, which a version-4 client can't read: nothing leaves a builds channel
-/// by forward yet (#616).
+/// A build itself isn't forwarded, as a quote or a clip isn't (#631).
 #[tokio::test]
 async fn a_build_isnt_forwarded() {
     let w = world().await;
@@ -937,6 +936,38 @@ async fn a_build_isnt_forwarded() {
     )
     .await;
     assert_eq!(r.status(), 400);
+}
+
+/// A comment on a build is forwarded as any reply is (#631): the forward names the builds channel and the build.
+#[tokio::test]
+async fn a_comment_on_a_build_is_forwarded() {
+    let w = world().await;
+    let text = general(&w.app, &w.alex.1, w.server).await;
+    let m = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "Raven crit" })).await;
+    let r = post_json(
+        &w.app,
+        &w.sam.1,
+        &format!("/channels/{}/messages", w.ch.id),
+        json!({ "content": "try the crit module", "thread_root_id": m.id }),
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    let c: Message = r.json().await.unwrap();
+    let r = post_json(
+        &w.app,
+        &w.alex.1,
+        &format!("/messages/{}/forward", c.id),
+        json!({ "channel_id": text.id }),
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    let fwd: Message = r.json().await.unwrap();
+    let f = fwd.forwarded.unwrap();
+    assert_eq!(f.message_id, c.id);
+    assert_eq!(f.channel_kind, ChannelKind::Builds);
+    assert_eq!(f.thread_root_id, Some(m.id));
+    assert_eq!(f.content, "try the crit module");
+    assert!(!f.unavailable);
 }
 
 // ---- Edit by the author (Task 4) ----
@@ -1891,4 +1922,94 @@ async fn files_set_by_an_edit_count_their_days_from_then() {
         expires > day_after,
         "moved by the hour it waited: {expires} vs {day_after}"
     );
+}
+
+// ---- Sorting (#623) ----
+
+/// Each sort orders the builds, and paging one at a time with `before` walks the same order with no gaps or repeats.
+#[tokio::test]
+async fn builds_sort_and_page_in_every_order() {
+    let w = world().await;
+    // saved in this order: old, mid, new
+    let old = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "beta" })).await;
+    let mid = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "Alpha" })).await;
+    let new = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "gamma" })).await;
+    let comment = |root: pulse_protocol::ids::MessageId| {
+        let w = &w;
+        async move {
+            let r = post_json(
+                &w.app,
+                &w.sam.1,
+                &format!("/channels/{}/messages", w.ch.id),
+                json!({ "content": "nice", "thread_root_id": root }),
+            )
+            .await;
+            assert_eq!(r.status(), 200);
+        }
+    };
+    comment(mid.id).await;
+    comment(mid.id).await;
+    comment(old.id).await;
+    // the oldest is edited last: first by "updated"
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    let r = w
+        .app
+        .http
+        .put(w.app.url(&format!("/builds/{}", old.id)))
+        .bearer_auth(&w.alex.1)
+        .json(&json!({ "title": "beta" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 200);
+
+    for (sort, want) in [
+        ("", vec![new.id, mid.id, old.id]),
+        ("newest", vec![new.id, mid.id, old.id]),
+        ("updated", vec![old.id, new.id, mid.id]),
+        ("comments", vec![mid.id, old.id, new.id]),
+        ("title", vec![mid.id, old.id, new.id]),
+    ] {
+        let query = if sort.is_empty() {
+            String::new()
+        } else {
+            format!("?sort={sort}")
+        };
+        let all: Vec<_> = list(&w.app, &w.alex.1, w.ch.id, &query)
+            .await
+            .into_iter()
+            .map(|m| m.id)
+            .collect();
+        assert_eq!(all, want, "sort {sort:?}");
+        // one at a time
+        let mut paged = vec![];
+        let mut before: Option<pulse_protocol::ids::MessageId> = None;
+        loop {
+            let mut q = format!(
+                "?limit=1&sort={}",
+                if sort.is_empty() { "newest" } else { sort }
+            );
+            if let Some(b) = before {
+                q.push_str(&format!("&before={b}"));
+            }
+            let page = list(&w.app, &w.alex.1, w.ch.id, &q).await;
+            let Some(m) = page.first() else { break };
+            paged.push(m.id);
+            before = Some(m.id);
+            assert!(paged.len() <= 3, "sort {sort:?} repeats: {paged:?}");
+        }
+        assert_eq!(paged, want, "paged, sort {sort:?}");
+    }
+    let r = w
+        .app
+        .http
+        .get(
+            w.app
+                .url(&format!("/channels/{}/builds?sort=random", w.ch.id)),
+        )
+        .bearer_auth(&w.alex.1)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 400);
 }

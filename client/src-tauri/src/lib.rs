@@ -459,6 +459,7 @@ macro_rules! app_commands {
             keybinds::set_keybinds_enabled,
             keybinds::pause_keybinds,
             reports::submit_report,
+            reports::mic_sample_saved,
             reports::submit_idea,
             reports::save_report,
             reports::crash::send_held_report,

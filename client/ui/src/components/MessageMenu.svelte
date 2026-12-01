@@ -2,7 +2,7 @@
   // A message's menu (#178): from its action bar's More, or a right-click (Shift+F10, the menu key) on the message.
   // Pin message, with its lengths as the shared hover flyout (MenuFlyout, as Mute's), or Unpin message on a pinned
   // one; End poll on your own open poll (#157); Edit plan and Cancel plan on your own plan (#387); Show previews again on your own message with a removed one (#94); and Add to quotes (#316), a flyout of the server's quotes channels when
-  // it has several; Remind me (#300), a flyout of times; and Save message (#315), or Remove from saved on one you saved; and Forward… (#302), which opens the chat picker; and Edit history (#415) on an edited message, which opens its versions (as "(edited)" does). Built like the channel menu: placed by placeMenu, arrows move, Escape closes a hover-opened flyout first.
+  // it has several; Remind me (#300), a flyout of times; and Save message (#315), or Remove from saved on one you saved; and Forward… (#302), which opens the chat picker; and Edit history (#415) on an edited message, which opens its versions (as "(edited)" does); and Delete comment (#622) on someone else's comment on a build you may remove. Built like the channel menu: placed by placeMenu, arrows move, Escape closes a hover-opened flyout first.
   import { onMount, untrack } from 'svelte'
   import { clickOutside, portal } from '../lib/actions'
   import { placeMenu } from '../lib/menuPlace'
@@ -11,7 +11,7 @@
   import MenuFlyout from './MenuFlyout.svelte'
   import type { PinDuration } from '../lib/protocol/PinDuration'
 
-  let { pinned, x, y, opener, onPin, onUnpin, onRemind, saved = false, onSave, onUnsave, onForward, onEditHistory, onEndPoll, onEditPoll, onEditPlan, onCancelPlan, onShowPreviews, quotesChannels = [], onQuote, onClose }: {
+  let { pinned, x, y, opener, onPin, onUnpin, onRemind, saved = false, onSave, onUnsave, onForward, onEditHistory, onEndPoll, onEditPoll, onEditPlan, onCancelPlan, onShowPreviews, quotesChannels = [], onQuote, onDeleteComment, onClose }: {
     /** The message is pinned: Unpin message instead of Pin message. */
     pinned: boolean
     x: number
@@ -46,6 +46,9 @@
      *  is a plain item; several, a flyout to pick from. */
     quotesChannels?: readonly { id: string; name: string }[]
     onQuote?: (channelId: string) => unknown
+    /** Set on someone else's comment on a build you may remove (#622): Delete comment, which the caller asks about
+     *  first. */
+    onDeleteComment?: () => unknown
     onClose: () => void
   } = $props()
   const quoteChoices = $derived(quotesChannels.map((c) => ({ label: `#${c.name}` })))
@@ -163,6 +166,10 @@
   {:else if onQuote && quotesChannels.length > 1}
     <MenuFlyout bind:this={quoteFlyout} label="Add to quotes…" flyoutLabel="Add to quotes in" menuLeft={left} menuTop={top} item="quote"
       choices={quoteChoices} onPick={(i) => pick(() => onQuote(quotesChannels[i].id))} />
+  {/if}
+  {#if onDeleteComment}
+    <span class="menu-sep" role="separator"></span>
+    <button type="button" class="menu-item danger" role="menuitem" aria-haspopup="dialog" data-item onclick={() => pick(onDeleteComment)}>Delete comment</button>
   {/if}
 </div>
 

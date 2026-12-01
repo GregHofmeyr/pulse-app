@@ -130,7 +130,7 @@
       <section class="comments" id={commentsId} aria-label="Comments" hidden={!showComments}>
         <h2>Comments</h2>
         {#key message.id}
-          <ThreadChat root={message} {serverId} placeholder="Comment on this build" authorTag={message.author_id} emptyText="No comments yet." />
+          <ThreadChat root={message} {serverId} placeholder="Comment on this build" authorTag={message.author_id} moderator={rights.delete} emptyText="No comments yet." />
         {/key}
       </section>
     </div>

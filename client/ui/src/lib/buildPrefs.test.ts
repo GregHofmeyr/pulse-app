@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { commentsShown, panelOpen, setCommentsShown, setPanelOpen, setView, viewOf } from './buildPrefs'
+import { commentsShown, panelOpen, setCommentsShown, setPanelOpen, setSort, setView, sortOf, viewOf } from './buildPrefs'
 
 beforeEach(() => localStorage.clear())
 
@@ -18,6 +18,15 @@ describe('buildPrefs', () => {
     expect(viewOf('B2')).toBe('gallery')
     expect(panelOpen('B2')).toBe(true)
     expect(JSON.parse(localStorage.getItem('pulse.builds')!)).toEqual({ B1: { view: 'list', panel: false } })
+  })
+
+  it('remembers the sort per channel (#623), newest first until picked', () => {
+    expect(sortOf('B1')).toBe('newest')
+    setSort('B1', 'comments')
+    expect(sortOf('B1')).toBe('comments')
+    expect(sortOf('B2')).toBe('newest')
+    localStorage.setItem('pulse.builds', JSON.stringify({ B1: { sort: 'random' } }))
+    expect(sortOf('B1')).toBe('newest')
   })
 
   it('junk in storage, or storage that throws, is the defaults', () => {

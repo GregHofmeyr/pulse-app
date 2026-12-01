@@ -84,6 +84,18 @@ describe('WhenPicker day (#643)', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('Escape gives the focus to the message\'s menu button when the anchor is a message, which takes none (#792)', async () => {
+    const row = document.createElement('div')
+    row.innerHTML = '<p>hi</p><button aria-label="Reply">r</button><button aria-label="More" aria-haspopup="menu">m</button>'
+    document.body.append(row)
+    cmp = mount(WhenPicker, { target: document.body, props: { anchor: row, title: 'Remind me', confirm: 'Set', portalled: true, onPick, onClose } })
+    flushSync()
+    await new Promise((r) => setTimeout(r, 0))
+    time().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(onClose).toHaveBeenCalled()
+    expect(document.activeElement).toBe(row.querySelector('[aria-label="More"]'))
+  })
+
   it('Enter on the day opens the picker instead of scheduling', async () => {
     await show()
     dayBtn().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
