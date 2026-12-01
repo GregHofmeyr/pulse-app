@@ -137,11 +137,15 @@ strip = false
 # synthetic audio device runs the 10 ms pump only while playing (StartPlayout starts it, it stops
 # itself once playout stops): upstream started it with the factory, so a voice-channel hover woke
 # Pulse 100 times a second with nothing to play until the first call ended (#705, the same
-# tests/webrtc_adm_restart.rs counts the pump thread's wakeups on Linux). Those are the only six
-# changes. Drop the log change when upstream makes the severity follow log::max_level(), the close
-# once upstream's destructor closes, the ADM change once upstream's Init restarts the pump (#1468
-# fixed), the pump change once upstream pumps only while playing, the count along with
-# vendor/livekit's patch; keep the verification while we patch.
+# tests/webrtc_adm_restart.rs counts the pump thread's wakeups on Linux). And its APM wrapper has
+# `get_statistics` (src/apm.rs, src/apm.cpp, include/livekit/apm.h): AEC3's echo return loss, its
+# enhancement and delay estimate, the `AudioProcessingStats` fields this libwebrtc fills, for the
+# "echo detected" hint (#565, client/src-tauri/src/voice/echohint.rs; upstream bridges no
+# statistics). Those are the only seven changes. Drop the log change when upstream makes the
+# severity follow log::max_level(), the close once upstream's destructor closes, the ADM change
+# once upstream's Init restarts the pump (#1468 fixed), the pump change once upstream pumps only
+# while playing, the count along with vendor/livekit's patch, the statistics once upstream bridges
+# them; keep the verification while we patch.
 # Side effects of the log change: libwebrtc's info/verbose lines are gone at the source, so seeing
 # them (a WebRTC deep-dive) needs a build with the stock severity in src/webrtc.cpp. And the
 # libwebrtc crate logs every line at debug whatever its severity, so even its warnings and errors
@@ -150,7 +154,7 @@ strip = false
 # webrtc-sys-build is upstream's again (0.3.21 is on zip 9; the lockfile keeps zip at 9.0.5 or
 # later, past GHSA-m665-v7pm-7grj).
 #
-# vendor/livekit is livekit 0.9.7 as published, with three changes. First, `RoomSession::close`
+# vendor/livekit is livekit 0.9.7 as published, with four changes. First, `RoomSession::close`
 # (src/room/mod.rs) lets go of the remote participants and their publications as if they had all
 # left. Each remote publication's mute handlers hold the participant that holds the publication, and
 # the engine, so a Room closed while others were still in it kept its engine, PeerConnections and
@@ -172,8 +176,14 @@ strip = false
 # participant/local_participant.rs), because the server's later answers keep `stereo=1` only for
 # tracks marked so, which kept stream audio stereo only until its first renegotiation (#587;
 # client/src-tauri/tests/voice_bitrate_it.rs `the_mic_is_mono_and_stream_audio_stereo`). Re-apply
-# both with any upgrade unless upstream scopes the munge per track and marks stereo tracks. Its
-# Cargo.toml also allows warnings, which a path crate's aren't capped like a crates.io one's.
+# both with any upgrade unless upstream scopes the munge per track and marks stereo tracks.
+# Fourth, `LkRuntime::fresh` (src/rtc_engine/lk_runtime.rs) builds a new WebRTC runtime and makes
+# it the instance while the old one is still held: the voice self-heal (#217) rejoins on a new
+# factory and audio device before closing the stalled call's Room, so the mic gap is one publish;
+# `LkRuntime::reinstate` puts the old one back when that rejoin fails
+# (client/src-tauri/tests/voice_heal_it.rs). Not in 0.10.0: re-apply it there, or drop it with
+# the self-heal. Its Cargo.toml also allows warnings, which a path crate's aren't capped like a
+# crates.io one's.
 [patch.crates-io]
 webrtc-sys = { path = "vendor/webrtc-sys" }
 livekit = { path = "vendor/livekit" }

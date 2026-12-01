@@ -220,7 +220,7 @@ pub async fn poll_one(s: &AppState, user: UserId, account: u32) -> AppResult<boo
 
 /// Squad Win (#402): matches `user` won alongside someone they share a server with, both sharing squad stats. Counted
 /// from the stored matches, so it holds however the two players' reads interleave and counts each match once.
-const SQUAD_WINS_SQL: &str = "SELECT COUNT(DISTINCT a.match_id) FROM deadlock_matches a
+pub const SQUAD_WINS_SQL: &str = "SELECT COUNT(DISTINCT a.match_id) FROM deadlock_matches a
      JOIN steam_links la ON la.user_id = a.user_id AND la.deadlock_squad = 1
      JOIN deadlock_matches b ON b.match_id = a.match_id AND b.user_id != a.user_id AND b.won = 1
      JOIN steam_links lb ON lb.user_id = b.user_id AND lb.deadlock_squad = 1

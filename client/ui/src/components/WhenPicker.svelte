@@ -65,8 +65,12 @@
       // read first: closing can take the anchor away (a parent's `remindCustom = null`)
       const back = anchor
       onClose()
-      // drawn out at the page, nothing near takes the focus back: its button does
-      if (portalled && back?.isConnected) back.focus()
+      // drawn out at the page, nothing near takes the focus back: its button does. Opened from a message's right-click
+      // menu, the anchor is the message, which doesn't take the focus (#792): the message's own menu button does
+      if (portalled && back?.isConnected) {
+        back.focus()
+        if (document.activeElement !== back) back.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus()
+      }
     } else if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault()
       void go()

@@ -8,9 +8,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use super::apm::AudioProcessingModule;
 use anyhow::{Context, anyhow};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use livekit::webrtc::native::apm::AudioProcessingModule;
 use serde::{Deserialize, Serialize};
 
 use super::controls::Controls;
@@ -390,8 +390,9 @@ pub struct Shared {
     apm_warned: std::sync::atomic::AtomicBool,
     mic_meter: Mutex<Meter>,
     spk_meter: Mutex<Meter>,
-    /// Level of what we actually send (after mute + gate): your own speaking ring.
-    sent_meter: Mutex<Meter>,
+    /// Level of what we actually send (after mute + gate): your own speaking ring; and the same
+    /// over the blocks that went out only, for "you sound quiet" (#783: silence isn't quiet).
+    sent_meter: Mutex<(Meter, Meter)>,
     /// Counters for the `voice: path` line (atomics: safe in the audio callbacks).
     pub stats: super::stats::Pipeline,
     /// Levels and clipping stage by stage, for the `voice: mic` line (#583; atomics: safe in the audio callbacks).
@@ -468,7 +469,7 @@ impl Shared {
             apm_warned: Default::default(),
             mic_meter: Mutex::new(Meter::default()),
             spk_meter: Mutex::new(Meter::default()),
-            sent_meter: Mutex::new(Meter::default()),
+            sent_meter: Mutex::default(),
             stats: Default::default(),
             mic_levels: Default::default(),
             mic_sink: Mutex::new(None),
@@ -493,10 +494,17 @@ impl Shared {
         drop(old);
     }
 
-    /// RMS of what the mic really sent since the last call. Read-and-reset, so one caller: the
-    /// ring tick in `voice/mod.rs` (#651).
-    pub fn take_sent_level(&self) -> f32 {
-        relock(&self.sent_meter).take().0
+    /// RMS of what the mic really sent since the last call (silence while the gate is closed
+    /// included), and (RMS, count) of the blocks that went out only (#783). Read-and-reset, so
+    /// one caller: the ring tick in `voice/mod.rs` (#651).
+    pub fn take_sent_levels(&self) -> (f32, (f32, u64)) {
+        let mut m = relock(&self.sent_meter);
+        (m.0.take().0, m.1.take())
+    }
+
+    /// Whether Automatic gain control is on (what the APM is built from).
+    pub fn auto_gain(&self) -> bool {
+        relock(&self.apm_cfg).agc
     }
 
     pub fn take_levels(&self) -> (f32, f32) {
@@ -691,7 +699,13 @@ impl Shared {
     /// The processor's per-block report: mic meter, own speaking ring, gate indicator.
     pub fn add_mic_level(&self, level: f32, sent: bool) {
         relock(&self.mic_meter).add(level);
-        relock(&self.sent_meter).add(if sent { level } else { 0.0 });
+        {
+            let mut m = relock(&self.sent_meter);
+            m.0.add(if sent { level } else { 0.0 });
+            if sent {
+                m.1.add(level);
+            }
+        }
         self.gate_open.store(sent, Ordering::Relaxed);
     }
 

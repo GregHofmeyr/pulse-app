@@ -26,6 +26,8 @@
 
 namespace livekit_ffi {
 
+struct ApmStats;
+
 struct AudioProcessingConfig {
   bool echo_canceller_enabled;
   bool gain_controller_enabled;
@@ -62,6 +64,8 @@ class AudioProcessingModule {
                              int num_channels);
 
   int set_stream_delay_ms(int delay_ms);
+
+  ApmStats get_statistics();
 
  private:
   webrtc::scoped_refptr<webrtc::AudioProcessing> apm_;

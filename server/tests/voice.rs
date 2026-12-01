@@ -334,6 +334,31 @@ async fn a_quick_reconnect_after_a_network_drop_is_silent() {
     assert!(app.voice_members(l.id).contains(&a_id));
 }
 
+/// #217: a client's self-heal joins again before closing its old call, so LiveKit drops the old
+/// connection for the new one (`DUPLICATE_IDENTITY`), and that leave can arrive before the new
+/// join. Nobody else hears it: no leave, no join, one session throughout.
+#[tokio::test]
+async fn a_connection_replaced_by_the_same_users_next_is_silent() {
+    let app = spawn_quick_reconnect().await;
+    let (a_id, a) = register(&app, "alex").await;
+    let l = lounge(&app, &a).await;
+    join_as(&app, &a, l.id, a_id, "PA_1").await;
+    let mut rx = app.hub.register(a_id, String::new()).rx;
+
+    leave_as(&app, l.id, a_id, "PA_1", "DUPLICATE_IDENTITY").await;
+    assert!(app.voice_members(l.id).contains(&a_id));
+    join_as(&app, &a, l.id, a_id, "PA_2").await;
+
+    let heard = voice_events(&mut rx, std::time::Duration::from_millis(900)).await;
+    assert!(heard.is_empty(), "nothing published: {heard:?}");
+    assert!(app.voice_members(l.id).contains(&a_id));
+    let all: i64 = sqlx::query_scalar("SELECT count(*) FROM voice_sessions")
+        .fetch_one(&app.db)
+        .await
+        .unwrap();
+    assert_eq!(all, 1, "the same session carries on");
+}
+
 /// #281: not back in time, the held leave goes out then; leaving on purpose goes out at once.
 #[tokio::test]
 async fn a_network_drop_not_back_in_time_leaves_after_the_wait() {
