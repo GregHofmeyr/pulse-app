@@ -650,14 +650,20 @@ pub static CATALOGUE: &[Def] = &[
             (150, Mythical),
         ],
     ),
-    // Deadlock (#402): the first win with your squad
+    // Deadlock (#402): wins with your squad, a slow burn from the first to a few hundred
     counter(
         "squad_win",
         "Squad Win",
-        "Won a Deadlock match with someone from your servers.",
+        "Deadlock matches won with someone from your servers.",
         "🤝",
         stat::DEADLOCK_SQUAD_WINS,
-        &[(1, Uncommon)],
+        &[
+            (1, Uncommon),
+            (10, Rare),
+            (50, Epic),
+            (150, Legendary),
+            (300, Mythical),
+        ],
     ),
     hidden(counter(
         "logo_egg",
@@ -918,12 +924,12 @@ mod tests {
     }
 
     #[test]
-    fn squad_win_is_the_first_deadlock_win_with_the_squad() {
+    fn squad_win_counts_deadlock_wins_with_the_squad() {
         use Rarity::*;
         let def = find("squad_win").unwrap();
         assert_eq!(def.unit, Unit::Count);
-        assert_eq!(thresholds(def), [1]);
-        assert_eq!(rarities(def), [Uncommon]);
+        assert_eq!(thresholds(def), [1, 10, 50, 150, 300]);
+        assert_eq!(rarities(def), [Uncommon, Rare, Epic, Legendary, Mythical]);
         let held = HashMap::new();
         let tier = |n: i64| {
             evaluate(&stats(&[(stat::DEADLOCK_SQUAD_WINS, n)]), &held)
@@ -931,7 +937,10 @@ mod tests {
                 .copied()
                 .unwrap_or(0)
         };
-        assert_eq!([tier(0), tier(1), tier(7)], [0, 1, 1]);
+        assert_eq!(
+            [0, 1, 9, 10, 49, 50, 150, 299, 300, 1000].map(tier),
+            [0, 1, 1, 2, 2, 3, 4, 4, 5, 5]
+        );
     }
 
     #[test]
