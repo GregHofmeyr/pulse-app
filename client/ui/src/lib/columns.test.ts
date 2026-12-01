@@ -49,12 +49,28 @@ describe('column widths (#160)', () => {
     expect(fit({ rightDefault: RIGHT_DEFAULT.search }).right).toBe(340)
   })
 
-  it('unsaved columns are never narrowed: the smallest window lays out as it did before resizing existed', () => {
-    const f = fit({ body: MIN_BODY, rightDefault: RIGHT_DEFAULT.search })
-    expect([f.left, f.right]).toEqual([COLUMNS.left.def, RIGHT_DEFAULT.search])
-    // with the members list the main area still gets its minimum
+  it('unsaved columns give way too, so the main area keeps its least width in the smallest window', () => {
+    // a voice stage beside its chat (360 by default) was squeezed to 244px in the smallest window: its controls spilled
+    for (const rightDefault of [RIGHT_DEFAULT.chat, RIGHT_DEFAULT.search, RIGHT_DEFAULT.build, RIGHT_DEFAULT.members]) {
+      const rightMin = rightDefault === RIGHT_DEFAULT.chat ? RIGHT_MIN.chat : COLUMNS.right.min
+      const f = fit({ body: MIN_BODY, rightDefault, rightMin })
+      expect(MIN_BODY - f.left - f.right - 16, `right ${rightDefault}`).toBeGreaterThanOrEqual(MAIN_MIN)
+      expect(f.right).toBeGreaterThanOrEqual(rightMin)
+    }
+    // the right column gives way first; the channel list keeps its default while that's enough
+    const chat = fit({ body: MIN_BODY, rightDefault: RIGHT_DEFAULT.chat, rightMin: RIGHT_MIN.chat })
+    expect(chat.left).toBe(COLUMNS.left.def)
+    expect(chat.right).toBe(MIN_BODY - 16 - MAIN_MIN - COLUMNS.left.def)
+    // with room, unsaved columns are their defaults
+    expect(fit({ body: 1600, rightDefault: RIGHT_DEFAULT.chat })).toMatchObject({ left: COLUMNS.left.def, right: RIGHT_DEFAULT.chat })
     const m = fit({ body: MIN_BODY })
-    expect(MIN_BODY - m.left - m.right - 16).toBeGreaterThanOrEqual(MAIN_MIN)
+    expect([m.left, m.right]).toEqual([COLUMNS.left.def, RIGHT_DEFAULT.members])
+  })
+
+  it('past the right column\'s minimum the channel list gives way, down to its own', () => {
+    const f = fit({ body: 760, rightDefault: RIGHT_DEFAULT.chat, rightMin: RIGHT_MIN.chat })
+    expect(f.right).toBe(RIGHT_MIN.chat)
+    expect(f.left).toBe(Math.max(COLUMNS.left.min, 760 - 16 - MAIN_MIN - RIGHT_MIN.chat))
   })
 
   it('a saved column gives way before a default one does', () => {

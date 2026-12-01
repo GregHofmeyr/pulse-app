@@ -50,19 +50,23 @@ export function fitColumns({ saved, body, left: showLeft, right: showRight, righ
   const shownLeft = () => (showLeft ? left : 0)
   const shownRight = () => (showRight ? right : 0)
   const room = body - (showLeft ? GAP : 0) - (showRight ? GAP : 0) - MAIN_MIN
-  // Too wide for the window: a saved column gives back what was widened (right first: it's the one people widen for
-  // long names), then down to its minimum. A column never resized keeps its default, so the layout is as it was
-  // before resizing existed; past that, the main area squeezes as it always has.
-  const give = (side: Side, floor: number) => {
+  // Too wide for the window: a saved column first gives back what was widened (right first: it's the one people widen
+  // for long names), then down to its minimum. Then the unsaved ones narrow towards theirs (right first again), so
+  // the main area keeps MAIN_MIN: a column left at its default used to keep it, and a voice stage beside its chat
+  // (360) was squeezed to 244px in the smallest window, its controls spilling out of it. The minimums fit the
+  // smallest window (900px), so only a window smaller than the app allows squeezes the main area.
+  const give = (side: Side, floor: number, onlySaved: boolean) => {
     const over = shownLeft() + shownRight() - room
     if (over <= 0) return
-    if (side === 'right' && showRight && saved.right !== null) right = Math.max(floor, right - over)
-    if (side === 'left' && showLeft && saved.left !== null) left = Math.max(floor, left - over)
+    if (side === 'right' && showRight && (!onlySaved || saved.right !== null)) right = Math.max(Math.min(right, floor), right - over)
+    if (side === 'left' && showLeft && (!onlySaved || saved.left !== null)) left = Math.max(Math.min(left, floor), left - over)
   }
-  give('right', Math.min(right, rightDefault))
-  give('left', Math.min(left, COLUMNS.left.def))
-  give('right', rightMin)
-  give('left', COLUMNS.left.min)
+  give('right', rightDefault, true)
+  give('left', COLUMNS.left.def, true)
+  give('right', rightMin, true)
+  give('left', COLUMNS.left.min, true)
+  give('right', rightMin, false)
+  give('left', COLUMNS.left.min, false)
 
   const maxLeft = clamp(room - shownRight(), COLUMNS.left.min, COLUMNS.left.max)
   const maxRight = clamp(room - shownLeft(), rightMin, COLUMNS.right.max)
