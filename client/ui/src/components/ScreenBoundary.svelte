@@ -5,6 +5,10 @@
   // catch a throw from that teardown. The error goes to the log (lib/uiErrors.ts). Reload reloads the whole page, not
   // just the screens: a teardown cut short by a throw can leave the Shell's listeners running (doubled sounds,
   // handlers), which a re-mount wouldn't clear.
+  // #795: Svelte sends an error from inside a boundary's own `failed` snippet back to that same boundary, which
+  // re-renders the fallback, which throws again: a microtask loop that freezes the window. So the fallback itself is
+  // static markup, and anything that runs code (the Report a bug dialog) sits in its own boundary with an empty
+  // fallback: a broken dialog closes, logs, and leaves the error screen and its Reload.
   import type { Snippet } from 'svelte'
   import { logBoundaryError } from '../lib/uiErrors'
   import { hideLaunchScreen } from '../lib/launchScreen'
@@ -14,10 +18,25 @@
   let { children, signedIn = false }: { children: Snippet; signedIn?: boolean } = $props()
 
   let reportOpen = $state(false)
+  let reportBroken = $state(false)
 
   function onerror(e: unknown) {
-    logBoundaryError('screen', e)
-    hideLaunchScreen() // #722: never leave the splash over the fallback
+    try {
+      logBoundaryError('screen', e)
+      hideLaunchScreen() // #722: never leave the splash over the fallback
+    } catch {
+      // the fallback must show whatever logging does
+    }
+  }
+
+  function onReportError(e: unknown) {
+    reportOpen = false
+    reportBroken = true
+    try {
+      logBoundaryError('report', e)
+    } catch {
+      // as above
+    }
   }
 </script>
 
@@ -28,9 +47,14 @@
       <h1>Something went wrong</h1>
       <p>Pulse hit an error showing this screen.</p>
       <button type="button" class="btn btn-primary" onclick={() => window.location.reload()}>Reload</button>
-      <button type="button" class="report" onclick={() => (reportOpen = true)}>Report a bug</button>
+      {#if !reportBroken}<button type="button" class="report" onclick={() => (reportOpen = true)}>Report a bug</button>{/if}
     </div>
-    {#if reportOpen}<ReportBug saveOnly={!signedIn} onClose={() => (reportOpen = false)} />{/if}
+    {#if reportOpen}
+      <svelte:boundary onerror={onReportError}>
+        <ReportBug saveOnly={!signedIn} onClose={() => (reportOpen = false)} />
+        {#snippet failed()}{/snippet}
+      </svelte:boundary>
+    {/if}
   {/snippet}
 </svelte:boundary>
 

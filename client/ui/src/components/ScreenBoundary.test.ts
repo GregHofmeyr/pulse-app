@@ -3,12 +3,24 @@ import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const uiLog = vi.fn()
-// ReportBug (opened from the fallback) asks for a saved mic sample on mount (#584). A throw inside the fallback
-// re-enters the boundary forever, so every call it makes needs to be mocked.
-vi.mock('../lib/tauri', () => ({
-  api: { uiLog: (...a: unknown[]) => uiLog(...a), micSampleSaved: () => Promise.resolve(null) },
-  errorText: String,
-}))
+// strict: a function the fallback (or its dialog) starts calling must be mocked here, or the test fails naming it
+vi.mock('../lib/tauri', async () => {
+  const { strictApi } = await import('../lib/testTauri')
+  return { api: strictApi({
+    uiLog: (...a: unknown[]) => uiLog(...a),
+    // ReportBug asks for a saved mic sample on mount (#584)
+    micSampleSaved: () => Promise.resolve(null),
+  }), errorText: String }
+})
+
+// #795: a test can make the fallback's Report a bug dialog throw from an effect after it mounts
+const trap = vi.hoisted(() => ({ reportBug: false }))
+vi.mock('./ReportBug.svelte', async (importOriginal) => {
+  const real = (await importOriginal<typeof import('./ReportBug.svelte')>()).default
+  const Trap = (await import('./ReportBugTrapHarness.test.svelte')).default as unknown as typeof real
+  // a Svelte 5 component is a function of (anchor, props)
+  return { default: (...a: Parameters<typeof real>) => (trap.reportBug ? Trap : real)(...a) }
+})
 
 import ScreenBoundary from './ScreenBoundary.svelte'
 import Harness from './ScreenBoundaryHarness.test.svelte'
@@ -31,6 +43,7 @@ describe('ScreenBoundary', () => {
     cmp = undefined
     uiLog.mockClear()
     reload.mockClear()
+    trap.reportBug = false
     Object.defineProperty(window, 'location', { configurable: true, value: realLocation })
     document.body.innerHTML = ''
   })
@@ -65,6 +78,23 @@ describe('ScreenBoundary', () => {
     flushSync()
     expect(document.querySelector('[role="dialog"][aria-label="Report a bug"]')).not.toBeNull()
     expect(document.querySelector('[role="radiogroup"], [aria-label="Report type"]')).toBeNull()
+  })
+
+  // #795: errors from inside a boundary's own `failed` snippet go back to that boundary, which re-renders the
+  // fallback, which throws again: a microtask loop that froze the window. A broken dialog closes and leaves Reload.
+  it('a Report a bug dialog that throws closes and leaves Reload, not a frozen window', async () => {
+    failingChild()
+    trap.reportBug = true
+    button('Report a bug').click()
+    flushSync()
+    await new Promise((r) => setTimeout(r, 0)) // a microtask loop never lets this macrotask run
+
+    expect(alert()?.querySelector('h1')?.textContent).toBe('Something went wrong')
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(button('Report a bug')).toBeUndefined()
+    button('Reload').click()
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(uiLog.mock.calls[1][0]).toMatch(/^boundary report: TypeError: api.micSampleSaved is not a function/)
   })
 
   it('shows the screen untouched when nothing throws', () => {

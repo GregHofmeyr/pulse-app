@@ -10,7 +10,7 @@
 //! muted or deafened, by you or the server) and AGC was off. The hint comes on after
 //! [`ON_SAMPLES`] quiet counted samples in a row and goes off after [`OFF_SAMPLES`] loud ones,
 //! with a gap between the two thresholds so it doesn't flap. Turning AGC on clears it for good
-//! (for the call): nothing counts while AGC runs.
+//! (for the call): nothing counts while AGC runs. Deafening clears it too ([`QuietHint::deafened`]).
 //!
 //! The RMS of sent blocks includes the gate's hold between words, so it reads a few dB under the
 //! speech itself. The thresholds are first guesses on the conservative side (better no hint than a
@@ -117,6 +117,16 @@ impl QuietHint {
             return Some(self.on);
         }
         (self.on != was).then_some(self.on)
+    }
+
+    /// Deafened: nothing is sent, and the call shows you deafened, so a "you sound quiet" from
+    /// before doesn't stay up. The hint goes off and its streaks start over (judged afresh once
+    /// undeafened); `Some(false)` if it was on. Muted alone keeps it: you'll talk again shortly.
+    pub fn deafened(&mut self) -> Option<bool> {
+        let was = std::mem::replace(&mut self.on, false);
+        self.quiet = 0;
+        self.loud = 0;
+        was.then_some(false)
     }
 
     pub fn on(&self) -> bool {
@@ -226,6 +236,20 @@ mod tests {
             .is_empty()
         );
         assert!(h.on());
+    }
+
+    #[test]
+    fn deafening_clears_the_hint_and_its_streak() {
+        let mut h = started();
+        assert_eq!(h.deafened(), None, "off already: nothing to send");
+        feed(&mut h, talk(QUIET), ON_SAMPLES);
+        assert!(h.on());
+        assert_eq!(h.deafened(), Some(false));
+        assert!(!h.on());
+        assert_eq!(h.deafened(), None, "once");
+        // undeafened: a fresh streak is needed
+        assert!(feed(&mut h, talk(QUIET), ON_SAMPLES - 1).is_empty());
+        assert_eq!(feed(&mut h, talk(QUIET), 1), vec![true]);
     }
 
     #[test]
