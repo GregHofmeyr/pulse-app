@@ -16,7 +16,7 @@ REG=$(curl -sf localhost:7890/auth/register -H 'content-type: application/json' 
 TOKEN=$(echo "$REG" | J "['token']"); UID_=$(echo "$REG" | J "['user']['id']")
 SID=$(curl -sf localhost:7890/servers -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"name":"Smoke"}' | J "['id']")
 LOUNGE=$(curl -sf "localhost:7890/servers/$SID/channels" -H "authorization: Bearer $TOKEN" | python3 -c "import json,sys; print([c['id'] for c in json.load(sys.stdin) if c['kind']=='voice'][0])")
-docker run --rm --network host -v "$PWD/spikes/voice:/w" livekit/livekit-cli:v2.18 room join \
+docker run --rm --network host -v "$PWD/client/src-tauri/tests/fixtures:/w" livekit/livekit-cli:v2.18 room join \
   --url ws://127.0.0.1:7880 --api-key devkey --api-secret "$PULSE_LIVEKIT_SECRET" \
   --identity "$UID_" --publish /w/tone.ogg --exit-after-publish "$LOUNGE" >/dev/null 2>&1
 sleep 1

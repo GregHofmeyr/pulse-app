@@ -1,9 +1,10 @@
 <script lang="ts">
   // Send later (#299): the composer's clock button opens this above it. Quick picks (in an hour, tonight at 20:00,
   // tomorrow at 09:00), "Pick a date and time…" (the custom picker in its place), and this chat's Scheduled list when
-  // it has any. Text only: with files queued (or nothing written) it says so instead of offering times.
+  // it has any. Text only: with files queued (or nothing written) it says so instead of offering times. Drawn out at the
+  // page (#775): Escape, or Tab off either end, closes it back on the + button.
   import { onMount, tick, untrack } from 'svelte'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal, tabLeaves } from '../lib/actions'
   import { sendLaterPicks } from '../lib/schedule'
   import { errorText } from '../lib/tauri'
   import WhenPicker from './WhenPicker.svelte'
@@ -47,7 +48,7 @@
     }
   }
   function key(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' || (el && tabLeaves(e, el))) {
       e.preventDefault()
       e.stopPropagation()
       onClose()
@@ -57,9 +58,9 @@
 </script>
 
 {#if custom}
-  <WhenPicker {anchor} title="Send later" confirm="Schedule" onPick={onPick} onClose={onClose} />
+  <WhenPicker {anchor} title="Send later" portalled confirm="Schedule" onPick={onPick} onClose={onClose} />
 {:else}
-  <div bind:this={el} class="later menu-surface pop-in" role="menu" aria-label="Send later" tabindex="-1" style={pos} use:clickOutside={onClose} onkeydown={key}>
+  <div use:portal bind:this={el} class="later menu-surface pop-in" role="menu" aria-label="Send later" tabindex="-1" style={pos} use:clickOutside={onClose} onkeydown={key}>
     <span class="menu-label">Send later</span>
     {#if blocked}
       <p class="note">{blocked}</p>

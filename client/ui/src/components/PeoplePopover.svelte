@@ -9,7 +9,7 @@
   import PersonZone from './PersonZone.svelte'
   import Loading from './Loading.svelte'
   import { placeMenu } from '../lib/menuPlace'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import { app } from '../lib/store.svelte'
   import { displayName } from '../lib/selectors'
 
@@ -70,7 +70,7 @@
   }
 </script>
 
-<div bind:this={el} class="people menu-surface pop-in" role="dialog" aria-label={label} tabindex="-1" style:left="{left}px" style:top="{top}px"
+<div use:portal bind:this={el} class="people menu-surface pop-in" role="dialog" aria-label={label} tabindex="-1" style:left="{left}px" style:top="{top}px"
   onkeydown={keydown} use:clickOutside={(e) => { if (e.type !== 'keydown') close(false) }}>
   <div class="head name-clip">{label}</div>
   {#if people === null}

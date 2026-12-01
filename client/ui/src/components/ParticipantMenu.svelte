@@ -5,7 +5,7 @@
   import { displayName, liveIn } from '../lib/selectors'
   import { voice, voiceApi } from '../lib/voice.svelte'
   import { clampVolume, volumeLabel } from '../lib/voiceui'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import { menuItems, type MenuCtx, type MenuItemId } from '../lib/participantMenu'
   import { isWindows } from '../lib/stream/platform'
   import { findWatch, stream, streamApi } from '../lib/stream/stream.svelte'
@@ -172,7 +172,7 @@
   }
 </script>
 
-<div bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {name}" tabindex="-1" style:position="fixed" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
+<div use:portal bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {name}" tabindex="-1" style:position="fixed" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
   onkeydown={keydown} use:clickOutside={(e) => close(e.type === 'keydown')}
   onpointerover={(e) => {
     // another of the menu's own items under the pointer closes the flyout

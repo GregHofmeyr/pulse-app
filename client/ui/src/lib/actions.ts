@@ -31,7 +31,11 @@ export function ownedBy(node: HTMLElement, anchor: Element) {
   }
 }
 
-/** Whether `t` is in `node`, or in a popover owned by something in it (followed through nested popovers). */
+/** Whether `t` is in `node`, or in a popover owned by something in it (followed through nested popovers): a menu
+ *  moved out to the page (`portal`) still counts as inside what it was opened in, for an outside press or focus leaving. */
+export function containsOwned(node: Element, t: Node | null): boolean {
+  return within(node, t instanceof Element ? t : (t?.parentElement ?? null))
+}
 function within(node: Element, t: Element | null): boolean {
   for (let hops = 0; t && hops < 8; hops++) {
     if (node.contains(t)) return true
@@ -208,15 +212,48 @@ export function narrowerThan(node: HTMLElement, opts: { px: number; set: (narrow
 }
 
 /** Moves a floating popover out to the page, so a `position: fixed` one escapes the clipping and stacking of what it
- *  sits in (an action bar's own layer would tuck it under the composer). Inside an open modal it moves to that modal's
- *  root instead: everything outside the modal is inert. */
-export function portal(node: HTMLElement) {
+ *  sits in (an action bar's own layer would tuck it under the composer), and a transformed ancestor (a tile, a popover
+ *  mid-entrance) can't become what it's placed against (#763): every cursor menu uses it. Inside an open modal it moves
+ *  to that modal's root instead: everything outside the modal is inert (the quick switcher's person menu).
+ *  Give it to the one element its block or component draws (as the menus are): Svelte takes a block away from its first
+ *  node to its last, so a moved first node with siblings left behind would take the wrong ones with it. */
+export function portal(node: HTMLElement, on = true) {
+  // off (a menu that only floats in some of its forms): it stays where it is
+  if (!on) return {}
   const from = node.parentElement
   const host = (from && [...openModals].reverse().find((m) => m.isConnected && m.contains(from))) || document.body
-  host.appendChild(node)
+  // Still counts as inside where it was opened (#763): a press in a person menu opened on a profile card is not a press
+  // outside the card. `ownedBy` (after this) names a closer owner where there is one.
+  if (from && from !== host && !owners.has(node)) owners.set(node, from)
+  // Moving an element takes the focus off it: what had it inside (a menu focuses its first item on mount) gets it back.
+  const had = node.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null
+  if (node.parentElement !== host) host.appendChild(node)
+  if (had && document.activeElement !== had) had.focus()
   return {
     destroy() {
+      if (owners.get(node) === from) owners.delete(node)
       node.remove()
     },
   }
+}
+
+/** Whether this Tab press would take the focus out of `node` (off its last control, or Shift+Tab off its first). A
+ *  popover moved out to the page (`portal`) sits at the end of the page, so Tab off it would land nowhere near what it
+ *  hangs off (#775): it closes back on its button, or (a form) keeps the focus in itself. */
+export function tabLeaves(e: KeyboardEvent, node: HTMLElement): boolean {
+  if (e.key !== 'Tab') return false
+  const list = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  if (list.length === 0) return true
+  const at = document.activeElement
+  return e.shiftKey ? at === list[0] || at === node : at === list[list.length - 1]
+}
+
+/** Keeps a Tab press inside `node`, wrapping round its controls, as a modal's Tab does (a popover form moved out to
+ *  the page, #775). Returns whether it took the press. */
+export function tabWrap(e: KeyboardEvent, node: HTMLElement): boolean {
+  if (!tabLeaves(e, node)) return false
+  e.preventDefault()
+  const list = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  ;(e.shiftKey ? list[list.length - 1] : list[0])?.focus()
+  return true
 }

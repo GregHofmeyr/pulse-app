@@ -281,7 +281,7 @@
 {/if}
 
 {#if remindCustom}
-  <WhenPicker anchor={remindCustom} title="Remind me about this" confirm="Set reminder" onPick={remindAt} onClose={() => (remindCustom = null)} />
+  <WhenPicker anchor={remindCustom} title="Remind me about this" portalled confirm="Set reminder" onPick={remindAt} onClose={() => (remindCustom = null)} />
 {/if}
 {#if historyAt}
   <EditHistoryDialog anchor={historyAt} messageId={message.id} onClose={() => (historyAt = null)} />

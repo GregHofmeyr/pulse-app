@@ -31,7 +31,7 @@
   import InviteLinkDialog from '../components/InviteLinkDialog.svelte'
   import { inviteLinks } from '../lib/inviteLinks.svelte'
   import { requestCreateCategory } from '../lib/categoryUi.svelte'
-  import { clickOutside, modal, narrowerThan } from '../lib/actions'
+  import { clickOutside, containsOwned, modal, narrowerThan } from '../lib/actions'
   import { exitFade } from '../lib/exit'
   import { NARROW_BODY, orderOf, searchMakesRoom, sidebarLayout } from '../lib/layout'
   import { resetPersonalOrder, savePersonalOrder } from '../lib/channelOrder.svelte'
@@ -498,7 +498,7 @@
     untrack(() => {
       if (left) serverMenuOpen = false
       const at = document.activeElement
-      const to = left && sidePanel?.contains(at) ? 'left' : right && rightPanel?.contains(at) ? 'right' : null
+      const to = left && sidePanel && containsOwned(sidePanel, at) ? 'left' : right && rightPanel && containsOwned(rightPanel, at) ? 'right' : null
       if (to) void tick().then(() => document.getElementById(PANEL_TOGGLE_ID[to])?.focus())
     })
   })

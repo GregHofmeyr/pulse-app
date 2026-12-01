@@ -7,7 +7,7 @@
   import { flushSync, onMount } from 'svelte'
   import { app, clock, ui } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import { closeTimer } from '../lib/hoverIntent'
   import { STATUS_FOR, statusUntil, ownStatus, type TimerChoice } from '../lib/status'
   import { myCustomStatus } from '../lib/customStatus'
@@ -155,7 +155,7 @@
   }
 </script>
 
-<div bind:this={el} class="status-menu menu-surface pop-in" role="menu" aria-label="Your status" tabindex="-1" style:left="{left}px" style:top="{top}px"
+<div use:portal bind:this={el} class="status-menu menu-surface pop-in" role="menu" aria-label="Your status" tabindex="-1" style:left="{left}px" style:top="{top}px"
   onkeydown={keydown} use:clickOutside={(e) => close(e.type === 'keydown')}
   onpointerover={(e) => {
     // another of the menu's own items under the pointer closes the flyout

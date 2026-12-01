@@ -229,7 +229,7 @@ describe('Leaderboard', () => {
       const place = section('Most quoted')!.querySelector<HTMLElement>('.podium > li')!
       place.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
       flushSync()
-      expect(document.querySelector('.person-menu')).toBeTruthy()
+      expect(document.querySelector('[role=menu][aria-label^="Actions for"]')).toBeTruthy()
       // no buttons on avatars
       expect(document.querySelector('.leaderboard .face button, .leaderboard .face-sm button')).toBeNull()
     })

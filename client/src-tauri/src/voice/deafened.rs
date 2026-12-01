@@ -16,6 +16,9 @@
 //! A track LiveKit hands over while deafened (someone joins, a rejoin or full reconnect
 //! re-subscribes everything, a stalled track is re-subscribed) starts enabled, so the room loop
 //! pauses it as it arrives. A resume keeps the SFU's settings, so nothing is redone then.
+//!
+//! Watched stream audio, on the separate `#a` connection (`stream::audio`), is paused the same
+//! way (#761): it plays through the call's mixer, which plays nothing while deafened either.
 
 use livekit::prelude::*;
 
@@ -24,16 +27,26 @@ use super::speaking::SPEAKING_RMS;
 /// Pauses (`paused`) or resumes every remote audio track in `room` at the SFU. Tracks not
 /// subscribed yet are left: they're handled as they arrive. Returns how many tracks it changed.
 pub(crate) fn pause_remote_audio(room: &Room, paused: bool) -> usize {
+    room.remote_participants()
+        .values()
+        .map(|p| pause_audio(p.track_publications().values(), paused))
+        .sum()
+}
+
+/// Pauses (`paused`) or resumes the subscribed audio tracks among `publications` at the SFU.
+/// Returns how many tracks it changed.
+pub(crate) fn pause_audio<'a>(
+    publications: impl IntoIterator<Item = &'a RemoteTrackPublication>,
+    paused: bool,
+) -> usize {
     let mut changed = 0;
-    for p in room.remote_participants().values() {
-        for publication in p.track_publications().values() {
-            if publication.kind() == TrackKind::Audio
-                && publication.is_subscribed()
-                && publication.is_enabled() == paused
-            {
-                publication.set_enabled(!paused);
-                changed += 1;
-            }
+    for publication in publications {
+        if publication.kind() == TrackKind::Audio
+            && publication.is_subscribed()
+            && publication.is_enabled() == paused
+        {
+            publication.set_enabled(!paused);
+            changed += 1;
         }
     }
     changed

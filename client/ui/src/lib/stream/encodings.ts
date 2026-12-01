@@ -44,3 +44,12 @@ export function resolutionsFor(sourceHeight: number): Res[] {
   const ok = RESOLUTIONS.filter((r) => r <= sourceHeight)
   return ok.length ? ok : [720]
 }
+
+/**
+ * What `publish` narrows the capture to (#340, #766): the chosen height and frame rate, never more, so nothing past
+ * the top layer is captured or scaled. `crop-and-scale` (asked for at pick time) lets it downscale; the width follows
+ * the source's aspect ratio.
+ */
+export function captureConstraintsFor(res: Res, fps: Fps): MediaTrackConstraints {
+  return { height: { max: res }, frameRate: { max: fps } }
+}
