@@ -7,7 +7,8 @@
   //   theme:  any theme key;  font, effect: a name font / effect key or none;  colors: none | solid | gradient
   //   name:   short | long | swash (capitals and f's that reach past their letter);   ring: a speaking ring style key;   webkit: clip as WebKitGTK does (no overflow-clip-margin)
   //   settings: Settings on `section` (voice, chat, notifications, ...);   server: Server settings (you own it) on `section`
-  //   (its nav label, e.g. Overview, Emoji);   menu: a right-click menu, `menu` = participant | member | message | comment | conversation | line
+  //   (its nav label, e.g. Overview, Emoji);   menu: a right-click menu, `menu` = participant | member | message | comment | conversation | line | people
+  //   (people: a reaction chip's who-reacted list, #335, with every fixture person in it: your styled name among them, and a scroll)
   //   mixer: Settings' Volume mixer on its own (#755: its section titles must fit at every width)
   //   (`transformed`: opened inside a transformed box, as a grid tile or a popover mid-entrance; the cross is the cursor, #763)
   //   (comment: someone else's comment on your build, #622);   builds: a builds channel's right panel (#623);   popout: the build
@@ -28,6 +29,8 @@
   import MessageMenu from '../src/components/MessageMenu.svelte'
   import LineMenu from '../src/components/LineMenu.svelte'
   import ConversationMenu from '../src/components/ConversationMenu.svelte'
+  import PeoplePopover from '../src/components/PeoplePopover.svelte'
+  import { twemojiUrl } from '../src/lib/emoji'
   import BuildsPanel from '../src/components/BuildsPanel.svelte'
   import BuildPopout from '../src/BuildPopout.svelte'
   import VolumeMixer from '../src/components/VolumeMixer.svelte'
@@ -158,6 +161,8 @@
   {:else if menu === 'line'}
     <!-- a quote line's menu with every entry: a picture by someone else, with a name to link -->
     <LineMenu x={24} y={24} {opener} award="give" link="link" pin="pin" onAward={noop} onCopy={noop} onSave={noop} onRemind={noop} onLink={noop} onUnlink={noop} onClose={noop} />
+  {:else if menu === 'people'}
+    <PeoplePopover label="Reacted with 👍" icon={{ text: 'Reacted with', src: twemojiUrl('👍') }} people={Object.keys(people)} note="and 3 others" serverId="S1" x={24} y={24} {opener} onClose={noop} />
   {:else if menu === 'conversation'}
     <ConversationMenu channel={{ id: 'D1', server_id: null, kind: 'dm', name: null, position: 0 } as never} muted={false} show="all" at={{ x: 24, y: 24 }} onClose={noop} onLeft={noop} />
   {/if}

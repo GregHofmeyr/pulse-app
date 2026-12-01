@@ -133,7 +133,7 @@
 
   // Who reacted (#335): a right-click on a chip (or ContextMenu / Shift+F10 on it) lists its reactors, each opening
   // their person menu. Fetched fresh, as the tip is; someone you've blocked is counted, never named.
-  let who = $state<{ key: string; label: string; people: string[] | null; note: string; x: number; y: number; opener: HTMLElement } | null>(null)
+  let who = $state<{ key: string; label: string; icon?: { text: string; src: string }; people: string[] | null; note: string; x: number; y: number; opener: HTMLElement } | null>(null)
   let whoReq = 0
   async function openWho(e: MouseEvent | KeyboardEvent, key: string, count: number) {
     if (e instanceof KeyboardEvent && !isMenuKey(e)) return
@@ -142,8 +142,11 @@
     const opener = e.currentTarget as HTMLElement
     const c = key.startsWith('custom:') ? customOf(key) : undefined
     const label = `Reacted with ${key.startsWith('custom:') ? `:${c?.name ?? key.slice(7)}:` : key}`
+    // the heading draws the emoji as the chip does; a custom one that's gone keeps its :name: in words
+    const src = !key.startsWith('custom:') ? twemojiUrl(key) : c?.hash ? stillSrc(c) : null
+    const icon = src ? { text: 'Reacted with', src } : undefined
     const req = ++whoReq
-    who = { key, label, people: null, note: '', ...menuPoint(e, opener), opener }
+    who = { key, label, icon, people: null, note: '', ...menuPoint(e, opener), opener }
     try {
       const ids = await api.listReactors(message.id, key)
       const hidden = ids.filter((id) => isHidden(app.state, id)).length
@@ -221,7 +224,7 @@
 {/if}
 {#if who}
   {#key who.key + who.x + who.y}
-    <PeoplePopover label={who.label} people={who.people} note={who.note} {serverId} x={who.x} y={who.y} opener={who.opener} onClose={() => { whoReq++; who = null }} />
+    <PeoplePopover label={who.label} icon={who.icon} people={who.people} note={who.note} {serverId} x={who.x} y={who.y} opener={who.opener} onClose={() => { whoReq++; who = null }} />
   {/key}
 {/if}
 

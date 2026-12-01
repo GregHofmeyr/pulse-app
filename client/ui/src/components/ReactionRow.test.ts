@@ -12,6 +12,7 @@ import { app } from '../lib/store.svelte'
 import { emptyState } from '../lib/state'
 import { tipTiming } from '../lib/tooltip'
 import { nextTask } from '../lib/testSettle'
+import { closeCard, profileUi } from '../lib/profileCard.svelte'
 
 const msg = (over: Partial<Message> = {}): Message => ({
   id: 'M1', channel_id: 'C1', author_id: 'U2', kind: 'normal', content: 'hi',
@@ -771,5 +772,43 @@ describe('who reacted (#335)', () => {
     flushSync()
     expect(list()).not.toBeNull()
     expect(rows()).toHaveLength(2)
+  })
+
+  it('heads the list with the emoji as the chip draws it', () => {
+    showWithPeople()
+    chips()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
+    flushSync()
+    const head = list()?.querySelector('.head')
+    expect(head?.textContent?.trim()).toBe('Reacted with')
+    expect(head?.querySelector('img')?.getAttribute('src')).toBe(chips()[0].querySelector('img')?.getAttribute('src'))
+  })
+
+  it('a click on a reactor opens their card', async () => {
+    showWithPeople()
+    chips()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }))
+    flushSync()
+    await nextTask()
+    flushSync()
+    rows()[0].querySelector<HTMLButtonElement>('button.name')!.click()
+    flushSync()
+    expect(profileUi.card?.userId).toBe('U2')
+    closeCard()
+  })
+
+  it('Esc closes the list and gives the focus back to the chip; a left-click on the chip still toggles', async () => {
+    showWithPeople()
+    chips()[0].focus()
+    chips()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }))
+    flushSync()
+    await nextTask()
+    flushSync()
+    expect(list()?.contains(document.activeElement)).toBe(true)
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    flushSync()
+    expect(list()).toBeNull()
+    expect(document.activeElement).toBe(chips()[0])
+    chips()[0].click()
+    await nextTask()
+    expect(invoke.mock.calls.some((c) => c[0] === 'add_reaction')).toBe(true)
   })
 })
