@@ -2925,6 +2925,11 @@ impl VoiceManager {
                         tracing::info!("voice: echo hint off (deafened)");
                         events(VoiceEvent::EchoDetected { detected });
                     }
+                    // and nothing is sent: no "you sound quiet" from before either (#783)
+                    if !playing && let Some(quiet) = quiet_hint.deafened() {
+                        tracing::info!("voice: quiet hint off (deafened)");
+                        events(VoiceEvent::MicQuiet { quiet });
+                    }
                     if Instant::now() >= next_echo {
                         next_echo += echohint::SAMPLE_EVERY;
                         let sample = echohint::Sample {
