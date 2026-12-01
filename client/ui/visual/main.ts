@@ -8,14 +8,14 @@ import '../src/nameFonts.css'
 import '../src/app.css'
 import { mount } from 'svelte'
 import { markEngine } from '../src/lib/engine'
-import { buildSnapshot, catalogue, leaderboard, profile, serverArchive, steamHours } from './fixtures'
+import { buildSnapshot, catalogue, leaderboard, me, profile, serverArchive, steamHours } from './fixtures'
 
 // the engine's class as the app sets it, so WebKitGTK shows (and measures) what the Linux app does
 markEngine()
 mockWindows('main')
 mockConvertFileSrc('linux')
 mockIPC(
-  (cmd) => {
+  (cmd, args) => {
     switch (cmd) {
       case 'get_badge_catalogue':
         return catalogue
@@ -36,6 +36,11 @@ mockIPC(
         return true
       case 'embed_origin':
         return 'https://pulsechat.co.za'
+      // view=invite (#806): SEALED is someone else's invite to you (a pack to open), OPEN is your own (the card)
+      case 'invite_preview': {
+        const code = (args as { code: string }).code
+        return { code, server_id: 'S9', name: 'Night Shift', member_count: 42, online_count: 7, faces: [], inviter_id: code === 'OPEN' ? me.id : 'U2', inviter_name: 'sam', state: 'valid' }
+      }
       default:
         return null
     }

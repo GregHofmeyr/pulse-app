@@ -238,3 +238,60 @@ describe('wireEmoji', () => {
     stop()
   })
 })
+
+// #806: on WebKitGTK every frame of an animated picture re-composites the whole window, so a card's plays briefly
+describe('a brief play (#806)', () => {
+  const STILL = 'pulse-media://localhost/still'
+  const ANIM = 'pulse-media://localhost/anim'
+  afterEach(() => vi.useRealTimers())
+
+  it('profileBrief limits only a card, only on WebKitGTK', async () => {
+    const m = await fresh()
+    expect(m.profileBrief('card', true)).toBe(m.BRIEF_MS)
+    expect(m.profileBrief('card', false)).toBe(0)
+    expect(m.profileBrief('list', true)).toBe(0)
+  })
+
+  it('plays that long, rests on the still, plays again while hovered, and starts over after going off screen', async () => {
+    vi.useFakeTimers()
+    const m = await fresh()
+    const i = document.createElement('img')
+    i.setAttribute('src', STILL)
+    document.body.append(i)
+    const stop = m.wireAnimated(i, ANIM, STILL, (s) => m.shouldAnimateProfile('card', s), undefined, 1000)
+    FakeIntersectionObserver.set(i, true)
+    flushSync()
+    expect(i.getAttribute('src')).toBe(ANIM)
+    vi.advanceTimersByTime(999)
+    flushSync()
+    expect(i.getAttribute('src')).toBe(ANIM)
+    vi.advanceTimersByTime(1)
+    flushSync()
+    expect(i.getAttribute('src')).toBe(STILL)
+    i.dispatchEvent(new Event('pointerenter'))
+    flushSync()
+    expect(i.getAttribute('src')).toBe(ANIM)
+    i.dispatchEvent(new Event('pointerleave'))
+    flushSync()
+    expect(i.getAttribute('src')).toBe(STILL)
+    FakeIntersectionObserver.set(i, false)
+    flushSync()
+    FakeIntersectionObserver.set(i, true)
+    flushSync()
+    expect(i.getAttribute('src')).toBe(ANIM)
+    stop()
+  })
+
+  it('without a brief it plays for as long as it may', async () => {
+    vi.useFakeTimers()
+    const m = await fresh()
+    const i = document.createElement('img')
+    document.body.append(i)
+    m.wireAnimated(i, ANIM, STILL, (s) => m.shouldAnimateProfile('card', s))
+    FakeIntersectionObserver.set(i, true)
+    flushSync()
+    vi.advanceTimersByTime(60_000)
+    flushSync()
+    expect(i.getAttribute('src')).toBe(ANIM)
+  })
+})

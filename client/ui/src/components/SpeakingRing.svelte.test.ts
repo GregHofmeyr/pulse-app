@@ -306,4 +306,21 @@ describe('SpeakingRing (#651)', () => {
     flushSync()
     expect(box.dataset.ring).toBe('still')
   })
+
+  // #806: WebKitGTK re-composites the whole window for every frame of a moving ring, so a lit call ring is still
+  // there and asks for no levels; the Profile settings preview still moves
+  it('on_webkitgtk_a_lit_call_ring_is_still_and_the_preview_moves', () => {
+    const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15')
+    try {
+      withUser(person('bars'))
+      const box = render({ speaking: true })
+      expect(box.dataset.ring).toBe('still')
+      expect(h.watching.some(([, on]) => on)).toBe(false)
+      unmount(cmp!)
+      document.body.innerHTML = ''
+      expect(render({ speaking: true, place: 'preview' }).dataset.ring).toBe('on')
+    } finally {
+      ua.mockRestore()
+    }
+  })
 })

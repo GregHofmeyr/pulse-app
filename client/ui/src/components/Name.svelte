@@ -22,8 +22,8 @@
     /** Style the name as this user instead of the stored one (the profile editor's preview). */
     user?: User
     /** Its name effect plays (#468): in the profile editor and while a full profile is open. Elsewhere it is still,
-     *  and plays only while the name is hovered. `brief` (a full profile): on WebKitGTK it plays a few seconds, then
-     *  rests until hovered; an endless one there re-composites the whole window every frame (the Linux stutter). */
+     *  and plays only while the name is hovered. `brief` (a full profile, the editor's preview, #806): on WebKitGTK it plays a
+     *  few seconds, then rests until hovered; an endless one there re-composites the whole window every frame (the Linux stutter). */
     play?: boolean | 'brief'
     /** The name sits inside running text, not a row of its own: its padding gives the glyphs paint room without growing the line (#727). */
     flow?: boolean

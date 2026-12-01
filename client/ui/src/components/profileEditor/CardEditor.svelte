@@ -97,7 +97,7 @@
     {:else if pu}
       <div class="name-view field" role="button" tabindex="0" aria-label="Edit display name" data-tip={nameTip} onclick={editName} onfocus={editName}
         onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void editName() } }}>
-        <Name userId={pu.id} serverId={null} text={baseName(pu)} interactive={false} size="card" bg={nameBg} user={pu} play />
+        <Name userId={pu.id} serverId={null} text={baseName(pu)} interactive={false} size="card" bg={nameBg} user={pu} play="brief" />
       </div>
     {/if}
   </div>

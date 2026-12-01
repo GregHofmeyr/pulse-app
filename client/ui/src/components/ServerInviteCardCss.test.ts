@@ -30,3 +30,21 @@ describe('the opened invite card is crisp (#517)', () => {
     expect(rule('.rarity')).toMatch(/color:\s*var\(--pack-gold-text\);/)
   })
 })
+
+// #806: on WebKitGTK every frame of an endless loop re-composites the whole window, so the card's loops rest
+describe('on WebKitGTK the pack and card rest after a few loops (#806)', () => {
+  const brief = ':global(.webkitgtk) .zone:not(:hover) :is(.rarity, .sweep, .float, .zip, .hint)'
+
+  it('every endless animation is covered, the one-off burst is not', () => {
+    const looping = [...css.matchAll(/(?:^|\n)\s*([^{}\n]+?)\s*{[^}]*animation:[^};]*infinite/g)].map((m) => m[1])
+    expect(looping.length).toBeGreaterThan(0)
+    for (const sel of looping) expect(['.rarity', '.sweep', '.float', '.zip', '.hint'].some((c) => sel.includes(c)), sel).toBe(true)
+    expect(brief).not.toContain('.burst')
+  })
+
+  it('plays twice, then holds where it ends (off the edge for the shine and zip)', () => {
+    const r = rule(brief)
+    expect(r).toMatch(/animation-iteration-count:\s*2;/)
+    expect(r).toMatch(/animation-fill-mode:\s*forwards;/)
+  })
+})

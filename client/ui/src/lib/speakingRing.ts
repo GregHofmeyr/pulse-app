@@ -91,17 +91,20 @@ export function effectiveStyle(style: RingStyle, o: { classicForAll: boolean }):
 
 /** `animating`: within the 8-ring cap. `focused`: the Pulse window has focus; behind a game or another app every lit
  * ring shows still (lit still = speaking), so the WebView stops producing frames (#705). The channel list is always
- * still. */
-export function ringState(o: { lit: boolean; place: RingPlace; style: RingStyle; reducedMotion: boolean; streaming: boolean; animating: boolean; focused: boolean }): RingState {
+ * still. `lite`: the engine can't afford an endless ring (WebKitGTK, #806), so call rings show still there too; the
+ * Profile settings preview still moves, it's where you pick one. */
+export function ringState(o: { lit: boolean; place: RingPlace; style: RingStyle; reducedMotion: boolean; streaming: boolean; animating: boolean; focused: boolean; lite?: boolean }): RingState {
   if (!o.lit) return 'off'
   if (o.place === 'list' || o.reducedMotion || o.streaming || !o.focused || !o.animating) return 'still'
+  if (o.lite && o.place !== 'preview') return 'still'
   return 'on'
 }
 
 /** Whether a visible ring of this (effective) style asks the core for levels: reactive, moving, in a focused window
- * (an unfocused one shows every ring still, #705), and a call tile (the preview fakes its own; the list is still). */
-export function watchesLevels(style: RingStyle, o: { reducedMotion: boolean; streaming: boolean; focused: boolean; place: RingPlace }): boolean {
-  return isReactive(style) && !o.reducedMotion && !o.streaming && o.focused && o.place !== 'list' && o.place !== 'preview'
+ * (an unfocused one shows every ring still, #705), and a call tile (the preview fakes its own; the list is still).
+ * Never on a `lite` engine (#806): its call rings are still, so the levels would only cost IPC. */
+export function watchesLevels(style: RingStyle, o: { reducedMotion: boolean; streaming: boolean; focused: boolean; place: RingPlace; lite?: boolean }): boolean {
+  return isReactive(style) && !o.reducedMotion && !o.streaming && o.focused && !o.lite && o.place !== 'list' && o.place !== 'preview'
 }
 
 /** The Profile settings preview (§3.3, §7.1): a 96px avatar, whose 1.32 D ring box (127px) fits the 200px panel. */

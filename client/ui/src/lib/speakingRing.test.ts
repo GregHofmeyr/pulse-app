@@ -109,6 +109,19 @@ describe('speaking rings (#651)', () => {
     expect(ringState({ ...base, focused: true })).toBe('on')
   })
 
+  // #806: on WebKitGTK every lit call ring is still and asks for no levels; the preview still moves
+  it('a_lite_engine_shows_lit_call_rings_still', () => {
+    const base = { lit: true, place: 'stage' as RingPlace, style: 'bars' as RingStyle, reducedMotion: false, streaming: false, animating: true, focused: true, lite: true }
+    for (const s of RING_STYLES) expect(ringState({ ...base, style: s.key }), s.key).toBe('still')
+    for (const place of ['stage', 'strip', 'band', 'list'] as RingPlace[]) expect(ringState({ ...base, place }), place).toBe('still')
+    expect(ringState({ ...base, place: 'preview' })).toBe('on')
+    expect(ringState({ ...base, lit: false })).toBe('off')
+    expect(ringState({ ...base, lite: false })).toBe('on')
+    const o = { reducedMotion: false, streaming: false, focused: true, place: 'stage' as RingPlace, lite: true }
+    for (const s of RING_STYLES) expect(watchesLevels(s.key, o), s.key).toBe(false)
+    expect(watchesLevels('bars', { ...o, lite: false })).toBe(true)
+  })
+
   it('classic_for_all_forces_the_style_but_keeps_the_colour', () => {
     expect(effectiveStyle('bars', { classicForAll: true })).toBe('classic')
     expect(effectiveStyle('bars', { classicForAll: false })).toBe('bars')

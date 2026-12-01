@@ -150,6 +150,13 @@ describe('the editable card', () => {
     expect(q('.card').compareDocumentPosition(q('[role=alert]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  // #806: the editor's name plays its effect briefly (it rests on WebKitGTK until hovered; a new effect plays again)
+  it('the_name_effect_plays_briefly', () => {
+    show()
+    const n = q('.name-view .name').classList
+    expect(n.contains('fx-play') && n.contains('fx-brief')).toBe(true)
+  })
+
   it('name_shows_styled_when_blurred_and_input_when_focused', () => {
     show()
     expect(document.querySelector('input[aria-label="Display name"]')).toBeNull()

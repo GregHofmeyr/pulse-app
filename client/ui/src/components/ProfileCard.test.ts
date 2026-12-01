@@ -462,6 +462,20 @@ describe('ProfileCard', () => {
     expect(show({ preview: true }).querySelector('button.avatar-link')).toBeNull()
   })
 
+  // #806: the editor's preview plays its name effect briefly too (it rests on WebKitGTK until hovered), as the full card
+  // does (#805); the quick card plays it only on hover
+  it("the preview's and the full card's names play briefly; the quick card's doesn't play", () => {
+    const named = (el: HTMLElement) => el.querySelector('.name')!.classList
+    let n = named(show({ preview: true }))
+    expect(n.contains('fx-play') && n.contains('fx-brief')).toBe(true)
+    unmount(cmp!)
+    n = named(show({ size: 'full' }))
+    expect(n.contains('fx-play') && n.contains('fx-brief')).toBe(true)
+    unmount(cmp!)
+    n = named(show())
+    expect(n.contains('fx-play') || n.contains('fx-brief')).toBe(false)
+  })
+
   it('your own card (quick and full) has Edit profile; it closes the card and the full profile and asks for Settings → Profile', () => {
     const edit = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Edit profile')
     expect(edit(show())).toBeUndefined() // someone else's

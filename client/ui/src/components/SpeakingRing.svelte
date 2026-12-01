@@ -13,6 +13,7 @@
   // layers stay mounted. Levels (--lvl) are written onto the root by lib/ringLevels, never through state.
   import { untrack } from 'svelte'
   import { motion, observe } from '../lib/animate.svelte'
+  import { onWebKitGtk } from '../lib/engine'
   import { register, resetSpeed, setWatching } from '../lib/ringLevels.svelte'
   import { userOf } from '../lib/selectors'
   import { effectiveStyle, ringColorOf, ringState, ringStyleOf, speakCss, watchesLevels, type RingColor, type RingPlace, type RingStyle } from '../lib/speakingRing'
@@ -52,8 +53,12 @@
   const preview = $derived(place === 'preview')
   const eff = $derived(preview || own ? (style ?? ringStyleOf(user)) : effectiveStyle(style ?? ringStyleOf(user), { classicForAll: ringPrefs.classic }))
   const css = $derived(speakCss(user, color ?? ringColorOf(user), nameBg('side')))
-  const ringNow = $derived(ringState({ lit: speaking, place, style: eff, reducedMotion: motion.reducedMotion, streaming: motion.streaming, focused: windowFocus.focused, animating: preview || isAnimating(userId) }))
-  const watches = $derived(watchesLevels(eff, { reducedMotion: motion.reducedMotion, streaming: motion.streaming, focused: windowFocus.focused, place }))
+  // WebKitGTK (#806): a lit call ring shows its still look. Measured in WebKitGTK 2.54 at 2560x1600, one moving ring
+  // cost 2-3 CPU-s in 6 s (the whole window re-composited every frame, at the screen's refresh rate), steps() didn't
+  // help, and the still look costs nothing over an idle stage.
+  const lite = onWebKitGtk()
+  const ringNow = $derived(ringState({ lit: speaking, place, style: eff, reducedMotion: motion.reducedMotion, streaming: motion.streaming, focused: windowFocus.focused, animating: preview || isAnimating(userId), lite }))
+  const watches = $derived(watchesLevels(eff, { reducedMotion: motion.reducedMotion, streaming: motion.streaming, focused: windowFocus.focused, place, lite }))
   const small = $derived(d < 48)
   const dots = $derived(small ? 12 : 24)
   const bars = $derived(small ? BAR_LIST.filter((b) => b.i % 2 === 0) : BAR_LIST)

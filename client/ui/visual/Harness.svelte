@@ -14,6 +14,9 @@
   //   (`transformed`: opened inside a transformed box, as a grid tile or a popover mid-entrance; the cross is the cursor, #763)
   //   (comment: someone else's comment on your build, #622);   builds: a builds channel's right panel (#623);   popout: the build
   //   pop-out window, its video playing in place (#627)
+  //   voice: a voice stage of four tiles, `speakers` (1-4, default 2) of them talking with the `ring` style, their levels
+  //   faked at the core's ~14 Hz (#806: what an endless ring costs on WebKitGTK)
+  //   invite: a server invite card in a chat, `pack` = sealed (yours to open) | open (#806: its endless shine)
   import { tick } from 'svelte'
   import ProfileEditor from '../src/components/profileEditor/ProfileEditor.svelte'
   import ShowUp from '../src/components/profileEditor/ShowUp.svelte'
@@ -35,6 +38,9 @@
   import BuildsPanel from '../src/components/BuildsPanel.svelte'
   import BuildPopout from '../src/BuildPopout.svelte'
   import VolumeMixer from '../src/components/VolumeMixer.svelte'
+  import ServerInviteCard from '../src/components/ServerInviteCard.svelte'
+  import { voice } from '../src/lib/voice.svelte'
+  import { apply as applyLevels } from '../src/lib/ringLevels.svelte'
   import { profileEditor, ProfileEditorState, type EditorSection } from '../src/lib/profileEditor.svelte'
   import { app } from '../src/lib/store.svelte'
   import { emptyState } from '../src/lib/state'
@@ -68,6 +74,18 @@
       voice: { V1: [twin, ...Object.values(people).map((p) => p.user).filter((u) => u.id !== twin.id).slice(0, 3)].map((u) => ({ user_id: u.id, flags: { muted: false, deafened: false } })) },
       dmMembers: { D1: [me.id, twin.id] },
     } as never
+  }
+
+  // `voice`: four people on a stage, the first `speakers` talking, every one with the query's ring style
+  const VOICE_IDS = ['U2', 'U3', 'U4', 'U5']
+  const speakers = VOICE_IDS.slice(0, Math.min(4, Math.max(1, Number(q.get('speakers')) || 2)))
+  if (view === 'voice') {
+    const ring = q.get('ring') ?? 'classic'
+    const ringed = Object.fromEntries(Object.entries(people).map(([id, p]) => [id, { ...p, user: { ...p.user, ring_style: ring, ring_color: 'green' } }]))
+    app.state = { ...app.state, people: ringed } as never
+    voice.speaking = new Set(speakers)
+    // the core's speaking_levels, ~14 Hz: a reactive ring (Liquid, Wave of dots, Bars) moves with them
+    setInterval(() => applyLevels(Object.fromEntries(speakers.map((id) => [id, Math.round(Math.random() * 20) / 20]))), 70)
   }
 
   // Server settings and the menus: you own the first server (every owner's section shows) and sit in its Lounge
@@ -177,6 +195,12 @@
   <div class="builds"><BuildsPanel channelId="B1" serverId="S1" facets={{ total: 12, games: [] }} game={undefined} onGame={noop} archived={false} onArchived={noop} sort={(q.get('sort') ?? 'comments') as never} /></div>
 {:else if view === 'popout'}
   <div class="popout"><BuildPopout /></div>
+{:else if view === 'voice'}
+  <div class="voice">
+    {#each VOICE_IDS as id (id)}<div class="slot"><UserTile entry={{ userId: id, name: people[id].user.display_name ?? '', muted: false, deafened: false, pending: false }} serverId="S1" height={380} onMenu={noop} /></div>{/each}
+  </div>
+{:else if view === 'invite'}
+  <div class="pad"><ServerInviteCard code={q.get('pack') === 'open' ? 'OPEN' : 'SEALED'} /></div>
 {:else if (view === 'full' || view === 'full-server') && fullOpen}
   <FullProfile userId={me.id} serverId={view === 'full-server' ? 'S1' : null} onClose={() => {}} />
 {/if}
@@ -184,7 +208,7 @@
 {#if !shot}
   <div class="bar">
     <select aria-label="View" value={view} onchange={(e) => go('view', e.currentTarget.value)}>
-      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server', 'leaderboard', 'rows', 'settings', 'server', 'menu', 'builds', 'popout', 'mixer'] as v (v)}<option>{v}</option>{/each}
+      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server', 'leaderboard', 'rows', 'settings', 'server', 'menu', 'builds', 'popout', 'mixer', 'voice', 'invite'] as v (v)}<option>{v}</option>{/each}
     </select>
     <select aria-label="Theme" value={themeKey} onchange={(e) => go('theme', e.currentTarget.value)}>
       {#each THEMES as t (t.key)}<option value={t.key}>{t.label}</option>{/each}
@@ -220,6 +244,8 @@
   .stage { display: flex; flex-direction: column; gap: 12px; }
   .stage .tile { position: relative; background: var(--bg-2); border-radius: var(--radius-lg); }
   .dm { min-width: 0; display: flex; flex-direction: column; background: var(--bg-2); }
+  .voice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; max-width: 1100px; }
+  .voice .slot { position: relative; height: 380px; }
   .builds { display: flex; height: 100vh; justify-content: flex-end; }
   .popout { width: min(420px, 100vw); height: 640px; overflow: hidden; }
   .popout :global(.build-popout) { height: 640px; }

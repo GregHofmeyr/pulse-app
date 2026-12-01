@@ -24,7 +24,7 @@
   import { cardLook } from '../lib/theme.svelte'
   import { mediaUrl } from '../lib/emoji'
   import { renderMarkdown } from '../lib/markdown'
-  import { animateEmojiIn, shouldAnimateProfile, wireAnimated } from '../lib/animate.svelte'
+  import { animateEmojiIn, profileBrief, shouldAnimateProfile, wireAnimated } from '../lib/animate.svelte'
   import { cardStatLines } from '../lib/profileFormat'
   import BadgeIcon from './BadgeIcon.svelte'
   import { badgeStore, fallbackName } from '../lib/badges.svelte'
@@ -107,7 +107,7 @@
   const banner = $derived(card.banner_hash)
   const bannerStill = $derived(card.banner_still)
   const wireBanner = $derived<Attachment<HTMLImageElement>>((img) => {
-    if (banner && bannerStill && bannerStill !== banner) return wireAnimated(img, mediaUrl(banner), mediaUrl(bannerStill), (s) => shouldAnimateProfile('card', s))
+    if (banner && bannerStill && bannerStill !== banner) return wireAnimated(img, mediaUrl(banner), mediaUrl(bannerStill), (s) => shouldAnimateProfile('card', s), undefined, profileBrief('card'))
   })
 
   let draft = $state('')
@@ -188,7 +188,7 @@
         {@render editable.name()}
         <div class="handle edit"><span class="at">@{user.username} ·</span>{@render editable.pronouns()}</div>
       {:else}
-        <Name userId={user.id} serverId={null} text={name} interactive={false} size="card" bg={nameBg} user={preview ? user : undefined} play={preview || (size === 'full' && 'brief')} />
+        <Name userId={user.id} serverId={null} text={name} interactive={false} size="card" bg={nameBg} user={preview ? user : undefined} play={preview || size === 'full' ? 'brief' : false} />
         <div class="handle">@{user.username}{card.pronouns ? ` · ${card.pronouns}` : ''}</div>
       {/if}
     </div>

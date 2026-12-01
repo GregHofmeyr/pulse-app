@@ -4,6 +4,7 @@
 import { untrack } from 'svelte'
 import type { Attachment } from 'svelte/attachments'
 import { isMediaHash, isMediaUrl, mediaUrl } from './emoji'
+import { onWebKitGtk } from './engine'
 import { watchWindowFocus, windowFocus } from './windowFocus.svelte'
 
 export type AnimateMode = 'always' | 'hover' | 'never'
@@ -90,12 +91,24 @@ export function shouldAnimateProfile(place: 'card' | 'list', s: AnimateState): b
   return place === 'card' || s.hovered
 }
 
+/** How long a card's animated picture plays on WebKitGTK before it rests on its still (#806). */
+export const BRIEF_MS = 5000
+
+/** A profile picture's or banner's brief play (#806): on WebKitGTK a card's animated picture (which would play for as
+ *  long as the card is open) plays BRIEF_MS, then rests until hovered. Each frame of it re-composites the whole window
+ *  there (a 20 fps banner measured at about +0.8 CPU-s in 6 s in WebKitGTK 2.54 at 2560x1600); WebView2 keeps it moving.
+ *  0: no limit (lists animate only while hovered anyway). */
+export function profileBrief(place: 'list' | 'card', webkitGtk: boolean = onWebKitGtk()): number {
+  return place === 'card' && webkitGtk ? BRIEF_MS : 0
+}
+
 /**
  * Keeps `img`'s src on `anim` or `still` as `decide` says (it is read reactively). Hover counts
  * over the button holding the image (a reaction chip, picker cell or autocomplete row), else the
- * image itself; `hovered` overrides that. Returns the cleanup.
+ * image itself; `hovered` overrides that. `brief` (ms, #806): once allowed to play it plays that long, then shows the
+ * still while not hovered; when `decide` says no (off screen, unfocused) it starts over. Returns the cleanup.
  */
-export function wireAnimated(img: HTMLImageElement, anim: string, still: string, decide: (s: AnimateState) => boolean, hovered?: () => boolean): () => void {
+export function wireAnimated(img: HTMLImageElement, anim: string, still: string, decide: (s: AnimateState) => boolean, hovered?: () => boolean, brief = 0): () => void {
   return untrack(() => {
     watchMotion()
     let visible = $state(false)
@@ -108,14 +121,30 @@ export function wireAnimated(img: HTMLImageElement, anim: string, still: string,
       target.addEventListener('pointerleave', leave)
     }
     const unobserve = observe(img, (v) => (visible = v))
+    let rested = $state(false)
+    let timer: ReturnType<typeof setTimeout> | undefined
     const stop = $effect.root(() => {
+      const state = $derived({ focused: windowFocus.focused, visible, hovered: hovered ? hovered() : pointer, reducedMotion: motion.reducedMotion, streaming: motion.streaming })
+      const may = $derived(decide(state))
+      // the brief play's clock: runs from when it may play, and starts over once it may not
       $effect(() => {
-        const on = decide({ focused: windowFocus.focused, visible, hovered: hovered ? hovered() : pointer, reducedMotion: motion.reducedMotion, streaming: motion.streaming })
+        if (!brief) return
+        if (!may) {
+          clearTimeout(timer)
+          timer = undefined
+          rested = false
+        } else if (timer === undefined && !untrack(() => rested)) {
+          timer = setTimeout(() => (rested = true), brief)
+        }
+      })
+      $effect(() => {
+        const on = may && (!rested || state.hovered)
         const src = on ? anim : still
         if (img.getAttribute('src') !== src) img.setAttribute('src', src)
       })
     })
     return () => {
+      clearTimeout(timer)
       stop()
       unobserve()
       target.removeEventListener('pointerenter', enter)

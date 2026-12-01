@@ -321,6 +321,11 @@
   @keyframes pack-burst { 0% { transform: scale(.2); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
   @keyframes pack-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4px) rotate(-.6deg); } }
   @keyframes pack-hintfade { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+  /* WebKitGTK (#806): the shine, bob, zip and glow play a few times, then rest (each ends where it rests: the shine and
+     zip past the edge, the bob and glow at their start); pointing at the card plays them on. Measured in WebKitGTK
+     2.54 at 2560x1600, a card in a chat looping forever cost 3-3.5 CPU-s in 6 s, the whole window re-composited every
+     frame; WebView2 keeps the endless loop. */
+  :global(.webkitgtk) .zone:not(:hover) :is(.rarity, .sweep, .float, .zip, .hint) { animation-iteration-count: 2; animation-fill-mode: forwards; }
   /* a paused window or a stream: it holds still */
   :global(.streaming) .zone *, :global(.unfocused) .zone * { animation-play-state: paused; }
   /* less motion (#538): the pack is held still (no bob, zip or sweep) and a click opens it, so it reads as one */
