@@ -19,7 +19,7 @@ use crate::commands::Core;
 
 impl Api {
     /// A page of a builds channel's builds (30), newest first by when they were saved or in `sort` (#623); `before` (the
-    /// last one before) pages on. Archived
+    /// last one before) pages on, from `before_key` (its sort key as fetched, #786) in a sorted list. Archived
     /// ones only with `archived`; `game` narrows to one game, `favourite` to your starred ones, `q` to builds with those
     /// words.
     #[allow(clippy::too_many_arguments)]
@@ -33,6 +33,7 @@ impl Api {
         q: Option<&str>,
         sort: BuildSort,
         before: Option<MessageId>,
+        before_key: Option<&str>,
     ) -> Result<Vec<Message>, ApiError> {
         let mut req = self
             .http
@@ -56,6 +57,10 @@ impl Api {
         }
         if let Some(b) = before {
             req = req.query(&[("before", b.to_string())]);
+            // a server from before #786 ignores it (and looks the build's key up)
+            if let Some(k) = before_key.filter(|_| sort != BuildSort::Newest) {
+                req = req.query(&[("before_key", k)]);
+            }
         }
         Self::clip_parse(req.send().await).await
     }
@@ -503,7 +508,8 @@ pub async fn cancel_build_save(core: State<'_, Core>, nonce: String) -> Result<(
     Ok(())
 }
 
-/// `favourite` (only your starred builds) may be absent: not starred-only; `sort` absent: newest first.
+/// `favourite` (only your starred builds) may be absent: not starred-only; `sort` absent: newest first. `before_key`:
+/// the sort key `before` was fetched with (#786); an older page leaves it out.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn list_builds(
@@ -516,6 +522,7 @@ pub async fn list_builds(
     q: Option<String>,
     sort: Option<BuildSort>,
     before: Option<MessageId>,
+    before_key: Option<String>,
 ) -> Result<Vec<Message>, ApiError> {
     let (api, token) = core.current()?;
     let favourite = favourite.unwrap_or(false);
@@ -530,6 +537,7 @@ pub async fn list_builds(
             q.as_deref(),
             sort.unwrap_or_default(),
             before,
+            before_key.as_deref(),
         )
         .await,
     )
@@ -747,6 +755,7 @@ mod tests {
                 Some("raven build"),
                 BuildSort::Comments,
                 Some(before),
+                Some("12"),
             )
             .await
             .unwrap();
@@ -763,15 +772,50 @@ mod tests {
         assert!(line.contains("favourite=true"), "{line}");
         assert!(line.contains(&format!("before={before}")), "{line}");
         assert!(line.contains("sort=comments"), "{line}");
+        assert!(line.contains("before_key=12"), "{line}");
+    }
+
+    /// Newest first pages by id alone: no key goes.
+    #[tokio::test]
+    async fn list_builds_newest_sends_no_key() {
+        let (api, seen) = capture("[]").await;
+        let (ch, before) = (ChannelId::new(), MessageId::new());
+        api.list_builds(
+            "t",
+            ch,
+            None,
+            false,
+            false,
+            None,
+            BuildSort::Newest,
+            Some(before),
+            Some("x"),
+        )
+        .await
+        .unwrap();
+        let req = first(&seen);
+        let line = req.lines().next().unwrap();
+        assert!(line.contains(&format!("before={before}")), "{line}");
+        assert!(!line.contains("before_key"), "{line}");
     }
 
     #[tokio::test]
     async fn list_builds_without_filters_sends_none() {
         let (api, seen) = capture("[]").await;
         let ch = ChannelId::new();
-        api.list_builds("t", ch, None, false, false, None, BuildSort::Newest, None)
-            .await
-            .unwrap();
+        api.list_builds(
+            "t",
+            ch,
+            None,
+            false,
+            false,
+            None,
+            BuildSort::Newest,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
         let req = first(&seen);
         let line = req.lines().next().unwrap();
         assert!(

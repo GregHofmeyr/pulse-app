@@ -676,6 +676,8 @@ export const api = {
     channelId: string,
     f: { game?: string; archived?: boolean; q?: string; favourite?: boolean; sort?: BuildSort } = {},
     before?: string,
+    /** `before`'s sort key as fetched (#786): a sorted list pages on from it even once that build is gone or changed. */
+    beforeKey?: string | number | null,
   ) =>
     invoke<Message[]>('list_builds', {
       channelId,
@@ -685,6 +687,7 @@ export const api = {
       q: f.q ?? null,
       sort: f.sort ?? null,
       before: before ?? null,
+      ...(before && beforeKey != null ? { beforeKey: String(beforeKey) } : {}),
     }),
   getBuild: (messageId: string) => invoke<Message>('get_build', { messageId }),
   /** A builds channel's counts per game; `q` counts only the builds its words find (#664). */

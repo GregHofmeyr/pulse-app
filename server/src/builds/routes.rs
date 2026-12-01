@@ -261,6 +261,10 @@ struct ListQuery {
     /// The order (#623); `before` pages on in it.
     #[serde(default)]
     sort: BuildSort,
+    /// The sort key `before` had when its page was fetched (#786): its updated time, comment count or title. With it
+    /// the next page follows on from that point even if the build was deleted or changed since; without it (clients
+    /// before #786) the build's current key is looked up.
+    before_key: Option<String>,
 }
 
 /// A build's sort key for `sort` as SQL over `builds {b}` joined to its message `{m}`, and whether it goes down (`None`
@@ -276,6 +280,32 @@ fn sort_key(sort: BuildSort, b: &str, m: &str) -> Option<(String, bool)> {
             true,
         )),
         BuildSort::Title => Some((format!("{b}.title COLLATE NOCASE"), false)),
+    }
+}
+
+/// A page cursor's sort key (`before_key`, #786), typed as its order compares it.
+enum CursorKey {
+    Text(String),
+    Count(i64),
+}
+
+impl CursorKey {
+    fn push(&self, qb: &mut sqlx::QueryBuilder<sqlx::Sqlite>) {
+        match self {
+            CursorKey::Text(t) => qb.push_bind(t.clone()),
+            CursorKey::Count(n) => qb.push_bind(*n),
+        };
+    }
+}
+
+/// `before_key` for `sort`: a comment count is a whole number; an updated time or a title is text.
+fn cursor_key(sort: BuildSort, k: &str) -> AppResult<CursorKey> {
+    match sort {
+        BuildSort::Comments => k
+            .parse::<u32>()
+            .map(|n| CursorKey::Count(n.into()))
+            .map_err(|_| bad("That page cursor isn't a comment count.")),
+        _ => Ok(CursorKey::Text(k.to_string())),
     }
 }
 
@@ -297,8 +327,9 @@ pub(super) fn push_match(qb: &mut sqlx::QueryBuilder<sqlx::Sqlite>, fts: String)
 /// `GET /channels/{id}/builds`: a page of a builds channel's live builds, newest first by when they were saved (an
 /// edit never moves one), or in another `sort` (#623). Archived builds only with `archived=true`; `game` narrows it to
 /// one game, `q` to builds matching its words and `favourite=true` to the ones you have starred. `before` is the last
-/// build of the page before: the next page starts after it in the same order (a build that's gone since ends the
-/// list).
+/// build of the page before, and `before_key` its sort key as fetched (#786): the next page starts after that point in
+/// the same order. Without `before_key` (older clients) the build's current key is used, and one that's gone since ends
+/// the list.
 async fn list(
     State(s): State<AppState>,
     AuthUser(me): AuthUser,
@@ -329,18 +360,35 @@ async fn list(
             }
             // after the cursor in the order: a lower (or higher) key, or the same key and an older build
             Some((expr, down)) => {
-                let (cursor, _) = sort_key(q.sort, "cb", "cm").expect("a key");
-                let cursor = format!(
-                    "(SELECT {cursor} FROM builds cb JOIN messages cm ON cm.id = cb.message_id WHERE cb.message_id = "
-                );
                 let op = if *down { "<" } else { ">" };
-                qb.push(format!(" AND ({expr} {op} {cursor}"))
-                    .push_bind(before.to_string())
-                    .push(format!(") OR ({expr} = {cursor}"))
-                    .push_bind(before.to_string())
-                    .push(") AND b.message_id < ")
-                    .push_bind(before.to_string())
-                    .push("))");
+                match q.before_key.as_deref() {
+                    // the key as the client saw it (#786): a snapshot, so a build deleted or changed since still marks
+                    // the spot
+                    Some(k) => {
+                        let k = cursor_key(q.sort, k)?;
+                        qb.push(format!(" AND ({expr} {op} "));
+                        k.push(&mut qb);
+                        qb.push(format!(" OR ({expr} = "));
+                        k.push(&mut qb);
+                        qb.push(" AND b.message_id < ")
+                            .push_bind(before.to_string())
+                            .push("))");
+                    }
+                    // an older client: the build's key now (a build that's gone since ends the list)
+                    None => {
+                        let (cursor, _) = sort_key(q.sort, "cb", "cm").expect("a key");
+                        let cursor = format!(
+                            "(SELECT {cursor} FROM builds cb JOIN messages cm ON cm.id = cb.message_id WHERE cb.message_id = "
+                        );
+                        qb.push(format!(" AND ({expr} {op} {cursor}"))
+                            .push_bind(before.to_string())
+                            .push(format!(") OR ({expr} = {cursor}"))
+                            .push_bind(before.to_string())
+                            .push(") AND b.message_id < ")
+                            .push_bind(before.to_string())
+                            .push("))");
+                    }
+                }
             }
         }
     }

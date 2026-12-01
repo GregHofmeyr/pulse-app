@@ -14,7 +14,7 @@
   import BuildRow from './BuildRow.svelte'
   import BuildsHeader from './BuildsHeader.svelte'
   import BuildsPanel from './BuildsPanel.svelte'
-  import { buildFacetsOf, buildFeedFailed, dropBuildFeed, dropSearchFacets, buildFeedKey, buildFilter, loadBuildPage, openBuildFeed, refreshedBuild, setBuildFacets, settleBuild, unsureBuilds, type BuildFeed, type BuildFilter } from '../lib/builds'
+  import { buildFacetsOf, buildFeedFailed, dropBuildFeed, dropSearchFacets, buildFeedKey, feedCursor, buildFilter, loadBuildPage, openBuildFeed, refreshedBuild, setBuildFacets, settleBuild, unsureBuilds, type BuildFeed, type BuildFilter } from '../lib/builds'
   import { barActions as shownActions, bulkPartial, bulkPlan, bulkSummary, runChunks, rangeSelected, toggleSelected, type BulkAction, type BuildMenuItem, type SelectBarAction } from '../lib/buildSelect'
   import { buildRights, isFavourite, refetchedFeed } from '../lib/builds'
   import { menuPoint } from '../lib/participantMenu'
@@ -129,7 +129,6 @@
       facetsFailed = false
     }),
   )
-  let searchTimer: ReturnType<typeof setTimeout> | undefined
   $effect(() =>
     onAppEvent((e) => {
       const ours =
@@ -137,46 +136,37 @@
         : e.t === 'MessageDeleted' ? e.d.channel_id === channelId && !e.d.thread_root_id
         : e.t === 'BuildsArchived' ? e.d.channel_id === channelId
         : false
-      // a star changes no counts; a search's (or a sorted view's) Favourites are fetched again (events can't place a
-      // build there)
-      if (e.t === 'BuildFavouriteChanged' && e.d.channel_id === channelId && refetchedFeed(filter)) {
-        clearTimeout(searchTimer)
-        searchTimer = setTimeout(() => { if (refetchedFeed(filter)) refetch() }, FACETS_DEBOUNCE_MS)
-        return
-      }
+      // a star changes no counts; a sorted or searched view isn't fetched again either: events place or update its
+      // builds where they're held, keeping the scroll (#786)
       if (!ours) return
       // a fetch already under way may predate the change: its answer is ignored and the counts asked for a second later
       facetsSeq++
       facetsSoon = true
       facetsFailed = false
       facetsTick++
-      // a search's matches (or a sorted view, #623) are fetched again, not guessed from the event
-      clearTimeout(searchTimer)
-      searchTimer = setTimeout(() => {
-        if (refetchedFeed(filter)) refetch()
-      }, FACETS_DEBOUNCE_MS)
     }),
   )
-  $effect(() => () => clearTimeout(searchTimer))
 
   // --- paging: one fetch per feed at a time (its `loading` flag), so builds deleted meanwhile stay gone ---
   let failedKey = $state<string | null>(null)
   let error = $state('')
   const epochs = new Map<string, number>()
-  const unfetched = (f: BuildFeed | undefined) => !f || (!f.items.length && !f.start && !f.loading)
+  const unfetched = (f: BuildFeed | undefined) => !f || (!f.items.length && !f.start && !f.loading && !f.cursor)
 
   async function fetchPage(older: boolean, fav = false): Promise<boolean> {
     const k = fav ? favKey : key
     const f = fav ? favFilter : filter
     const held = app.state.buildFeeds[k]
     if (held?.loading) return false
-    if (older && (!held || held.start || !held.items.length)) return false
+    // the cursor outlives its build (#786): a list whose last build was deleted still pages on
+    const cursor = held && feedCursor(held)
+    if (older && (!held || held.start || !cursor)) return false
     if (unfetched(held)) epochs.set(k, (epochs.get(k) ?? 0) + 1)
     const epoch = epochs.get(k)
-    const before = older ? held!.items[held!.items.length - 1].id : undefined
+    const before = older ? cursor : undefined
     app.state = openBuildFeed(app.state, channelId, f)
     try {
-      const page = (await api.listBuilds(channelId, f, before)) ?? []
+      const page = (await api.listBuilds(channelId, f, before?.id, before?.key)) ?? []
       if (epochs.get(k) !== epoch) return false
       app.state = loadBuildPage(app.state, k, page)
       if (failedKey === k) failedKey = null
@@ -189,17 +179,9 @@
       return false
     }
   }
-  /** Throws the current feeds (the browse feed and its Favourites) away and fetches them fresh. */
-  function refetch() {
-    for (const k of [key, favKey]) {
-      if (!(k in app.state.buildFeeds)) continue
-      epochs.set(k, (epochs.get(k) ?? 0) + 1)
-      app.state = dropBuildFeed(app.state, k)
-    }
-  }
 
   // A search's (or a sorted view's, #623) feed is thrown away once its words or order change or the channel closes: one
-  // per query would pile up, and events never place builds in it (coming back to it fetches it again).
+  // per query would pile up (coming back to it fetches it again).
   $effect(() => {
     const ks = [key, favKey]
     if (!refetchedFeed(filter)) return

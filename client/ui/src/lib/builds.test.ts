@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildFeedKey, buildThumb, refreshedBuild, unsureBuilds, isArchived, isQuickDrop, loadBuildPage, matchesBuildFilter, openBuildFeed, buildFeedFailed, setBuildFacets, buildFacetsOf, dropSearchFacets } from './builds'
+import { buildFeedKey, buildCursor, compareBuilds, feedCursor, buildThumb, refreshedBuild, unsureBuilds, isArchived, isQuickDrop, loadBuildPage, matchesBuildFilter, openBuildFeed, buildFeedFailed, setBuildFacets, buildFacetsOf, dropSearchFacets } from './builds'
 import { applyEvent, applyReady, emptyState, type AppState } from './state'
 import type { Message } from './protocol/Message'
 import type { Build } from './protocol/Build'
@@ -41,7 +41,7 @@ describe('build feeds', () => {
     expect(s.messages['B1']).toBeUndefined()
   })
 
-  it('a search feed is refetched, not joined', () => {
+  it('a search feed is never joined (only the server matches words)', () => {
     let s = openBuildFeed(emptyState(), 'B1', { q: 'raven' })
     s = loadBuildPage(s, buildFeedKey('B1', { q: 'raven' }), [])
     s = applyEvent(s, created(build('M2')), 0)
@@ -248,6 +248,78 @@ describe('build feeds', () => {
     expect(buildFeedKey('B1', {})).toBe(buildFeedKey('B1', { game: '', q: '  ', archived: false }))
     expect(buildFeedKey('B1', { archived: true })).not.toBe(buildFeedKey('B1', {}))
     expect(buildFeedKey('B1', { q: 'raven' })).not.toBe(buildFeedKey('B1', {}))
+  })
+})
+
+describe('sorted feeds (#786)', () => {
+  const del = (id: string) => ({ t: 'MessageDeleted' as const, d: { channel_id: 'B1', message_id: id, author_id: 'U2', thread_root_id: null, mentions: [] } })
+  /** A sorted feed of B1 with this page loaded; `full`: a whole page (more to come). */
+  function sorted(f: Parameters<typeof buildFeedKey>[1], page: Message[], full = false): [AppState, string] {
+    const key = buildFeedKey('B1', f)
+    let s = openBuildFeed(emptyState(), 'B1', f)
+    const filler = full ? Array.from({ length: 30 - page.length }, (_, i) => build(`M0${String(i).padStart(2, '0')}`, { title: 'zz', reply_count: 0, updated_at: '2026-01-01T00:00:00.000Z' })) : []
+    s = loadBuildPage(s, key, [...page, ...filler])
+    return [s, key]
+  }
+
+  it('orders as the server does: key first, then the newer build', () => {
+    const c = (id: string, key: string | number | null) => ({ id, key })
+    expect(compareBuilds('comments', c('M1', 5), c('M2', 2))).toBeLessThan(0)
+    expect(compareBuilds('comments', c('M1', 2), c('M2', 2))).toBeGreaterThan(0)
+    expect(compareBuilds('updated', c('M1', '2026-10-09T00:00:00Z'), c('M2', '2026-10-01T00:00:00Z'))).toBeLessThan(0)
+    // A–Z ignoring case, as COLLATE NOCASE
+    expect(compareBuilds('title', c('M1', 'alpha'), c('M2', 'Beta'))).toBeLessThan(0)
+    expect(compareBuilds('title', c('M1', 'Beta'), c('M2', 'alpha'))).toBeGreaterThan(0)
+    expect(compareBuilds(undefined, c('M2', null), c('M1', null))).toBeLessThan(0)
+  })
+
+  it("the cursor is the page's last build as fetched, and outlives its delete", () => {
+    const [s0, key] = sorted({ sort: 'comments' }, [build('M3', { reply_count: 4 }), build('M2', { reply_count: 1 })], true)
+    const last = s0.buildFeeds[key].items.at(-1)!
+    expect(s0.buildFeeds[key].cursor).toEqual(buildCursor(last, 'comments'))
+    const s = applyEvent(s0, del(last.id), 0)
+    expect(s.buildFeeds[key].items.map((m) => m.id)).not.toContain(last.id)
+    expect(feedCursor(s.buildFeeds[key])).toEqual({ id: last.id, key: 0 })
+  })
+
+  it('an edit moves a build to its new place, keeping the rest as they are', () => {
+    const [s0, key] = sorted({ sort: 'title' }, [build('M1', { title: 'Alpha' }), build('M2', { title: 'beta' }), build('M3', { title: 'Gamma' })])
+    const s = applyEvent(s0, updated(build('M1', { title: 'Delta' })), 0)
+    expect(ids(s, key)).toEqual(['M2', 'M1', 'M3'])
+    expect(s.buildFeeds[key].items[1].build?.title).toBe('Delta')
+  })
+
+  it('Recently updated: an edited build goes to the top', () => {
+    const at = (d: number) => `2026-10-0${d}T00:00:00.000Z`
+    const [s0, key] = sorted({ sort: 'updated' }, [build('M3', { updated_at: at(5) }), build('M2', { updated_at: at(4) }), build('M1', { updated_at: at(3) })])
+    const s = applyEvent(s0, updated(build('M1', { updated_at: at(9) })), 0)
+    expect(ids(s, key)).toEqual(['M1', 'M3', 'M2'])
+  })
+
+  it('moved past the loaded part, it leaves (a later page brings it); a change that keeps its key stays put', () => {
+    const [s0, key] = sorted({ sort: 'title' }, [build('M1', { title: 'Alpha' }), build('M2', { title: 'beta' })], true)
+    let s = applyEvent(s0, updated(build('M1', { title: 'zzzz' })), 0)
+    expect(ids(s, key)).not.toContain('M1')
+    s = applyEvent(s, updated(build('M2', { title: 'beta', notes: 'more crit' })), 0)
+    expect(ids(s, key)?.[0]).toBe('M2')
+    expect(s.buildFeeds[key].items[0].build?.notes).toBe('more crit')
+  })
+
+  it('a new build joins a sorted feed in its place, only as far as the feed reaches', () => {
+    const [s0, key] = sorted({ sort: 'title' }, [build('M1', { title: 'Alpha' }), build('M2', { title: 'Gamma' })], true)
+    let s = applyEvent(s0, created(build('M8', { title: 'beta' })), 0)
+    expect(ids(s, key)?.slice(0, 3)).toEqual(['M1', 'M8', 'M2'])
+    // after the cursor ('zz'): it comes with a later page
+    s = applyEvent(s, created(build('M9', { title: '~~~' })), 0)
+    expect(ids(s, key)).not.toContain('M9')
+  })
+
+  it('a searched and sorted feed updates the builds it holds but never adds one', () => {
+    const [s0, key] = sorted({ sort: 'title', q: 'raven' }, [build('M1', { title: 'Alpha' }), build('M2', { title: 'Gamma' })])
+    let s = applyEvent(s0, created(build('M8', { title: 'beta' })), 0)
+    expect(ids(s, key)).toEqual(['M1', 'M2'])
+    s = applyEvent(s, updated(build('M1', { title: 'Zeta' })), 0)
+    expect(ids(s, key)).toEqual(['M2', 'M1'])
   })
 })
 

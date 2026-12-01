@@ -2013,3 +2013,185 @@ async fn builds_sort_and_page_in_every_order() {
         .unwrap();
     assert_eq!(r.status(), 400);
 }
+
+// ---- Paging cursors (#786) ----
+
+/// The sort key a client keeps for a build as the cursor of the next page (`before_key`).
+fn key_of(m: &Message, sort: &str) -> String {
+    let b = m.build.as_ref().expect("a build");
+    match sort {
+        "updated" => b.updated_at.clone().unwrap_or_else(|| m.created_at.clone()),
+        "comments" => b.reply_count.to_string(),
+        "title" => b.title.clone(),
+        _ => unreachable!(),
+    }
+}
+
+/// A page of `limit` in `sort`, after `cursor` (a build and the key it had) when given.
+async fn page_after(
+    w: &World,
+    sort: &str,
+    limit: u32,
+    cursor: Option<(pulse_protocol::ids::MessageId, Option<String>)>,
+) -> Vec<Message> {
+    let mut q: Vec<(&str, String)> = vec![("sort", sort.into()), ("limit", limit.to_string())];
+    if let Some((id, key)) = cursor {
+        q.push(("before", id.to_string()));
+        if let Some(k) = key {
+            q.push(("before_key", k));
+        }
+    }
+    let r = w
+        .app
+        .http
+        .get(w.app.url(&format!("/channels/{}/builds", w.ch.id)))
+        .query(&q)
+        .bearer_auth(&w.alex.1)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 200, "page {sort} {q:?}");
+    r.json().await.unwrap()
+}
+
+async fn comment_on(w: &World, root: pulse_protocol::ids::MessageId) -> Message {
+    let r = post_json(
+        &w.app,
+        &w.sam.1,
+        &format!("/channels/{}/messages", w.ch.id),
+        json!({ "content": "nice", "thread_root_id": root }),
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    r.json().await.unwrap()
+}
+
+/// Paging with the key the client saw walks every order like the old cursor did.
+#[tokio::test]
+async fn paging_with_the_seen_key_walks_every_order() {
+    let w = world().await;
+    let old = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "beta" })).await;
+    let mid = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "Alpha" })).await;
+    let new = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "gamma" })).await;
+    comment_on(&w, mid.id).await;
+    comment_on(&w, mid.id).await;
+    comment_on(&w, old.id).await;
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    let r = w
+        .app
+        .http
+        .put(w.app.url(&format!("/builds/{}", old.id)))
+        .bearer_auth(&w.alex.1)
+        .json(&json!({ "title": "beta" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 200);
+    for (sort, want) in [
+        ("updated", vec![old.id, new.id, mid.id]),
+        ("comments", vec![mid.id, old.id, new.id]),
+        ("title", vec![mid.id, old.id, new.id]),
+    ] {
+        let mut paged = vec![];
+        let mut cursor = None;
+        loop {
+            let page = page_after(&w, sort, 1, cursor.clone()).await;
+            let Some(m) = page.first() else { break };
+            paged.push(m.id);
+            cursor = Some((m.id, Some(key_of(m, sort))));
+            assert!(paged.len() <= 3, "sort {sort:?} repeats: {paged:?}");
+        }
+        assert_eq!(paged, want, "sort {sort:?}");
+    }
+    // a comment count that isn't one is refused
+    let r = w
+        .app
+        .http
+        .get(w.app.url(&format!("/channels/{}/builds", w.ch.id)))
+        .query(&[
+            ("sort", "comments"),
+            ("before", &mid.id.to_string()),
+            ("before_key", "lots"),
+        ])
+        .bearer_auth(&w.alex.1)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 400);
+}
+
+/// The last build of a page deleted before the next page loads: the list carries on from where it was (an old
+/// client's cursor, without the key, still ends there as before).
+#[tokio::test]
+async fn a_deleted_page_boundary_does_not_end_a_sorted_list() {
+    let w = world().await;
+    let a = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "a" })).await;
+    let b = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "b" })).await;
+    let c = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "c" })).await;
+    let first = page_after(&w, "title", 1, None).await;
+    assert_eq!(first[0].id, a.id);
+    let key = key_of(&first[0], "title");
+    let r = w
+        .app
+        .http
+        .delete(w.app.url(&format!("/builds/{}", a.id)))
+        .bearer_auth(&w.alex.1)
+        .send()
+        .await
+        .unwrap();
+    assert!(r.status().is_success(), "{}", r.status());
+    let next: Vec<_> = page_after(&w, "title", 30, Some((a.id, Some(key))))
+        .await
+        .into_iter()
+        .map(|m| m.id)
+        .collect();
+    assert_eq!(next, vec![b.id, c.id]);
+    // older clients send no key: unchanged (the gone build ends the list)
+    assert!(
+        page_after(&w, "title", 30, Some((a.id, None)))
+            .await
+            .is_empty()
+    );
+}
+
+/// Most comments: a count that changes between pages skips no build, as the cursor is the count the client saw.
+#[tokio::test]
+async fn comment_counts_changing_between_pages_skip_nothing() {
+    let w = world().await;
+    let old = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "old" })).await;
+    let mid = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "mid" })).await;
+    let new = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "new" })).await;
+    let c1 = comment_on(&w, mid.id).await;
+    let c2 = comment_on(&w, mid.id).await;
+    comment_on(&w, old.id).await;
+    // mid (2), old (1), new (0)
+    let first = page_after(&w, "comments", 1, None).await;
+    assert_eq!(first[0].id, mid.id);
+    let key = key_of(&first[0], "comments");
+    assert_eq!(key, "2");
+    // mid's comments go before the next page: looked up now, its key (0) would skip old
+    for c in [c1, c2] {
+        let r = w
+            .app
+            .http
+            .delete(w.app.url(&format!("/messages/{}", c.id)))
+            .bearer_auth(&w.sam.1)
+            .send()
+            .await
+            .unwrap();
+        assert!(r.status().is_success(), "{}", r.status());
+    }
+    let next: Vec<_> = page_after(&w, "comments", 30, Some((mid.id, Some(key))))
+        .await
+        .into_iter()
+        .map(|m| m.id)
+        .collect();
+    // nothing skipped; mid itself now sorts after the cursor too (0 comments), and the client drops a build it holds
+    assert_eq!(next, vec![old.id, new.id, mid.id]);
+    // the lookup an older client gets: mid's count now (0) skips both
+    assert!(
+        page_after(&w, "comments", 30, Some((mid.id, None)))
+            .await
+            .is_empty()
+    );
+}

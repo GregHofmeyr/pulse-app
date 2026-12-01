@@ -30,9 +30,45 @@ export const BUILD_SORTS: readonly { value: BuildSort; label: string }[] = [
   { value: 'title', label: 'Title A–Z' },
 ]
 
-/** A feed the server orders some other way than newest first, or narrows by words: events can't place a build in it,
- *  so it's fetched again on a change rather than joined here (its copies are still kept fresh). */
+/** A feed the server orders some other way than newest first, or narrows by words: thrown away when the view leaves it
+ *  (one per query would pile up), and fetched again on coming back. Events keep it current meanwhile (#786). */
 export const refetchedFeed = (f: BuildFilter): boolean => !!f.q || !!f.sort
+
+/** A feed narrowed by words: only the server can match them, so events never add a build to it (they still update or
+ *  drop the ones it holds). */
+const wordsFeed = (f: BuildFilter): boolean => !!f.q
+
+/** Where a feed's next page starts (#786): its last build as fetched, and that build's sort key then. Kept when the build
+ *  is deleted or changed later, so the next page still follows on from that point. */
+export type BuildCursor = { id: string; key: string | number | null }
+
+/** A build's sort key in `sort` as the server orders by it (#623, #786): its updated time (saved time if never edited),
+ *  comment count, or title. `null` for newest first (the id is the key). */
+export function buildSortKey(m: Message, sort: BuildSort | undefined): string | number | null {
+  const b = m.build
+  if (!b) return null
+  switch (sort) {
+    case 'updated': return b.updated_at ?? m.created_at
+    case 'comments': return b.reply_count
+    case 'title': return b.title
+    default: return null
+  }
+}
+
+export const buildCursor = (m: Message, sort: BuildSort | undefined): BuildCursor => ({ id: m.id, key: buildSortKey(m, sort) })
+
+/** The server's `COLLATE NOCASE`: only A–Z fold. */
+const nocase = (t: string) => t.replace(/[A-Z]/g, (c) => c.toLowerCase())
+const cmp = <T>(a: T, b: T) => (a < b ? -1 : a > b ? 1 : 0)
+
+/** Below 0 when `a` comes first in `sort`, as the server orders: the key (down for updated and comments, A–Z for the
+ *  title), then the newer build first. */
+export function compareBuilds(sort: BuildSort | undefined, a: BuildCursor, b: BuildCursor): number {
+  let byKey = 0
+  if (sort === 'updated' || sort === 'comments') byKey = cmp(b.key ?? '', a.key ?? '')
+  else if (sort === 'title') byKey = cmp(nocase(String(a.key ?? '')), nocase(String(b.key ?? '')))
+  return byKey || cmp(b.id, a.id)
+}
 
 export type BuildFeed = {
   channelId: string
@@ -40,6 +76,8 @@ export type BuildFeed = {
   items: Message[] /* newest first by when saved, or in the server's order for a sorted feed (#623) */
   start: boolean
   loading: boolean
+  /** Where the next page starts (#786; absent until a page with builds has loaded). */
+  cursor?: BuildCursor
   /** Builds deleted while a page was being fetched (it may still carry them). */
   gone?: string[]
   /** Builds an event added with no copy of yours to take your star and seen point from: to be fetched as yours
@@ -105,7 +143,10 @@ export function loadBuildPage(s: AppState, key: string, page: Message[]): AppSta
   const added = [...feed.items, ...page.filter((m) => !seen.has(m.id) && !gone.has(m.id))]
   // a sorted feed keeps the server's order: pages follow on from each other
   const items = feed.filter.sort ? added : added.sort(newestFirst)
-  return { ...s, buildFeeds: { ...s.buildFeeds, [key]: { ...feed, items, start: page.length < BUILD_PAGE, loading: false, gone: undefined } } }
+  // the page's last build as fetched (even one deleted meanwhile) is where the next one starts
+  const last = page.at(-1)
+  const cursor = last ? buildCursor(last, feed.filter.sort) : feed.cursor
+  return { ...s, buildFeeds: { ...s.buildFeeds, [key]: { ...feed, items, start: page.length < BUILD_PAGE, loading: false, gone: undefined, cursor } } }
 }
 
 /** A feed's fetch failed: it can be tried again. */
@@ -167,8 +208,29 @@ function heldCopy(s: AppState, channel: string, id: string): Message | undefined
   return s.openRoot?.id === id && s.openRoot.build ? s.openRoot : undefined
 }
 
-/** Whether a feed holds builds back to `id` (so one added there leaves no gap before its next page). */
-const reaches = (feed: BuildFeed, id: string) => feed.start || (feed.items.length > 0 && id > feed.items[feed.items.length - 1].id)
+/** Where a feed's next page starts: its cursor, else (a feed loaded before cursors) its last build. */
+export function feedCursor(feed: BuildFeed): BuildCursor | undefined {
+  if (feed.cursor) return feed.cursor
+  const last = feed.items.at(-1)
+  return last && buildCursor(last, feed.filter.sort)
+}
+
+/** Whether a feed holds builds as far as `m` in its order (so one placed there leaves no gap before its next page). */
+function reaches(feed: BuildFeed, m: Message): boolean {
+  if (feed.start) return true
+  const c = feedCursor(feed)
+  return !!c && compareBuilds(feed.filter.sort, buildCursor(m, feed.filter.sort), c) < 0
+}
+
+/** `items` with `m` in its place in the feed's order (#786: a sorted feed's build moves where its new key puts it,
+ *  the rest staying as the server sent them). */
+function placed(feed: BuildFeed, items: Message[], m: Message): Message[] {
+  const rest = items.filter((x) => x.id !== m.id)
+  if (!feed.filter.sort) return [...rest, m].sort(newestFirst)
+  const sort = feed.filter.sort
+  const at = rest.findIndex((x) => compareBuilds(sort, buildCursor(m, sort), buildCursor(x, sort)) < 0)
+  return at < 0 ? [...rest, m] : [...rest.slice(0, at), m, ...rest.slice(at)]
+}
 
 /** Every feed of `channel` through `f` (the same state when nothing changed). */
 function mapFeeds(s: AppState, channel: string, f: (feed: BuildFeed) => BuildFeed): AppState {
@@ -181,16 +243,18 @@ function mapFeeds(s: AppState, channel: string, f: (feed: BuildFeed) => BuildFee
   return feeds === s.buildFeeds ? s : { ...s, buildFeeds: feeds }
 }
 
+/** Added to the feeds it fits, in its place (a sorted feed's too, #786; only as far as the feed reaches). */
 function created(s: AppState, m: Message): AppState {
   return mapFeeds(s, m.channel_id, (feed) =>
-    refetchedFeed(feed.filter) || !matchesBuildFilter(m, feed.filter) || feed.items.some((x) => x.id === m.id)
+    wordsFeed(feed.filter) || !matchesBuildFilter(m, feed.filter) || feed.items.some((x) => x.id === m.id) || (!!feed.filter.sort && !reaches(feed, m))
       ? feed
-      : { ...feed, items: [...feed.items, m].sort(newestFirst) },
+      : { ...feed, items: placed(feed, feed.items, m) },
   )
 }
 
-/** Replaced where it still fits, dropped where it no longer does, added where its edit now fits (only as far back as
- * the feed reaches). A feed with words keeps its copy fresh but is never joined here. */
+/** Replaced where it still fits (moved to its new place in a sorted feed, #786, or out of the loaded part: a later page
+ * brings it), dropped where it no longer does, added where its edit now fits (only as far as the feed reaches). A feed
+ * with words keeps its copy fresh but is never joined here. */
 function updated(s: AppState, m: Message): AppState {
   // Joining a feed it wasn't in (a restore, a game change): with your star and seen point from any copy of yours, else
   // marked to be fetched as yours (the event's copy says not starred, whoever you are).
@@ -199,13 +263,16 @@ function updated(s: AppState, m: Message): AppState {
   return mapFeeds(s, m.channel_id, (feed) => {
     const old = feed.items.find((x) => x.id === m.id)
     if (!old) {
-      const join = matchesBuildFilter(mine, feed.filter) && reaches(feed, m.id) && !refetchedFeed(feed.filter)
+      const join = matchesBuildFilter(mine, feed.filter) && reaches(feed, mine) && !wordsFeed(feed.filter)
       if (!join) return feed
-      return { ...feed, items: [...feed.items, mine].sort(newestFirst), ...(held ? {} : { unsure: [...(feed.unsure ?? []), m.id] }) }
+      return { ...feed, items: placed(feed, feed.items, mine), ...(held ? {} : { unsure: [...(feed.unsure ?? []), m.id] }) }
     }
     const next = withHeld(m, old)
-    const items = matchesBuildFilter(next, feed.filter) ? feed.items.map((x) => (x.id === m.id ? next : x)) : feed.items.filter((x) => x.id !== m.id)
-    return { ...feed, items }
+    if (!matchesBuildFilter(next, feed.filter)) return { ...feed, items: feed.items.filter((x) => x.id !== m.id) }
+    const sort = feed.filter.sort
+    // unsorted, or its key unchanged: in place
+    if (!sort || buildSortKey(next, sort) === buildSortKey(old, sort)) return { ...feed, items: feed.items.map((x) => (x.id === m.id ? next : x)) }
+    return { ...feed, items: reaches(feed, next) ? placed(feed, feed.items, next) : feed.items.filter((x) => x.id !== m.id) }
   })
 }
 
@@ -277,10 +344,10 @@ function starred(s: AppState, channel: string, ids: string[], favourite: boolean
     let items = feed.items.some((m) => listed.has(m.id)) ? feed.items.map((m) => (listed.has(m.id) ? star(m) : m)) : feed.items
     if (feed.filter.favourite) {
       if (!favourite) items = items.filter((m) => !listed.has(m.id))
-      else if (!refetchedFeed(feed.filter)) {
+      else if (!wordsFeed(feed.filter)) {
         const have = new Set(items.map((m) => m.id))
-        const join = [...copies.values()].filter((m) => !have.has(m.id) && matchesBuildFilter(m, feed.filter) && reaches(feed, m.id))
-        if (join.length) items = [...items, ...join].sort(newestFirst)
+        const join = [...copies.values()].filter((m) => !have.has(m.id) && matchesBuildFilter(m, feed.filter) && reaches(feed, m))
+        for (const m of join) items = placed(feed, items, m)
         // starred elsewhere, held nowhere: fetched as yours (`unsureBuilds`), then joined by `refreshedBuild`
         const unheld = ids.filter((id) => !copies.has(id) && !have.has(id) && !feed.unsure?.includes(id))
         if (unheld.length) return { ...feed, items, unsure: [...(feed.unsure ?? []), ...unheld] }

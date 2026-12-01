@@ -204,12 +204,54 @@ describe('BuildsChannel: gallery and list', () => {
     FakeIntersectionObserver.set(document.querySelector('.sentinel')!, true)
     await nextTask()
     flushSync()
-    expect(calls('list_builds')[1][1]).toMatchObject({ sort: 'comments', before: id(40) })
+    // with the count it had, so changed counts skip nothing (#786)
+    expect(calls('list_builds')[1][1]).toMatchObject({ sort: 'comments', before: id(40), beforeKey: '0' })
     expect(order().slice(30)).toEqual(range(10, 1).map((m) => m.id))
-    // a new build isn't guessed into a sorted view (it's fetched again instead)
+    // a new build is placed by its count (none, and newest: first), not fetched again (#786)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     app.state = applyEvent(app.state, { t: 'MessageCreated', d: { message: build('M050'), nonce: null } }, Date.now())
     flushSync()
-    expect(order()).not.toContain('M050')
+    await vi.advanceTimersByTimeAsync(2000)
+    flushSync()
+    expect(order()[0]).toBe('M050')
+    expect(calls('list_builds')).toHaveLength(2)
+  })
+
+  it("a sorted list whose last build is deleted before the next page still pages on from it (#786)", async () => {
+    localStorage.setItem('pulse.builds', JSON.stringify({ B1: { sort: 'title' } }))
+    const first = range(40, 11).map((m, i) => ({ ...m, build: { ...m.build!, title: `t${String(i).padStart(2, '0')}` } }))
+    pages = [first, range(10, 1)]
+    await show()
+    app.state = applyEvent(app.state, { t: 'MessageDeleted', d: { channel_id: 'B1', message_id: id(11), author_id: 'U2', thread_root_id: null, mentions: [] } }, Date.now())
+    flushSync()
+    expect(order()).not.toContain(id(11))
+    FakeIntersectionObserver.set(document.querySelector('.sentinel')!, true)
+    await nextTask()
+    flushSync()
+    expect(calls('list_builds')[1][1]).toMatchObject({ sort: 'title', before: id(11), beforeKey: 't29' })
+    expect(order()).toHaveLength(39)
+  })
+
+  it('a change in a searched view updates it in place instead of fetching it again (#786)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    answer = (a) => (a.q ? [build('M002', { title: 'Raven' }), build('M001', { title: 'Raven old' })] : [build('M002'), build('M001')])
+    cmp = mount(BuildsChannel, { target: document.body, props: { channelId: 'B1', serverId: 'S1' } })
+    flushSync()
+    await vi.advanceTimersByTimeAsync(0)
+    const box = document.querySelector<HTMLInputElement>('input[type=search]')!
+    box.value = 'raven'
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(300)
+    flushSync()
+    const n = calls('list_builds').length
+    app.state = applyEvent(app.state, { t: 'MessageUpdated', d: { message: build('M001', { title: 'Raven renamed' }) } }, Date.now())
+    app.state = applyEvent(app.state, { t: 'MessageCreated', d: { message: build('M003'), nonce: null } }, Date.now())
+    flushSync()
+    await vi.advanceTimersByTimeAsync(2000)
+    flushSync()
+    expect(calls('list_builds')).toHaveLength(n)
+    expect(order()).toEqual(['M002', 'M001'])
+    expect(document.querySelector('[data-build-id="M001"]')?.textContent).toContain('Raven renamed')
   })
 
   it("the panel's Sort picks an order and remembers it for the channel (#623)", async () => {
