@@ -6,7 +6,7 @@
   import { onMount, untrack } from 'svelte'
   import { api, errorText } from '../lib/tauri'
   import { placeMenu } from '../lib/menuPlace'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import type { Category } from '../lib/protocol/Category'
 
   let { category, x, y, opener, canMoveUp, canMoveDown, onClose, onCreateChannel, onRename, onMoveUp, onMoveDown, onError }: {
@@ -76,7 +76,7 @@
   }
 </script>
 
-<div bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {category.name}" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
+<div use:portal bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {category.name}" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
   onkeydown={keydown} use:clickOutside={(e) => close(e.type === 'keydown')}>
   <button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onCreateChannel)}>Create channel</button>
   <button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onRename)}>Rename category…</button>

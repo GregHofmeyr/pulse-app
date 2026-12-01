@@ -46,6 +46,18 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 /// How often a receive task with no current mixer asks for one again.
 const REBIND_EVERY: Duration = Duration::from_secs(1);
+/// How long an unwatched stream stays subscribed (just not played) before we unsubscribe (#776).
+/// The SDK forgets a track the moment it asks to unsubscribe, and LiveKit nets out an unsubscribe
+/// and a subscribe that arrive close together (it keeps sending on the old track and hands over
+/// no new one), so a quick rewatch has to find the track still there.
+pub const UNWATCH_LINGER: Duration = Duration::from_secs(3);
+/// How long after a watch its track should have arrived; if not, we unsubscribe, wait
+/// [`RESUBSCRIBE_GAP`] and subscribe again, up to [`RESUBSCRIBE_TRIES`] times (#776): a rewatch
+/// just after the lingering unsubscribe went out can still be netted out, or reach LiveKit
+/// first (the SDK sends each request from a task of its own).
+const SUBSCRIBE_CHECK: Duration = Duration::from_secs(2);
+const RESUBSCRIBE_GAP: Duration = Duration::from_secs(1);
+const RESUBSCRIBE_TRIES: usize = 3;
 
 /// The live call's mixer input and its generation (`VoiceManager::mixer_input`), asked for
 /// whenever a received track needs one.
@@ -160,6 +172,11 @@ struct Watch {
     streamers: Mutex<HashSet<String>>,
     /// Subscribed stream-audio tracks by SID.
     subs: Mutex<HashMap<String, Sub>>,
+    /// Numbers each streamer's watch and unwatch changes, so a linger or a check for an older
+    /// one does nothing.
+    changes: Mutex<HashMap<String, u64>>,
+    /// The connection's playout (see `run_events`): a rewatch while deafened stays paused.
+    playout: Option<tokio::sync::watch::Receiver<bool>>,
     mixer: MixerSource,
     volumes: Arc<Mutex<HashMap<String, u16>>>,
 }
@@ -415,6 +432,10 @@ impl Watch {
         owner: String,
     ) {
         let sid = publication.sid().to_string();
+        // a re-subscribe under the same SID replaces the old entry: out of the mixer first, as
+        // both play under the SID
+        let old = self.subs.lock().unwrap().remove(&sid);
+        drop(old);
         let slot = Arc::new(Mutex::new(Slot::new(&sid, &owner)));
         let (frames, audible) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
         let (slot2, frames2, audible2, mixer, volumes) = (
@@ -450,7 +471,6 @@ impl Watch {
                     .push(&f.data, f.num_channels as usize, &mut mono);
             }
         });
-        // a re-subscribe under the same SID replaces (and so cleans up) the old entry
         let old = self.subs.lock().unwrap().insert(
             sid,
             Sub {
@@ -470,6 +490,19 @@ impl Watch {
     fn pause(&self, paused: bool) -> usize {
         let subs = self.subs.lock().unwrap();
         deafened::pause_audio(subs.values().map(|s| &s.publication), paused)
+    }
+
+    /// Numbers a change to whether `owner` is watched.
+    fn changed(&self, owner: &str) -> u64 {
+        let mut changes = self.changes.lock().unwrap();
+        let n = changes.entry(owner.to_string()).or_default();
+        *n += 1;
+        *n
+    }
+
+    /// `change` is still the latest change to `owner`'s watch.
+    fn is_latest(&self, owner: &str, change: u64) -> bool {
+        self.changes.lock().unwrap().get(owner) == Some(&change)
     }
 
     fn log_frames(&self) {
@@ -500,6 +533,88 @@ async fn playout_changed(playout: &mut Option<tokio::sync::watch::Receiver<bool>
 /// Whether the call plays out now (no `playout`: always).
 fn playing_out(playout: &Option<tokio::sync::watch::Receiver<bool>>) -> bool {
     playout.as_ref().is_none_or(|rx| *rx.borrow())
+}
+
+/// The connection `conn_id` and `uid`'s watch as of `change`, still current: the state locked.
+async fn still_current(
+    state: &Weak<tokio::sync::Mutex<State>>,
+    conn_id: u64,
+    uid: &str,
+    change: u64,
+) -> Option<tokio::sync::OwnedMutexGuard<State>> {
+    let st = state.upgrade()?.lock_owned().await;
+    let conn = st.conn.as_ref().filter(|c| c.id == conn_id)?;
+    conn.watch.is_latest(uid, change).then_some(())?;
+    Some(st)
+}
+
+/// Unsubscribes from `uid`'s stream audio [`UNWATCH_LINGER`] after an unwatch (`change`), unless
+/// watched again meanwhile.
+async fn unsubscribe_later(
+    state: Weak<tokio::sync::Mutex<State>>,
+    conn_id: u64,
+    uid: String,
+    change: u64,
+) {
+    tokio::time::sleep(UNWATCH_LINGER).await;
+    let Some(st) = still_current(&state, conn_id, &uid, change).await else {
+        return;
+    };
+    let conn = st.conn.as_ref().expect("checked");
+    for publication in stream_audio_of(&conn.room, &uid) {
+        publication.set_subscribed(false);
+    }
+}
+
+/// After a watch (`change`), checks that `uid`'s stream-audio track arrived, and if not, asks
+/// again with a gap LiveKit can't net out (see [`SUBSCRIBE_CHECK`]).
+async fn make_sure_subscribed(
+    state: Weak<tokio::sync::Mutex<State>>,
+    conn_id: u64,
+    uid: String,
+    change: u64,
+) {
+    for _ in 0..RESUBSCRIBE_TRIES {
+        tokio::time::sleep(SUBSCRIBE_CHECK).await;
+        let missing = |st: &State| {
+            let conn = st.conn.as_ref().expect("checked");
+            stream_audio_of(&conn.room, &uid)
+                .into_iter()
+                .filter(|p| p.track().is_none())
+                .collect::<Vec<_>>()
+        };
+        {
+            let Some(st) = still_current(&state, conn_id, &uid, change).await else {
+                return;
+            };
+            let missing = missing(&st);
+            if missing.is_empty() {
+                return;
+            }
+            log(json!({"ev": "audio_resubscribe", "streamer": uid}));
+            for publication in missing {
+                publication.set_subscribed(false);
+            }
+        }
+        tokio::time::sleep(RESUBSCRIBE_GAP).await;
+        let Some(st) = still_current(&state, conn_id, &uid, change).await else {
+            return;
+        };
+        for publication in missing(&st) {
+            publication.set_subscribed(true);
+        }
+    }
+}
+
+/// `uid`'s stream-audio publications in the stream room.
+fn stream_audio_of(room: &Room, uid: &str) -> Vec<RemoteTrackPublication> {
+    let identity = format!("{uid}#a");
+    room.remote_participants()
+        .values()
+        .filter(|p| p.identity().as_str() == identity)
+        .flat_map(|p| p.track_publications().into_values())
+        .filter(|publication| publication.source() == TrackSource::ScreenshareAudio)
+        .collect()
 }
 
 async fn run_events(
@@ -843,9 +958,13 @@ impl StreamAudio {
                 .to_string()
                 .into());
         }
+        // a ghost plays through speakers of its own, which deafening doesn't silence
+        let playout = self.playout.lock().unwrap().clone().filter(|_| !ghost);
         let watch = Arc::new(Watch {
             streamers: Mutex::new(HashSet::new()),
             subs: Mutex::new(HashMap::new()),
+            changes: Mutex::new(HashMap::new()),
+            playout: playout.clone(),
             mixer,
             volumes: self.volumes.clone(),
         });
@@ -857,8 +976,7 @@ impl StreamAudio {
             Arc::downgrade(&self.state),
             id,
             self.on_closed.clone().map(|f| (f, channel)),
-            // a ghost plays through speakers of its own, which deafening doesn't silence
-            self.playout.lock().unwrap().clone().filter(|_| !ghost),
+            playout,
         ));
         st.conn = Some(Conn {
             id,
@@ -1069,26 +1187,40 @@ impl StreamAudio {
     }
 
     /// Starts or stops playing `streamer`'s stream audio: subscribes to their `#a` track now,
-    /// or when they publish it later.
+    /// or when they publish it later. Stopping unsubscribes only after [`UNWATCH_LINGER`], so a
+    /// quick rewatch plays the track it still has (#776).
     pub async fn watch(&self, streamer: UserId, on: bool) -> Result<(), String> {
         let st = self.state.lock().await;
         let conn = st.conn.as_ref().ok_or("stream audio isn't connected")?;
         let uid = streamer.to_string();
         // the set first: a TrackPublished racing this scan then subscribes it either way
-        if on {
-            conn.watch.streamers.lock().unwrap().insert(uid.clone());
+        let changed = if on {
+            conn.watch.streamers.lock().unwrap().insert(uid.clone())
         } else {
-            conn.watch.streamers.lock().unwrap().remove(&uid);
-        }
-        let identity = format!("{uid}#a");
-        for p in conn.room.remote_participants().values() {
-            if p.identity().as_str() != identity {
-                continue;
-            }
-            for publication in p.track_publications().values() {
-                if publication.source() == TrackSource::ScreenshareAudio {
-                    publication.set_subscribed(on);
+            conn.watch.streamers.lock().unwrap().remove(&uid)
+        };
+        if on {
+            for publication in stream_audio_of(&conn.room, &uid) {
+                let sid = publication.sid().to_string();
+                let playing = conn.watch.subs.lock().unwrap().contains_key(&sid);
+                if let (Some(RemoteTrack::Audio(t)), false) = (publication.track(), playing) {
+                    // still subscribed from before the unwatch: play it again, paused at the SFU
+                    // while deafened (#761) and resumed otherwise
+                    let out = playing_out(&conn.watch.playout);
+                    deafened::pause_audio([&publication], !out);
+                    log(json!({"ev": "audio_rewatch", "streamer": uid, "paused": !out}));
+                    conn.watch.subscribe(t, publication.clone(), uid.clone());
                 }
+                publication.set_subscribed(true);
+            }
+        }
+        if changed {
+            let change = conn.watch.changed(&uid);
+            let (state, conn_id) = (Arc::downgrade(&self.state), conn.id);
+            if on {
+                tokio::spawn(make_sure_subscribed(state, conn_id, uid.clone(), change));
+            } else {
+                tokio::spawn(unsubscribe_later(state, conn_id, uid.clone(), change));
             }
         }
         if !on {

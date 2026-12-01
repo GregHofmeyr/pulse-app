@@ -18,6 +18,7 @@
 
 #include "api/audio/builtin_audio_processing_builder.h"
 #include "api/environment/environment_factory.h"
+#include "webrtc-sys/src/apm.rs.h"
 
 #include <iostream>
 #include <memory>
@@ -55,6 +56,20 @@ int AudioProcessingModule::process_reverse_stream(const int16_t* src,
 
 int AudioProcessingModule::set_stream_delay_ms(int delay_ms) {
   return apm_->set_stream_delay_ms(delay_ms);
+}
+
+ApmStats AudioProcessingModule::get_statistics() {
+  webrtc::AudioProcessingStats s = apm_->GetStatistics();
+  ApmStats out{};
+  out.has_echo_return_loss = s.echo_return_loss.has_value();
+  out.echo_return_loss = s.echo_return_loss.value_or(0.0);
+  out.has_echo_return_loss_enhancement =
+      s.echo_return_loss_enhancement.has_value();
+  out.echo_return_loss_enhancement =
+      s.echo_return_loss_enhancement.value_or(0.0);
+  out.has_delay_ms = s.delay_ms.has_value();
+  out.delay_ms = s.delay_ms.value_or(0);
+  return out;
 }
 
 std::unique_ptr<AudioProcessingModule> create_apm(

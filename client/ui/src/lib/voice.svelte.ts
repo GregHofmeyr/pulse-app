@@ -8,7 +8,7 @@ import { displayName, type SelfVoice } from './selectors'
 import { app, onAppEvent, onAppReady } from './store.svelte'
 import { api } from './tauri'
 import { pushCallMixQuietly } from './mixer.svelte'
-import { loadAudioConfig, loadLocalMutes, loadVolumes, peerCallSound, playSound, saveLocalMutes, saveVolumes, serverVoiceSound, transitionSounds, type AudioConfig, type AudioDevice, type Connection, type DeviceGaps, type EchoReport, type EndReason, type Flags, type LinkReport, type NsLevel, type VoiceEvent } from './voiceui'
+import { loadAudioConfig, saveAudioConfig, loadLocalMutes, loadVolumes, peerCallSound, playSound, saveLocalMutes, saveVolumes, serverVoiceSound, transitionSounds, type AudioConfig, type AudioDevice, type Connection, type DeviceGaps, type EchoReport, type EndReason, type Flags, type LinkReport, type NsLevel, type VoiceEvent } from './voiceui'
 import { isJoining, reduceStage, type StageState } from './voicestage'
 import { holdOwnCue, ownJoin, peerJoin } from './joinSounds'
 import { joinSounds, playJoin } from './joinSounds.svelte'
@@ -33,6 +33,17 @@ export const voice = $state({
   micSilent: false,
   /** The raw mic input keeps clipping (#591): Voice settings asks for a lower level at the source. */
   micClipping: false,
+  /** AEC3 keeps hearing a strong echo of your speakers (#565): the call status suggests headphones. */
+  echoDetected: false,
+  /** The echo hint was dismissed: it stays away for the rest of this call. */
+  echoHintDismissed: false,
+  /** You sound quiet to others, with Automatic gain control off (#783): the call status offers to turn it on. */
+  micQuiet: false,
+  /** The quiet hint was dismissed: it stays away for the rest of this call. */
+  quietHintDismissed: false,
+  /** Bumped when the audio config is changed outside Voice settings (the quiet hint's button): an open Settings
+   *  page re-reads it, so its next save doesn't put the old value back. */
+  audioConfigRev: 0,
   /** Devices that didn't open, and why (#351): the call goes on without them (No mic / No sound chips). */
   deviceGaps: { input: null, output: null } as DeviceGaps,
   /** Why the mic couldn't be sent to the call (#351): listen-only while the core tries again. */
@@ -230,6 +241,13 @@ export async function startVoiceListening() {
         if (prev.channelId !== e.channel_id) voice.link = null
         // clipping (#591) is judged afresh for each call; the core's new hint starts from off too
         if (prev.channelId !== e.channel_id) voice.micClipping = false
+        // so is echo (#565), and a dismissed hint comes back in the next call
+        if (prev.channelId !== e.channel_id) {
+          voice.echoDetected = false
+          voice.echoHintDismissed = false
+          voice.micQuiet = false
+          voice.quietHintDismissed = false
+        }
         voice.channelId = e.channel_id
         voice.connection = e.connection
         voice.controls = e.controls
@@ -282,6 +300,12 @@ export async function startVoiceListening() {
         break
       case 'mic_clipping':
         voice.micClipping = e.clipping
+        break
+      case 'echo_detected':
+        voice.echoDetected = e.detected
+        break
+      case 'mic_quiet':
+        voice.micQuiet = e.quiet
         break
       case 'mic':
         // a failure keeps the call listen-only (#351): the No mic chip says why until the mic goes out
@@ -429,6 +453,22 @@ export const voiceApi = {
   },
   dismissEnded() {
     voice.ended = null
+  },
+  /** The "echo detected" hint (#565), for the rest of this call. */
+  dismissEchoHint() {
+    voice.echoHintDismissed = true
+  },
+  /** The "you sound quiet" hint (#783), for the rest of this call. */
+  dismissQuietHint() {
+    voice.quietHintDismissed = true
+  },
+  /** The quiet hint's button (#783): Automatic gain control on, saved and applied live as the Settings switch does. */
+  async turnOnAutoGain() {
+    const config = { ...loadAudioConfig(), auto_gain: true }
+    saveAudioConfig(config)
+    voice.micQuiet = false
+    voice.audioConfigRev++
+    await invoke('set_audio_config', { config })
   },
   /** Levels are only sent while something shows them: call with true when a meter appears, false when it goes. */
   watchMeters(on: boolean) {

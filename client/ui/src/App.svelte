@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { startInviteLinks } from './lib/inviteLinks.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { api, errorText } from './lib/tauri'
@@ -14,7 +14,7 @@
   import type { User } from './lib/protocol/User'
   import Login from './routes/Login.svelte'
   import Shell from './routes/Shell.svelte'
-  import ShellBoundary from './components/ShellBoundary.svelte'
+  import ScreenBoundary from './components/ScreenBoundary.svelte'
   import UpdateRequired from './routes/UpdateRequired.svelte'
   import Waiting from './routes/Waiting.svelte'
   import Updating from './routes/Updating.svelte'
@@ -144,32 +144,36 @@
     }
   })
 
+  // Back to the login screen, then forget the account. #132: the Shell goes first and its data after, so nothing
+  // still on screen reads a channel or server that was just cleared (a sign-out once threw in the Shell's teardown).
+  async function toLogin(notice: string) {
+    user = null
+    restoreRefused = false
+    bootError = notice
+    await tick()
+    resetState()
+    badgeStore.reset()
+  }
+
   // The user gave up waiting: sign out (the core forgets the session even if the server can't be
   // told) and go to login.
   async function signOutWhileWaiting() {
     try {
       await api.logout()
     } finally {
-      user = null
-      restoreRefused = false
-      resetState()
-      badgeStore.reset()
-      bootError = ''
+      await toLogin('')
     }
   }
 
   // The server ended our session (logout elsewhere, expiry): back to login.
   $effect(() => {
-    if ((user || restoreRefused) && app.state.conn === 'logged_out') {
-      user = null
-      restoreRefused = false
-      resetState()
-      badgeStore.reset()
-      bootError = 'You were signed out. Please log in again.'
-    }
+    if ((user || restoreRefused) && app.state.conn === 'logged_out') void toLogin('You were signed out. Please log in again.')
   })
 </script>
 
+<!-- #132: an error on any screen, or while switching between them (sign-out tearing the Shell down), gets "Something
+     went wrong" and a Reload, not a half-dead window -->
+<ScreenBoundary signedIn={!!user}>
 {#if screen === 'boot'}
   <!-- the app's own background and mark while the core restores the session (the window shows before the page) -->
   <div class="boot" aria-busy="true" aria-label="Starting Pulse" data-tauri-drag-region>
@@ -183,13 +187,11 @@
 {:else if screen === 'waiting'}
   <Waiting onSignOut={signOutWhileWaiting} />
 {:else if screen === 'shell' && user}
-  <!-- #132: an error showing the Shell gets "Something went wrong" and a Reload, not a half-dead window -->
-  <ShellBoundary>
-    <Shell {user} onLogout={() => { user = null; restoreRefused = false; resetState(); badgeStore.reset() }} />
-  </ShellBoundary>
+  <Shell {user} onLogout={() => void toLogin('')} />
 {:else}
   <Login notice={bootError} onAuthed={(u) => { bootError = ''; restoreRefused = false; user = u }} />
 {/if}
+</ScreenBoundary>
 {#if failedUpdate && !updates.installing}<UpdateFailed failed={failedUpdate} onClose={() => (failedUpdate = null)} />{/if}
 <!-- #82: over everything, so a failed install leaves the screen beneath exactly as it was -->
 {#if updates.installing}<Updating />{/if}
