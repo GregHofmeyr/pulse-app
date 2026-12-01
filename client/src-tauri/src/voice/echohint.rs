@@ -18,7 +18,8 @@
 //!
 //! Sampled every [`SAMPLE_EVERY`], never per frame. A sample only counts when someone in the call
 //! was talking and you weren't for most of it ([`FAR_ONLY_SHARE`]): that's when echo is heard and
-//! the estimate moves. Deafened (nothing plays) nothing counts. The hint comes on after
+//! the estimate moves. Deafened (nothing plays) nothing counts, and the hint goes off with its
+//! streaks reset ([`EchoHint::deafened`]). The hint comes on after
 //! [`ON_SAMPLES`] echoey counted samples in a row and goes off after [`OFF_SAMPLES`] clean ones,
 //! with a gap between the two thresholds, so it doesn't flap.
 //!
@@ -108,6 +109,16 @@ impl EchoHint {
             return Some(self.on);
         }
         (self.on != was).then_some(self.on)
+    }
+
+    /// Deafened: nothing plays and AEC3 is skipped, so no sample counts and its figures freeze.
+    /// The hint goes off and its streaks start over (judged afresh once undeafened); `Some(false)`
+    /// if it was on. The last ERL is kept, so a figure still frozen afterwards doesn't count.
+    pub fn deafened(&mut self) -> Option<bool> {
+        let was = std::mem::replace(&mut self.on, false);
+        self.echoey = 0;
+        self.clean = 0;
+        was.then_some(false)
     }
 
     pub fn on(&self) -> bool {
@@ -296,6 +307,27 @@ mod tests {
         feed(&mut h, sample(Some(2.0), 1.0), ON_SAMPLES);
         assert!(h.on());
         assert_eq!(h.update(&sample(None, 1.0)), Some(false));
+        assert!(feed(&mut h, sample(Some(2.0), 1.0), ON_SAMPLES - 1).is_empty());
+    }
+
+    #[test]
+    fn deafening_clears_the_hint_and_its_streak() {
+        let mut h = EchoHint::default();
+        h.update(&sample(None, 0.0));
+        assert_eq!(h.deafened(), None, "off already: nothing to send");
+        feed(&mut h, sample(Some(2.0), 1.0), ON_SAMPLES);
+        assert!(h.on());
+        assert_eq!(h.deafened(), Some(false));
+        assert!(!h.on());
+        assert_eq!(h.deafened(), None, "once");
+        // undeafened: a fresh streak is needed, not one more sample
+        assert!(feed(&mut h, sample(Some(2.0), 1.0), ON_SAMPLES - 1).is_empty());
+        assert_eq!(feed(&mut h, sample(Some(2.0), 1.0), 1), vec![true]);
+        // a half-built streak doesn't survive a deafen either
+        let mut h = EchoHint::default();
+        h.update(&sample(None, 0.0));
+        feed(&mut h, sample(Some(2.0), 1.0), ON_SAMPLES - 1);
+        h.deafened();
         assert!(feed(&mut h, sample(Some(2.0), 1.0), ON_SAMPLES - 1).is_empty());
     }
 

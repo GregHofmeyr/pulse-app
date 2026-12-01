@@ -1296,6 +1296,8 @@ pub struct VoiceManager {
     /// Heals started, and runtimes built by them (diagnostics, tests).
     heal_count: AtomicU32,
     rebuilds: AtomicU32,
+    /// Stalled tracks resubscribed (diagnostics, tests).
+    resubscribes: Arc<AtomicU32>,
     /// Shared or watched streams hold a heal back (`set_streams_in_use`).
     streams_in_use: Mutex<Option<StreamsInUse>>,
     /// Tests: 1 drops every received voice frame until the runtime is rebuilt, 2 on every runtime.
@@ -1378,6 +1380,7 @@ impl VoiceManager {
             session_seq: Default::default(),
             heal_count: Default::default(),
             rebuilds: Default::default(),
+            resubscribes: Default::default(),
             streams_in_use: Mutex::new(None),
             dead_receive: Default::default(),
             fail_heal_connect: Default::default(),
@@ -1520,6 +1523,11 @@ impl VoiceManager {
     /// WebRTC runtimes a self-heal built (#217).
     pub fn runtime_rebuilds(&self) -> u32 {
         self.rebuilds.load(Ordering::Relaxed)
+    }
+
+    /// Stalled tracks resubscribed in this run (#217).
+    pub fn track_resubscribes(&self) -> u32 {
+        self.resubscribes.load(Ordering::Relaxed)
     }
 
     /// A self-heal didn't help, so this run heals no more (#217).
@@ -2334,7 +2342,8 @@ impl VoiceManager {
                 self.healer.clone(),
                 self.heal_timing,
             );
-            let dead_receive = self.dead_receive.clone();
+            let (dead_receive, resubscribed) =
+                (self.dead_receive.clone(), self.resubscribes.clone());
             // #744: deafening pauses the remote audio at the SFU, undeafening resumes it
             let mut playout = self.playout.subscribe();
             playout.borrow_and_update();
@@ -2460,6 +2469,7 @@ impl VoiceManager {
                                         && resubscribes.allow(&track, connected, now)
                                     {
                                         tracing::warn!(%track, "voice: resubscribing a stalled track (#217)");
+                                        resubscribed.fetch_add(1, Ordering::Relaxed);
                                         side.spawn(resubscribe(publication));
                                     }
                                 }
@@ -2490,6 +2500,7 @@ impl VoiceManager {
                             for (track, publication) in stalls.all() {
                                 if !publication.is_muted() && resubscribes.allow(&track, connected, now) {
                                     tracing::warn!(%track, "voice: resubscribing a stalled track again (#217)");
+                                    resubscribed.fetch_add(1, Ordering::Relaxed);
                                     side.spawn(resubscribe(publication));
                                 }
                             }
@@ -2903,11 +2914,22 @@ impl VoiceManager {
                     if let Some(user_ids) = speaking.observe(levels(), Instant::now()) {
                         events(VoiceEvent::Speaking { user_ids });
                     }
+                    let playing = devices::relock(&shared.controls).playout_on();
                     far_only.tick(
                         speaking.current().iter().map(String::as_str),
                         &me_id,
-                        devices::relock(&shared.controls).playout_on(),
+                        playing,
                     );
+                    // deafened, AEC3 hears no far end and its figures freeze: no hint (#565, #744)
+                    if !playing && let Some(detected) = echo_hint.deafened() {
+                        tracing::info!("voice: echo hint off (deafened)");
+                        events(VoiceEvent::EchoDetected { detected });
+                    }
+                    // and nothing is sent: no "you sound quiet" from before either (#783)
+                    if !playing && let Some(quiet) = quiet_hint.deafened() {
+                        tracing::info!("voice: quiet hint off (deafened)");
+                        events(VoiceEvent::MicQuiet { quiet });
+                    }
                     if Instant::now() >= next_echo {
                         next_echo += echohint::SAMPLE_EVERY;
                         let sample = echohint::Sample {
