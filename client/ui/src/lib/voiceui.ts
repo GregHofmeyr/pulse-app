@@ -121,6 +121,12 @@ export type VoiceEvent =
   | { kind: 'mic_silent'; silent: boolean }
   /** The raw mic input keeps clipping, or has stopped (#591): debounced by the core, sent on each change. */
   | { kind: 'mic_clipping'; clipping: boolean }
+  /** AEC3 keeps hearing a strong echo of your speakers while others talk, or has stopped (#565): debounced by the
+   * core, sent on each change. */
+  | { kind: 'echo_detected'; detected: boolean }
+  /** What you send stays well below normal speech while you talk, with Automatic gain control off, or has stopped
+   * (#783): debounced by the core, sent on each change. */
+  | { kind: 'mic_quiet'; quiet: boolean }
   /** `retrying`: the core keeps trying to get the mic back by itself (false once only a rejoin helps). */
   | { kind: 'mic'; live: boolean; error: string | null; retrying?: boolean }
   /** You've been talking into a muted mic (reported for The Doos badge). */

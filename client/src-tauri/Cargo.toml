@@ -40,6 +40,11 @@ livekit = { version = "0.9.7", features = ["rustls-tls-native-roots"] }
 livekit-signaling = "=0.1.7"
 # The participant permission type livekit 0.9.7 hands out (server mute, #140) isn't re-exported.
 livekit-protocol = "0.8.2"
+# The vendored webrtc-sys's APM statistics (#565: voice/apm.rs, the "echo detected" hint); libwebrtc's
+# APM wrapper keeps its handle private. Also tests/voice_it.rs counts the PeerConnections alive in the
+# process (live_peer_connections, #227). Both the ones livekit already builds.
+webrtc-sys = "0.3.52"
+cxx = "1"
 cpal = "0.18.2"
 os_info = "3"
 anyhow.workspace = true
@@ -96,9 +101,6 @@ pulse-server = { path = "../../server", features = ["testing"] }
 livekit-api = { version = "0.9.1", default-features = false, features = ["access-token", "services"] }
 # tests compute the codes a phone would show (same version/features as the server)
 totp-rs = { version = "6", default-features = false, features = ["std"] }
-# tests/voice_it.rs counts the PeerConnections alive in the process (the vendored copy's
-# live_peer_connections, #227); the one livekit already builds
-webrtc-sys = "0.3.52"
 
 [target.'cfg(unix)'.dependencies]
 # getuid for the hotkey socket's private fallback directory (ipc.rs); already in the tree.
