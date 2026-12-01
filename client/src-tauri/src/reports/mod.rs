@@ -229,25 +229,78 @@ async fn read_tail(app: &AppHandle) -> String {
         })
 }
 
+/// When the last mic sample was saved (unix seconds), if there is one a report can attach (#584).
+#[tauri::command]
+pub async fn mic_sample_saved(app: AppHandle) -> Option<u64> {
+    let dir = app.state::<LogDir>().0.clone();
+    tokio::task::spawn_blocking(move || crate::voice::micsample::saved(&dir))
+        .await
+        .ok()
+        .flatten()
+}
+
+/// The mic sample for a report the person ticked it on (#584), read and shrunk on the blocking pool. `None` (and a
+/// log line saying why, never what's in it) if it can't be read: the report still goes.
+async fn read_sample(app: &AppHandle) -> Option<pulse_protocol::rest::ReportMicSample> {
+    let dir = app.state::<LogDir>().0.clone();
+    match tokio::task::spawn_blocking(move || crate::voice::micsample::for_report(&dir)).await {
+        Ok(Ok(s)) => Some(s),
+        Ok(Err(e)) => {
+            tracing::warn!(error = %e, "report: couldn't read the mic sample; sending without it");
+            None
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "report: couldn't read the mic sample; sending without it");
+            None
+        }
+    }
+}
+
+/// Mark in the details whether the sample went with the report (one saved in an earlier session has no details yet).
+fn note_sample(meta: &mut serde_json::Value, attached: bool) {
+    match meta.get_mut("mic_sample") {
+        Some(m) if m.is_object() => m["attached"] = serde_json::json!(attached),
+        Some(m) if attached => *m = serde_json::json!({ "attached": true }),
+        _ => {}
+    }
+}
+
+/// `mic_sample`: the person ticked "Attach my mic sample" (#584); an older page leaves it out.
 #[tauri::command]
 pub async fn submit_report(
     app: AppHandle,
     text: String,
     ui: Option<diag::ReportUi>,
+    mic_sample: Option<bool>,
 ) -> Result<String, ApiError> {
     let (api, token) = app.state::<Core>().current()?;
-    let req = CreateReportRequest {
+    let sample = match mic_sample {
+        Some(true) => read_sample(&app).await,
+        _ => None,
+    };
+    let mut req = CreateReportRequest {
         kind: ReportKind::Bug,
         text,
         meta: meta(&app, api.base(), ui).await,
         log: read_tail(&app).await,
+        mic_sample: sample,
     };
-    let r = match send_with_retry(|| api.create_report(&token, &req), Duration::from_secs(2)).await
-    {
+    note_sample(&mut req.meta, req.mic_sample.is_some());
+    let mut r = send_with_retry(|| api.create_report(&token, &req), Duration::from_secs(2)).await;
+    // a server from before #584 refuses the bigger body: send the report without the sample
+    if req.mic_sample.is_some() && matches!(r, Err(ApiError::Told { status: 413, .. })) {
+        tracing::warn!(
+            "report: the server refused the mic sample (too large for it); sending without it"
+        );
+        req.mic_sample = None;
+        note_sample(&mut req.meta, false);
+        r = send_with_retry(|| api.create_report(&token, &req), Duration::from_secs(2)).await;
+    }
+    let r = match r {
         Err(ApiError::Unauthorized) => return Err(expired_or(ApiError::Unauthorized)),
         r => app.state::<Core>().check(&app, r)?,
     };
-    tracing::info!(id = %r.id, "bug report sent");
+    tracing::info!(id = %r.id, mic_sample = req.mic_sample.is_some(), "bug report sent");
     Ok(short(&r.id))
 }
 
@@ -258,6 +311,7 @@ pub fn idea_request(text: String) -> CreateReportRequest {
         text,
         meta: serde_json::json!({}),
         log: String::new(),
+        mic_sample: None,
     }
 }
 
@@ -286,6 +340,7 @@ pub async fn save_report(
     text: String,
     server_url: Option<String>,
     ui: Option<diag::ReportUi>,
+    mic_sample: Option<bool>,
 ) -> Result<String, String> {
     let server = match server_url {
         Some(s) => s,
@@ -295,15 +350,36 @@ pub async fn save_report(
             .map(|(a, _)| a.base().to_string())
             .unwrap_or_default(),
     };
-    let meta = meta(&app, &server, ui).await;
+    let mut meta = meta(&app, &server, ui).await;
     let log = read_tail(&app).await;
+    let with_sample = mic_sample == Some(true)
+        && crate::voice::micsample::saved(&app.state::<LogDir>().0).is_some();
+    note_sample(&mut meta, with_sample);
     let path = write_new(
         &save_dir(&app),
         &file_name(unix_now()),
         &file_text(ReportKind::Bug, &text, &meta, &log),
     )
     .map_err(|e| e.to_string())?;
-    tracing::info!(path = %crate::logging::redact_home(&path), "bug report saved");
+    // #584: the ticked sample's two WAVs beside the .txt, to pass on with it
+    if with_sample {
+        let (dir, txt) = (app.state::<LogDir>().0.clone(), path.clone());
+        match tokio::task::spawn_blocking(move || crate::voice::micsample::copy_beside(&dir, &txt))
+            .await
+        {
+            Ok(Ok(copies)) => {
+                let downloads = &app.state::<Core>().downloads;
+                for c in copies {
+                    downloads.saved(c);
+                }
+            }
+            Ok(Err(e)) => {
+                tracing::warn!(error = %e, "report: couldn't copy the mic sample beside it")
+            }
+            Err(e) => tracing::warn!(error = %e, "report: couldn't copy the mic sample beside it"),
+        }
+    }
+    tracing::info!(path = %crate::logging::redact_home(&path), mic_sample = with_sample, "bug report saved");
     Ok(path.display().to_string())
 }
 
@@ -439,6 +515,30 @@ mod tests {
         assert!(r.log.is_empty());
         let wire = serde_json::to_value(&r).unwrap();
         assert_eq!(wire["kind"], "idea");
+    }
+
+    #[test]
+    fn the_details_say_whether_the_sample_went() {
+        let mut meta = serde_json::json!({ "mic_sample": { "files": [], "saved_unix": 1 } });
+        note_sample(&mut meta, true);
+        assert_eq!(meta["mic_sample"]["attached"], true);
+        note_sample(&mut meta, false);
+        assert_eq!(meta["mic_sample"]["attached"], false);
+        // none saved this session (null): left alone unless an earlier one went
+        let mut none = serde_json::json!({ "mic_sample": null });
+        note_sample(&mut none, false);
+        assert_eq!(none["mic_sample"], serde_json::Value::Null);
+        note_sample(&mut none, true);
+        assert_eq!(none["mic_sample"]["attached"], true);
+    }
+
+    #[test]
+    fn a_report_without_a_sample_sends_no_sample_field() {
+        let wire = serde_json::to_value(idea_request("x".into())).unwrap();
+        assert!(
+            wire.get("mic_sample").is_none(),
+            "older servers see the same body"
+        );
     }
 
     #[test]

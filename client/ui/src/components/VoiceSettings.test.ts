@@ -6,7 +6,7 @@ const invoke = vi.fn(async (_cmd: string, _args?: unknown): Promise<unknown> => 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: unknown) => invoke(cmd, args) }))
 
 import VoiceSettings from './VoiceSettings.svelte'
-import { voice } from '../lib/voice.svelte'
+import { voice, voiceApi } from '../lib/voice.svelte'
 import { flushMicrotasks } from '../lib/testSettle'
 
 const meterCalls = () => invoke.mock.calls.filter(([cmd]) => cmd === 'watch_voice_meters').map(([, a]) => a)
@@ -712,5 +712,30 @@ describe("VoiceSettings: show everyone's rings as Classic (#651)", () => {
     unmount(c)
     document.body.innerHTML = ''
     setClassicRings(false)
+  })
+})
+
+describe('VoiceSettings and the quiet hint (#783)', () => {
+  beforeEach(() => {
+    invoke.mockClear()
+    localStorage.removeItem('pulse.audio')
+  })
+
+  it('auto gain turned on from the call shows here, and the next change here keeps it on', async () => {
+    const c = mount(VoiceSettings, { target: document.body })
+    try {
+      flushSync()
+      const agc = () => document.querySelector<HTMLButtonElement>('[aria-label="Automatic gain control"]')!
+      expect(agc().getAttribute('aria-pressed')).toBe('false')
+      await voiceApi.turnOnAutoGain()
+      flushSync()
+      expect(agc().getAttribute('aria-pressed')).toBe('true')
+      // another setting changed afterwards doesn't save the old value back
+      document.querySelector<HTMLButtonElement>('[aria-label="Automatically determine sensitivity"]')!.click()
+      flushSync()
+      expect(JSON.parse(localStorage.getItem('pulse.audio')!).auto_gain).toBe(true)
+    } finally {
+      unmount(c)
+    }
   })
 })

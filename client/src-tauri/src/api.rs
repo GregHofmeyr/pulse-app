@@ -1944,16 +1944,26 @@ impl Api {
         token: &str,
         req: &pulse_protocol::rest::CreateReportRequest,
     ) -> Result<pulse_protocol::rest::CreateReportResponse, ApiError> {
-        Self::parse(
-            self.http
-                .post(format!("{}/reports", self.base))
-                .bearer_auth(token)
-                .timeout(Duration::from_secs(45))
-                .json(req)
-                .send()
-                .await,
-        )
-        .await
+        let r = self
+            .http
+            .post(format!("{}/reports", self.base))
+            .bearer_auth(token)
+            .timeout(Duration::from_secs(45))
+            .json(req)
+            .send()
+            .await;
+        // axum's body limit answers in plain text: say so as a 413 (a server from before #584 refuses a mic sample)
+        if let Ok(resp) = &r
+            && resp.status() == reqwest::StatusCode::PAYLOAD_TOO_LARGE
+        {
+            note_version(resp);
+            log_failure(Some(path_only(resp.url())), resp.status().as_str());
+            return Err(ApiError::Told {
+                status: 413,
+                message: "That report is too large for this server.".into(),
+            });
+        }
+        Self::parse(r).await
     }
 
     pub async fn me(&self, token: &str) -> Result<User, ApiError> {
@@ -4564,8 +4574,41 @@ mod tests {
             text: "voice cut out".into(),
             meta: serde_json::json!({}),
             log: String::new(),
+            mic_sample: None,
         };
         assert_eq!(api.create_report(&token, &req).await.unwrap().id.len(), 26);
+    }
+
+    #[tokio::test]
+    async fn a_report_with_a_mic_sample_reaches_the_server_and_an_oversized_one_is_a_413() {
+        let app = testing::spawn().await;
+        let (_, token) = testing::register(&app, "alex").await;
+        let api = Api::new(&format!("http://{}", app.addr));
+        let dir = tempfile::tempdir().unwrap();
+        let take = vec![100i16; crate::voice::micsample::SAMPLES];
+        crate::voice::micsample::save(
+            dir.path(),
+            &crate::voice::micsample::Takes {
+                raw: take.clone(),
+                sent: take,
+            },
+        )
+        .unwrap();
+        let mut req = pulse_protocol::rest::CreateReportRequest {
+            kind: pulse_protocol::rest::ReportKind::Bug,
+            text: "my mic crackles".into(),
+            meta: serde_json::json!({}),
+            log: "x".repeat(crate::reports::TAIL_BYTES),
+            mic_sample: Some(crate::voice::micsample::for_report(dir.path()).unwrap()),
+        };
+        // a full 15 s sample with a full log tail fits the server's limits
+        assert_eq!(api.create_report(&token, &req).await.unwrap().id.len(), 26);
+        // far over the body limit: a 413 the report flow can tell apart (and retry without the sample)
+        req.log = "x".repeat(4 * 1024 * 1024);
+        assert!(matches!(
+            api.create_report(&token, &req).await,
+            Err(ApiError::Told { status: 413, .. })
+        ));
     }
 
     #[tokio::test]

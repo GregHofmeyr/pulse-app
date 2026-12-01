@@ -1,12 +1,15 @@
 //! Voice: our own capture/playback pipeline over LiveKit (rules: spikes/voice/FINDINGS.md).
 
+pub mod apm;
 pub mod backlog;
 pub mod controls;
 pub(crate) mod deafened;
 pub mod denoise;
 pub mod devices;
 pub mod echo;
+pub mod echohint;
 pub mod gate;
+pub mod heal;
 pub mod latency;
 pub mod leveller;
 pub mod limiter;
@@ -23,6 +26,7 @@ pub mod netstats;
 pub mod opusloop;
 pub mod playout;
 pub mod processor;
+pub mod quiethint;
 pub mod rejoin;
 pub mod resampler;
 pub mod ringlevels;
@@ -56,6 +60,87 @@ use controls::Controls;
 use devices::{AudioConfig, AudioIo, INTERNAL_RATE, Shared, Sides};
 use mixer::{SourceKind, percent_to_gain};
 use rx::RxTasks;
+
+type LkRuntime = livekit::rtc_engine::lk_runtime::LkRuntime;
+
+/// Whether a stream is shared or watched right now (the app asks `StreamAudio`). A self-heal
+/// (#217) holds back for it: the stream-audio connection keeps the old WebRTC runtime, and
+/// tracks of the new one must not go into its PeerConnections.
+pub type StreamsInUse = Arc<dyn Fn() -> bool + Send + Sync>;
+
+/// Set while a self-heal is rebuilding the process-wide WebRTC runtime and connecting on it
+/// (#217). The stream-audio connection refuses to connect meanwhile, so it can never straddle the
+/// old and new runtime; the heal checks for streams after setting it.
+static REBUILDING_RUNTIME: AtomicBool = AtomicBool::new(false);
+
+/// Whether a voice self-heal is rebuilding WebRTC's runtime right now (#217): no other WebRTC
+/// connection may start meanwhile.
+pub fn rebuilding_runtime() -> bool {
+    REBUILDING_RUNTIME.load(Ordering::SeqCst)
+}
+
+/// A stalled voice track to heal (#217): from a call's room loop to `run_rejoins`.
+struct HealRequest {
+    /// The session that asked (`Session::id`): stale once another one holds the call.
+    session: u64,
+    /// The join it belongs to: stale once the user left or switched.
+    epoch: u64,
+    channel: ChannelId,
+    peer: String,
+    track: String,
+    stalled_for: Duration,
+    evidence: heal::Evidence,
+}
+
+/// An automatic rejoin of join `epoch`: after a lost call, or a self-heal (#217).
+#[derive(Clone, Copy, Debug)]
+struct Rejoin {
+    epoch: u64,
+    /// A self-heal of this session (`Session::id`).
+    heal: Option<u64>,
+}
+
+/// A receive task's report to its room loop (#216, #217).
+enum StallMsg {
+    /// No frame for `rx::STALL_AFTER`.
+    Stalled {
+        publication: RemoteTrackPublication,
+        peer: String,
+        kind: SourceKind,
+    },
+    /// Frames: the first of a receive task, or again after a stall.
+    Flowing { track: String },
+    /// A voice track's first frame with sound (WebRTC hands over silent frames before any packet).
+    Heard { track: String, peer: String },
+}
+
+/// Resubscribes a stalled track (#217): off, a moment, on again.
+async fn resubscribe(publication: RemoteTrackPublication) {
+    publication.set_subscribed(false);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    publication.set_subscribed(true);
+}
+
+/// A track's receive counters, from its own stats.
+fn inbound_counters(stats: &[livekit::webrtc::stats::RtcStats]) -> Option<heal::Counters> {
+    stats.iter().find_map(|s| match s {
+        livekit::webrtc::stats::RtcStats::InboundRtp(r) if r.stream.kind == "audio" => {
+            Some(heal::Counters {
+                packets: r.received.packets_received,
+                neteq_samples: r.inbound.total_samples_received,
+            })
+        }
+        _ => None,
+    })
+}
+
+/// Build WebRTC's runtime if needed, and keep it in `lk`.
+fn keep(lk: &Mutex<Option<Arc<LkRuntime>>>) {
+    let mut lk = lk.lock().unwrap();
+    if lk.is_none() {
+        *lk = Some(LkRuntime::instance());
+    }
+}
 
 /// Max audio buffered per peer before the oldest is dropped (bounds latency).
 const PEER_BUFFER_MS: u32 = 200;
@@ -972,6 +1057,18 @@ pub enum VoiceEvent {
     MicClipping {
         clipping: bool,
     },
+    /// AEC3 keeps hearing a strong echo of the speakers while others talk (or has stopped: #565):
+    /// the call shows "Echo detected", suggesting headphones or a lower speaker volume. Debounced
+    /// (`echohint::EchoHint`), sent on each change.
+    EchoDetected {
+        detected: bool,
+    },
+    /// What you send has stayed well below normal speech while you talk, with Automatic gain
+    /// control off (or has stopped: #783): the call offers to turn AGC on. Debounced
+    /// (`quiethint::QuietHint`), sent on each change.
+    MicQuiet {
+        quiet: bool,
+    },
     /// We've been talking into a muted mic (reported to the server for The Doos badge).
     MutedTalk,
     /// We're talking into our own muted mic: the UI plays the "you're muted" sound (#252). Its own,
@@ -1021,6 +1118,11 @@ struct Session<R: CloseRoom = Room> {
     rx: Arc<Mutex<RxTasks>>,
     /// Cleared when LiveKit disconnects us for good: the session is then torn down.
     alive: Arc<AtomicBool>,
+    /// Set while a self-heal connects this call's next room (#217): LiveKit dropping this one for
+    /// it is no lost call, and nothing of the shared pipeline may be stopped.
+    handing_over: Arc<AtomicBool>,
+    /// Unique per session: a heal asked for by an earlier session stands down (#217).
+    id: u64,
     tasks: Vec<JoinHandle<()>>,
 }
 
@@ -1054,6 +1156,22 @@ impl<R: CloseRoom> Session<R> {
         drop(self);
         close_in_background(room, None);
         pipeline
+    }
+
+    /// A self-heal (#217): this session keeps running (mic out, people heard) while the next room
+    /// connects on a new WebRTC runtime with the same pipeline; LiveKit then drops this one for the
+    /// same identity, and the caller closes it, so the mic's gap is the next publish. A heal whose
+    /// connect fails before that leaves this call as it was.
+    /// Called once the next room is connected and owns the pipeline: only this session's own
+    /// tasks and receivers stop (the mixer, mic sink and devices are the new session's now).
+    fn detach_for_heal(self) -> Arc<R> {
+        tracing::info!(channel = %self.channel, "voice: self-heal: the old room is let go");
+        self.alive.store(false, Ordering::SeqCst);
+        self.rx.lock().unwrap().clear();
+        let room = self.room.clone();
+        // its tasks stop here
+        drop(self);
+        room
     }
 
     /// Tear this session down for good: out of its room, devices closed, the pipeline with it.
@@ -1164,8 +1282,26 @@ pub struct VoiceManager {
     /// The join token fetched while hovering a voice channel.
     tokens: tokens::TokenCache,
     /// WebRTC's runtime (peer-connection factory and its threads), kept for the app's life:
-    /// LiveKit only holds it weakly, so it was rebuilt on every join after a leave.
-    lk: Arc<std::sync::OnceLock<Arc<livekit::rtc_engine::lk_runtime::LkRuntime>>>,
+    /// LiveKit only holds it weakly, so it was rebuilt on every join after a leave. Replaced
+    /// only by a self-heal (#217).
+    lk: Arc<Mutex<Option<Arc<LkRuntime>>>>,
+    /// Self-heal (#217): the rate limit and whether the last heal helped, for the app run.
+    healer: Arc<Mutex<heal::Healer>>,
+    /// When a stalled track is healed, and how often (a field so tests can shorten it).
+    heal_timing: heal::Timing,
+    /// Stalled tracks to heal → `run_rejoins` (None until that loop runs: no heals).
+    heal_tx: Mutex<Option<mpsc::UnboundedSender<HealRequest>>>,
+    /// Numbers sessions (`Session::id`).
+    session_seq: AtomicU64,
+    /// Heals started, and runtimes built by them (diagnostics, tests).
+    heal_count: AtomicU32,
+    rebuilds: AtomicU32,
+    /// Shared or watched streams hold a heal back (`set_streams_in_use`).
+    streams_in_use: Mutex<Option<StreamsInUse>>,
+    /// Tests: 1 drops every received voice frame until the runtime is rebuilt, 2 on every runtime.
+    dead_receive: Arc<std::sync::atomic::AtomicU8>,
+    /// Tests: the next self-heal's connect fails.
+    fail_heal_connect: AtomicBool,
     /// Bumped by every user join/leave: a rejoin for an older one stands down.
     epoch: std::sync::atomic::AtomicU64,
     /// What the user last joined (the rejoin target); cleared on Leave.
@@ -1236,6 +1372,15 @@ impl VoiceManager {
             live: Mutex::new(None),
             tokens: Default::default(),
             lk: Default::default(),
+            healer: Default::default(),
+            heal_timing: heal::Timing::default(),
+            heal_tx: Mutex::new(None),
+            session_seq: Default::default(),
+            heal_count: Default::default(),
+            rebuilds: Default::default(),
+            streams_in_use: Mutex::new(None),
+            dead_receive: Default::default(),
+            fail_heal_connect: Default::default(),
             epoch: Default::default(),
             last_join: Mutex::new(None),
             dropped_tx: Mutex::new(None),
@@ -1316,19 +1461,92 @@ impl VoiceManager {
 
     /// Build WebRTC's runtime if needed, and keep it.
     pub fn keep_runtime(&self) {
-        self.lk
-            .get_or_init(livekit::rtc_engine::lk_runtime::LkRuntime::instance);
+        keep(&self.lk);
     }
 
     /// Same, on the blocking pool (it takes tens of ms): for a hover, ahead of the click.
     pub fn warm_runtime(&self) {
-        if self.lk.get().is_some() {
+        if self.lk.lock().unwrap().is_some() {
             return; // already warm: every hover after the first lands here
         }
         let lk = self.lk.clone();
-        tokio::task::spawn_blocking(move || {
-            lk.get_or_init(livekit::rtc_engine::lk_runtime::LkRuntime::instance);
-        });
+        tokio::task::spawn_blocking(move || keep(&lk));
+    }
+
+    /// Self-heal (#217): a new WebRTC runtime (factory, threads, audio device) for the next
+    /// room, as an app restart gave. The old one lives on until its last room lets go of it; it
+    /// is handed back for `keep_or_reinstate`.
+    async fn rebuild_runtime(&self) -> Option<Arc<LkRuntime>> {
+        let lk = self.lk.clone();
+        let old =
+            tokio::task::spawn_blocking(move || lk.lock().unwrap().replace(LkRuntime::fresh()))
+                .await
+                .ok()
+                .flatten();
+        self.rebuilds.fetch_add(1, Ordering::Relaxed);
+        // tests: a dead receive that a rebuild fixes ends here
+        let _ = self
+            .dead_receive
+            .compare_exchange(1, 0, Ordering::SeqCst, Ordering::SeqCst);
+        old
+    }
+
+    /// After a self-heal's connect: the new runtime stays (`healed`), or the old one is put back
+    /// for the call that goes on with it, so nothing new starts on the other factory.
+    fn keep_or_reinstate(&self, old: Option<Arc<LkRuntime>>, healed: bool) {
+        let drop_it = match old {
+            Some(old) if !healed => {
+                LkRuntime::reinstate(&old);
+                self.lk.lock().unwrap().replace(old)
+            }
+            old => old,
+        };
+        // a factory joins its threads when its last holder drops it: off the async workers
+        if let Some(rt) = drop_it {
+            tokio::task::spawn_blocking(move || drop(rt));
+        }
+    }
+
+    /// Asked before a self-heal (#217): is a stream shared or watched?
+    pub fn set_streams_in_use(&self, f: StreamsInUse) {
+        *self.streams_in_use.lock().unwrap() = Some(f);
+    }
+
+    /// Self-heals started in this run (#217).
+    pub fn heals(&self) -> u32 {
+        self.heal_count.load(Ordering::Relaxed)
+    }
+
+    /// WebRTC runtimes a self-heal built (#217).
+    pub fn runtime_rebuilds(&self) -> u32 {
+        self.rebuilds.load(Ordering::Relaxed)
+    }
+
+    /// A self-heal didn't help, so this run heals no more (#217).
+    pub fn self_heal_given_up(&self) -> bool {
+        self.healer.lock().unwrap().given_up()
+    }
+
+    /// Tests: heal a track stalled for `after`, at most once per `every`.
+    #[doc(hidden)]
+    pub fn with_self_heal(mut self, after: Duration, every: Duration) -> Self {
+        self.heal_timing = heal::Timing { after, every };
+        self.healer = Arc::new(Mutex::new(heal::Healer::new(every)));
+        self
+    }
+
+    /// Tests: the next self-heal's connect fails (before LiveKit sees it).
+    #[doc(hidden)]
+    pub fn fail_next_heal_connect(&self) {
+        self.fail_heal_connect.store(true, Ordering::SeqCst);
+    }
+
+    /// Tests: WebRTC stops handing over received voice frames until the runtime is rebuilt, or for
+    /// good (`for_good`). Packets keep arriving.
+    #[doc(hidden)]
+    pub fn simulate_dead_receive(&self, for_good: bool) {
+        self.dead_receive
+            .store(if for_good { 2 } else { 1 }, Ordering::SeqCst);
     }
 
     /// Signed out: no token of this session may be used by the next.
@@ -1393,16 +1611,16 @@ impl VoiceManager {
         channel: ChannelId,
         cfg: AudioConfig,
         mode: AudioMode,
-        rejoin_of: Option<u64>,
+        rejoin_of: Option<Rejoin>,
     ) -> Result<(), VoiceError> {
         let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
         let id = self.join_seq.fetch_add(1, Ordering::Relaxed) + 1;
         {
             let mut pending = self.pending_join.lock().unwrap();
-            if let Some(e) = rejoin_of {
+            if let Some(r) = rejoin_of {
                 // stale (the user acted since), or a join of the user's is still going: stand
                 // down, never cancel it
-                if e != self.epoch.load(Ordering::SeqCst) || pending.is_some() {
+                if r.epoch != self.epoch.load(Ordering::SeqCst) || pending.is_some() {
                     return Err(VoiceError::Cancelled);
                 }
             }
@@ -1412,35 +1630,81 @@ impl VoiceManager {
             }
         }
         let _op = self.op.lock().await;
-        if rejoin_of.is_some_and(|e| e != self.epoch.load(Ordering::SeqCst)) {
+        if rejoin_of.is_some_and(|r| r.epoch != self.epoch.load(Ordering::SeqCst)) {
             self.clear_pending_join(id);
             return Err(VoiceError::Cancelled); // the user left or switched while we waited
         }
+        let heal = rejoin_of.is_some_and(|r| r.heal.is_some());
+        // a self-heal's call, which runs on until the next room is up (#217)
+        let mut handing_over = None;
+        let mut old_runtime = None;
+        let mut cfg = cfg;
         // a switch carries the devices, processor and noise model over to the next room
-        let kept = if rejoin_of.is_some() {
-            // the dead session's devices are opened again next: wait until they're closed
-            self.leave_locked(false).await;
-            None
-        } else {
-            self.detach_locked().await
+        let kept = match rejoin_of {
+            Some(Rejoin {
+                heal: Some(healing),
+                ..
+            }) => {
+                let current = {
+                    let s = self.session.lock().await;
+                    s.as_ref()
+                        .filter(|s| s.alive.load(Ordering::SeqCst) && s.id == healing)
+                        .map(|s| (s.pipeline.clone(), s.handing_over.clone()))
+                };
+                let Some((pipeline, flag)) = current else {
+                    // the call ended or moved on meanwhile: nothing to heal
+                    self.clear_pending_join(id);
+                    return Err(VoiceError::Cancelled);
+                };
+                // no stream connection may start from here; one already there holds the heal back
+                REBUILDING_RUNTIME.store(true, Ordering::SeqCst);
+                let streams = self.streams_in_use.lock().unwrap().clone();
+                if streams.is_some_and(|in_use| in_use()) {
+                    tracing::warn!("voice: self-heal: not while a stream is shared or watched");
+                    self.clear_pending_join(id);
+                    return Err(VoiceError::Cancelled);
+                }
+                flag.store(true, Ordering::SeqCst);
+                handing_over = Some(flag);
+                // the pipeline as it is now (settings changed during the call included): nothing reopens
+                cfg = pipeline.cfg.lock().unwrap().clone();
+                old_runtime = self.rebuild_runtime().await;
+                Some(pipeline)
+            }
+            Some(_) => {
+                // the dead session's devices are opened again next: wait until they're closed
+                self.leave_locked(false).await;
+                None
+            }
+            None => self.detach_locked().await,
         };
-        tracing::info!(%channel, rejoin = rejoin_of.is_some(), "voice: joining");
-        let trying = if rejoin_of.is_some() {
-            Connection::Reconnecting
-        } else {
-            Connection::Connecting
-        };
-        self.emit_state(Some(channel), trying);
+        tracing::info!(%channel, rejoin = rejoin_of.is_some(), heal, "voice: joining");
+        // a self-heal is quiet: the UI stays "connected" (#217)
+        if !heal {
+            let trying = if rejoin_of.is_some() {
+                Connection::Reconnecting
+            } else {
+                Connection::Connecting
+            };
+            self.emit_state(Some(channel), trying);
+        }
         if rejoin_of.is_none() {
             self.emit_stage(JoinStage::RequestingAccess, None);
         }
         let started = Instant::now();
         // the room stays guarded until the session holding it is stored
-        let outcome = tokio::select! {
-            r = self.connect(api, token, channel, cfg, mode, rejoin_of.is_some(), kept) => r,
-            _ = cancel_rx => Err(VoiceError::Cancelled),
+        let outcome = if heal && self.fail_heal_connect.swap(false, Ordering::SeqCst) {
+            Err(VoiceError::Connect("simulated".into()))
+        } else {
+            tokio::select! {
+                r = self.connect(api, token, channel, cfg, mode, rejoin_of.is_some(), kept) => r,
+                _ = cancel_rx => Err(VoiceError::Cancelled),
+            }
         };
         self.clear_pending_join(id);
+        if heal {
+            self.keep_or_reinstate(old_runtime, outcome.is_ok());
+        }
         let elapsed_ms = started.elapsed().as_millis() as u64;
         match &outcome {
             Ok(_) => tracing::info!(elapsed_ms, "voice: joined"),
@@ -1450,12 +1714,18 @@ impl VoiceManager {
             Ok((session, open_room, connected)) => {
                 let pipeline = session.pipeline.clone();
                 *self.live.lock().unwrap() = Some(session.alive.clone());
-                *self.session.lock().await = Some(session);
+                let old = self.session.lock().await.replace(session);
+                if heal && let Some(old) = old {
+                    // LiveKit has dropped it for the new connection: let it go and close it
+                    close_in_background(old.detach_for_heal(), None);
+                }
                 // again now the session is findable: a Calls change made while connecting stored
                 // its levels but found no session to apply them to
                 self.apply_call_mix(&pipeline.shared.mix_in);
                 open_room.disarm();
-                self.emit_stage(JoinStage::StartingAudio, None);
+                if !heal {
+                    self.emit_stage(JoinStage::StartingAudio, None);
+                }
                 self.emit_state(Some(channel), Connection::Connected);
                 // A stall that outlived the last room: the UI cleared its banner on joining. Read
                 // right before saying so (no await between): a recovery reported meanwhile wins.
@@ -1474,6 +1744,10 @@ impl VoiceManager {
                 Ok(())
             }
             Err(e) => {
+                if let Some(flag) = handing_over {
+                    // the call goes on as it was (`heal` checks whether LiveKit dropped it meanwhile)
+                    flag.store(false, Ordering::SeqCst);
+                }
                 if rejoin_of.is_none() {
                     self.emit_state(None, Connection::Disconnected);
                 }
@@ -1492,15 +1766,147 @@ impl VoiceManager {
 
     /// Brings voice back after LiveKit gives up: rejoins the same channel with backoff until it
     /// works, the user leaves or switches, or `rejoin::MAX_ATTEMPTS` fail. Runs for the app's life.
+    /// Self-heals (#217) take turns with them here.
     pub async fn run_rejoins(&self) {
         let (tx, mut rx) = mpsc::unbounded_channel();
         *self.dropped_tx.lock().unwrap() = Some(tx);
-        while let Some(epoch) = rx.recv().await {
-            self.rejoin(epoch).await;
+        let (heal_tx, mut heals) = mpsc::unbounded_channel();
+        *self.heal_tx.lock().unwrap() = Some(heal_tx);
+        loop {
+            tokio::select! {
+                Some(epoch) = rx.recv() => self.rejoin(epoch).await,
+                Some(h) = heals.recv() => self.heal(h).await,
+                else => break,
+            }
         }
     }
 
+    /// A voice track stayed stalled through its resubscribes while the peer talks (#216, #217):
+    /// rejoin the same channel on a new WebRTC runtime, keeping the devices, mute, deafen and
+    /// volumes, with the UI left on "connected". At most once per `heal::Timing::every`, never
+    /// again in this run once one didn't help, and not while a stream is shared or watched. A
+    /// rejoin that fails goes on as after a lost call (the usual "reconnecting").
+    async fn heal(&self, h: HealRequest) {
+        let args = self.last_join.lock().unwrap().clone();
+        let Some(a) =
+            args.filter(|a| a.channel == h.channel && self.epoch.load(Ordering::SeqCst) == h.epoch)
+        else {
+            return; // the user left or switched since
+        };
+        if !self.session_is(h.session).await {
+            return; // another session holds the call now (a rejoin, an earlier heal)
+        }
+        let (peer, track) = (h.peer.as_str(), h.track.as_str());
+        let streams = self.streams_in_use.lock().unwrap().clone();
+        if streams.is_some_and(|in_use| in_use()) {
+            tracing::warn!(%peer, %track, "voice: self-heal: not while a stream is shared or watched");
+            return;
+        }
+        let gate = self
+            .healer
+            .lock()
+            .unwrap()
+            .request(peer, tokio::time::Instant::now());
+        match gate {
+            heal::Gate::Go => {}
+            heal::Gate::RateLimited { ago } => {
+                tracing::info!(%peer, %track, healed_s_ago = ago.as_secs(), "voice: self-heal: healed recently; not again yet");
+                return;
+            }
+            heal::Gate::DidntHelp => {
+                tracing::warn!(%peer, %track, "voice: self-heal: didn't help (the peer stalled again on the new runtime); not trying again in this run");
+                return;
+            }
+            heal::Gate::GaveUp => {
+                tracing::info!(%peer, %track, "voice: self-heal: an earlier heal didn't help; not trying again in this run");
+                return;
+            }
+        }
+        let e = h.evidence;
+        tracing::warn!(
+            %peer,
+            %track,
+            channel = %h.channel,
+            packets_in = e.packets_in,
+            pps = e.pps.round() as u64,
+            neteq_ms = e.neteq_ms.round() as u64,
+            window_ms = e.window.as_millis() as u64,
+            stalled_ms = h.stalled_for.as_millis() as u64,
+            "voice: self-heal: rejoining on a new audio runtime after a stalled track"
+        );
+        self.heal_count.fetch_add(1, Ordering::Relaxed);
+        let started = Instant::now();
+        let r = self
+            .join_inner(
+                &a.api,
+                &a.token,
+                a.channel,
+                a.cfg.clone(),
+                a.mode,
+                Some(Rejoin {
+                    epoch: h.epoch,
+                    heal: Some(h.session),
+                }),
+            )
+            .await;
+        REBUILDING_RUNTIME.store(false, Ordering::SeqCst);
+        let took_ms = started.elapsed().as_millis() as u64;
+        match r {
+            Ok(()) => {
+                tracing::info!(%peer, took_ms, "voice: self-heal: rejoined; waiting for frames from the peer")
+            }
+            Err(VoiceError::Cancelled) => {
+                self.healer.lock().unwrap().rejoin_failed();
+                tracing::info!(
+                    took_ms,
+                    "voice: self-heal: the user left or switched meanwhile, or the call ended"
+                );
+            }
+            Err(err) => {
+                self.healer.lock().unwrap().rejoin_failed();
+                // the old call ran on meanwhile, unless LiveKit dropped it for the failed one
+                let dropped = {
+                    let s = self.session.lock().await;
+                    match s.as_ref().filter(|s| s.id == h.session) {
+                        Some(s) if s.room.connection_state() == ConnectionState::Disconnected => {
+                            s.alive.store(false, Ordering::SeqCst);
+                            true
+                        }
+                        _ => false,
+                    }
+                };
+                if dropped {
+                    tracing::warn!(error = %err, took_ms, "voice: self-heal: the rejoin failed after the old room was dropped; rejoining as after a lost call");
+                    self.emit_state(Some(a.channel), Connection::Reconnecting);
+                    self.rejoin(h.epoch).await;
+                } else {
+                    tracing::warn!(error = %err, took_ms, "voice: self-heal: the rejoin failed; the call goes on as it was");
+                }
+            }
+        }
+    }
+
+    /// Whether the stored session is `id` and still alive.
+    async fn session_is(&self, id: u64) -> bool {
+        self.session
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|s| s.id == id && s.alive.load(Ordering::SeqCst))
+    }
+
     async fn rejoin(&self, epoch: u64) {
+        // a session that is alive holds the call (a heal's, which replaced the one that asked)
+        if self
+            .session
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|s| s.alive.load(Ordering::SeqCst))
+        {
+            tracing::info!("voice: a rejoin asked for by an earlier session stands down");
+            return;
+        }
         let Some(channel) = self
             .last_join
             .lock()
@@ -1545,7 +1951,7 @@ impl VoiceManager {
                     a.channel,
                     a.cfg.clone(),
                     a.mode,
-                    Some(epoch),
+                    Some(Rejoin { epoch, heal: None }),
                 )
                 .await
             {
@@ -1583,6 +1989,10 @@ impl VoiceManager {
     /// Tests: act as if LiveKit just gave up on a call in `channel` the user had joined.
     #[cfg(test)]
     async fn simulate_drop(&self, api: &Api, token: &str, channel: ChannelId) {
+        // as LiveKit's drop does: the call's session is dead
+        if let Some(s) = self.session.lock().await.as_ref() {
+            s.alive.store(false, Ordering::SeqCst);
+        }
         let epoch = {
             let _pending = self.pending_join.lock().unwrap();
             self.epoch.fetch_add(1, Ordering::SeqCst) + 1
@@ -1715,6 +2125,9 @@ impl VoiceManager {
         let rx = Arc::new(Mutex::new(RxTasks::default()));
         let (io, pipeline_alive) = (pipeline.io.clone(), pipeline.alive.clone());
         let alive = Arc::new(AtomicBool::new(true));
+        // #217: set while a self-heal connects this call's next room
+        let handing_over = Arc::new(AtomicBool::new(false));
+        let session_id = self.session_seq.fetch_add(1, Ordering::Relaxed) + 1;
         // fires once the join has shown "connected" (dropped if it never does)
         let (connected_tx, connected_rx) = tokio::sync::oneshot::channel();
         // a drop LiveKit gives up on is handed to the rejoin loop (if it runs) under this join's epoch
@@ -1900,14 +2313,28 @@ impl VoiceManager {
                 self.events.clone(),
             );
             let (controls, io, alive) = (self.controls.clone(), io.clone(), alive.clone());
+            let handing_over = handing_over.clone();
             let (shared, pipeline_alive) = (shared.clone(), pipeline_alive.clone());
             let mut give_up = rejoin::GiveUpTimer::new(self.reconnect_give_up);
             // #355: network changes, and a reconnect we asked for that must come back in time
             let (mut net, net_limit) = (self.net.subscribe(), self.net_limit.clone());
             let mut net_grace = rejoin::GiveUpTimer::new(netreact::RECONNECT_GRACE);
-            // #217: tracks whose frames stopped, reported by their receive tasks
-            let (stall_tx, mut stall_rx) = mpsc::unbounded_channel::<RemoteTrackPublication>();
+            // #217: tracks whose frames stopped (or flow), reported by their receive tasks
+            let (stall_tx, mut stall_rx) = mpsc::unbounded_channel::<StallMsg>();
             let mut resubscribes = netreact::Resubscribes::default();
+            // #217: voice tracks still stalled, timed across resubscribes; the ones stalled for
+            // `heal_timing.after` have their packets counted (`counts`) and go to the heal
+            let mut stalls = heal::Stalls::<RemoteTrackPublication>::default();
+            let mut stall_tick = tokio::time::interval(Duration::from_secs(1));
+            stall_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            let (counts_tx, mut counts) =
+                mpsc::unbounded_channel::<(String, String, Option<heal::Evidence>, Duration)>();
+            let (heal_tx, healer, heal_timing) = (
+                self.heal_tx.lock().unwrap().clone(),
+                self.healer.clone(),
+                self.heal_timing,
+            );
+            let dead_receive = self.dead_receive.clone();
             // #744: deafening pauses the remote audio at the SFU, undeafening resumes it
             let mut playout = self.playout.subscribe();
             playout.borrow_and_update();
@@ -1925,6 +2352,10 @@ impl VoiceManager {
                 // otherwise ended, saying why (`reason`, #352).
                 // `why`: a fixed word for the bug report (#607); `None` for a leave of our own.
                 let lost = |rejoin: bool, reason: Option<EndReason>, why: Option<&'static str>| {
+                    // a self-heal's next room owns the pipeline now, or takes the call back on failure
+                    if handing_over.load(Ordering::SeqCst) {
+                        return;
+                    }
                     let outcome = drop_call(&alive, (&pipeline_alive, &shared), &io, &rx, || {
                         rejoin && dropped.as_ref().is_some_and(|d| d.send(epoch).is_ok())
                     });
@@ -2007,22 +2438,115 @@ impl VoiceManager {
                             let on = controls.lock().unwrap().playout_on();
                             let tracks = deafened::pause_remote_audio(&mic_room, !on);
                             tracing::info!(on, tracks, "voice: remote audio resumed or paused (#744)");
+                            // paused tracks stall on purpose: every stall is timed afresh (#217)
+                            stalls.restart(tokio::time::Instant::now());
                             continue;
                         }
-                        Some(publication) = stall_rx.recv() => {
-                            let track = publication.sid().to_string();
+                        Some(msg) = stall_rx.recv() => {
+                            let now = tokio::time::Instant::now();
+                            match msg {
+                                StallMsg::Stalled { publication, peer, kind } => {
+                                    let track = publication.sid().to_string();
+                                    let connected = mic_room.connection_state() == ConnectionState::Connected;
+                                    // deafened, tracks are paused at the SFU on purpose (#744): no frames is
+                                    // expected, and a re-subscribe would only be paused again
+                                    let playing = controls.lock().unwrap().playout_on();
+                                    // kept deafened too: timed only while playing (#744)
+                                    if kind == SourceKind::Voice {
+                                        stalls.stalled(&track, &peer, publication.clone(), now);
+                                    }
+                                    if !publication.is_muted()
+                                        && playing
+                                        && resubscribes.allow(&track, connected, now)
+                                    {
+                                        tracing::warn!(%track, "voice: resubscribing a stalled track (#217)");
+                                        side.spawn(resubscribe(publication));
+                                    }
+                                }
+                                StallMsg::Flowing { track } => {
+                                    stalls.flowing(&track, now);
+                                }
+                                StallMsg::Heard { track, peer } => {
+                                    // sound from the peer a self-heal was for: it helped
+                                    if let Some(after) = healer.lock().unwrap().frames_from(&peer, now) {
+                                        tracing::info!(
+                                            %peer,
+                                            %track,
+                                            after_heal_ms = after.as_millis() as u64,
+                                            "voice: self-heal: frames from the stalled peer again"
+                                        );
+                                    }
+                                }
+                            }
+                            continue;
+                        }
+                        _ = stall_tick.tick(), if !stalls.is_empty() => {
+                            let now = tokio::time::Instant::now();
                             let connected = mic_room.connection_state() == ConnectionState::Connected;
-                            // deafened, tracks are paused at the SFU on purpose (#744): no frames is
-                            // expected, and a re-subscribe would only be paused again
-                            if !publication.is_muted()
-                                && controls.lock().unwrap().playout_on()
-                                && resubscribes.allow(&track, connected, tokio::time::Instant::now())
-                            {
-                                tracing::warn!(%track, "voice: resubscribing a stalled track (#217)");
+                            if !controls.lock().unwrap().playout_on() || !connected {
+                                continue;
+                            }
+                            // still stalled: the further resubscribes, as their back-off allows
+                            for (track, publication) in stalls.all() {
+                                if !publication.is_muted() && resubscribes.allow(&track, connected, now) {
+                                    tracing::warn!(%track, "voice: resubscribing a stalled track again (#217)");
+                                    side.spawn(resubscribe(publication));
+                                }
+                            }
+                            // stalled for long: count its packets (is the peer talking?)
+                            for (track, peer, publication, stalled_for) in stalls.due(now, heal_timing.after) {
+                                let audio = match publication.track() {
+                                    Some(RemoteTrack::Audio(t)) if !publication.is_muted() => Some(t),
+                                    _ => None,
+                                };
+                                let Some(t) = audio else {
+                                    stalls.counted(&track, false, now + heal::PROBE_AGAIN);
+                                    continue;
+                                };
+                                let counts_tx = counts_tx.clone();
                                 side.spawn(async move {
-                                    publication.set_subscribed(false);
-                                    tokio::time::sleep(Duration::from_millis(500)).await;
-                                    publication.set_subscribed(true);
+                                    let look = || async {
+                                        t.get_stats().await.ok().and_then(|s| inbound_counters(&s))
+                                    };
+                                    let (before, t0) = (look().await, tokio::time::Instant::now());
+                                    tokio::time::sleep(heal::PROBE_WINDOW).await;
+                                    let after = look().await;
+                                    let evidence = before
+                                        .zip(after)
+                                        .and_then(|(b, a)| heal::evidence(b, a, t0.elapsed()));
+                                    let _ = counts_tx.send((track, peer, evidence, stalled_for));
+                                });
+                            }
+                            continue;
+                        }
+                        Some((track, peer, evidence, stalled_for)) = counts.recv() => {
+                            let now = tokio::time::Instant::now();
+                            // deafened or disconnected meanwhile: not a stall to heal
+                            let still = controls.lock().unwrap().playout_on()
+                                && mic_room.connection_state() == ConnectionState::Connected;
+                            let evidence = evidence.filter(|_| still);
+                            // the rate limit holds a stall back until its window ends, not for good
+                            let peek = healer.lock().unwrap().peek(&peer, now);
+                            let (send, again) = match (evidence.is_some(), peek) {
+                                (false, _) => (false, now + heal::PROBE_AGAIN),
+                                (true, heal::Peek::Send) => (true, now),
+                                (true, heal::Peek::RetryIn(wait)) => (false, now + wait),
+                                (true, heal::Peek::Stop) => (true, now),
+                            };
+                            let stop = peek == heal::Peek::Stop;
+                            if stalls.counted(&track, send, again)
+                                && !stop
+                                && send
+                                && let (Some(evidence), Some(tx)) = (evidence, heal_tx.as_ref())
+                            {
+                                let _ = tx.send(HealRequest {
+                                    session: session_id,
+                                    epoch,
+                                    channel,
+                                    peer,
+                                    track,
+                                    stalled_for,
+                                    evidence,
                                 });
                             }
                             continue;
@@ -2050,6 +2574,7 @@ impl VoiceManager {
                             let (m, src, peer) = (mix_in.clone(), source.clone(), owner.clone());
                             let subscribed = Instant::now();
                             let (stall_tx, stalled_pub) = (stall_tx.clone(), publication.clone());
+                            let dead = dead_receive.clone();
                             tracing::info!(
                                 peer = %owner,
                                 track = %source,
@@ -2058,9 +2583,22 @@ impl VoiceManager {
                                 "voice: subscribed"
                             );
                             let task = tokio::spawn(async move {
+                                use futures::StreamExt as _;
                                 let stream =
-                                    NativeAudioStream::new(t.rtc_track(), INTERNAL_RATE as i32, 1);
+                                    NativeAudioStream::new(t.rtc_track(), INTERNAL_RATE as i32, 1)
+                                        // tests: WebRTC not handing voice frames over (#216)
+                                        .filter(move |_| {
+                                            std::future::ready(
+                                                kind != SourceKind::Voice
+                                                    || dead.load(Ordering::Relaxed) == 0,
+                                            )
+                                        });
                                 let mut heard = false;
+                                // the room loop hears of this task's first frame (#217)
+                                let mut first = true;
+                                let flowing = || StallMsg::Flowing {
+                                    track: src.clone(),
+                                };
                                 // #355 (3): voices are levelled here, before the mixer's ring;
                                 // stream audio passes as it is. Both live as long as the task.
                                 let mut leveller = leveller::Leveller::new();
@@ -2068,10 +2606,20 @@ impl VoiceManager {
                                     2 * INTERNAL_RATE as usize / 100,
                                 );
                                 let on_frame = |f: livekit::webrtc::audio_frame::AudioFrame| {
+                                    if first {
+                                        first = false;
+                                        let _ = stall_tx.send(flowing());
+                                    }
                                     // WebRTC hands over (silent) frames before any packet arrives:
                                     // the first one with sound is when they're really audible
                                     if !heard && f.data.iter().any(|s| *s != 0) {
                                         heard = true;
+                                        if kind == SourceKind::Voice {
+                                            let _ = stall_tx.send(StallMsg::Heard {
+                                                track: src.clone(),
+                                                peer: peer.clone(),
+                                            });
+                                        }
                                         tracing::info!(
                                             %peer,
                                             track = %src,
@@ -2102,15 +2650,22 @@ impl VoiceManager {
                                                 subscribed.elapsed().as_millis() as u64,
                                             "voice: no audio frames from a subscribed track"
                                         );
-                                        // the room loop decides on a resubscribe (#217)
-                                        let _ = stall_tx.send(stalled_pub.clone());
+                                        // the room loop decides on a resubscribe and a heal (#217)
+                                        let _ = stall_tx.send(StallMsg::Stalled {
+                                            publication: stalled_pub.clone(),
+                                            peer: peer.clone(),
+                                            kind,
+                                        });
                                     }
-                                    rx::Flow::Resumed { after } => tracing::info!(
-                                        %peer,
-                                        track = %src,
-                                        after_ms = after.as_millis() as u64,
-                                        "voice: audio frames resumed"
-                                    ),
+                                    rx::Flow::Resumed { after } => {
+                                        tracing::info!(
+                                            %peer,
+                                            track = %src,
+                                            after_ms = after.as_millis() as u64,
+                                            "voice: audio frames resumed"
+                                        );
+                                        let _ = stall_tx.send(flowing());
+                                    }
                                 };
                                 rx::receive(stream, rx::STALL_AFTER, on_frame, on_flow).await;
                             });
@@ -2148,6 +2703,11 @@ impl VoiceManager {
                                 "voice: subscription failed"
                             );
                         }
+                        // unpublished: nothing left to heal (#217). Not on unsubscribe: a resubscribe
+                        // passes through one, and its stall goes on
+                        RoomEvent::TrackUnpublished { publication, .. } => {
+                            stalls.gone(&publication.sid().to_string());
+                        }
                         RoomEvent::TrackMuted {
                             participant: Participant::Remote(p),
                             publication,
@@ -2163,6 +2723,7 @@ impl VoiceManager {
                         RoomEvent::ParticipantDisconnected(p) => {
                             let owner = p.identity().to_string();
                             tracing::info!(peer = %owner, "voice: peer left");
+                            stalls.peer_gone(&owner);
                             rx.lock().unwrap().drop_owner(&owner);
                             mix_in.remove_owner(mix_gen, &owner);
                         }
@@ -2216,13 +2777,21 @@ impl VoiceManager {
                         RoomEvent::Reconnecting => {
                             tracing::warn!("voice: reconnecting");
                             give_up.arm();
+                            // nothing arrives meanwhile: stalls are timed afresh once back (#217)
+                            stalls.restart(tokio::time::Instant::now());
                             events(state(Connection::Reconnecting, Some(channel), None))
                         }
                         RoomEvent::Reconnected => {
                             tracing::info!("voice: reconnected");
                             give_up.disarm();
+                            stalls.restart(tokio::time::Instant::now());
                             net_grace.disarm();
                             events(state(Connection::Connected, Some(channel), None))
+                        }
+                        RoomEvent::Disconnected { reason } if handing_over.load(Ordering::SeqCst) => {
+                            // LiveKit dropped it for the self-heal's next room (#217)
+                            tracing::info!(?reason, "voice: self-heal: the old room was dropped for the new one");
+                            break;
                         }
                         RoomEvent::Disconnected { reason } => {
                             tracing::warn!(?reason, "voice disconnected by LiveKit");
@@ -2300,6 +2869,16 @@ impl VoiceManager {
                 let mut speaking = speaking::SpeakingTracker::default();
                 let mut ring = ringlevels::RingLevels::default();
                 let mut peers: Vec<(String, f32)> = Vec::new();
+                // "echo detected" (#565): AEC3's statistics every few seconds, never per frame
+                let mut far_only = echohint::FarOnly::default();
+                let mut echo_hint = echohint::EchoHint::default();
+                let mut next_echo = Instant::now() + echohint::SAMPLE_EVERY;
+                let mut echo_samples = 0u32;
+                // "you sound quiet" (#783): the sent blocks add up per tick, judged every few seconds
+                let mut voiced = quiethint::Voiced::default();
+                let mut quiet_hint = quiethint::QuietHint::default();
+                let mut next_quiet = Instant::now() + quiethint::SAMPLE_EVERY;
+                let mut quiet_samples = 0u32;
                 loop {
                     tick.tick().await;
                     if !alive.load(Ordering::SeqCst) {
@@ -2313,7 +2892,8 @@ impl VoiceManager {
                     if !devices::relock(&shared.controls).playout_on() {
                         deafened::sfu_levels_into(&room, &mut peers);
                     }
-                    let me = shared.take_sent_level();
+                    let (me, (sent_rms, sent_blocks)) = shared.take_sent_levels();
+                    voiced.add(sent_rms, sent_blocks);
                     let levels = || {
                         peers
                             .iter()
@@ -2322,6 +2902,56 @@ impl VoiceManager {
                     };
                     if let Some(user_ids) = speaking.observe(levels(), Instant::now()) {
                         events(VoiceEvent::Speaking { user_ids });
+                    }
+                    far_only.tick(
+                        speaking.current().iter().map(String::as_str),
+                        &me_id,
+                        devices::relock(&shared.controls).playout_on(),
+                    );
+                    if Instant::now() >= next_echo {
+                        next_echo += echohint::SAMPLE_EVERY;
+                        let sample = echohint::Sample {
+                            stats: devices::relock(&shared.apm).statistics(),
+                            far_only: far_only.take(),
+                        };
+                        let change = echo_hint.update(&sample);
+                        if echo_samples.is_multiple_of(echohint::LOG_EVERY)
+                            || change == Some(true)
+                            || (change == Some(false) && echo_samples > 0)
+                        {
+                            tracing::info!(
+                                "voice: echo {}",
+                                echohint::Summary(&sample, echo_hint.on())
+                            );
+                        }
+                        echo_samples = echo_samples.wrapping_add(1);
+                        if let Some(detected) = change {
+                            events(VoiceEvent::EchoDetected { detected });
+                        }
+                    }
+                    if Instant::now() >= next_quiet {
+                        next_quiet += quiethint::SAMPLE_EVERY;
+                        let (rms, voiced_secs) = voiced.take();
+                        let sample = quiethint::Sample {
+                            rms,
+                            voiced_secs,
+                            mic_open: devices::relock(&shared.controls).mic_open(),
+                            agc: shared.auto_gain(),
+                        };
+                        let change = quiet_hint.update(&sample);
+                        if quiet_samples.is_multiple_of(quiethint::LOG_EVERY)
+                            || change == Some(true)
+                            || (change == Some(false) && quiet_samples > 0)
+                        {
+                            tracing::info!(
+                                "voice: quiet {}",
+                                quiethint::Summary(&sample, quiet_hint.on())
+                            );
+                        }
+                        quiet_samples = quiet_samples.wrapping_add(1);
+                        if let Some(quiet) = change {
+                            events(VoiceEvent::MicQuiet { quiet });
+                        }
                     }
                     let watched = devices::relock(&shared.controls).rings_shown();
                     if let Some(levels) = ring.frame_from(levels(), speaking.current(), watched) {
@@ -2337,6 +2967,8 @@ impl VoiceManager {
             pipeline,
             rx,
             alive,
+            handing_over,
+            id: session_id,
             tasks,
         };
         Ok((session, open_room, connected_tx))
@@ -3266,6 +3898,8 @@ mod tests {
             pipeline,
             rx: Default::default(),
             alive: Arc::new(AtomicBool::new(true)),
+            handing_over: Default::default(),
+            id: 0,
             tasks: Vec::new(),
         };
         let old = counting(&shared);
@@ -3422,6 +4056,8 @@ mod tests {
             pipeline,
             rx: Default::default(),
             alive: Arc::new(AtomicBool::new(true)),
+            handing_over: Default::default(),
+            id: 0,
             tasks: Vec::new(),
         };
         (session, room)
@@ -3551,8 +4187,8 @@ mod tests {
         );
         // Other tests' rooms may hold the runtime at the same time, which would keep it up on
         // its own: check that what keeps it up is our handle on the very runtime LiveKit uses.
-        let ours = vm.lk.get().expect("no handle kept");
-        assert!(Arc::ptr_eq(ours, &LkRuntime::instance()));
+        let ours = vm.lk.lock().unwrap().clone().expect("no handle kept");
+        assert!(Arc::ptr_eq(&ours, &LkRuntime::instance()));
     }
 
     /// A hover warms the runtime off the async threads, and keeps it the same way.
@@ -3562,11 +4198,11 @@ mod tests {
         let vm = VoiceManager::new(Arc::new(|_| {}));
         vm.warm_runtime();
         let deadline = Instant::now() + Duration::from_secs(10);
-        while vm.lk.get().is_none() && Instant::now() < deadline {
+        while vm.lk.lock().unwrap().is_none() && Instant::now() < deadline {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
-        let ours = vm.lk.get().expect("never warmed");
-        assert!(Arc::ptr_eq(ours, &LkRuntime::instance()));
+        let ours = vm.lk.lock().unwrap().clone().expect("never warmed");
+        assert!(Arc::ptr_eq(&ours, &LkRuntime::instance()));
         vm.warm_runtime(); // warm already: nothing to do
     }
 
@@ -4647,7 +5283,10 @@ mod tests {
                 lounge.id,
                 AudioConfig::default(),
                 AudioMode::Null(48_000),
-                Some(stale),
+                Some(Rejoin {
+                    epoch: stale,
+                    heal: None,
+                }),
             )
             .await;
         assert!(matches!(r, Err(VoiceError::Cancelled)), "{r:?}");

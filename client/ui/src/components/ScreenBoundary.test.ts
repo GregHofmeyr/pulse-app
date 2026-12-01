@@ -6,7 +6,11 @@ const uiLog = vi.fn()
 // strict: a function the fallback (or its dialog) starts calling must be mocked here, or the test fails naming it
 vi.mock('../lib/tauri', async () => {
   const { strictApi } = await import('../lib/testTauri')
-  return { api: strictApi({ uiLog: (...a: unknown[]) => uiLog(...a) }), errorText: String }
+  return { api: strictApi({
+    uiLog: (...a: unknown[]) => uiLog(...a),
+    // ReportBug asks for a saved mic sample on mount (#584)
+    micSampleSaved: () => Promise.resolve(null),
+  }), errorText: String }
 })
 
 // #795: a test can make the fallback's Report a bug dialog throw from an effect after it mounts

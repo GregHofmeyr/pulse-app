@@ -16,11 +16,12 @@
   import BuildsPanel from './BuildsPanel.svelte'
   import { buildFacetsOf, buildFeedFailed, dropBuildFeed, dropSearchFacets, buildFeedKey, buildFilter, loadBuildPage, openBuildFeed, refreshedBuild, setBuildFacets, settleBuild, unsureBuilds, type BuildFeed, type BuildFilter } from '../lib/builds'
   import { barActions as shownActions, bulkPartial, bulkPlan, bulkSummary, runChunks, rangeSelected, toggleSelected, type BulkAction, type BuildMenuItem, type SelectBarAction } from '../lib/buildSelect'
-  import { buildRights, isFavourite } from '../lib/builds'
+  import { buildRights, isFavourite, refetchedFeed } from '../lib/builds'
   import { menuPoint } from '../lib/participantMenu'
   import type { BuildsBatchResult } from '../lib/protocol/BuildsBatchResult'
   import { classifyPaste, type BuildPaste, type QuickPrefill } from '../lib/buildPaste'
-  import { panelOpen, setPanelOpen, setView, viewOf, type BuildView } from '../lib/buildPrefs'
+  import { panelOpen, setPanelOpen, setSort, setView, sortOf, viewOf, type BuildView } from '../lib/buildPrefs'
+  import type { BuildSort } from '../lib/protocol/BuildSort'
   import { nameOfIn } from '../lib/selectors'
   import { tracksUnread } from '../lib/state'
   import { windowFocus } from '../lib/windowFocus.svelte'
@@ -34,7 +35,9 @@
   let game = $state<string | undefined>(undefined)
   let archived = $state(false)
   let q = $state('')
-  const filter = $derived<BuildFilter>(buildFilter({ game, archived, q }))
+  // the order (#623), remembered per channel on this device as the view is
+  let sort = $state<BuildSort>(untrack(() => sortOf(channelId)))
+  const filter = $derived<BuildFilter>(buildFilter({ game, archived, q, sort }))
   const key = $derived(buildFeedKey(channelId, filter))
   const feed = $derived(app.state.buildFeeds[key])
   const items = $derived(feed?.items ?? [])
@@ -66,6 +69,10 @@
   function pickView(v: BuildView) {
     view = v
     setView(channelId, v)
+  }
+  function pickSort(v: BuildSort) {
+    sort = v
+    setSort(channelId, v)
   }
 
   // --- counts: fetched whenever they're missing: on open, when Show archived flips or the search's words change (the
@@ -130,10 +137,11 @@
         : e.t === 'MessageDeleted' ? e.d.channel_id === channelId && !e.d.thread_root_id
         : e.t === 'BuildsArchived' ? e.d.channel_id === channelId
         : false
-      // a star changes no counts; a search's Favourites are fetched again (its words can't be matched here)
-      if (e.t === 'BuildFavouriteChanged' && e.d.channel_id === channelId && filter.q) {
+      // a star changes no counts; a search's (or a sorted view's) Favourites are fetched again (events can't place a
+      // build there)
+      if (e.t === 'BuildFavouriteChanged' && e.d.channel_id === channelId && refetchedFeed(filter)) {
         clearTimeout(searchTimer)
-        searchTimer = setTimeout(() => { if (filter.q) refetch() }, FACETS_DEBOUNCE_MS)
+        searchTimer = setTimeout(() => { if (refetchedFeed(filter)) refetch() }, FACETS_DEBOUNCE_MS)
         return
       }
       if (!ours) return
@@ -142,10 +150,10 @@
       facetsSoon = true
       facetsFailed = false
       facetsTick++
-      // a search's matches are fetched again, not guessed from the event
+      // a search's matches (or a sorted view, #623) are fetched again, not guessed from the event
       clearTimeout(searchTimer)
       searchTimer = setTimeout(() => {
-        if (filter.q) refetch()
+        if (refetchedFeed(filter)) refetch()
       }, FACETS_DEBOUNCE_MS)
     }),
   )
@@ -190,11 +198,11 @@
     }
   }
 
-  // A search's feed is thrown away once its words change or the channel closes: one per query would pile up, and
-  // events never keep it current (coming back to the same words fetches them again).
+  // A search's (or a sorted view's, #623) feed is thrown away once its words or order change or the channel closes: one
+  // per query would pile up, and events never place builds in it (coming back to it fetches it again).
   $effect(() => {
     const ks = [key, favKey]
-    if (!filter.q) return
+    if (!refetchedFeed(filter)) return
     return () =>
       untrack(() => {
         for (const k of ks) {
@@ -262,7 +270,7 @@
   $effect(() => {
     const newest = items[0]?.id
     const read = app.state.reads[channelId]?.last_read_message_id ?? null
-    const whole = !filter.game && !filter.q
+    const whole = !filter.game && !filter.q && !filter.sort
     if (!newest || !newestOnScreen || !windowFocus.focused || !whole || (read !== null && newest <= read)) return
     if (!untrack(() => tracksUnread(app.state, channelId))) return
     const t = setTimeout(() => void api.markRead(channelId, newest).catch(() => {}), 300)
@@ -519,7 +527,7 @@
           {/if}
         </div>
         {#if panel}
-          <BuildsPanel {channelId} {serverId} id="builds-panel-{channelId}" {facets} {game} onGame={(g) => (game = g)} {archived} onArchived={pickArchived} />
+          <BuildsPanel {channelId} {serverId} id="builds-panel-{channelId}" {facets} {game} onGame={(g) => (game = g)} {archived} onArchived={pickArchived} {sort} onSort={pickSort} />
         {/if}
       </div>
     </div>

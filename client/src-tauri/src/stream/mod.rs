@@ -127,11 +127,16 @@ pub async fn stream_ticket(
 pub async fn stream_go_live(
     app: AppHandle,
     core: State<'_, Core>,
+    audio: State<'_, StreamAudio>,
     channel_id: ChannelId,
     settings: StreamSettings,
 ) -> Result<StreamInfo, ApiError> {
     let (api, token) = core.current()?;
-    core.check(&app, api.go_live(&token, channel_id, settings).await)
+    let r = core.check(&app, api.go_live(&token, channel_id, settings).await);
+    if r.is_ok() {
+        audio.set_live(Some(channel_id));
+    }
+    r
 }
 
 /// After a server restart: announce our stream again, retrying while the server catches up.
@@ -139,22 +144,30 @@ pub async fn stream_go_live(
 pub async fn stream_reannounce(
     app: AppHandle,
     core: State<'_, Core>,
+    audio: State<'_, StreamAudio>,
     channel_id: ChannelId,
     settings: StreamSettings,
 ) -> Result<StreamInfo, ApiError> {
     let (api, token) = core.current()?;
-    core.check(
+    let r = core.check(
         &app,
         reannounce_with_retry(&api, &token, channel_id, settings).await,
-    )
+    );
+    if r.is_ok() {
+        audio.set_live(Some(channel_id));
+    }
+    r
 }
 
 #[tauri::command]
 pub async fn stream_stop(
     app: AppHandle,
     core: State<'_, Core>,
+    audio: State<'_, StreamAudio>,
     channel_id: ChannelId,
 ) -> Result<(), ApiError> {
+    // stopped whatever the server says: the share is over on this machine
+    audio.set_live(None);
     let (api, token) = core.current()?;
     core.check(&app, api.stop_live(&token, channel_id).await)
 }

@@ -89,7 +89,7 @@ describe('BuildsChannel: gallery and list', () => {
   it('shows builds newest first as cards', async () => {
     pages = [[build('M003'), build('M002', { game_id: null }), build('M001')]]
     await show()
-    expect(calls('list_builds')[0][1]).toEqual({ channelId: 'B1', game: null, archived: false, favourite: false, q: null, before: null })
+    expect(calls('list_builds')[0][1]).toEqual({ channelId: 'B1', game: null, archived: false, favourite: false, q: null, sort: null, before: null })
     expect(order()).toEqual(['M003', 'M002', 'M001'])
     const card = document.querySelector<HTMLElement>('.build-card[data-build-id="M003"]')!
     expect(card.querySelector('.caption')?.textContent?.trim()).toBe('The First Descendant')
@@ -191,6 +191,43 @@ describe('BuildsChannel: gallery and list', () => {
     expect(calls('list_builds')[1][1]).toMatchObject({ before: id(11) })
     expect(order()).toHaveLength(40)
     expect(order().at(-1)).toBe(id(1))
+  })
+
+  it("a remembered sort (#623) asks the server for it, keeps the server's order and pages on from the last build", async () => {
+    localStorage.setItem('pulse.builds', JSON.stringify({ B1: { sort: 'comments' } }))
+    // the server's order: not newest first
+    const first = range(40, 11).reverse()
+    pages = [first, range(10, 1)]
+    await show()
+    expect(calls('list_builds')[0][1]).toMatchObject({ sort: 'comments', before: null })
+    expect(order()).toEqual(first.map((m) => m.id))
+    FakeIntersectionObserver.set(document.querySelector('.sentinel')!, true)
+    await nextTask()
+    flushSync()
+    expect(calls('list_builds')[1][1]).toMatchObject({ sort: 'comments', before: id(40) })
+    expect(order().slice(30)).toEqual(range(10, 1).map((m) => m.id))
+    // a new build isn't guessed into a sorted view (it's fetched again instead)
+    app.state = applyEvent(app.state, { t: 'MessageCreated', d: { message: build('M050'), nonce: null } }, Date.now())
+    flushSync()
+    expect(order()).not.toContain('M050')
+  })
+
+  it("the panel's Sort picks an order and remembers it for the channel (#623)", async () => {
+    pages = [[build('M002'), build('M001')], [build('M001', { title: 'Alpha' }), build('M002')]]
+    await show()
+    expect(calls('list_builds')[0][1]).toMatchObject({ sort: null })
+    document.querySelector<HTMLButtonElement>('[role=combobox][aria-label="Sort builds"]')!.click()
+    flushSync()
+    expect([...document.querySelectorAll('[role=listbox][aria-label="Sort builds"] [role=option]')].map((o) => o.textContent?.trim()))
+      .toEqual(['Newest', 'Recently updated', 'Most comments', 'Title A–Z'])
+    ;[...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent?.trim() === 'Title A–Z')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    flushSync()
+    await nextTask()
+    flushSync()
+    expect(calls('list_builds')[1][1]).toMatchObject({ sort: 'title', before: null })
+    expect(order()).toEqual(['M001', 'M002'])
+    expect(JSON.parse(localStorage.getItem('pulse.builds')!)).toMatchObject({ B1: { sort: 'title' } })
   })
 
   it('marks read when the newest build is on screen and the window is focused', async () => {
@@ -757,7 +794,7 @@ describe('BuildsChannel: favourites', () => {
     pages = [page]
     favAnswer = () => [fav(id(197)), fav('M005')]
     await show()
-    expect(favCalls()[0][1]).toEqual({ channelId: 'B1', game: null, archived: false, favourite: true, q: null, before: null })
+    expect(favCalls()[0][1]).toEqual({ channelId: 'B1', game: null, archived: false, favourite: true, q: null, sort: null, before: null })
     const { favs, rest } = sections()
     expect(favs).toEqual([id(197), 'M005'])
     expect(rest).toHaveLength(29)

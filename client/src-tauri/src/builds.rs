@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 
 use pulse_protocol::ids::{AttachmentId, ChannelId, GameId, MessageId};
 use pulse_protocol::rest::{
-    ArchiveBuildsRequest, BuildFacets, BuildsBatchResult, BulkArchiveRequest, BulkArchiveResult,
-    CreateBuildRequest, DeleteBuildsRequest, FavouriteBuildsRequest, Message,
+    ArchiveBuildsRequest, BuildFacets, BuildSort, BuildsBatchResult, BulkArchiveRequest,
+    BulkArchiveResult, CreateBuildRequest, DeleteBuildsRequest, FavouriteBuildsRequest, Message,
     SetBuildArchivedRequest, UpdateBuildRequest,
 };
 use tauri::{AppHandle, Emitter, State};
@@ -18,7 +18,8 @@ use crate::attachments::send::{Jobs, Progress, SendError};
 use crate::commands::Core;
 
 impl Api {
-    /// A page of a builds channel's builds (30), newest first by when they were saved; `before` pages back. Archived
+    /// A page of a builds channel's builds (30), newest first by when they were saved or in `sort` (#623); `before` (the
+    /// last one before) pages on. Archived
     /// ones only with `archived`; `game` narrows to one game, `favourite` to your starred ones, `q` to builds with those
     /// words.
     #[allow(clippy::too_many_arguments)]
@@ -30,12 +31,17 @@ impl Api {
         archived: bool,
         favourite: bool,
         q: Option<&str>,
+        sort: BuildSort,
         before: Option<MessageId>,
     ) -> Result<Vec<Message>, ApiError> {
         let mut req = self
             .http
             .get(self.url(&["channels", &channel.to_string(), "builds"])?)
             .bearer_auth(token);
+        // newest first is the default, and all a server from before sorting (#623) knows
+        if sort != BuildSort::Newest {
+            req = req.query(&[("sort", sort)]);
+        }
         if let Some(g) = game {
             req = req.query(&[("game", g.to_string())]);
         }
@@ -497,7 +503,7 @@ pub async fn cancel_build_save(core: State<'_, Core>, nonce: String) -> Result<(
     Ok(())
 }
 
-/// `favourite` (only your starred builds) may be absent: not starred-only.
+/// `favourite` (only your starred builds) may be absent: not starred-only; `sort` absent: newest first.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn list_builds(
@@ -508,6 +514,7 @@ pub async fn list_builds(
     archived: bool,
     favourite: Option<bool>,
     q: Option<String>,
+    sort: Option<BuildSort>,
     before: Option<MessageId>,
 ) -> Result<Vec<Message>, ApiError> {
     let (api, token) = core.current()?;
@@ -521,6 +528,7 @@ pub async fn list_builds(
             archived,
             favourite,
             q.as_deref(),
+            sort.unwrap_or_default(),
             before,
         )
         .await,
@@ -737,6 +745,7 @@ mod tests {
                 true,
                 true,
                 Some("raven build"),
+                BuildSort::Comments,
                 Some(before),
             )
             .await
@@ -753,13 +762,14 @@ mod tests {
         assert!(line.contains("q=raven+build"), "{line}");
         assert!(line.contains("favourite=true"), "{line}");
         assert!(line.contains(&format!("before={before}")), "{line}");
+        assert!(line.contains("sort=comments"), "{line}");
     }
 
     #[tokio::test]
     async fn list_builds_without_filters_sends_none() {
         let (api, seen) = capture("[]").await;
         let ch = ChannelId::new();
-        api.list_builds("t", ch, None, false, false, None, None)
+        api.list_builds("t", ch, None, false, false, None, BuildSort::Newest, None)
             .await
             .unwrap();
         let req = first(&seen);

@@ -7,9 +7,11 @@
   //   theme:  any theme key;  font, effect: a name font / effect key or none;  colors: none | solid | gradient
   //   name:   short | long | swash (capitals and f's that reach past their letter);   ring: a speaking ring style key;   webkit: clip as WebKitGTK does (no overflow-clip-margin)
   //   settings: Settings on `section` (voice, chat, notifications, ...);   server: Server settings (you own it) on `section`
-  //   (its nav label, e.g. Overview, Emoji);   menu: a right-click menu, `menu` = participant | member | message | conversation | line
+  //   (its nav label, e.g. Overview, Emoji);   menu: a right-click menu, `menu` = participant | member | message | comment | conversation | line
   //   mixer: Settings' Volume mixer on its own (#755: its section titles must fit at every width)
   //   (`transformed`: opened inside a transformed box, as a grid tile or a popover mid-entrance; the cross is the cursor, #763)
+  //   (comment: someone else's comment on your build, #622);   builds: a builds channel's right panel (#623);   popout: the build
+  //   pop-out window, its video playing in place (#627)
   import { tick } from 'svelte'
   import ProfileEditor from '../src/components/profileEditor/ProfileEditor.svelte'
   import ShowUp from '../src/components/profileEditor/ShowUp.svelte'
@@ -26,6 +28,8 @@
   import MessageMenu from '../src/components/MessageMenu.svelte'
   import LineMenu from '../src/components/LineMenu.svelte'
   import ConversationMenu from '../src/components/ConversationMenu.svelte'
+  import BuildsPanel from '../src/components/BuildsPanel.svelte'
+  import BuildPopout from '../src/BuildPopout.svelte'
   import VolumeMixer from '../src/components/VolumeMixer.svelte'
   import { profileEditor, ProfileEditorState, type EditorSection } from '../src/lib/profileEditor.svelte'
   import { app } from '../src/lib/store.svelte'
@@ -149,6 +153,8 @@
     <MemberMenu serverId="S1" userId="U2" x={24} y={24} {opener} onClose={noop} onMessage={noop} onViewProfile={noop} />
   {:else if menu === 'message'}
     <MessageMenu pinned={false} x={24} y={24} {opener} onPin={noop} onRemind={noop} onSave={noop} onForward={noop} onEditHistory={noop} onEditPoll={noop} onEndPoll={noop} onShowPreviews={noop} onQuote={noop} quotesChannels={[{ id: 'Q1' }] as never} onClose={noop} />
+  {:else if menu === 'comment'}
+    <MessageMenu pinned={false} x={24} y={24} {opener} onRemind={noop} onEditHistory={noop} onForward={noop} onDeleteComment={noop} onClose={noop} />
   {:else if menu === 'line'}
     <!-- a quote line's menu with every entry: a picture by someone else, with a name to link -->
     <LineMenu x={24} y={24} {opener} award="give" link="link" pin="pin" onAward={noop} onCopy={noop} onSave={noop} onRemind={noop} onLink={noop} onUnlink={noop} onClose={noop} />
@@ -156,6 +162,10 @@
     <ConversationMenu channel={{ id: 'D1', server_id: null, kind: 'dm', name: null, position: 0 } as never} muted={false} show="all" at={{ x: 24, y: 24 }} onClose={noop} onLeft={noop} />
   {/if}
   </div>
+{:else if view === 'builds'}
+  <div class="builds"><BuildsPanel channelId="B1" serverId="S1" facets={{ total: 12, games: [] }} game={undefined} onGame={noop} archived={false} onArchived={noop} sort={(q.get('sort') ?? 'comments') as never} /></div>
+{:else if view === 'popout'}
+  <div class="popout"><BuildPopout /></div>
 {:else if view === 'full' || view === 'full-server'}
   <FullProfile userId={me.id} serverId={view === 'full-server' ? 'S1' : null} onClose={() => {}} />
 {/if}
@@ -163,7 +173,7 @@
 {#if !shot}
   <div class="bar">
     <select aria-label="View" value={view} onchange={(e) => go('view', e.currentTarget.value)}>
-      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server', 'leaderboard', 'rows', 'settings', 'server', 'menu', 'mixer'] as v (v)}<option>{v}</option>{/each}
+      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server', 'leaderboard', 'rows', 'settings', 'server', 'menu', 'builds', 'popout', 'mixer'] as v (v)}<option>{v}</option>{/each}
     </select>
     <select aria-label="Theme" value={themeKey} onchange={(e) => go('theme', e.currentTarget.value)}>
       {#each THEMES as t (t.key)}<option value={t.key}>{t.label}</option>{/each}
@@ -199,6 +209,9 @@
   .stage { display: flex; flex-direction: column; gap: 12px; }
   .stage .tile { position: relative; background: var(--bg-2); border-radius: var(--radius-lg); }
   .dm { min-width: 0; display: flex; flex-direction: column; background: var(--bg-2); }
+  .builds { display: flex; height: 100vh; justify-content: flex-end; }
+  .popout { width: min(420px, 100vw); height: 640px; overflow: hidden; }
+  .popout :global(.build-popout) { height: 640px; }
   .col { width: 420px; padding: 16px; background: var(--bg-1); }
   .matrix { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
   figure { margin: 0; padding: 12px; border-radius: var(--radius-md); background: var(--bg-1); }

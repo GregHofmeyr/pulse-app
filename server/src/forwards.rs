@@ -405,15 +405,9 @@ async fn forward(
     {
         return Err(AppError::NotFound);
     }
-    // A forward names the kind of chat its original was in, and a client from before builds channels (#616) can't read
-    // that kind: nothing from a builds channel is forwarded until every client can.
-    // Protocol 4 is refused at the gateway since #634; this stays as belt-and-braces and can go in a later PR (#631)
-    // once no protocol-4 client is left.
-    if src_ch.kind == ChannelKind::Builds {
-        return Err(AppError::BadRequest(
-            "builds and their comments can't be forwarded yet".into(),
-        ));
-    }
+    // A forward names the kind of chat its original was in: every client reads `builds` since protocol 5 (#634, the
+    // gateway's minimum), so a comment on a build can be forwarded (#631). A build itself can't, as a quote or a clip
+    // can't (the `special` check below).
     let stored = match &src.forwarded {
         // a forward's original, as it was forwarded
         Some(f) if f.unavailable => {

@@ -95,6 +95,29 @@ impl LkRuntime {
         }
     }
 
+    /// Pulse (#217): builds a new runtime and makes it the instance, even while the current one
+    /// is still alive. Whoever holds the old one keeps using it until they let go; every later
+    /// `instance()` (a new Room, a new track) gets the new one, with its own factory and audio
+    /// device. For rejoining on a fresh runtime without closing the old Room first.
+    pub fn fresh() -> Arc<LkRuntime> {
+        let mut state = LK_RUNTIME.lock();
+        log::debug!("LkRuntime::fresh()");
+        let zero_playout_delay = state.zero_playout_delay;
+        #[cfg(not(target_arch = "wasm32"))]
+        let pc_factory = PeerConnectionFactory::with_options(zero_playout_delay, true);
+        #[cfg(target_arch = "wasm32")]
+        let pc_factory = PeerConnectionFactory::default();
+        let new_runtime = Arc::new(Self { pc_factory, zero_playout_delay });
+        state.runtime = Arc::downgrade(&new_runtime);
+        new_runtime
+    }
+
+    /// Pulse (#217): makes `runtime` the instance again (a heal whose new room failed goes on
+    /// with the call on the old runtime, and nothing new may start on the other one).
+    pub fn reinstate(runtime: &Arc<LkRuntime>) {
+        LK_RUNTIME.lock().runtime = Arc::downgrade(runtime);
+    }
+
     pub fn pc_factory(&self) -> &PeerConnectionFactory {
         &self.pc_factory
     }

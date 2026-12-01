@@ -812,3 +812,85 @@ async fn builds_of_another_channel_are_skipped() {
         400
     );
 }
+
+// ---- Moderating comments (#622) ----
+
+async fn delete_message(app: &TestApp, token: &str, id: MessageId) -> reqwest::Response {
+    app.http
+        .delete(app.url(&format!("/messages/{id}")))
+        .bearer_auth(token)
+        .send()
+        .await
+        .unwrap()
+}
+
+/// A build's author and the server's owner delete anyone's comment on it; nobody else does, nor edits one.
+#[tokio::test]
+async fn the_builds_author_and_the_owner_delete_others_comments() {
+    let w = world().await;
+    let (_, jo) = register(&w.app, "jo").await;
+    assert_eq!(join_server(&w.app, &jo, w.server).await.status(), 200);
+    // sam's build, comments from jo
+    let m = w.build(&w.sam.1, json!({ "title": "Sam's" })).await;
+    let c1: Message = w.comment(&jo, m.id, "one").await.json().await.unwrap();
+    let c2: Message = w.comment(&jo, m.id, "two").await.json().await.unwrap();
+    let c3: Message = w
+        .comment(&w.sam.1, m.id, "three")
+        .await
+        .json()
+        .await
+        .unwrap();
+
+    // jo can't delete sam's comment, kim (outside) can't see it, nobody edits another's
+    assert_eq!(delete_message(&w.app, &jo, c3.id).await.status(), 403);
+    assert_eq!(delete_message(&w.app, &w.kim, c1.id).await.status(), 404);
+    let r = w
+        .app
+        .http
+        .patch(w.app.url(&format!("/messages/{}", c1.id)))
+        .bearer_auth(&w.sam.1)
+        .json(&json!({ "content": "edited" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 403, "moderating is deleting, never editing");
+
+    // the build's author deletes jo's comment: everyone hears it, with jo as its author
+    let mut ws = hello(&w.app, &w.alex.1).await;
+    assert_eq!(delete_message(&w.app, &w.sam.1, c1.id).await.status(), 204);
+    let (author, root) = wait_for(&mut ws, "MessageDeleted", |e| match e {
+        Event::MessageDeleted {
+            message_id,
+            author_id,
+            thread_root_id,
+            ..
+        } if message_id == c1.id => Some((author_id, thread_root_id)),
+        _ => None,
+    })
+    .await;
+    assert_eq!(author, Some(c1.author_id.unwrap()));
+    assert_eq!(root, Some(m.id));
+    // the server's owner deletes the other
+    assert_eq!(delete_message(&w.app, &w.alex.1, c2.id).await.status(), 204);
+    assert_eq!(delete_message(&w.app, &w.alex.1, c2.id).await.status(), 404);
+    let one: Message = get_json(&w.app, &w.sam.1, &format!("/builds/{}", m.id)).await;
+    assert_eq!(one.build.unwrap().reply_count, 1);
+}
+
+/// Only comments on a build: the owner can't delete someone's plain message elsewhere, nor the build itself this way.
+#[tokio::test]
+async fn moderating_is_only_for_comments_on_builds() {
+    let w = world().await;
+    let general = general(&w.app, &w.alex.1, w.server).await;
+    let r = post_json(
+        &w.app,
+        &w.sam.1,
+        &format!("/channels/{}/messages", general.id),
+        json!({ "content": "hi" }),
+    )
+    .await;
+    let hi: Message = r.json().await.unwrap();
+    assert_eq!(delete_message(&w.app, &w.alex.1, hi.id).await.status(), 403);
+    let m = w.build(&w.sam.1, json!({ "title": "Sam's" })).await;
+    assert_eq!(delete_message(&w.app, &w.alex.1, m.id).await.status(), 403);
+}

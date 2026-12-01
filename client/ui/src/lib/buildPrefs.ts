@@ -1,8 +1,11 @@
-// A builds channel's look on this device (#617): Gallery or List, and whether its right panel is open (open the first
-// time), per channel. Saved in `pulse.builds`; storage that's missing, blocked or holds junk reads as the defaults.
+// A builds channel's look on this device (#617): Gallery or List, whether its right panel is open (open the first
+// time), and its sort (#623; newest first until picked), per channel. Saved in `pulse.builds`; storage that's missing,
+// blocked or holds junk reads as the defaults.
+import type { BuildSort } from './protocol/BuildSort'
 
 export type BuildView = 'gallery' | 'list'
-type Pref = { view?: BuildView; panel?: boolean }
+type Pref = { view?: BuildView; panel?: boolean; sort?: BuildSort }
+const SORTS: readonly BuildSort[] = ['newest', 'updated', 'comments', 'title']
 
 const KEY = 'pulse.builds'
 
@@ -39,6 +42,15 @@ export function panelOpen(channelId: string): boolean {
 
 export function setPanelOpen(channelId: string, open: boolean) {
   save(channelId, { panel: open })
+}
+
+export function sortOf(channelId: string): BuildSort {
+  const v = load()[channelId]?.sort
+  return v && SORTS.includes(v) ? v : 'newest'
+}
+
+export function setSort(channelId: string, sort: BuildSort) {
+  save(channelId, { sort })
 }
 
 // A build page's Comments column (#618 testing): shown until hidden, on this device for every builds channel alike.

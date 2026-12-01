@@ -20,6 +20,7 @@ import type { CropRect } from './crop'
 import type { ReportUi } from './report'
 import type { Server } from './protocol/Server'
 import type { Channel } from './protocol/Channel'
+import type { BuildSort } from './protocol/BuildSort'
 import type { BuildFacets } from './protocol/BuildFacets'
 import type { BuildSnapshot } from './buildSnapshot'
 import type { CreateBuildRequest } from './protocol/CreateBuildRequest'
@@ -599,12 +600,15 @@ export const api = {
   removeReaction: (messageId: string, emoji: string) => invoke<void>('remove_reaction', { messageId, emoji }),
   listReactors: (messageId: string, emoji: string) => invoke<string[]>('list_reactors', { messageId, emoji }),
   /** Returns the report's short id. */
-  submitReport: (text: string, ui?: ReportUi) => invoke<string>('submit_report', ui ? { text, ui } : { text }),
+  submitReport: (text: string, ui?: ReportUi, micSample = false) =>
+    invoke<string>('submit_report', { text, ...(ui ? { ui } : {}), ...(micSample ? { micSample } : {}) }),
+  /** When the last mic sample was saved (unix seconds); `null`: none to attach (#584). */
+  micSampleSaved: () => invoke<number | null>('mic_sample_saved').catch(() => null),
   /** An idea (#218): only the text, no log or diagnostics. Returns its short id. */
   submitIdea: (text: string) => invoke<string>('submit_idea', { text }),
   /** Writes a .txt to Downloads; returns its path. `serverUrl` when not signed in. */
-  saveReport: (text: string, serverUrl: string | null, ui?: ReportUi) =>
-    invoke<string>('save_report', ui ? { text, serverUrl, ui } : { text, serverUrl }),
+  saveReport: (text: string, serverUrl: string | null, ui?: ReportUi, micSample = false) =>
+    invoke<string>('save_report', { text, serverUrl, ...(ui ? { ui } : {}), ...(micSample ? { micSample } : {}) }),
   /** "Send" on last session's held crash report; returns its short id. Fails (and keeps it) if not sent. */
   sendHeldReport: () => invoke<string>('send_held_report'),
   /** "Don't send": deletes the held crash report. */
@@ -662,11 +666,11 @@ export const api = {
   /** A clips channel's counts, each side narrowed by the other side's pick (#664): `author` the games, `game` the people. */
   clipFacets: (channelId: string, game?: string, author?: string) => invoke<ClipFacets>('clip_facets', { channelId, game, author }),
   setClipView: (channelId: string, view: ClipView) => invoke<void>('set_clip_view', { channelId, view }),
-  /** A page of a builds channel's builds (30), newest first by when saved; `before` pages back; `favourite`: only your
-   *  starred ones (#617). */
+  /** A page of a builds channel's builds (30), newest first by when saved or in `sort` (#623); `before` (the last one
+   *  before) pages on; `favourite`: only your starred ones (#617). */
   listBuilds: (
     channelId: string,
-    f: { game?: string; archived?: boolean; q?: string; favourite?: boolean } = {},
+    f: { game?: string; archived?: boolean; q?: string; favourite?: boolean; sort?: BuildSort } = {},
     before?: string,
   ) =>
     invoke<Message[]>('list_builds', {
@@ -675,6 +679,7 @@ export const api = {
       archived: f.archived ?? false,
       favourite: f.favourite ?? false,
       q: f.q ?? null,
+      sort: f.sort ?? null,
       before: before ?? null,
     }),
   getBuild: (messageId: string) => invoke<Message>('get_build', { messageId }),

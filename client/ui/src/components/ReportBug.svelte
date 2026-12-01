@@ -17,6 +17,13 @@
   const idea = $derived(kind === 'idea')
   const title = $derived(idea ? 'Suggest an idea' : 'Report a bug')
 
+  // #584: the last mic sample can go with a bug report, only when ticked (it's the person's voice)
+  let hasSample = $state(false)
+  let withSample = $state(false)
+  $effect(() => {
+    void api.micSampleSaved().then((at) => (hasSample = at != null))
+  })
+
   let text = $state('')
   let st = $state<ReportState>({ step: 'edit', message: '' })
   const busy = $derived(st.step === 'sending' || st.step === 'saving')
@@ -45,13 +52,13 @@
     if (saveOnly) return save()
     st = idea
       ? await submitFlow(text, { submit: api.submitIdea, onStep: (s) => (st = s), noun: 'Idea' })
-      : await submitFlow(text, { submit: (t) => api.submitReport(t, ui()), onStep: (s) => (st = s) })
+      : await submitFlow(text, { submit: (t) => api.submitReport(t, ui(), hasSample && withSample), onStep: (s) => (st = s) })
     if (st.step === 'sent') setTimeout(onClose, 1500)
   }
 
   async function save() {
     st = { step: 'saving', message: '' }
-    st = await saveFlow(text, { save: (t) => api.saveReport(t, serverUrl, ui()) })
+    st = await saveFlow(text, { save: (t) => api.saveReport(t, serverUrl, ui(), hasSample && withSample) })
   }
 </script>
 
@@ -68,6 +75,10 @@
     <textarea class="input" class:idea bind:value={text} maxlength="4000" rows={idea ? 12 : 6} required
       placeholder={idea ? 'What would make Pulse better for you?' : 'What happened? What were you doing?'} disabled={busy || done}></textarea>
     <p class="note">{idea ? 'No logs or system info are attached, just what you write.' : 'Includes your app version, system info and recent app log.'}</p>
+    {#if hasSample && !idea}
+      <label class="sample"><input type="checkbox" bind:checked={withSample} disabled={busy || done} /><span>Attach my mic sample</span></label>
+      <p class="note">Your voice, 15 s from Voice settings. Only used to fix this.</p>
+    {/if}
     {#if st.message}<p class:ok={done} class:err={st.step === 'failed'} role="status">{st.message}</p>{/if}
     <div class="actions">
       {#if st.step === 'failed' && !saveOnly && !idea}
@@ -91,6 +102,8 @@
   .kind.locked { pointer-events: none; opacity: .6; }
   textarea { resize: vertical; min-height: 120px; padding: 10px 12px; }
   textarea.idea { min-height: 220px; }
+  .sample { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--text-2); cursor: pointer; }
+  .sample span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { margin: 0; font-size: 12px; color: var(--text-3); }
   .ok { margin: 0; font-size: 13px; color: var(--ok-text); word-break: break-all; }
   .err { margin: 0; font-size: 13px; color: var(--danger-text); }

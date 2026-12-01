@@ -106,3 +106,12 @@ export const leaderboard: Leaderboard = {
   most_awarded: [...others].reverse().map((u, i) => ({ user_id: u.id, name: null, count: 12 - i })),
 }
 export const steamHours = { entries: [me, ...others].slice(0, 5).map((u, i) => ({ user_id: u.id, minutes: 3000 - i * 400 })) }
+
+/** The build the pop-out shows (#627): a YouTube link, no screenshots. */
+export const buildSnapshot = {
+  message_id: 'M1', title: 'Bunny crit: endgame reactor farm with a very long title that has to ellipsise', game_name: 'The First Descendant',
+  game_guessed: false, author_name: 'sam', saved_at: '2026-10-01T10:00:00.000Z', updated_at: '2026-10-03T10:00:00.000Z',
+  notes: 'Max crit, **bunny** spam.\n- swap the module at 40%\n- reload cancel',
+  link: { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', title: 'Bunny guide', thumb: null, provider: 'youtube', provider_id: 'dQw4w9WgXcQ' },
+  screenshots: [], archived: false, quick_drop: false,
+}

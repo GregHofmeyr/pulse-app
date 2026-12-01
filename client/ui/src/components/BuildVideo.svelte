@@ -4,7 +4,9 @@
   // stops it. Its controls sit on the player's top-right as a video player's do (#618 testing): Enlarge (fills the
   // media area; only where there's room to fill, `canEnlarge`) and, while playing, Close player, shown on hover and whenever Tab reaches them. Under it, the video's
   // title (plain, ellipsised) and a small "Open on YouTube" button. Anything else (a build planner, another site's
-  // video) is a card that opens in the browser.
+  // video) is a card that opens in the browser. In the build pop-out (`inPopout`, #627) it plays the same way; what would
+  // open the provider's pop-out window there (YouTube refusing to play framed) opens the browser instead, since that
+  // window may call no command for it.
   import { onDestroy } from 'svelte'
   import Icon from './Icon.svelte'
   import { linkAsEmbed, playable, playerSrc, popsOut, providerLabel, sandboxFor, YOUTUBE_FRAMING_ERROR } from '../lib/embeds'
@@ -14,7 +16,7 @@
   import { api, errorText } from '../lib/tauri'
   import type { BuildLink } from '../lib/protocol/BuildLink'
 
-  let { link, messageId, enlarged = $bindable(false), canEnlarge = false, fill = false, onError = () => {} }: {
+  let { link, messageId, enlarged = $bindable(false), canEnlarge = false, fill = false, inPopout = false, onError = () => {} }: {
     link: BuildLink
     /** The build's id (the player's key, with the link). */
     messageId: string
@@ -24,6 +26,8 @@
     canEnlarge?: boolean
     /** The page's media row fills its width (wide, Comments hidden): the player grows with its column, past 640px. */
     fill?: boolean
+    /** In the build pop-out window (#627): never the provider's pop-out window, the browser instead. */
+    inPopout?: boolean
     onError?: (text: string) => void
   } = $props()
 
@@ -33,6 +37,8 @@
   const key = $derived(playerKey(messageId, link.url))
   const video = $derived(playable(e))
   const pops = $derived(popsOut(e, fallen.providers))
+  /** Play opens the provider's pop-out window: not from the build pop-out, where the play button opens the link. */
+  const popsHere = $derived(pops && !inPopout)
   const active = $derived(video && !pops && !!origin.origin && player.active === key)
   const thumbSrc = $derived(link.thumb && isMediaHash(link.thumb.hash) ? mediaUrl(link.thumb.hash) : null)
   const title = $derived(link.title ?? link.url)
@@ -73,7 +79,7 @@
       if (state === 'error' && code === YOUTUBE_FRAMING_ERROR) {
         fallBack('youtube')
         stop(k)
-        void popOut()
+        if (!inPopout) void popOut()
       } else if (state === 'ended' || state === 'error') stop(k)
     }
     window.addEventListener('message', onMessage)
@@ -89,7 +95,7 @@
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
       {:else}
         {#if thumbSrc}<img src={thumbSrc} alt="" loading="lazy" />{:else}<div class="ph" aria-hidden="true"><Icon name="film" size={32} /></div>{/if}
-        {#if pops || origin.origin}
+        {#if popsHere || (origin.origin && !pops)}
           <button type="button" class="play" aria-label="Play {title}" data-tip={pops ? 'Open in a YouTube window' : 'Play'} onclick={start}><Icon name="play" size={22} /></button>
         {:else}
           <a class="play" href={safeHref(link.url)} target="_blank" rel="noopener noreferrer" aria-label="Play {title} (opens in your browser)"><Icon name="play" size={22} /></a>

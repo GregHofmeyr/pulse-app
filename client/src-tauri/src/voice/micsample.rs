@@ -153,6 +153,95 @@ pub fn peak_dbfs(samples: &[i16]) -> f64 {
     super::miclevels::dbfs(peak as f32 / 32768.0)
 }
 
+/// The rate a sample travels at in a bug report (#584): a third of the size, and still all of speech up to 8 kHz.
+pub const REPORT_RATE: u32 = 16_000;
+/// The most one WAV may be in a report (the server's own cap): 15 s at 16 kHz is 469 KB.
+pub const REPORT_MAX_BYTES: usize = 512 * 1024;
+
+/// When the last saved pair was written (unix seconds), if both files are in `dir` (they outlive the session).
+pub fn saved(dir: &Path) -> Option<u64> {
+    let raw = std::fs::metadata(dir.join(RAW_FILE)).ok()?;
+    std::fs::metadata(dir.join(SENT_FILE)).ok()?;
+    raw.modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|d| d.as_secs())
+}
+
+/// The samples of a WAV this module wrote (48 kHz mono 16-bit PCM); anything else is refused.
+pub fn read_wav(b: &[u8]) -> std::io::Result<Vec<i16>> {
+    let bad = || std::io::Error::new(std::io::ErrorKind::InvalidData, "not a mic sample WAV");
+    if b.len() < 44
+        || &b[0..4] != b"RIFF"
+        || &b[8..16] != b"WAVEfmt "
+        || &b[36..40] != b"data"
+        || u16::from_le_bytes([b[20], b[21]]) != 1
+        || u16::from_le_bytes([b[22], b[23]]) != 1
+        || u32::from_le_bytes([b[24], b[25], b[26], b[27]]) != INTERNAL_RATE
+        || u16::from_le_bytes([b[34], b[35]]) != 16
+    {
+        return Err(bad());
+    }
+    let len = u32::from_le_bytes([b[40], b[41], b[42], b[43]]) as usize;
+    let data = b.get(44..44 + len).ok_or_else(bad)?;
+    Ok(data
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| i16::from_le_bytes(*c))
+        .collect())
+}
+
+/// A take brought down to [`REPORT_RATE`] (band-limited), as a WAV, at most [`SECONDS`] long.
+pub fn report_wav(samples: &[i16]) -> Vec<u8> {
+    let mut rs = super::resampler::StreamResampler::new(INTERNAL_RATE, REPORT_RATE);
+    let input: Vec<f32> = samples.iter().map(|v| f32::from(*v) / 32768.0).collect();
+    let mut out = Vec::with_capacity(samples.len() / 3 + REPORT_RATE as usize / 10);
+    rs.push(&input, &mut out);
+    // flush what the resampler still holds (its delay is under 25 ms)
+    rs.push(&[0.0; INTERNAL_RATE as usize / 20], &mut out);
+    let n = (samples.len() * REPORT_RATE as usize / INTERNAL_RATE as usize)
+        .min(SECONDS * REPORT_RATE as usize);
+    out.truncate(n);
+    let pcm: Vec<i16> = out.into_iter().map(to_i16).collect();
+    wav_bytes(&pcm, REPORT_RATE)
+}
+
+/// The last saved pair, ready to go with a bug report: both taps at [`REPORT_RATE`], base64, each within
+/// [`REPORT_MAX_BYTES`].
+pub fn for_report(dir: &Path) -> std::io::Result<pulse_protocol::rest::ReportMicSample> {
+    use base64::Engine;
+    let one = |name: &str| -> std::io::Result<String> {
+        let wav = report_wav(&read_wav(&std::fs::read(dir.join(name))?)?);
+        if wav.len() > REPORT_MAX_BYTES {
+            return Err(std::io::Error::other("mic sample too large"));
+        }
+        Ok(base64::engine::general_purpose::STANDARD.encode(wav))
+    };
+    Ok(pulse_protocol::rest::ReportMicSample {
+        raw: one(RAW_FILE)?,
+        sent: one(SENT_FILE)?,
+    })
+}
+
+/// "Save report" with the sample ticked: copy the pair beside the saved `.txt`, as `<its name>-mic-raw.wav` and
+/// `-mic-sent.wav`. Returns the copies.
+pub fn copy_beside(dir: &Path, txt: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let stem = txt
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "pulse-report".into());
+    let to = txt.parent().unwrap_or(Path::new("."));
+    let mut out = Vec::new();
+    for (name, tap) in [(RAW_FILE, "raw"), (SENT_FILE, "sent")] {
+        let dest = to.join(format!("{stem}-mic-{tap}.wav"));
+        std::fs::copy(dir.join(name), &dest)?;
+        out.push(dest);
+    }
+    Ok(out)
+}
+
 /// Write both takes into `dir` (replacing the last pair). Returns (raw, sent) paths.
 pub fn save(dir: &Path, takes: &Takes) -> std::io::Result<(PathBuf, PathBuf)> {
     std::fs::create_dir_all(dir)?;
@@ -221,6 +310,102 @@ mod tests {
         assert_eq!(u16::from_le_bytes([b[34], b[35]]), 16, "16-bit");
         assert_eq!(&b[36..40], b"data");
         assert_eq!(&b[44..], &[0, 0, 1, 0, 0xff, 0xff]);
+    }
+
+    fn tone(freq: f32, n: usize) -> Vec<i16> {
+        (0..n)
+            .map(|i| {
+                to_i16(0.5 * (std::f32::consts::TAU * freq * i as f32 / INTERNAL_RATE as f32).sin())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_saved_wav_reads_back_and_anything_else_is_refused() {
+        let b = wav_bytes(&[0, 1, -1, 300], INTERNAL_RATE);
+        assert_eq!(read_wav(&b).unwrap(), vec![0, 1, -1, 300]);
+        assert!(
+            read_wav(&wav_bytes(&[0, 1], 44_100)).is_err(),
+            "another rate"
+        );
+        assert!(read_wav(b"RIFF").is_err());
+        let mut short = b.clone();
+        short.truncate(46);
+        assert!(read_wav(&short).is_err(), "data shorter than it says");
+    }
+
+    #[test]
+    fn a_full_sample_shrinks_to_a_third_under_the_cap_and_keeps_speech() {
+        let take = tone(1000.0, SAMPLES);
+        let wav = report_wav(&take);
+        assert_eq!(
+            u32::from_le_bytes(wav[24..28].try_into().unwrap()),
+            REPORT_RATE
+        );
+        assert_eq!(wav.len(), 44 + SECONDS * REPORT_RATE as usize * 2);
+        assert!(wav.len() <= REPORT_MAX_BYTES);
+        // a 1 kHz tone comes through at its level
+        let pcm: Vec<f32> = wav[44..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| f32::from(i16::from_le_bytes(*c)) / 32768.0)
+            .collect();
+        let mid = &pcm[pcm.len() / 4..pcm.len() * 3 / 4];
+        let rms = (mid.iter().map(|v| v * v).sum::<f32>() / mid.len() as f32).sqrt();
+        assert!((rms - 0.5 / 2f32.sqrt()).abs() < 0.02, "rms {rms}");
+    }
+
+    #[test]
+    fn the_report_form_needs_both_files_and_is_base64_wavs() {
+        use base64::Engine;
+        let dir = tempfile::tempdir().unwrap();
+        assert!(saved(dir.path()).is_none());
+        assert!(for_report(dir.path()).is_err());
+        let takes = Takes {
+            raw: tone(440.0, INTERNAL_RATE as usize),
+            sent: tone(440.0, INTERNAL_RATE as usize),
+        };
+        save(dir.path(), &takes).unwrap();
+        assert!(saved(dir.path()).is_some());
+        let s = for_report(dir.path()).unwrap();
+        for b64 in [&s.raw, &s.sent] {
+            let wav = base64::engine::general_purpose::STANDARD
+                .decode(b64)
+                .unwrap();
+            assert_eq!(&wav[0..4], b"RIFF");
+            assert_eq!(wav.len(), 44 + REPORT_RATE as usize * 2, "1 s at 16 kHz");
+        }
+        std::fs::remove_file(dir.path().join(SENT_FILE)).unwrap();
+        assert!(saved(dir.path()).is_none(), "half a pair isn't a sample");
+    }
+
+    #[test]
+    fn saving_a_report_copies_the_pair_beside_its_txt() {
+        let logs = tempfile::tempdir().unwrap();
+        let downloads = tempfile::tempdir().unwrap();
+        save(
+            logs.path(),
+            &Takes {
+                raw: vec![1; 48],
+                sent: vec![2; 48],
+            },
+        )
+        .unwrap();
+        let txt = downloads.path().join("pulse-report-20261130-120000.txt");
+        let copies = copy_beside(logs.path(), &txt).unwrap();
+        let names: Vec<_> = copies
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "pulse-report-20261130-120000-mic-raw.wav",
+                "pulse-report-20261130-120000-mic-sent.wav"
+            ]
+        );
+        assert_eq!(std::fs::read(&copies[1]).unwrap()[44..46], [2, 0]);
     }
 
     #[test]

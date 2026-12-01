@@ -67,7 +67,7 @@ async fn bad_reports_are_rejected() {
             .status(),
         400
     );
-    let huge = "z".repeat(1024 * 1024 + 1);
+    let huge = "z".repeat(3 * 1024 * 1024 + 1);
     assert_eq!(
         post_json(&app, &token, "/reports", report("bug", "x", &huge))
             .await
@@ -455,4 +455,126 @@ async fn migration_0027_keeps_every_report_and_allows_ideas() {
         .await
         .unwrap();
     assert_eq!(left, 0, "reports still go with their user");
+}
+
+// #584: a mic sample, opt-in per report
+
+use base64::Engine;
+
+fn b64(b: &[u8]) -> String {
+    base64::engine::general_purpose::STANDARD.encode(b)
+}
+
+/// A WAV-shaped blob of `len` bytes (header magic only; the server doesn't decode audio).
+fn wav(len: usize, fill: u8) -> Vec<u8> {
+    let mut b = vec![fill; len.max(44)];
+    b[0..4].copy_from_slice(b"RIFF");
+    b[8..12].copy_from_slice(b"WAVE");
+    b
+}
+
+fn with_sample(kind: &str, raw: &[u8], sent: &[u8]) -> serde_json::Value {
+    let mut r = report(kind, "my mic crackles", "");
+    r["mic_sample"] = json!({ "raw": b64(raw), "sent": b64(sent) });
+    r
+}
+
+async fn id_of(r: reqwest::Response) -> String {
+    assert_eq!(r.status(), 200);
+    r.json::<serde_json::Value>().await.unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+#[tokio::test]
+async fn a_mic_sample_is_stored_beside_its_report_and_read_back() {
+    let app = spawn().await;
+    let (_, token) = register(&app, "alex").await;
+    let (raw, sent) = (wav(480_044, 1), wav(480_044, 2));
+    let id =
+        id_of(post_json(&app, &token, "/reports", with_sample("bug", &raw, &sent)).await).await;
+    let full = store::find(&app.db, &store::short(&id)).await.unwrap();
+    assert!(full.has_sample);
+    let s = store::mic_sample(&app.db, &id).await.unwrap().unwrap();
+    assert_eq!((s.raw, s.sent), (raw, sent));
+
+    // the CLI writes both files, and never over one already there
+    let dir = tempfile::tempdir().unwrap();
+    let p = store::write_sample_file(dir.path(), "ABCDEF", "raw", b"RIFF").unwrap();
+    assert_eq!(p.file_name().unwrap(), "report-ABCDEF-mic-raw.wav");
+    assert!(store::write_sample_file(dir.path(), "ABCDEF", "raw", b"x").is_err());
+    assert_eq!(std::fs::read(&p).unwrap(), b"RIFF");
+}
+
+#[tokio::test]
+async fn a_report_without_a_sample_is_as_before() {
+    let app = spawn().await;
+    let (_, token) = register(&app, "alex").await;
+    let id = id_of(post_json(&app, &token, "/reports", report("bug", "x", "")).await).await;
+    let full = store::find(&app.db, &store::short(&id)).await.unwrap();
+    assert!(!full.has_sample);
+    assert!(store::mic_sample(&app.db, &id).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn bad_mic_samples_are_refused_and_nothing_is_stored() {
+    let app = spawn().await;
+    let (_, token) = register(&app, "alex").await;
+    let ok = wav(1000, 0);
+    let too_big = wav(512 * 1024 + 1, 0);
+    let not_wav = vec![0u8; 1000];
+    for (what, body) in [
+        ("too big", with_sample("bug", &too_big, &ok)),
+        ("too big sent", with_sample("bug", &ok, &too_big)),
+        ("not a wav", with_sample("bug", &not_wav, &ok)),
+        ("on a crash", with_sample("crash", &ok, &ok)),
+        ("on an idea", {
+            let mut r = json!({ "kind": "idea", "text": "x", "meta": {}, "log": "" });
+            r["mic_sample"] = json!({ "raw": b64(&ok), "sent": b64(&ok) });
+            r
+        }),
+        ("not base64", {
+            let mut r = report("bug", "x", "");
+            r["mic_sample"] = json!({ "raw": "!!!", "sent": b64(&ok) });
+            r
+        }),
+    ] {
+        let st = post_json(&app, &token, "/reports", body).await.status();
+        assert_eq!(st, 400, "{what}");
+    }
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM bug_reports")
+        .fetch_one(&app.db)
+        .await
+        .unwrap();
+    let m: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM report_mic_samples")
+        .fetch_one(&app.db)
+        .await
+        .unwrap();
+    assert_eq!((n, m), (0, 0));
+}
+
+#[tokio::test]
+async fn a_sample_goes_when_its_report_is_pruned() {
+    let app = spawn().await;
+    let (_, token) = register(&app, "alex").await;
+    let ok = wav(1000, 0);
+    let id = id_of(post_json(&app, &token, "/reports", with_sample("bug", &ok, &ok)).await).await;
+    let old = pulse_server::db::stamp(
+        jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * 400),
+    );
+    sqlx::query("UPDATE bug_reports SET created_at = ? WHERE id = ?")
+        .bind(old)
+        .bind(&id)
+        .execute(&app.db)
+        .await
+        .unwrap();
+    pulse_server::hygiene::prune(&app.db, jiff::Timestamp::now())
+        .await
+        .unwrap();
+    let m: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM report_mic_samples")
+        .fetch_one(&app.db)
+        .await
+        .unwrap();
+    assert_eq!(m, 0);
 }
