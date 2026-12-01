@@ -24,8 +24,8 @@ What's in it:
 - **Quotes, clips and builds:** a quotes channel with awards and Quote of the Year; clips channels with a games panel
   (and new NVIDIA / Game Bar recordings offered as clips); builds channels for game builds and loadouts, as a gallery
   or a list, with favourites, comments, a pinned build beside any view and a pop-out window.
-- **Games and sport:** what you're playing, invites to a game, Steam achievements, Deadlock cards and stats, F1 race
-  weekends and score pings for the teams you follow (each server's owner picks the channels).
+- **Games:** what you're playing, invites to a game, Steam achievements, Deadlock cards and stats (each server's owner
+  picks the channels).
 - **You:** profiles and cards in your own colours, statuses (DND, Invisible, per server), "Listening to" from your
   music player (off until you turn it on), themes and accent colours, badges, two-factor sign-in, blocking,
   notifications per server and channel.

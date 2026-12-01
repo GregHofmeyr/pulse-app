@@ -37,7 +37,6 @@ export function noteMessageEvent(e: Event): void {
     case 'MessageUnpinned':
     case 'PollChanged':
     case 'PlanChanged':
-    case 'F1PredictionsChanged':
       return void note(e.d.channel_id, e.d.message_id)
     case 'MessagePinned':
       return void note(e.d.channel_id, e.d.pinned.message.id)

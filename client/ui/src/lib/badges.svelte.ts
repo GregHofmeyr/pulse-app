@@ -4,7 +4,7 @@
 import { toastShown } from './toastPrefs.svelte'
 import { api } from './tauri'
 import { app, loadProfile, onAppEvent } from './store.svelte'
-import { setProfile } from './state'
+import { RETIRED_BADGES, setProfile } from './state'
 import { playSound } from './voiceui'
 import { dndActive } from './status'
 import { openFull } from './profileCard.svelte'
@@ -206,7 +206,7 @@ export const badgeStore = new BadgeStore()
 export function handleBadgeEvent(e: Event) {
   if (e.t !== 'BadgeEarned') return
   const me = app.state.me
-  if (!me || e.d.user_id !== me.id) return
+  if (!me || e.d.user_id !== me.id || RETIRED_BADGES.includes(e.d.badge.key)) return
   badgeStore.pushToast({ name: e.d.name, icon: e.d.icon, art: badgeStore.def(e.d.badge.key)?.art, rarity: e.d.badge.rarity, tier: e.d.badge.tier })
   // Do Not Disturb (#45): the toast shows quietly
   if (!dndActive(app.state, new Date().toISOString())) playSound('badge')
@@ -256,8 +256,6 @@ const NOUNS: Record<string, string> = {
   perfectionist: 'maxed badges',
   completionist: 'games',
   achievement_hunter: '%',
-  podium_prophet: 'points',
-  squad_win: 'wins',
 }
 
 /** "412 / 500 messages" toward the next tier (the top one once all are reached); hours as "12 / 50 h". */

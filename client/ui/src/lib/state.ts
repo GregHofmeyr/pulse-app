@@ -28,7 +28,6 @@ import type { NotifyLevelPref } from './protocol/NotifyLevelPref'
 import type { PinnedMessage } from './protocol/PinnedMessage'
 import type { Poll } from './protocol/Poll'
 import type { Plan } from './protocol/Plan'
-import type { F1Prediction } from './protocol/F1Prediction'
 import type { Mute } from './protocol/Mute'
 import type { Person } from './protocol/Person'
 import type { OwnStatus } from './protocol/OwnStatus'
@@ -516,15 +515,6 @@ export function setGameInvite(s: AppState, channel: string, id: string, invite: 
   return prev?.id === id ? { ...shown, latest: { ...shown.latest, [channel]: put(prev) } } : shown
 }
 
-/** Put an F1 weekend card's predictions as they are now on its message, wherever it shows (#386): everyone sees the
- * same, so the event carries them whole. The state is returned as is when the card isn't loaded. */
-export function setF1Predictions(s: AppState, channel: string, id: string, predictions: F1Prediction[]): AppState {
-  const put = (m: Message): Message => (m.f1?.kind === 'weekend' && !m.deleted ? { ...m, f1: { ...m.f1, predictions } } : m)
-  const shown = mapShown(s, channel, id, put)
-  const prev = shown.latest[channel]
-  return prev?.id === id ? { ...shown, latest: { ...shown.latest, [channel]: put(prev) } } : shown
-}
-
 /** The copy of `id` held in `list`, if any. A live message is almost always newer than everything held: then there's
  *  none, without a scan. */
 function heldCopy(list: Message[] | undefined, id: string): Message | undefined {
@@ -934,7 +924,26 @@ function withoutTyping(s: AppState, channel: string, user: string | null, now: n
 
 /** Cache an opened profile. */
 export function setProfile(s: AppState, p: Profile): AppState {
-  return { ...s, profiles: { ...s.profiles, [p.user.id]: p } }
+  return { ...s, profiles: { ...s.profiles, [p.user.id]: withoutRetiredBadges(p) } }
+}
+
+/** Badges taken out of the catalogue (the server's `RETIRED`): Podium Prophet and Squad Win, benched with F1 and the
+ *  Deadlock squad win count. A server from before that still sends them: they never show, nor hold a showcase slot. */
+export const RETIRED_BADGES: readonly string[] = ['podium_prophet', 'squad_win']
+
+/** `p` without its retired badges (the same object when it holds none). */
+export function withoutRetiredBadges(p: Profile): Profile {
+  const retired = (k: string) => RETIRED_BADGES.includes(k)
+  // (a partial profile, as tests build them, may lack either list)
+  if (!p.badges?.some((b) => retired(b.key)) && !p.showcase?.some(retired)) return p
+  const showcase = (p.showcase ?? []).filter((k) => !retired(k))
+  return {
+    ...p,
+    badges: (p.badges ?? []).filter((b) => !retired(b.key)),
+    showcase,
+    // a choice of only retired badges is no choice left (the trophy case's editor starts from the rarest five)
+    showcase_chosen: p.showcase_chosen && showcase.length > 0,
+  }
 }
 
 /** A changed profile replaces the user wherever we hold them; nobody new is added. */
@@ -1217,9 +1226,6 @@ export function applyEvent(s: AppState, e: Event, now: number): AppState {
     // An invite to play (#436), whole: joinable, or ended.
     case 'GameInviteChanged':
       return setGameInvite(s, e.d.channel_id, e.d.message_id, e.d.invite)
-    // An F1 weekend card's predictions (#386), whole.
-    case 'F1PredictionsChanged':
-      return setF1Predictions(s, e.d.channel_id, e.d.message_id, e.d.predictions)
     case 'StageShared':
       return { ...s, stageShares: withStageShare(s.stageShares, e.d.share) }
     case 'StageShareCleared': {

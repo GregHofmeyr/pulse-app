@@ -10,7 +10,6 @@ use pulse_protocol::rest::{DeadlockCard, DeadlockMatchCard, DeadlockMatchPlayer}
 use super::api::{ApiError, HistoryEntry};
 use super::assets::{self, Catalog};
 use crate::AppState;
-use crate::badges::catalogue::stat;
 use crate::error::AppResult;
 use crate::messages::system;
 
@@ -200,67 +199,13 @@ pub async fn poll_one(s: &AppState, user: UserId, account: u32) -> AppResult<boo
     let now = jiff::Timestamp::now().as_second();
     let announce_from = new.len().saturating_sub(MAX_NEW);
     let cat = assets::catalog(s).await;
-    let mut won = Vec::new();
     for (i, h) in new.into_iter().enumerate() {
-        if record(s, user, h).await? && h.won() {
-            won.push(h.match_id as i64);
-        }
+        record(s, user, h).await?;
         if i >= announce_from && now - h.start_time <= FRESH_FOR_SECS {
             announce(s, user, h, cat.as_deref()).await?;
         }
     }
-    if !won.is_empty() {
-        // badge bookkeeping never stops the round
-        if let Err(e) = squad_wins(s, user, &won).await {
-            tracing::warn!(error = ?e, "Deadlock squad wins not counted");
-        }
-    }
     Ok(true)
-}
-
-/// Squad Win (#402): matches `user` won alongside someone they share a server with, both sharing squad stats. Counted
-/// from the stored matches, so it holds however the two players' reads interleave and counts each match once.
-pub const SQUAD_WINS_SQL: &str = "SELECT COUNT(DISTINCT a.match_id) FROM deadlock_matches a
-     JOIN steam_links la ON la.user_id = a.user_id AND la.deadlock_squad = 1
-     JOIN deadlock_matches b ON b.match_id = a.match_id AND b.user_id != a.user_id AND b.won = 1
-     JOIN steam_links lb ON lb.user_id = b.user_id AND lb.deadlock_squad = 1
-     WHERE a.user_id = ? AND a.won = 1 AND EXISTS (
-         SELECT 1 FROM server_members ma
-         JOIN server_members mb ON mb.server_id = ma.server_id AND mb.user_id = b.user_id
-         JOIN servers sv ON sv.id = ma.server_id AND sv.deleted_at IS NULL
-         WHERE ma.user_id = a.user_id)";
-
-/// `user` just had the matches `won` stored as wins: recount Squad Win for them and for everyone else who won those
-/// matches, then check their badges.
-async fn squad_wins(s: &AppState, user: UserId, won: &[i64]) -> AppResult<()> {
-    let mut users = vec![user];
-    for id in won {
-        let others: Vec<String> = sqlx::query_scalar(
-            "SELECT user_id FROM deadlock_matches WHERE match_id = ? AND won = 1 AND user_id != ?",
-        )
-        .bind(id)
-        .bind(user.to_string())
-        .fetch_all(&s.db)
-        .await?;
-        users.extend(others.iter().filter_map(|u| u.parse::<UserId>().ok()));
-    }
-    users.sort();
-    users.dedup();
-    let mut conn = s.db.acquire().await?;
-    let mut raised = Vec::new();
-    for u in users {
-        let n: i64 = sqlx::query_scalar(SQUAD_WINS_SQL)
-            .bind(u.to_string())
-            .fetch_one(&mut *conn)
-            .await?;
-        if n > 0 {
-            crate::badges::stats::set_max(&mut conn, u, stat::DEADLOCK_SQUAD_WINS, n).await?;
-            raised.push(u);
-        }
-    }
-    drop(conn);
-    crate::badges::engine::after(s, &raised).await;
-    Ok(())
 }
 
 async fn set_last(s: &AppState, user: UserId, account: u32, id: u64) -> sqlx::Result<()> {
@@ -282,9 +227,9 @@ fn started_at(h: &HistoryEntry) -> String {
         .unwrap_or_else(crate::db::now)
 }
 
-/// Store `user`'s line for `h`; whether it was new.
-async fn record(s: &AppState, user: UserId, h: &HistoryEntry) -> sqlx::Result<bool> {
-    let r = sqlx::query(
+/// Store `user`'s line for `h` (once: a match read again is ignored).
+async fn record(s: &AppState, user: UserId, h: &HistoryEntry) -> sqlx::Result<()> {
+    sqlx::query(
         "INSERT OR IGNORE INTO deadlock_matches
              (user_id, match_id, hero_id, kills, deaths, assists, won, duration_s, rank_delta, badge_after, started_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -302,7 +247,7 @@ async fn record(s: &AppState, user: UserId, h: &HistoryEntry) -> sqlx::Result<bo
     .bind(started_at(h))
     .execute(&s.db)
     .await?;
-    Ok(r.rows_affected() == 1)
+    Ok(())
 }
 
 /// `user`'s line on a card for `h`.

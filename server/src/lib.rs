@@ -17,7 +17,6 @@ pub mod dms;
 pub mod embeds;
 pub mod emoji;
 pub mod error;
-pub mod f1;
 pub mod forwards;
 pub mod game_invites;
 pub mod gateway;
@@ -44,7 +43,6 @@ pub mod search;
 pub mod server_status;
 pub mod servers;
 pub mod sounds;
-pub mod sports;
 pub mod stage;
 pub mod state;
 pub mod steam;
@@ -92,7 +90,6 @@ pub fn router(state: AppState) -> Router {
         .merge(reminders::router())
         .merge(bookmarks::router())
         .merge(forwards::router())
-        .merge(f1::router())
         .merge(gifs::router())
         .merge(quotes::routes::router())
         .merge(qoty::router())
@@ -130,7 +127,6 @@ pub fn router(state: AppState) -> Router {
         .merge(wheels::routes::router())
         .merge(steam::routes::router())
         .merge(deadlock::routes::router())
-        .merge(sports::routes::router())
         .fallback(servers::invite_page::fallback)
         .layer(tower_http::trace::TraceLayer::new_for_http())
         .with_state(state)
@@ -172,7 +168,6 @@ pub async fn serve(cfg: config::Config) -> anyhow::Result<()> {
         embeds: std::sync::Arc::new(embeds::Unfurler::new(&cfg.embeds)),
         steam: steam::Steam::new(&cfg.steam),
         deadlock: deadlock::Deadlock::new(&cfg.deadlock),
-        sports: sports::Sports::new(&cfg.sports),
         cfg: std::sync::Arc::new(cfg),
         hub: hub.clone(),
         voice: voice::VoiceState::default(),
@@ -201,8 +196,6 @@ pub async fn serve(cfg: config::Config) -> anyhow::Result<()> {
     plans::spawn_sweeper(state.clone());
     scheduled::spawn_sweeper(state.clone());
     reminders::spawn_sweeper(state.clone());
-    // F1 race weekends (#386): nothing is fetched while no server has an F1 channel
-    f1::worker::spawn(state.clone());
     badges::sweep::spawn(state.clone());
     servers::channels::spawn_sweeper(state.clone());
     servers::deleted::spawn_sweeper(state.clone());
@@ -214,8 +207,6 @@ pub async fn serve(cfg: config::Config) -> anyhow::Result<()> {
     steam::backfill::kick(&state);
     // Deadlock (#390): match cards, ranks, rank movers and patch notes from deadlock-api.com
     deadlock::poller::spawn(state.clone());
-    // Sports score pings (#385): never started without an API-Sports key
-    sports::poller::spawn(state.clone());
     // badges whose Steam tiers changed reach those whose stored games already earn them
     {
         let s = state.clone();

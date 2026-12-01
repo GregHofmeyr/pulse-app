@@ -2486,116 +2486,6 @@ impl Api {
         .await
     }
 
-    /// Your sports follows and switch, and whether sports are set up on this server (#385).
-    pub async fn sports_status(
-        &self,
-        token: &str,
-    ) -> Result<pulse_protocol::rest::SportsStatus, ApiError> {
-        let url = self.url(&["me", "sports"])?;
-        Self::parse(self.http.get(url).bearer_auth(token).send().await).await
-    }
-
-    /// Your "Sports score pings" switch.
-    pub async fn set_sports_pings(
-        &self,
-        token: &str,
-        on: bool,
-    ) -> Result<pulse_protocol::rest::SportsStatus, ApiError> {
-        let url = self.url(&["me", "sports"])?;
-        let body = pulse_protocol::rest::SportsSettingsRequest { pings: Some(on) };
-        Self::parse(
-            self.http
-                .put(url)
-                .bearer_auth(token)
-                .json(&body)
-                .send()
-                .await,
-        )
-        .await
-    }
-
-    /// Follow a team from a league's list.
-    pub async fn follow_team(
-        &self,
-        token: &str,
-        league: pulse_protocol::rest::SportsLeague,
-        team_id: u32,
-    ) -> Result<pulse_protocol::rest::SportsStatus, ApiError> {
-        let url = self.url(&["me", "sports", "follows"])?;
-        let body = pulse_protocol::rest::FollowTeamRequest { league, team_id };
-        Self::parse(
-            self.http
-                .post(url)
-                .bearer_auth(token)
-                .json(&body)
-                .send()
-                .await,
-        )
-        .await
-    }
-
-    pub async fn unfollow_team(
-        &self,
-        token: &str,
-        league: pulse_protocol::rest::SportsLeague,
-        team_id: u32,
-    ) -> Result<pulse_protocol::rest::SportsStatus, ApiError> {
-        let url = self.url(&[
-            "me",
-            "sports",
-            "follows",
-            league.key(),
-            &team_id.to_string(),
-        ])?;
-        Self::parse(self.http.delete(url).bearer_auth(token).send().await).await
-    }
-
-    /// A league's teams this season (the server caches them).
-    pub async fn sports_teams(
-        &self,
-        token: &str,
-        league: pulse_protocol::rest::SportsLeague,
-    ) -> Result<pulse_protocol::rest::SportsTeams, ApiError> {
-        let mut url = self.url(&["sports", "teams"])?;
-        url.query_pairs_mut().append_pair("league", league.key());
-        Self::parse(self.http.get(url).bearer_auth(token).send().await).await
-    }
-
-    /// A server's Sports channel (#385); `None`: none.
-    pub async fn sports_channel(
-        &self,
-        token: &str,
-        server: ServerId,
-    ) -> Result<pulse_protocol::rest::SportsChannel, ApiError> {
-        let url = self.url(&["servers", &server.to_string(), "sports-channel"])?;
-        Self::parse(self.http.get(url).bearer_auth(token).send().await).await
-    }
-
-    /// Pick a server's Sports channel (its owner only), or none, and the leagues that post there (#406; `None` keeps
-    /// them).
-    pub async fn set_sports_channel(
-        &self,
-        token: &str,
-        server: ServerId,
-        channel: Option<ChannelId>,
-        leagues: Option<Vec<pulse_protocol::rest::SportsLeague>>,
-    ) -> Result<pulse_protocol::rest::SportsChannel, ApiError> {
-        let url = self.url(&["servers", &server.to_string(), "sports-channel"])?;
-        let body = pulse_protocol::rest::SetSportsChannelRequest {
-            channel_id: channel,
-            leagues,
-        };
-        Self::parse(
-            self.http
-                .put(url)
-                .bearer_auth(token)
-                .json(&body)
-                .send()
-                .await,
-        )
-        .await
-    }
-
     /// A server's Deadlock channel and which posts go there (#390).
     pub async fn deadlock_channel(
         &self,
@@ -2650,58 +2540,6 @@ impl Api {
             "deadlock",
         ])?;
         Self::parse(self.http.get(url).bearer_auth(token).send().await).await
-    }
-
-    /// A server's F1 status (#386): its F1 channel, the next race weekend and the season's prediction table.
-    pub async fn f1_status(
-        &self,
-        token: &str,
-        server: ServerId,
-    ) -> Result<pulse_protocol::rest::F1Status, ApiError> {
-        let url = self.url(&["servers", &server.to_string(), "f1"])?;
-        Self::parse(self.http.get(url).bearer_auth(token).send().await).await
-    }
-
-    /// Pick a server's F1 channel (its owner only), or none, and when predictions close (#403; `None` keeps it).
-    pub async fn set_f1_channel(
-        &self,
-        token: &str,
-        server: ServerId,
-        channel: Option<ChannelId>,
-        picks_close: Option<pulse_protocol::rest::F1PicksClose>,
-    ) -> Result<pulse_protocol::rest::F1Status, ApiError> {
-        let url = self.url(&["servers", &server.to_string(), "f1-channel"])?;
-        let body = pulse_protocol::rest::SetF1ChannelRequest {
-            channel_id: channel,
-            picks_close,
-        };
-        Self::parse(
-            self.http
-                .put(url)
-                .bearer_auth(token)
-                .json(&body)
-                .send()
-                .await,
-        )
-        .await
-    }
-
-    /// Your podium prediction on an F1 weekend card (none takes it back): everyone's predictions after it.
-    pub async fn f1_predict(
-        &self,
-        token: &str,
-        card: MessageId,
-        picks: Option<Vec<String>>,
-    ) -> Result<Vec<pulse_protocol::rest::F1Prediction>, ApiError> {
-        Self::parse(
-            self.http
-                .put(format!("{}/messages/{card}/f1/prediction", self.base))
-                .bearer_auth(token)
-                .json(&pulse_protocol::rest::F1PredictionRequest { picks })
-                .send()
-                .await,
-        )
-        .await
     }
 
     /// A page of someone's Name Archive in a server (`cursor`: the last page's `next_cursor`).
@@ -6865,45 +6703,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_f1_channel_round_trips_through_the_core() {
-        let app = testing::spawn().await;
-        let (_, alex) = testing::register(&app, "alex").await;
-        let api = Api::new(&format!("http://{}", app.addr));
-        let server = testing::create_server(&app, &alex, "Paddock").await;
-        let general = testing::general(&app, &alex, server.id).await;
-        let st = api.f1_status(&alex, server.id).await.unwrap();
-        assert_eq!((st.channel_id, st.next), (None, None));
-        let set = api
-            .set_f1_channel(&alex, server.id, Some(general.id), None)
-            .await
-            .unwrap();
-        assert_eq!(set.channel_id, Some(general.id));
-        assert_eq!(
-            set.picks_close,
-            pulse_protocol::rest::F1PicksClose::LightsOut
-        );
-        // picks close at qualifying (#403), kept while the channel stays
-        let q = pulse_protocol::rest::F1PicksClose::Qualifying;
-        let set = api
-            .set_f1_channel(&alex, server.id, Some(general.id), Some(q))
-            .await
-            .unwrap();
-        assert_eq!(set.picks_close, q);
-        assert_eq!(
-            api.f1_status(&alex, server.id).await.unwrap().picks_close,
-            q
-        );
-        // the test server can't reach Jolpica: no race weekend, no card to predict on
-        assert_eq!(set.next, None);
-        assert!(api.f1_predict(&alex, MessageId::new(), None).await.is_err());
-        let off = api
-            .set_f1_channel(&alex, server.id, None, None)
-            .await
-            .unwrap();
-        assert_eq!(off.channel_id, None);
-    }
-
-    #[tokio::test]
     async fn deadlock_round_trips_through_the_core() {
         let app = testing::spawn().await;
         let (alex_id, alex) = testing::register(&app, "alex").await;
@@ -6946,52 +6745,6 @@ mod tests {
             api.set_steam_settings(&alex, &deadlock).await.is_err(),
             "nothing linked"
         );
-    }
-
-    #[tokio::test]
-    async fn sports_round_trip_through_the_core() {
-        let fake = testing::fake_sports::FakeSports::start().await;
-        let mut cfg = testing::test_config();
-        fake.configure(&mut cfg);
-        fake.add_team(288, 10, "Coastal City");
-        let app = testing::spawn_with(cfg).await;
-        let (_, alex) = testing::register(&app, "alex").await;
-        let api = Api::new(&format!("http://{}", app.addr));
-        use pulse_protocol::rest::SportsLeague;
-        let st = api.sports_status(&alex).await.unwrap();
-        assert!(st.available && st.pings && st.follows.is_empty());
-        let teams = api.sports_teams(&alex, SportsLeague::Psl).await.unwrap();
-        assert_eq!(teams.teams.len(), 1);
-        let st = api.follow_team(&alex, SportsLeague::Psl, 10).await.unwrap();
-        assert_eq!(st.follows[0].name, "Coastal City");
-        assert!(!api.set_sports_pings(&alex, false).await.unwrap().pings);
-        let st = api
-            .unfollow_team(&alex, SportsLeague::Psl, 10)
-            .await
-            .unwrap();
-        assert!(st.follows.is_empty());
-        let server = testing::create_server(&app, &alex, "Squad").await;
-        let general = testing::general(&app, &alex, server.id).await;
-        assert_eq!(
-            api.sports_channel(&alex, server.id)
-                .await
-                .unwrap()
-                .channel_id,
-            None
-        );
-        let set = api
-            .set_sports_channel(&alex, server.id, Some(general.id), None)
-            .await
-            .unwrap();
-        assert_eq!(set.channel_id, Some(general.id));
-        assert_eq!(set.leagues, None, "every league by default");
-        // the owner limits the leagues (#406)
-        let urc = vec![pulse_protocol::rest::SportsLeague::Urc];
-        let set = api
-            .set_sports_channel(&alex, server.id, Some(general.id), Some(urc.clone()))
-            .await
-            .unwrap();
-        assert_eq!(set.leagues, Some(urc));
     }
 
     #[tokio::test]

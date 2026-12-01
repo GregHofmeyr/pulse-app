@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type Section = 'voice' | 'keybinds' | 'chat' | 'wheels' | 'notifications' | 'privacy' | 'sports' | 'deleted' | 'advanced' | 'about'
+  export type Section = 'voice' | 'keybinds' | 'chat' | 'wheels' | 'notifications' | 'privacy' | 'deleted' | 'advanced' | 'about'
 </script>
 
 <script lang="ts">
@@ -15,7 +15,6 @@
   import PrivacySettings from './PrivacySettings.svelte'
   import WheelSettings from './WheelSettings.svelte'
   import DeletedServers from './DeletedServers.svelte'
-  import SportsSettings from './SportsSettings.svelte'
   import AboutSettings from './AboutSettings.svelte'
   let { onClose, onLogout, section = 'voice' }: {
     onClose: () => void
@@ -38,8 +37,6 @@
       { key: 'chat', label: 'Chat' },
       // your Just me picker wheels (#158); a server's own are in its Server settings
       { key: 'wheels', label: 'Wheels' },
-      // sports score pings (#385): your teams and the switch
-      { key: 'sports', label: 'Sports' },
     ] },
     { label: 'System', sections: [
       // the servers you deleted (#184): a deleted server has no Server settings to hold its Recently deleted
@@ -76,7 +73,7 @@
   </nav>
   <div class="content">
     <button class="close icon-btn round modal-close" aria-label="Close settings" onclick={onClose}><Icon name="x" size={16} /></button>
-    {#if current === 'voice'}<VoiceSettings />{:else if current === 'keybinds'}<KeybindSettings />{:else if current === 'chat'}<ChatSettings />{:else if current === 'wheels'}<WheelSettings />{:else if current === 'notifications'}<NotificationSettings />{:else if current === 'privacy'}<PrivacySettings />{:else if current === 'sports'}<SportsSettings />{:else if current === 'deleted'}<DeletedServers />{:else if current === 'about'}<AboutSettings />{:else}<AdvancedSettings />{/if}
+    {#if current === 'voice'}<VoiceSettings />{:else if current === 'keybinds'}<KeybindSettings />{:else if current === 'chat'}<ChatSettings />{:else if current === 'wheels'}<WheelSettings />{:else if current === 'notifications'}<NotificationSettings />{:else if current === 'privacy'}<PrivacySettings />{:else if current === 'deleted'}<DeletedServers />{:else if current === 'about'}<AboutSettings />{:else}<AdvancedSettings />{/if}
   </div>
 </div>
 </div>

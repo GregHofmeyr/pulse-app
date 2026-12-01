@@ -126,6 +126,12 @@ pub async fn profile_badges(
     .bind(user.to_string())
     .fetch_all(&mut *conn)
     .await?;
+    // a retired badge (see `RETIRED`) can still be in the stored choice: its slot just goes (and a choice of only
+    // retired badges is no choice, so the rarest five show)
+    let chosen: Vec<String> = chosen
+        .into_iter()
+        .filter(|k| badges.iter().any(|b| b.key == *k))
+        .collect();
     let showcase_chosen = !chosen.is_empty();
     let showcase = if !showcase_chosen {
         // The rarest five, older first among equals (`held` is oldest first; the sort is stable).

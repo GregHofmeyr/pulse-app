@@ -32,7 +32,6 @@ import { forgetInvitePreviews } from './invitePreviews.svelte'
 import { forgetClipLinks } from './clipLinks'
 import { forgetAttachmentLinks } from './attachmentLinks'
 import { planPrefs } from './planPrefs.svelte'
-import { f1Prefs } from './f1Prefs.svelte'
 
 // The reducer (state.ts) is pure and never mutates: hold its output as-is (`$state.raw`) instead
 // of deep-proxying it. Reassigning `app.state` is the only way to change it, and the only way that
@@ -162,7 +161,6 @@ export function maybeAlert(e: Event) {
     // someone you've blocked (#474) never alerts you either
     quiet: quietFrom(app.state.personDnd, m.author_id, ch.server_id === null, nowIso) || isBlocked(app.state, m.author_id),
     planReminders: planPrefs.on,
-    f1Scores: f1Prefs.on,
     lastPlayedAt,
     now,
   }

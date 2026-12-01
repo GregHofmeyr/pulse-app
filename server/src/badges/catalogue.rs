@@ -48,10 +48,6 @@ pub mod stat {
     pub const STEAM_COMPLETION_PCT: &str = "steam_completion_pct";
     /// The most time in Steam games over any two weeks read (#383), in seconds (Steam's `playtime_2weeks`, summed).
     pub const STEAM_FORTNIGHT_SECS: &str = "steam_fortnight_secs";
-    /// The most podium prediction points in one F1 season in any one server (#386).
-    pub const F1_SEASON_POINTS: &str = "f1_season_points";
-    /// Deadlock matches won with someone from your servers, both sharing squad stats (#402).
-    pub const DEADLOCK_SQUAD_WINS: &str = "deadlock_squad_wins";
 
     /// Every fixed key (the prefixed ones excluded).
     pub const ALL: &[&str] = &[
@@ -83,8 +79,6 @@ pub mod stat {
         STEAM_PERFECT_GAMES,
         STEAM_FORTNIGHT_SECS,
         STEAM_COMPLETION_PCT,
-        F1_SEASON_POINTS,
-        DEADLOCK_SQUAD_WINS,
     ];
 }
 
@@ -635,36 +629,6 @@ pub static CATALOGUE: &[Def] = &[
             (200 * HOUR, Legendary),
         ],
     )),
-    // F1 race weekends (#386): 9 a race at most, about 24 races a season
-    counter(
-        "podium_prophet",
-        "Podium Prophet",
-        "Podium prediction points in one F1 season.",
-        "🔮",
-        stat::F1_SEASON_POINTS,
-        &[
-            (10, Uncommon),
-            (25, Rare),
-            (50, Epic),
-            (100, Legendary),
-            (150, Mythical),
-        ],
-    ),
-    // Deadlock (#402): wins with your squad, a slow burn from the first to a few hundred
-    counter(
-        "squad_win",
-        "Squad Win",
-        "Deadlock matches won with someone from your servers.",
-        "🤝",
-        stat::DEADLOCK_SQUAD_WINS,
-        &[
-            (1, Uncommon),
-            (10, Rare),
-            (50, Epic),
-            (150, Legendary),
-            (300, Mythical),
-        ],
-    ),
     hidden(counter(
         "logo_egg",
         "Egg Hunter",
@@ -728,6 +692,11 @@ pub static HAND_GIVEN: &[Def] = &[
         },
     },
 ];
+
+/// Badges taken out of the catalogue: Podium Prophet (F1) and Squad Win (Deadlock), benched with their features. The
+/// rows of whoever earned them stay in `user_badges` (and their counters in `badge_stats`) so they can come back, but a
+/// key [`find`] doesn't know is never shown, counted or showcased. Never reuse one of these keys for another badge.
+pub const RETIRED: &[&str] = &["podium_prophet", "squad_win"];
 
 /// The definition of `key`, earnable or hand-given.
 pub fn find(key: &str) -> Option<&'static Def> {
@@ -904,46 +873,6 @@ mod tests {
     }
 
     #[test]
-    fn podium_prophet_tiers_count_a_season_s_prediction_points() {
-        use Rarity::*;
-        let def = find("podium_prophet").unwrap();
-        assert_eq!(def.unit, Unit::Count);
-        assert_eq!(thresholds(def), [10, 25, 50, 100, 150]);
-        assert_eq!(rarities(def), [Uncommon, Rare, Epic, Legendary, Mythical]);
-        let held = HashMap::new();
-        let tier = |n: i64| {
-            evaluate(&stats(&[(stat::F1_SEASON_POINTS, n)]), &held)
-                .get("podium_prophet")
-                .copied()
-                .unwrap_or(0)
-        };
-        assert_eq!(
-            [tier(0), tier(9), tier(10), tier(49), tier(150)],
-            [0, 0, 1, 2, 5]
-        );
-    }
-
-    #[test]
-    fn squad_win_counts_deadlock_wins_with_the_squad() {
-        use Rarity::*;
-        let def = find("squad_win").unwrap();
-        assert_eq!(def.unit, Unit::Count);
-        assert_eq!(thresholds(def), [1, 10, 50, 150, 300]);
-        assert_eq!(rarities(def), [Uncommon, Rare, Epic, Legendary, Mythical]);
-        let held = HashMap::new();
-        let tier = |n: i64| {
-            evaluate(&stats(&[(stat::DEADLOCK_SQUAD_WINS, n)]), &held)
-                .get("squad_win")
-                .copied()
-                .unwrap_or(0)
-        };
-        assert_eq!(
-            [0, 1, 9, 10, 49, 50, 150, 299, 300, 1000].map(tier),
-            [0, 1, 1, 2, 2, 3, 4, 4, 5, 5]
-        );
-    }
-
-    #[test]
     fn touch_grass_counts_steam_hours_over_two_weeks() {
         use Rarity::*;
         let def = find("touch_grass").unwrap();
@@ -1085,6 +1014,10 @@ mod tests {
         keys.sort_unstable();
         keys.dedup();
         assert_eq!(keys.len(), n, "duplicate badge keys");
+        assert!(
+            RETIRED.iter().all(|k| find(k).is_none()),
+            "a retired badge key is back in the catalogue"
+        );
         let given: Vec<_> = HAND_GIVEN.iter().map(|d| d.key).collect();
         assert_eq!(given, ["founder", "partner", "patient_zero"]);
         assert!(HAND_GIVEN.iter().all(|d| !d.hidden && !d.earnable()));
