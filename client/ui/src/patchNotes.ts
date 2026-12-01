@@ -24,6 +24,36 @@ export type PatchNotes = {
 }
 
 export const patchNotes: PatchNotes = {
+  id: '0.2.24',
+  version: '0.2.24',
+  date: '1 December 2026',
+  new: [
+    'A "you sound quiet" hint in voice, with a one-click button to turn on auto gain',
+    'An "echo detected" hint when your mic is picking up your speakers',
+    'Bug reports can include your mic sample from Voice settings (only if you tick it), so we can hear what went wrong',
+    'Put your pinned DMs in your own order: drag them, or Move up / Move down in their menu',
+    'Squad Win badge: win Deadlock matches alongside people from your servers. A slow burn all the way to Mythical',
+    'Right-click a person anywhere for their menu, including in who reacted to a message',
+    'Builds: sort the list, forward comments, and play in the pop-out. A build\'s author can remove comments on it',
+  ],
+  fixes: [
+    'Voice heals itself: if someone\'s audio stalls, Pulse quietly reconnects you',
+    'Deafening stops downloading everyone\'s audio, streams you\'re watching included',
+    'Unwatching and quickly rewatching a stream plays its sound again',
+    'Going live uses less CPU',
+    'Menus and pop-ups are no longer cut off at the edge of a panel',
+    'A screen that hits an error can no longer freeze the window',
+  ],
+  qol: [
+    'Long settings pages and menus are split into sections, with shorter help text',
+    'The Settings list is grouped, and the Sounds and Ringtone pickers are more compact',
+    'Keyboard focus no longer gets stuck on hidden controls',
+  ],
+  message: 'Voice that looks after itself 🎧\nPlus a pile of polish',
+}
+
+/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
+export const previousPatchNotes: PatchNotes | null = {
   id: '0.2.23',
   version: '0.2.23',
   date: '30 November 2026',
@@ -39,33 +69,4 @@ export const patchNotes: PatchNotes = {
   ],
   qol: [],
   message: 'Lighter and faster ⚡\nLess CPU, less memory',
-}
-
-/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
-export const previousPatchNotes: PatchNotes | null = {
-  id: '0.2.22',
-  version: '0.2.22',
-  date: '30 November 2026',
-  new: [
-    'A whole new profile editor: open it from Edit profile on your card (or Settings → Profile). Type your name, pronouns and bio right on your card, and change your avatar or banner with the pencil',
-    'Name style, card theme and speaking ring each open in their own window with a live preview, so you can try things before you apply them',
-    '"Where you show up" under your card previews you in voice, in chat and typing, as you edit',
-    'Badges: a roomy grid of everything you\'ve earned. Drag your favourite five onto your card, or let Pulse pick your rarest',
-    'Card stats: choose which stats your card shows (member since, voice time, Steam) and in what order',
-    'App appearance (theme, tint and accent) now lives in the profile editor too',
-    'A launch screen: Pulse shows its logo while it starts instead of a blank window',
-  ],
-  fixes: [
-    'Styled names are never cut off any more: tall, slanted and wide fonts, and every effect, fit wherever your name shows',
-    'Card themes show real previews instead of empty tiles',
-    'The Neon effect stays crisp instead of going blurry as it glows',
-    'The Pop effect keeps the spaces in your name',
-    'Speaking ring colours look sharp instead of fuzzy',
-    'Full profile: tidier stats and name history, and the scrollbar no longer sits on top of the content',
-  ],
-  qol: [
-    'The card Glow toggle is easier to spot',
-    'Names with effects line up properly on leaderboards',
-  ],
-  message: 'A brand new profile editor ✨\nMake your card yours',
 }
