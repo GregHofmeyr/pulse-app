@@ -5203,6 +5203,7 @@ dependencies = [
  "audioadapter-buffers",
  "base64 0.23.1",
  "cpal",
+ "cxx",
  "deep_filter",
  "futures",
  "gtk",

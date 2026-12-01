@@ -384,6 +384,7 @@ async fn request(app: &AppHandle, server: &str, p: PendingFile) -> CreateReportR
         text: String::new(),
         meta,
         log: p.log,
+        mic_sample: None,
     }
 }
 

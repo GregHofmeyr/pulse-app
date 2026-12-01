@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clickOutside, modal, ownedBy } from './actions'
+import { clickOutside, modal, ownedBy, tabLeaves, tabWrap } from './actions'
 
 describe('clickOutside', () => {
   it("a press in a popover moved out to the page counts as inside the menu holding its button (#643)", async () => {
@@ -216,6 +216,21 @@ describe('modal', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it('skips tabindex="-1" controls for the first focus and the wrap (#792)', () => {
+    const dialog = document.createElement('div')
+    dialog.tabIndex = -1
+    dialog.innerHTML = '<button tabindex="-1" id="x">x</button><button id="a">a</button><button id="d">d</button><button tabindex="-1" id="y">y</button>'
+    document.body.append(dialog)
+    const m = modal(dialog, () => {})
+    const first = dialog.querySelector<HTMLElement>('#a')!
+    expect(document.activeElement).toBe(first)
+    dialog.querySelector<HTMLElement>('#d')!.focus()
+    expect(key(document.activeElement!, 'Tab').defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(first)
+    m.destroy()
+    dialog.remove()
+  })
+
   it('pulls Tab back in when focus sits on the dialog itself', () => {
     const { dialog } = setup()
     modal(dialog, () => {})
@@ -297,6 +312,53 @@ describe('modal', () => {
     expect(otherClose).toHaveBeenCalledTimes(1)
     b.destroy()
     document.body.innerHTML = ''
+  })
+})
+
+describe('tabWrap / tabLeaves (#792)', () => {
+  // only #first and #last are reachable by plain Tab: everything between is skipped one way or another
+  const html =
+    '<button id="first">f</button>' +
+    '<div role="radiogroup"><button role="radio" aria-checked="true" id="on">on</button><button role="radio" tabindex="-1" id="off">off</button></div>' +
+    '<button disabled id="dis">d</button><fieldset disabled><input id="fs" /></fieldset>' +
+    '<input type="hidden" /><button hidden id="hid">h</button><div style="display: none"><button id="none">n</button></div>' +
+    '<button style="visibility: hidden" id="invis">i</button><div inert><button id="inert">x</button></div>' +
+    '<a id="link" href="#" tabindex="-1">l</a><div id="last" tabindex="0">last</div><button tabindex="-1" id="tail">t</button>'
+  const setup = () => {
+    const pop = document.createElement('div')
+    pop.innerHTML = html
+    document.body.append(pop)
+    return { pop, $: (id: string) => pop.querySelector<HTMLElement>(`#${id}`)! }
+  }
+  const tab = (shiftKey = false) => new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
+  afterEach(() => (document.body.innerHTML = ''))
+
+  it('wraps from the last reachable control, not a tabindex="-1" one after it', () => {
+    const { pop, $ } = setup()
+    $('last').focus()
+    const e = tab()
+    expect(tabWrap(e, pop)).toBe(true)
+    expect(e.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe($('first'))
+    $('first').focus()
+    expect(tabWrap(tab(true), pop)).toBe(true)
+    expect(document.activeElement).toBe($('last'))
+  })
+
+  it('lets plain Tab move between the controls in the middle', () => {
+    const { pop, $ } = setup()
+    $('on').focus()
+    const e = tab()
+    expect(tabLeaves(e, pop)).toBe(false)
+    expect(tabWrap(e, pop)).toBe(false)
+    expect(e.defaultPrevented).toBe(false)
+  })
+
+  it('treats a popover with nothing reachable as left', () => {
+    const pop = document.createElement('div')
+    pop.innerHTML = '<button tabindex="-1">a</button><button disabled>b</button>'
+    document.body.append(pop)
+    expect(tabLeaves(tab(), pop)).toBe(true)
   })
 })
 

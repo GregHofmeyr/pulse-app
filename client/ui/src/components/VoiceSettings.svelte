@@ -11,6 +11,10 @@
   import { echoDecision, loadAudioConfig, modelLine, processedMicHint, saveAudioConfig, type AudioConfig, type AudioDevice, type EchoMode, type NsLevel } from '../lib/voiceui'
 
   let cfg = $state<AudioConfig>(loadAudioConfig())
+  // a change made elsewhere (the call's "turn on auto gain", #783) shows here, and isn't undone by the next save
+  $effect(() => {
+    if (voice.audioConfigRev) cfg.auto_gain = loadAudioConfig().auto_gain
+  })
   let inputs = $state<AudioDevice[]>([])
   let outputs = $state<AudioDevice[]>([])
   let testing = $state(false)

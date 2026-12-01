@@ -3,7 +3,12 @@ import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const uiLog = vi.fn()
-vi.mock('../lib/tauri', () => ({ api: { uiLog: (...a: unknown[]) => uiLog(...a) }, errorText: String }))
+// ReportBug (opened from the fallback) asks for a saved mic sample on mount (#584). A throw inside the fallback
+// re-enters the boundary forever, so every call it makes needs to be mocked.
+vi.mock('../lib/tauri', () => ({
+  api: { uiLog: (...a: unknown[]) => uiLog(...a), micSampleSaved: () => Promise.resolve(null) },
+  errorText: String,
+}))
 
 import ScreenBoundary from './ScreenBoundary.svelte'
 import Harness from './ScreenBoundaryHarness.test.svelte'

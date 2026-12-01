@@ -459,6 +459,7 @@ macro_rules! app_commands {
             keybinds::set_keybinds_enabled,
             keybinds::pause_keybinds,
             reports::submit_report,
+            reports::mic_sample_saved,
             reports::submit_idea,
             reports::save_report,
             reports::crash::send_held_report,
@@ -720,12 +721,17 @@ pub fn run() {
             binds.set_problems(hotkeys::install(app, &saved.binds, saved.enabled)?);
             app.manage(binds);
             let handle = app.handle().clone();
-            app.manage(voice::VoiceManager::new(std::sync::Arc::new(
-                move |e: voice::VoiceEvent| {
-                    use tauri::Emitter;
-                    let _ = handle.emit("voice://event", &e);
-                },
-            )));
+            let vm = voice::VoiceManager::new(std::sync::Arc::new(move |e: voice::VoiceEvent| {
+                use tauri::Emitter;
+                let _ = handle.emit("voice://event", &e);
+            }));
+            // a voice self-heal (#217) holds back while a stream is shared or watched
+            let h = app.handle().clone();
+            vm.set_streams_in_use(std::sync::Arc::new(move || {
+                h.try_state::<stream::audio::StreamAudio>()
+                    .is_none_or(|a| a.in_use())
+            }));
+            app.manage(vm);
             // deafened, watched stream audio is paused at the SFU too (#761)
             app.state::<stream::audio::StreamAudio>()
                 .follow_playout(app.state::<voice::VoiceManager>().playout());
