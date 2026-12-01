@@ -56,6 +56,9 @@ beforeEach(async () => {
   voice.micSilent = false
   voice.echoDetected = false
   voice.echoHintDismissed = false
+  voice.micQuiet = false
+  voice.quietHintDismissed = false
+  localStorage.removeItem('pulse.audio')
   voice.deviceGaps = { input: null, output: null }
   voice.micError = null
   voice.ended = null
@@ -350,6 +353,59 @@ describe('VoiceStatus panel behaviour', () => {
     emit({ kind: 'state', channel_id: null, connection: 'disconnected', controls: { muted: false, deafened: false } })
     expect(voice.echoDetected).toBe(false)
     expect(voice.echoHintDismissed, 'the next call can show it again').toBe(false)
+  })
+
+  it('mic_quiet_offers_to_turn_on_auto_gain_and_saves_it', async () => {
+    // #783: the button turns the Automatic gain control setting on, saved and applied live as Settings does
+    localStorage.setItem('pulse.audio', JSON.stringify({ input_gain_pct: 150, auto_gain: false }))
+    connect()
+    expect(document.querySelector('.vc-quiet')).toBeNull()
+    emit({ kind: 'mic_quiet', quiet: true })
+    flushSync()
+    const hint = document.querySelector('.vc-quiet')
+    expect(hint?.getAttribute('role')).toBe('status')
+    expect(hint?.textContent).toContain('You sound quiet')
+    const rev = voice.audioConfigRev
+    ;(hint?.querySelector('.vc-agc') as HTMLButtonElement).click()
+    await tick()
+    flushSync()
+    expect(document.querySelector('.vc-quiet'), 'gone once AGC is on').toBeNull()
+    const saved = JSON.parse(localStorage.getItem('pulse.audio')!)
+    expect(saved.auto_gain).toBe(true)
+    expect(saved.input_gain_pct, 'the rest of the config is kept').toBe(150)
+    const applied = invoke.mock.calls.find((c) => c[0] === 'set_audio_config')?.[1] as { config: { auto_gain: boolean } }
+    expect(applied.config.auto_gain).toBe(true)
+    expect(voice.audioConfigRev, 'an open Settings page re-reads it').toBe(rev + 1)
+    // the core never sends it again with AGC on; even a stale event doesn't bring it back
+    emit({ kind: 'mic_quiet', quiet: true })
+    flushSync()
+    expect(document.querySelector('.vc-quiet')).toBeNull()
+  })
+
+  it('mic_quiet_hint_is_hidden_when_auto_gain_is_already_on', () => {
+    localStorage.setItem('pulse.audio', JSON.stringify({ auto_gain: true }))
+    connect()
+    emit({ kind: 'mic_quiet', quiet: true })
+    flushSync()
+    expect(document.querySelector('.vc-quiet')).toBeNull()
+  })
+
+  it('mic_quiet_hint_dismisses_for_the_call', () => {
+    connect()
+    emit({ kind: 'mic_quiet', quiet: true })
+    flushSync()
+    ;(document.querySelector('.vc-quiet [aria-label="Dismiss"]') as HTMLButtonElement).click()
+    flushSync()
+    expect(document.querySelector('.vc-quiet')).toBeNull()
+    expect(invoke.mock.calls.some((c) => c[0] === 'set_audio_config'), 'dismissing changes no setting').toBe(false)
+    emit({ kind: 'mic_quiet', quiet: false })
+    emit({ kind: 'mic_quiet', quiet: true })
+    flushSync()
+    expect(document.querySelector('.vc-quiet')).toBeNull()
+    // the next call judges afresh
+    emit({ kind: 'state', channel_id: null, connection: 'disconnected', controls: { muted: false, deafened: false } })
+    expect(voice.micQuiet).toBe(false)
+    expect(voice.quietHintDismissed).toBe(false)
   })
 
   it('the_mic_warning_sits_above_the_call_row', () => {
