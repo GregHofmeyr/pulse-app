@@ -409,7 +409,8 @@ pub fn writes_ok(cfg: &crate::config::Config) -> AppResult<()> {
 /// Delete disk media nothing uses that is older than `grace` (remote rows belong to the clips
 /// sweeper): rows, then their files, in one transaction. A re-upload's insert waits for the
 /// commit, so it sees the files gone and rewrites them (see `put_one`). A still goes with its
-/// parent. Returns how many were deleted.
+/// parent. Returns how many were deleted. Sports is benched but `sports_media` still keeps its team logos, so the
+/// table's rows still point at files if it comes back.
 pub async fn cleanup(db: &SqlitePool, dir: &Path, grace: Duration) -> AppResult<u64> {
     let cutoff = jiff::Timestamp::now()
         - jiff::SignedDuration::try_from(grace).context("cleanup grace out of range")?;

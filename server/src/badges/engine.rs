@@ -124,7 +124,8 @@ pub async fn revoke(db: &SqlitePool, user: UserId, key: &str, tier: Option<u8>) 
     Ok(())
 }
 
-/// Every badge `user` holds, unmasked, oldest first. `first_earner` and `first_tiers` come from
+/// Every badge `user` holds, unmasked, oldest first, leaving out keys the catalogue doesn't know (a
+/// [`RETIRED`](super::catalogue::RETIRED) badge's rows stay in the table). `first_earner` and `first_tiers` come from
 /// `badge_firsts` (`user_badges.first_earner` from 0001 was never read and went in 0090).
 pub async fn held(conn: &mut SqliteConnection, user: UserId) -> AppResult<Vec<Badge>> {
     let id = user.to_string();
@@ -145,23 +146,21 @@ pub async fn held(conn: &mut SqliteConnection, user: UserId) -> AppResult<Vec<Ba
 
     Ok(rows
         .into_iter()
-        .map(|(key, earned_at, tier, seen)| {
+        .filter_map(|(key, earned_at, tier, seen)| {
             let tier = tier.clamp(0, u8::MAX.into()) as u8;
-            let def = find(&key);
+            let def = find(&key)?;
             let first_tiers: Vec<u8> = firsts
                 .iter()
                 .filter(|(k, _)| *k == key)
                 .map(|(_, t)| (*t).clamp(0, u8::MAX.into()) as u8)
                 .collect();
-            let count = def
+            let count = Some(def)
                 .filter(|d| d.stacking)
                 .and_then(|d| stats.get(d.stat()?))
                 .map_or(0, |v| (*v).clamp(0, u32::MAX.into()) as u32);
-            Badge {
+            Some(Badge {
                 first_earner: first_tiers.contains(&tier),
-                rarity: def
-                    .map(|d| d.rarity_at(tier).to_protocol())
-                    .unwrap_or_default(),
+                rarity: def.rarity_at(tier).to_protocol(),
                 key,
                 earned_at,
                 tier,
@@ -169,12 +168,12 @@ pub async fn held(conn: &mut SqliteConnection, user: UserId) -> AppResult<Vec<Ba
                 count,
                 hidden: false,
                 seen,
-            }
+            })
         })
         .collect())
 }
 
-/// The tier of each badge `user` holds.
+/// The tier of each badge `user` holds (catalogue keys only, like [`held`]: a retired badge can't be showcased).
 pub async fn tiers_held(
     conn: &mut SqliteConnection,
     user: UserId,
@@ -186,6 +185,7 @@ pub async fn tiers_held(
             .await?;
     Ok(rows
         .into_iter()
+        .filter(|(k, _)| find(k).is_some())
         .map(|(k, t)| (k, t.clamp(0, u8::MAX.into()) as u8))
         .collect())
 }

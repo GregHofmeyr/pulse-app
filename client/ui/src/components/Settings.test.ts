@@ -123,7 +123,7 @@ describe('Settings sections', () => {
     const run = [...nav.querySelectorAll('.nav-label, button')].map((e) => (e.classList.contains('nav-label') ? `# ${e.textContent}` : e.textContent))
     expect(run).toEqual([
       '# You', 'Profile', 'Privacy', 'Notifications',
-      '# App', 'Voice & Audio', 'Keybinds', 'Chat', 'Wheels', 'Sports',
+      '# App', 'Voice & Audio', 'Keybinds', 'Chat', 'Wheels',
       '# System', 'Recently deleted', 'Advanced', 'About',
     ])
   })

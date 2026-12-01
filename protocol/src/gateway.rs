@@ -8,10 +8,10 @@ use crate::ids::{
 };
 use crate::rest::{
     Badge, Block, CallInfo, CallRing, CardProfile, Channel, ChannelOrder, ClipView, ClipViewPref,
-    CustomEmoji, CustomStatus, DmLayout, F1Prediction, Game, GameInvite, InboxFilter, InboxItem,
-    Listening, ListeningUpdate, Member, Message, MessageBookmark, MessageReminder, Mute,
-    MyCustomStatus, NotifyLevelPref, OwnStatus, Person, PersonDnd, PinnedMessage, Plan, Playing,
-    PlayingUpdate, PresenceStatus, PrivateNickname, QotyEvent, QuietSpin, ReadState, RingEndReason,
+    CustomEmoji, CustomStatus, DmLayout, Game, GameInvite, InboxFilter, InboxItem, Listening,
+    ListeningUpdate, Member, Message, MessageBookmark, MessageReminder, Mute, MyCustomStatus,
+    NotifyLevelPref, OwnStatus, Person, PersonDnd, PinnedMessage, Plan, Playing, PlayingUpdate,
+    PresenceStatus, PrivateNickname, QotyEvent, QuietSpin, ReadState, RingEndReason,
     ScheduledMessage, Server, ServerLayout, ServerPresence, ServerStatus, ServerVoiceMod, Sound,
     SpeakerLink, StageShare, SteamStatus, StreamEndReason, StreamInfo, User, WatchParty, Wheel,
 };
@@ -926,13 +926,6 @@ pub enum Event {
         message_id: MessageId,
         invite: Box<GameInvite>,
     },
-    /// A weekend card's podium predictions changed (#386): someone picked or took theirs back, or the race was
-    /// scored. Everyone sees the same predictions, so it carries them whole. Clients from before it skip the frame.
-    F1PredictionsChanged {
-        channel_id: ChannelId,
-        message_id: MessageId,
-        predictions: Vec<F1Prediction>,
-    },
     /// A quiet picker wheel spin (#270): the chat watches it land as with any spin, but nothing is saved (no line,
     /// no history), so it reaches only whoever is connected now. Clients from before it skip the frame.
     WheelSpunQuietly {
@@ -1007,7 +1000,6 @@ impl Event {
             | Self::PollChanged { channel_id, .. }
             | Self::PlanChanged { channel_id, .. }
             | Self::GameInviteChanged { channel_id, .. }
-            | Self::F1PredictionsChanged { channel_id, .. }
             | Self::StageShareCleared { channel_id, .. }
             | Self::StageNowPlaying { channel_id, .. }
             | Self::WatchPartyEnded { channel_id } => Some(*channel_id),

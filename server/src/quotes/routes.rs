@@ -609,8 +609,6 @@ fn purged_winner(id: &str) -> AppResult<Message> {
         deadlock: None,
         plan: None,
         plan_reminder: None,
-        sports: None,
-        f1: None,
         forwarded: None,
         group_line: None,
         member_line: None,

@@ -3,7 +3,6 @@
 import type { AppState } from './state'
 import type { Message } from './protocol/Message'
 import { displayName, userOf } from './selectors'
-import { joinNames } from './sports'
 
 /** The line `m` reads as: from its `group_line` when it has one and everyone in it is someone we know, else its stored
  *  text (an older server's line, or someone who left before this client met them). */
@@ -47,4 +46,10 @@ export function memberLineText(s: AppState, m: Message, serverId: string | null)
   if (!known) return m.content
   const name = displayName(s, serverId, l.user_id)
   return l.removed_by ? `${name} was removed` : `${name} left the server`
+}
+
+/** "alex", "alex and sam", "alex, sam and kim". */
+export function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }

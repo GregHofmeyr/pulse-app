@@ -17,8 +17,6 @@
   import ServerOverview from './ServerOverview.svelte'
   import { isMember } from '../lib/selectors'
   import AchievementsChannelSettings from './AchievementsChannelSettings.svelte'
-  import F1ChannelSettings from './F1ChannelSettings.svelte'
-  import SportsChannelSettings from './SportsChannelSettings.svelte'
   import DeadlockChannelSettings from './DeadlockChannelSettings.svelte'
   import { app } from '../lib/store.svelte'
   import type { Server } from '../lib/protocol/Server'
@@ -29,10 +27,10 @@
   // in it, each with their person menu. Invites (#80): its members' (the owner sees all). Bans (#80): the owner's. Leave server (#371): for anyone in it (its owner is told to hand it over
   // first). Transfer ownership (#418) and Delete server (#184): its owner's
   // only, last.
-  type Section = 'Overview' | 'Emoji' | 'Soundboard' | 'Wheels' | 'Quote speakers' | 'Achievements' | 'Deadlock' | 'F1' | 'Sports' | 'Notifications' | 'Storage' | 'Recently deleted' | 'Members' | 'Invites' | 'Bans' | 'Leave server' | 'Transfer ownership' | 'Delete server'
+  type Section = 'Overview' | 'Emoji' | 'Soundboard' | 'Wheels' | 'Quote speakers' | 'Achievements' | 'Deadlock' | 'Notifications' | 'Storage' | 'Recently deleted' | 'Members' | 'Invites' | 'Bans' | 'Leave server' | 'Transfer ownership' | 'Delete server'
   const owner = $derived(!!server.owner_id && server.owner_id === app.state.me?.id)
   const sections = $derived<Section[]>([
-    'Overview', 'Emoji', 'Soundboard', 'Wheels', 'Quote speakers', 'Achievements', 'Deadlock', 'F1', 'Sports', 'Notifications', 'Storage', 'Recently deleted',
+    'Overview', 'Emoji', 'Soundboard', 'Wheels', 'Quote speakers', 'Achievements', 'Deadlock', 'Notifications', 'Storage', 'Recently deleted',
     'Members',
     ...(isMember(app.state, server.id) ? (['Invites'] as const) : []),
     ...(owner ? (['Bans'] as const) : []),
@@ -63,7 +61,7 @@
   </nav>
   <div class="content">
     <button class="close icon-btn round modal-close" aria-label="Close server settings" onclick={onClose}><Icon name="x" size={16} /></button>
-    {#if section === 'Overview'}<ServerOverview {server} />{:else if section === 'Members'}<ServerMembers {server} />{:else if section === 'Invites'}<ServerInvites {server} />{:else if section === 'Bans' && owner}<ServerBans {server} />{:else if section === 'Emoji'}<EmojiSettings {server} />{:else if section === 'Soundboard'}<SoundboardSettings {server} />{:else if section === 'Wheels'}<WheelSettings {server} />{:else if section === 'Achievements'}<AchievementsChannelSettings {server} />{:else if section === 'Deadlock'}<DeadlockChannelSettings {server} />{:else if section === 'F1'}<F1ChannelSettings {server} />{:else if section === 'Sports'}<SportsChannelSettings {server} />{:else if section === 'Notifications'}<NotifyLevelSettings {server} />{:else if section === 'Storage'}<StorageSettings {server} />{:else if section === 'Recently deleted'}<RecentlyDeleted {server} />{:else if section === 'Leave server'}<LeaveServer {server} {owner} onLeft={onClose} />{:else if section === 'Transfer ownership' && owner}<TransferOwnership {server} />{:else if section === 'Delete server' && owner}<DeleteServer {server} onDeleted={onClose} />{:else}<SpeakerLinkSettings {server} />{/if}
+    {#if section === 'Overview'}<ServerOverview {server} />{:else if section === 'Members'}<ServerMembers {server} />{:else if section === 'Invites'}<ServerInvites {server} />{:else if section === 'Bans' && owner}<ServerBans {server} />{:else if section === 'Emoji'}<EmojiSettings {server} />{:else if section === 'Soundboard'}<SoundboardSettings {server} />{:else if section === 'Wheels'}<WheelSettings {server} />{:else if section === 'Achievements'}<AchievementsChannelSettings {server} />{:else if section === 'Deadlock'}<DeadlockChannelSettings {server} />{:else if section === 'Notifications'}<NotifyLevelSettings {server} />{:else if section === 'Storage'}<StorageSettings {server} />{:else if section === 'Recently deleted'}<RecentlyDeleted {server} />{:else if section === 'Leave server'}<LeaveServer {server} {owner} onLeft={onClose} />{:else if section === 'Transfer ownership' && owner}<TransferOwnership {server} />{:else if section === 'Delete server' && owner}<DeleteServer {server} onDeleted={onClose} />{:else}<SpeakerLinkSettings {server} />{/if}
   </div>
 </div>
 </div>

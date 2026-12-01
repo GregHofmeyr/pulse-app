@@ -34,9 +34,6 @@ import type { CreatePlanRequest } from './protocol/CreatePlanRequest'
 import type { Plan } from './protocol/Plan'
 import type { PlanForecast } from './protocol/PlanForecast'
 import type { Rsvp } from './protocol/Rsvp'
-import type { F1Prediction } from './protocol/F1Prediction'
-import type { F1Status } from './protocol/F1Status'
-import type { F1PicksClose } from './protocol/F1PicksClose'
 import type { ServerLayout } from './protocol/ServerLayout'
 import type { DeletedChannel } from './protocol/DeletedChannel'
 import type { DeletedServer } from './protocol/DeletedServer'
@@ -112,10 +109,6 @@ import type { SetDeadlockChannelRequest } from './protocol/SetDeadlockChannelReq
 import type { DeadlockRanks } from './protocol/DeadlockRanks'
 import type { DeadlockProfile } from './protocol/DeadlockProfile'
 import type { AchievementsChannel } from './protocol/AchievementsChannel'
-import type { SportsStatus } from './protocol/SportsStatus'
-import type { SportsTeams } from './protocol/SportsTeams'
-import type { SportsChannel } from './protocol/SportsChannel'
-import type { SportsLeague } from './protocol/SportsLeague'
 import type { Sound as StreamSound, SoundProbe, SoundStatus, WindowRef } from './stream/sound'
 
 /** `login` / `login_mfa`: signed in, waiting for the second step, or (second step only) the ticket is gone. */
@@ -907,31 +900,6 @@ export const planCmd = {
   cancel: (messageId: string) => invoke<Plan>('cancel_plan', { messageId }),
   forecast: (messageId: string) => invoke<PlanForecast | null>('plan_forecast', { messageId }),
   saveIcs: (messageId: string, title: string) => invoke<string | null>('save_plan_ics', { messageId, title }),
-}
-
-/** F1 race weekends (#386): a server's status (its F1 channel, the next race weekend, the season's prediction table;
- *  the server asks Jolpica-F1, the app never does), its owner's pick of channel (or none), and your podium prediction
- *  on a weekend card (three driver ids, P1 first; null takes it back), answered with everyone's. */
-export const f1Cmd = {
-  status: (serverId: string) => invoke<F1Status>('f1_status', { serverId }),
-  /** `picksClose` (#403): when predictions close; left out, it stays as it is. */
-  setChannel: (serverId: string, channelId: string | null, picksClose?: F1PicksClose) =>
-    invoke<F1Status>('set_f1_channel', { serverId, channelId, picksClose: picksClose ?? null }),
-  predict: (messageId: string, picks: string[] | null) => invoke<F1Prediction[]>('f1_predict', { messageId, picks }),
-}
-
-/** Sports score pings (#385): your follows and switch, a league's teams (the server caches them; the app never calls
- *  API-Sports), and a server's Sports channel (its owner's pick, or none). */
-export const sportsCmd = {
-  status: () => invoke<SportsStatus>('sports_status'),
-  setPings: (on: boolean) => invoke<SportsStatus>('set_sports_pings', { on }),
-  follow: (league: SportsLeague, teamId: number) => invoke<SportsStatus>('follow_team', { league, teamId }),
-  unfollow: (league: SportsLeague, teamId: number) => invoke<SportsStatus>('unfollow_team', { league, teamId }),
-  teams: (league: SportsLeague) => invoke<SportsTeams>('sports_teams', { league }),
-  channel: (serverId: string) => invoke<SportsChannel>('sports_channel', { serverId }),
-  /** `leagues` (#406): the leagues that post there (every league = no limit); left out, they stay as they are. */
-  setChannel: (serverId: string, channelId: string | null, leagues?: SportsLeague[]) =>
-    invoke<SportsChannel>('set_sports_channel', { serverId, channelId, leagues: leagues ?? null }),
 }
 
 /** Tauri rejects with the command's error string. */

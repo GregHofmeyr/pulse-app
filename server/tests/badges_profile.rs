@@ -404,3 +404,66 @@ async fn only_the_one_of_a_kind_badges_are_flagged() {
         .collect();
     assert_eq!(unique, ["founder", "partner", "patient_zero"]);
 }
+
+/// A retired badge (F1's Podium Prophet and Deadlock's Squad Win, benched): its rows stay in the table but nobody sees
+/// it, its showcase slot just goes (a choice of only retired badges falls back to the rarest five), it can't be put
+/// back in a showcase, and it isn't in the catalogue.
+#[tokio::test]
+async fn retired_badges_stay_stored_but_never_show() {
+    use pulse_server::badges::catalogue::RETIRED;
+    let app = spawn().await;
+    let (alex_id, alex) = register(&app, "alex").await;
+    let (_, sam) = register(&app, "sam").await;
+    grant(&app, alex_id, "night_owl", 1).await;
+    for (i, key) in RETIRED.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO user_badges (user_id, badge_key, earned_at, tier, seen, showcase) \
+             VALUES (?, ?, '2026-11-01T00:00:00.000Z', 2, 0, ?)",
+        )
+        .bind(alex_id.to_string())
+        .bind(key)
+        .bind(i as i64)
+        .execute(&app.db)
+        .await
+        .unwrap();
+    }
+
+    for viewer in [&alex, &sam] {
+        let (body, p) = profile(&app, viewer, alex_id).await;
+        for key in RETIRED {
+            assert!(!body.contains(key), "{key} shows: {body}");
+        }
+        assert_eq!(
+            p.badges.iter().map(|b| b.key.as_str()).collect::<Vec<_>>(),
+            ["night_owl"]
+        );
+        assert_eq!(p.showcase, ["night_owl"]);
+        assert!(!p.showcase_chosen, "only retired badges were chosen");
+    }
+
+    // a choice with a retired badge in it keeps the rest
+    assert_eq!(put_showcase(&app, &alex, &["night_owl"]).await, 204);
+    sqlx::query("UPDATE user_badges SET showcase = 1 WHERE user_id = ? AND badge_key = ?")
+        .bind(alex_id.to_string())
+        .bind(RETIRED[0])
+        .execute(&app.db)
+        .await
+        .unwrap();
+    let (_, p) = profile(&app, &sam, alex_id).await;
+    assert_eq!(p.showcase, ["night_owl"]);
+    assert!(p.showcase_chosen);
+
+    for key in RETIRED {
+        assert_eq!(put_showcase(&app, &alex, &[key]).await, 400, "{key}");
+    }
+    let (body, _) = catalogue(&app, &alex).await;
+    for key in RETIRED {
+        assert!(!body.contains(key), "{key} is in the catalogue");
+    }
+    let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM user_badges WHERE user_id = ?")
+        .bind(alex_id.to_string())
+        .fetch_one(&app.db)
+        .await
+        .unwrap();
+    assert_eq!(stored, 3, "the rows stay for a comeback");
+}

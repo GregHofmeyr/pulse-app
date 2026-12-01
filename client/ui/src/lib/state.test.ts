@@ -1553,6 +1553,19 @@ describe('profiles', () => {
     expect(setProfile(emptyState(), p).profiles.U2).toBe(p)
   })
 
+  it("setProfile drops retired badges an older server still sends, and their showcase slots", () => {
+    const badge = (key: string) => ({ key, earned_at: '2026-11-01T00:00:00.000Z', tier: 1, rarity: 'rare' as const, first_earner: false, first_tiers: [], count: 0, hidden: false, seen: true })
+    const held = { ...profileOf(sam), badges: [badge('night_owl'), badge('squad_win'), badge('podium_prophet')], showcase: ['squad_win', 'night_owl'], showcase_chosen: true }
+    const p = setProfile(emptyState(), held).profiles.U2
+    expect(p.badges.map((b) => b.key)).toEqual(['night_owl'])
+    expect(p.showcase).toEqual(['night_owl'])
+    expect(p.showcase_chosen).toBe(true)
+    // only retired badges chosen: no choice left
+    const only = setProfile(emptyState(), { ...held, showcase: ['podium_prophet'] }).profiles.U2
+    expect(only.showcase).toEqual([])
+    expect(only.showcase_chosen).toBe(false)
+  })
+
   it('a (re)connect clears cached profiles', () => {
     let s = setProfile(applyReady(emptyState(), ready()), profileOf(sam))
     s = applyReady(s, ready())

@@ -142,15 +142,6 @@ fn from_row(r: Row) -> AppResult<Message> {
             Some(p) if system && deleted_at.is_none() => crate::plans::reminder(p).map(Box::new),
             _ => None,
         },
-        sports: match &system_payload {
-            Some(p) if system && deleted_at.is_none() => super::system::sports(p).map(Box::new),
-            _ => None,
-        },
-        // a weekend card's predictions are set by `f1::attach`
-        f1: match &system_payload {
-            Some(p) if system && deleted_at.is_none() => crate::f1::card(p).map(Box::new),
-            _ => None,
-        },
         // set by `forwards::attach`
         forwarded: None,
         group_line: match &system_payload {
@@ -205,7 +196,6 @@ pub(crate) async fn load(
     crate::plans::attach(db, &mut one).await?;
     crate::game_invites::attach(db, &mut one).await?;
     crate::servers::invites::attach(db, &mut one).await?;
-    crate::f1::attach(db, &mut one).await?;
     crate::attachments::attach(db, &mut one).await?;
     crate::forwards::attach(db, &mut one).await?;
     let [m] = one;
@@ -282,7 +272,6 @@ pub(crate) async fn fill(
     crate::plans::attach(db, &mut page).await?;
     crate::game_invites::attach(db, &mut page).await?;
     crate::servers::invites::attach(db, &mut page).await?;
-    crate::f1::attach(db, &mut page).await?;
     crate::attachments::attach(db, &mut page).await?;
     crate::forwards::attach(db, &mut page).await?;
     Ok(page)
@@ -652,8 +641,6 @@ pub(crate) async fn deliver(
         deadlock: None,
         plan: None,
         plan_reminder: None,
-        sports: None,
-        f1: None,
         forwarded: forward.as_ref().map(|f| Box::new(f.view.clone())),
         group_line: None,
         member_line: None,
@@ -1180,8 +1167,6 @@ mod tests {
             deadlock: None,
             plan: None,
             plan_reminder: None,
-            sports: None,
-            f1: None,
             forwarded: None,
             group_line: None,
             member_line: None,

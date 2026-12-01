@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyReady, emptyState } from './state'
-import { groupLineText, memberLineText } from './groupLines'
+import { groupLineText, joinNames, memberLineText } from './groupLines'
 import { previewText } from './conversations'
 import { testReady } from './testReady'
 import type { Message } from './protocol/Message'
@@ -70,5 +70,13 @@ describe('server membership lines (#418)', () => {
     const s = state()
     const m: Message = { ...member(), content: 'jo left the server', member_line: { user_id: 'U9' } }
     expect(memberLineText(s, m, null)).toBe('jo left the server')
+  })
+})
+
+describe('joinNames', () => {
+  it('joins names with commas and a last "and"', () => {
+    expect(joinNames([])).toBe('')
+    expect(joinNames(['alex'])).toBe('alex')
+    expect(joinNames(['alex', 'sam', 'kim'])).toBe('alex, sam and kim')
   })
 })

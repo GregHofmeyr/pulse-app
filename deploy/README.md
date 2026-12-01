@@ -168,17 +168,6 @@ hour, server-wide), so post-match cards come slower when many people play. A key
 Server settings (none by default). If deadlock-api goes away, the server logs it once and the Deadlock bits hide until
 it's back.
 
-### Sports score pings (optional)
-
-Match-day cards, live scores and full time for the teams people follow (#385: the PSL, the URC and the Premier League)
-come from API-Sports and need its key: register at dashboard.api-football.com (one key covers api-football and
-api-rugby), put it in `/srv/pulse/.env` as `PULSE_API_SPORTS_KEY` and `just deploy`. Without it sports stay off and
-nothing is fetched. The free plan allows 100 requests a day per sport; the server stops at 90, reads each followed
-league's schedule about once a day and reads matches live only while a followed team plays, at most every five minutes
-(more slowly on a busy day). Check which seasons your plan can read: if it can't read the current one, Settings says so
-and scores stay paused. Each server's owner picks its Sports channel in Server settings (none by default), and can limit
-which leagues post there. Team logos come from `media.api-sports.io` (no key, no requests spent).
-
 ### Plans' weather
 
 A plan's forecast (#387) comes from Open-Meteo (no key). Plans are local, so a plan's place is looked up only in the
@@ -544,7 +533,7 @@ from the backups in R2 and the password manager. Have NordPass open: the backup 
    | `BACKUP_PING_URL` | NordPass / healthchecks.io (optional) |
    | `CLIPS_R2_BUCKET`, `CLIPS_R2_ACCESS_KEY_ID`, `CLIPS_R2_SECRET_ACCESS_KEY` | NordPass (or a new clips token, section 9 step 2) |
    | `PULSE_LAUNCH_DATE`, `PULSE_INVITE_DECOY`, `PULSE_PLANS_COUNTRY` | NordPass copy of the old `.env` (empty is the default) |
-   | `GIPHY_API_KEY`, `PULSE_STEAM_API_KEY`, `PULSE_DEADLOCK_API_KEY`, `PULSE_API_SPORTS_KEY` | NordPass (optional; or new keys from each site, section 6) |
+   | `GIPHY_API_KEY`, `PULSE_STEAM_API_KEY`, `PULSE_DEADLOCK_API_KEY` | NordPass (optional; or new keys from each site, section 6) |
 
    The R2 values have to be in before step 5: the restore fetches the backups through the server.
 4. DNS: point both Cloudflare A records (`@`, `voice`) at the new IP, still grey cloud (section 5).

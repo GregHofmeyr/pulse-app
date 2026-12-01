@@ -6,7 +6,6 @@ import type { CallLine } from "./CallLine";
 import type { ChannelId } from "./ChannelId";
 import type { Clip } from "./Clip";
 import type { DeadlockCard } from "./DeadlockCard";
-import type { F1Card } from "./F1Card";
 import type { Forwarded } from "./Forwarded";
 import type { GameInvite } from "./GameInvite";
 import type { Gif } from "./Gif";
@@ -25,7 +24,6 @@ import type { PollEnded } from "./PollEnded";
 import type { QotyCard } from "./QotyCard";
 import type { Quote } from "./Quote";
 import type { ReactionSummary } from "./ReactionSummary";
-import type { SportsCard } from "./SportsCard";
 import type { StageShareLine } from "./StageShareLine";
 import type { UserId } from "./UserId";
 import type { WheelSpin } from "./WheelSpin";
@@ -129,16 +127,6 @@ plan?: Plan,
  * Set on a plan's reminder line (#387), the system line that pings its Going and Maybe people an hour before.
  */
 plan_reminder?: PlanReminder, 
-/**
- * Set on a sports card (#385), a system line in a server's Sports channel: a followed team's match, from the
- * match-day banner through the live score to full time, edited in place.
- */
-sports?: SportsCard, 
-/**
- * Set on an F1 card (#386), a system line in a server's F1 channel. A weekend card carries everyone's podium
- * predictions.
- */
-f1?: F1Card, 
 /**
  * Set on a forward (#302): where the original was said, by whom and when, and what it said. The forward's own
  * `content` is the forwarder's comment, or a stand-in when they wrote none (`caption_is_fallback`), and its
