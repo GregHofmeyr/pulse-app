@@ -650,9 +650,10 @@ and the app frames it, so the player gets an HTTPS parent with a real origin.
   - `connect-src` limited to the app's own IPC and the voice server;
   - `frame-src https://pulsechat.co.za` only: the app may frame nothing but the server's link-embed page (section 4),
     which frames the provider's player in turn;
-  - on Linux only, `media-src` also allows `http://127.0.0.1:*`. The Linux webview (WebKitGTK) will not play video from
-    the asset protocol, so the clip editor plays the local file from a server in the Rust core instead. It listens on
-    `127.0.0.1` at a random port and serves only `GET` and `HEAD` of `/<token>`, and only with a `Host` of
+  - on Linux only, `media-src` also allows four fixed loopback ports, `http://127.0.0.1:27490` to `27493`. The Linux
+    webview (WebKitGTK) will not play video from the asset protocol, so the clip editor plays the local file from a
+    server in the Rust core instead. It listens on `127.0.0.1` at the first of those ports that is free (a second Pulse,
+    such as another profile, takes the next; with all four taken the editor's video doesn't play) and serves only `GET` and `HEAD` of `/<token>`, and only with a `Host` of
     `127.0.0.1:<port>` or `localhost:<port>` (against DNS rebinding). A token is 32 random bytes and names one file
     for one open editor source: only that source's own file or its preview, compared by canonical path, so aliases of
     a file share one token. Tokens are only given for files the webview may already load through the asset protocol,
@@ -663,7 +664,12 @@ and the app frames it, so the player gets an HTTPS parent with a real origin.
     machine can hold all 32, which stops the editor's video from playing (voice and chat are untouched); that is
     accepted, because a local process can already do that and worse to the app, so it is outside what this server
     defends against. Nothing in a request is used as a file path. A test (`client/src-tauri/tests/csp.rs`) keeps the
-    Linux CSP equal to the base CSP plus that one source.
+    Linux CSP equal to the base CSP plus exactly those ports (the server's own list), and no CSP allows every loopback
+    port.
+- **Frozen prototype.** Tauri's `freezePrototype` is on: `Object.prototype` is frozen before any page script runs, so a
+  script that got into the page cannot pollute it. It applies to the top frame of every window (the provider players
+  inside the embed page are frames of their own). A test (`client/src-tauri/tests/csp.rs`) fails if any config turns
+  it off.
 - **Tauri capabilities.** The main window gets an explicit list, not `core:default`. It is exactly:
   - `core:event:allow-listen` and `core:event:allow-unlisten` (the UI listens to events from the Rust core);
   - `core:window:allow-is-focused` (focus state);
@@ -679,6 +685,12 @@ and the app frames it, so the player gets an HTTPS parent with a real origin.
 - **App commands by window.** An IPC gate (`client/src-tauri/src/ipc_gate.rs`) runs before every app command: `main`
   may call all of them, `build` only its four (section 1), any other label none. It fails closed, and a test checks it
   against every registered command.
+- **Local files by path.** The commands that read a local file the page names by path (queueing files to send, zipping a
+  folder, reading a quote's dropped image, opening a clip in the editor) take only files the person chose this session:
+  picked in a file dialog, dragged onto or dropped on the window, or offered by Clip drop. The core records those itself
+  as it hands them to the page, and refuses any other path, so a script that got into the page cannot stage, send or
+  open other files. A dropped folder is chosen as a whole (to zip it), not the files inside it. "Show in folder" takes
+  only files a download saved.
 - **DNS prefetch.** `index.html` sets `x-dns-prefetch-control: off`, so the webview does not resolve hostnames it has
   not been told to connect to.
 - **Where network access happens.**

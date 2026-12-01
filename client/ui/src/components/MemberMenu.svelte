@@ -14,7 +14,7 @@
   import { displayName, inServerVoice, isMember, serverVoiceOf } from '../lib/selectors'
   import { memberVoiceItems } from '../lib/participantMenu'
   import ServerVoiceItem from './ServerVoiceItem.svelte'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import { openCard } from '../lib/profileCard.svelte'
   import NicknameItems from './NicknameItems.svelte'
   import AppearOfflineItem from './AppearOfflineItem.svelte'
@@ -29,7 +29,7 @@
   import MuteFlyout from './MuteFlyout.svelte'
   import PersonDndItem from './PersonDndItem.svelte'
 
-  let { serverId, userId, x, y, opener, onClose, onMessage, onRemove, onUnban, onViewProfile, onPicked, fromCard = false, muteChannelId = null }: {
+  let { serverId, userId, x, y, opener, onClose, onMessage, onRemove, onUnban, onViewProfile, onPicked, fromCard = false, muteChannelId = null, escapeStays = false }: {
     /** The server it opens in, or null (a card opened outside servers). */
     serverId: string | null
     userId: string
@@ -52,6 +52,9 @@
     /** After any entry acts (#335): opened inside a modal an entry's next step can't sit under (the quick switcher),
      *  which then closes. */
     onPicked?: () => void
+    /** Its Escape goes no further than the menu (PersonMenu, #349): a popover or panel it opened in (the inbox,
+     *  search) stays open. It's drawn out at the page (#763), so this is said here, not by a wrapper round it. */
+    escapeStays?: boolean
   } = $props()
 
   const self = $derived(userId === app.state.me?.id)
@@ -122,6 +125,7 @@
     onPicked?.()
   }
   function keydown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && escapeStays) e.stopPropagation()
     const list = items()
     const at = list.indexOf(document.activeElement as HTMLElement)
     if (e.key === 'ArrowLeft') { e.preventDefault(); closeSub(false); return }
@@ -148,7 +152,7 @@
   }
 </script>
 
-<div bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {name}" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
+<div use:portal bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {name}" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
   onkeydown={keydown} use:clickOutside={(e) => close(e.type === 'keydown')}
   onpointerover={(e) => {
     // another of the menu's own items under the pointer closes the flyout

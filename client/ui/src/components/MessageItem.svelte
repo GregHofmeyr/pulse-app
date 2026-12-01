@@ -577,7 +577,7 @@
 {/if}
 {#if moderable}<DeleteButton bind:this={moderateAsk} trigger={false} what="comment" onConfirm={() => void moderate()} />{/if}
 {#if remindCustom}
-  <WhenPicker anchor={remindCustom} title="Remind me about this" confirm="Set reminder" onPick={remindAt} onClose={() => (remindCustom = null)} />
+  <WhenPicker anchor={remindCustom} title="Remind me about this" portalled confirm="Set reminder" onPick={remindAt} onClose={() => (remindCustom = null)} />
 {/if}
 {#if forwardAt}
   <ForwardPicker anchor={forwardAt} {message} author={message.forwarded ? nameOf(message.forwarded.author_id) : name} onClose={() => (forwardAt = null)} />
