@@ -183,7 +183,7 @@
 </div>
 
 {#if remindCustom}
-  <WhenPicker anchor={remindCustom} title="Remind me about this" confirm="Set reminder" onPick={remindAt} onClose={() => (remindCustom = null)} />
+  <WhenPicker anchor={remindCustom} title="Remind me about this" portalled confirm="Set reminder" onPick={remindAt} onClose={() => (remindCustom = null)} />
 {/if}
 
 {#if editing}

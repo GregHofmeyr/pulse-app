@@ -15,7 +15,7 @@
   // form, filled from the plan, with Save changes.
   import { onMount, tick, untrack } from 'svelte'
   import DateField from './DateField.svelte'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal, tabWrap } from '../lib/actions'
   import { toDay } from '../lib/calendar'
   import { PLAN_LIMITS, defaultStart, endToIso, fieldsToIso, isoToFields, planReady } from '../lib/plan'
   import { editPlan, postPlan } from '../lib/plans.svelte'
@@ -86,9 +86,23 @@
       busy = false
     }
   }
+
+  // Drawn out at the page (#790): Tab stays in it (off it would land nowhere near where it opened), and Escape closes
+  // it back on what it opened from.
+  let root: HTMLElement | undefined = $state()
+  function key(e: KeyboardEvent) {
+    if (root && tabWrap(e, root)) return
+    if (e.key !== 'Escape' || e.defaultPrevented) return
+    e.preventDefault()
+    e.stopPropagation()
+    // read first: closing can take the anchor away (an edit's `planEdit = null`)
+    const back = anchor
+    onClose()
+    if (back?.isConnected) back.focus()
+  }
 </script>
 
-<div class="plan-composer pop-in" role="dialog" aria-label={editing ? 'Edit plan' : 'New plan'} use:clickOutside={onClose} {style}>
+<div use:portal bind:this={root} class="plan-composer pop-in" role="dialog" aria-label={editing ? 'Edit plan' : 'New plan'} tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
   <div class="title">
     <input bind:this={titleField} class="input name" bind:value={title} maxlength={PLAN_LIMITS.titleChars} placeholder="What's the plan?"
       aria-label="Title" onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); void post() } }} />
@@ -116,7 +130,7 @@
 
 <style>
   /* the poll composer's frame: the menus' border, radius and shadow round a bg-2 panel */
-  .plan-composer { width: 420px; max-width: calc(100vw - 12px); height: 470px; display: flex; flex-direction: column; background: var(--bg-2); border: 1px solid var(--line-menu); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); color: var(--text); overflow: hidden; --pop-origin: bottom left; }
+  .plan-composer { outline: none; width: 420px; max-width: calc(100vw - 12px); height: 470px; display: flex; flex-direction: column; background: var(--bg-2); border: 1px solid var(--line-menu); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); color: var(--text); overflow: hidden; --pop-origin: bottom left; }
   .title { padding: 12px; background: var(--bg-1); border-bottom: 1px solid var(--line); }
   .name { width: 100%; font-weight: 600; }
   .body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 12px; }

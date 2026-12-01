@@ -140,6 +140,8 @@ pub struct Core {
     pub(crate) attachment_sends: crate::attachments::send::Jobs,
     /// Clips, images and files being saved to disk (#205), by key, with their cancel switches.
     pub(crate) downloads: crate::clips::download::Downloads,
+    /// Files the user picked or dropped this session (#574): the only paths the file commands take.
+    pub chosen: crate::chosen::Chosen,
 }
 
 impl Core {
@@ -172,6 +174,7 @@ impl Core {
             mfa: PendingMfa::default(),
             attachment_sends: Default::default(),
             downloads: Default::default(),
+            chosen: Default::default(),
             attachments: crate::attachments::Stager::new(
                 std::env::temp_dir().join(format!("pulse-attachments-{}", std::process::id())),
             ),
@@ -3270,10 +3273,17 @@ pub async fn upload_quote_media(
 
 /// The bytes of the image among files dropped on a quote line (Tauri gives the page only their
 /// paths), for `upload_quote_media`: the first image by name, at most the size limit. None of them
-/// an image says so in the server's words.
+/// an image says so in the server's words. Only dropped files are read (#574).
 #[tauri::command]
-pub async fn read_quote_image(paths: Vec<String>) -> Result<tauri::ipc::Response, ApiError> {
-    let paths: Vec<std::path::PathBuf> = paths.into_iter().map(Into::into).collect();
+pub async fn read_quote_image(
+    core: State<'_, Core>,
+    paths: Vec<String>,
+) -> Result<tauri::ipc::Response, ApiError> {
+    let paths: Vec<std::path::PathBuf> = paths
+        .into_iter()
+        .map(std::path::PathBuf::from)
+        .filter(|p| core.chosen.has(p))
+        .collect();
     let bytes = tokio::task::spawn_blocking(move || {
         let path = crate::media::first_image(&paths)
             .ok_or_else(|| ApiError::Rejected(crate::media::NOT_AN_IMAGE.into()))?;
@@ -3699,6 +3709,7 @@ fn allow_asset(app: &AppHandle, path: &std::path::Path) -> Result<(), String> {
 }
 
 /// Look at a video file and open it as an editor source (allowing the file on the asset scope).
+/// Only a file the user picked, dropped or was offered by Clip drop (#574).
 #[tauri::command]
 pub async fn open_clip(
     app: AppHandle,
@@ -3707,6 +3718,7 @@ pub async fn open_clip(
 ) -> Result<crate::clips::editor::ClipSource, String> {
     use crate::clips::{editor, preview};
     let path = std::path::PathBuf::from(path);
+    core.chosen.check(&path)?;
     editor::validate_source_path(&path)?;
     let tools = ffmpeg_paths(&app)?;
     let scope = core
@@ -3747,7 +3759,9 @@ pub async fn pick_clip_file(app: AppHandle) -> Option<String> {
         let _ = tx.send(f);
     });
     let picked = rx.await.ok().flatten()?.into_path().ok()?;
-    Some(picked.to_string_lossy().into_owned())
+    let picked = picked.to_string_lossy().into_owned();
+    app.state::<Core>().chosen.allow([&picked]);
+    Some(picked)
 }
 
 /// The file the editor plays: the source itself (Direct), or a remuxed or re-encoded copy made now
