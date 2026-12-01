@@ -393,3 +393,75 @@ async fn a_paused_track_is_not_healed_while_deafened() {
     );
     call.end().await;
 }
+
+/// #757: deafened, remote tracks are paused at the SFU, but WebRTC keeps handing their receive
+/// tasks (silent) frames, so pausing alone reports no stall. A track that really stops while
+/// deafened is reported once, and that report is ignored (deafened); its receive task never
+/// reports again. Once undeafened, the room loop's stall tick (#217) resubscribes it anyway: it
+/// isn't left silent until a rejoin.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs dev LiveKit: just voice-it"]
+async fn a_track_stalled_while_deafened_is_resubscribed_once_undeafened() {
+    let _turn = livekit_turn().await;
+    trace();
+    let call = HealCall::new().await;
+    let vm = call.vm.clone();
+    call.join().await;
+    assert!(
+        call.heard_within(Duration::from_secs(20)).await,
+        "sam isn't heard"
+    );
+    vm.toggle_deafen().await;
+    // paused for longer than a stall takes: nothing to resubscribe
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    assert_eq!(
+        vm.track_resubscribes(),
+        0,
+        "a paused track was taken for a stall"
+    );
+    // now the track really stops, past its stall deadline, while still deafened
+    vm.simulate_dead_receive(true);
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    assert_eq!(vm.track_resubscribes(), 0, "resubscribed while deafened");
+    vm.toggle_deafen().await;
+    assert!(
+        eventually(Duration::from_secs(5), || async {
+            vm.track_resubscribes() >= 1
+        })
+        .await,
+        "undeafened and still stalled: never resubscribed"
+    );
+    call.end().await;
+}
+
+/// #757: a track that comes back after undeafening isn't resubscribed or healed.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs dev LiveKit: just voice-it"]
+async fn a_track_that_resumes_after_undeafen_is_left_alone() {
+    let _turn = livekit_turn().await;
+    trace();
+    let call = HealCall::new().await;
+    let vm = call.vm.clone();
+    call.join().await;
+    assert!(
+        call.heard_within(Duration::from_secs(20)).await,
+        "sam isn't heard"
+    );
+    for _ in 0..3 {
+        vm.toggle_deafen().await;
+        tokio::time::sleep(Duration::from_secs(7)).await;
+        vm.toggle_deafen().await;
+        assert!(
+            call.heard_within(Duration::from_secs(5)).await,
+            "sam isn't heard after undeafening"
+        );
+    }
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    assert_eq!(
+        vm.track_resubscribes(),
+        0,
+        "a resumed track was resubscribed"
+    );
+    assert_eq!(vm.heals(), 0);
+    call.end().await;
+}
