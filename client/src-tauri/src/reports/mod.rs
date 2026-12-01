@@ -265,6 +265,37 @@ fn note_sample(meta: &mut serde_json::Value, attached: bool) {
     }
 }
 
+/// A sent bug report: its short id, and whether its mic sample was left off (#782: an older server refused it).
+#[derive(Debug, PartialEq, serde::Serialize)]
+pub struct SentReport {
+    pub id: String,
+    pub sample_dropped: bool,
+}
+
+/// Send `req` (each attempt through `send`, retried as [`send_with_retry`] does). A server from before #584 refuses the
+/// bigger body with a 413: then it goes again without the sample, and the answer says so (`true`).
+pub async fn send_report<S, Fut>(
+    req: &mut CreateReportRequest,
+    send: S,
+    delay: Duration,
+) -> (Result<CreateReportResponse, ApiError>, bool)
+where
+    S: Fn(CreateReportRequest) -> Fut,
+    Fut: Future<Output = Result<CreateReportResponse, ApiError>>,
+{
+    note_sample(&mut req.meta, req.mic_sample.is_some());
+    let r = send_with_retry(|| send(req.clone()), delay).await;
+    if req.mic_sample.is_none() || !matches!(r, Err(ApiError::Told { status: 413, .. })) {
+        return (r, false);
+    }
+    tracing::warn!(
+        "report: the server refused the mic sample (too large for it); sending without it"
+    );
+    req.mic_sample = None;
+    note_sample(&mut req.meta, false);
+    (send_with_retry(|| send(req.clone()), delay).await, true)
+}
+
 /// `mic_sample`: the person ticked "Attach my mic sample" (#584); an older page leaves it out.
 #[tauri::command]
 pub async fn submit_report(
@@ -272,7 +303,7 @@ pub async fn submit_report(
     text: String,
     ui: Option<diag::ReportUi>,
     mic_sample: Option<bool>,
-) -> Result<String, ApiError> {
+) -> Result<SentReport, ApiError> {
     let (api, token) = app.state::<Core>().current()?;
     let sample = match mic_sample {
         Some(true) => read_sample(&app).await,
@@ -285,23 +316,20 @@ pub async fn submit_report(
         log: read_tail(&app).await,
         mic_sample: sample,
     };
-    note_sample(&mut req.meta, req.mic_sample.is_some());
-    let mut r = send_with_retry(|| api.create_report(&token, &req), Duration::from_secs(2)).await;
-    // a server from before #584 refuses the bigger body: send the report without the sample
-    if req.mic_sample.is_some() && matches!(r, Err(ApiError::Told { status: 413, .. })) {
-        tracing::warn!(
-            "report: the server refused the mic sample (too large for it); sending without it"
-        );
-        req.mic_sample = None;
-        note_sample(&mut req.meta, false);
-        r = send_with_retry(|| api.create_report(&token, &req), Duration::from_secs(2)).await;
-    }
+    let send = |r: CreateReportRequest| {
+        let (api, token) = (api.clone(), token.clone());
+        async move { api.create_report(&token, &r).await }
+    };
+    let (r, sample_dropped) = send_report(&mut req, send, Duration::from_secs(2)).await;
     let r = match r {
         Err(ApiError::Unauthorized) => return Err(expired_or(ApiError::Unauthorized)),
         r => app.state::<Core>().check(&app, r)?,
     };
-    tracing::info!(id = %r.id, mic_sample = req.mic_sample.is_some(), "bug report sent");
-    Ok(short(&r.id))
+    tracing::info!(id = %r.id, mic_sample = req.mic_sample.is_some(), sample_dropped, "bug report sent");
+    Ok(SentReport {
+        id: short(&r.id),
+        sample_dropped,
+    })
 }
 
 /// An idea (#218): only what the person wrote. No log, no diagnostics.
@@ -530,6 +558,111 @@ mod tests {
         assert_eq!(none["mic_sample"], serde_json::Value::Null);
         note_sample(&mut none, true);
         assert_eq!(none["mic_sample"]["attached"], true);
+    }
+
+    fn bug_request(with_sample: bool) -> CreateReportRequest {
+        CreateReportRequest {
+            kind: ReportKind::Bug,
+            text: "voice cut out".into(),
+            meta: serde_json::json!({ "mic_sample": { "files": [], "saved_unix": 1 } }),
+            log: String::new(),
+            mic_sample: with_sample.then(|| pulse_protocol::rest::ReportMicSample {
+                raw: "AA==".into(),
+                sent: "AA==".into(),
+            }),
+        }
+    }
+
+    fn too_large() -> ApiError {
+        ApiError::Told {
+            status: 413,
+            message: "That report is too large for this server.".into(),
+        }
+    }
+
+    /// #782: an older server's 413 sends the report again without the sample, marked so, and says it did.
+    #[tokio::test]
+    async fn a_refused_sample_is_resent_without_it() {
+        let sent = std::sync::Mutex::new(Vec::new());
+        let mut req = bug_request(true);
+        let (r, dropped) = send_report(
+            &mut req,
+            |r: CreateReportRequest| {
+                let had = r.mic_sample.is_some();
+                sent.lock()
+                    .unwrap()
+                    .push((had, r.meta["mic_sample"]["attached"].clone()));
+                async move { if had { Err(too_large()) } else { ok() } }
+            },
+            Duration::from_millis(1),
+        )
+        .await;
+        assert!(r.is_ok());
+        assert!(dropped);
+        assert_eq!(
+            *sent.lock().unwrap(),
+            vec![
+                (true, serde_json::json!(true)),
+                (false, serde_json::json!(false))
+            ]
+        );
+        assert!(req.mic_sample.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_report_that_goes_first_time_keeps_its_sample() {
+        let calls = AtomicU32::new(0);
+        let mut req = bug_request(true);
+        let (r, dropped) = send_report(
+            &mut req,
+            |_| {
+                calls.fetch_add(1, Ordering::SeqCst);
+                async { ok() }
+            },
+            Duration::from_millis(1),
+        )
+        .await;
+        assert!(r.is_ok() && !dropped);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert!(req.mic_sample.is_some());
+    }
+
+    /// Without a sample there is nothing to leave off: a 413 is the answer.
+    #[tokio::test]
+    async fn a_413_without_a_sample_is_not_resent() {
+        let calls = AtomicU32::new(0);
+        let mut req = bug_request(false);
+        let (r, dropped) = send_report(
+            &mut req,
+            |_| {
+                calls.fetch_add(1, Ordering::SeqCst);
+                async { Err(too_large()) }
+            },
+            Duration::from_millis(1),
+        )
+        .await;
+        assert!(matches!(r, Err(ApiError::Told { status: 413, .. })));
+        assert!(!dropped);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    /// Other refusals aren't about the sample: no second send.
+    #[tokio::test]
+    async fn another_refusal_keeps_the_sample_and_is_not_resent() {
+        let calls = AtomicU32::new(0);
+        let mut req = bug_request(true);
+        let (r, dropped) = send_report(
+            &mut req,
+            |_| {
+                calls.fetch_add(1, Ordering::SeqCst);
+                async { Err(ApiError::Rejected("say what happened".into())) }
+            },
+            Duration::from_millis(1),
+        )
+        .await;
+        assert!(matches!(r, Err(ApiError::Rejected(_))));
+        assert!(!dropped);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 
     #[test]

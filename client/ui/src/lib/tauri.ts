@@ -123,6 +123,8 @@ export type LoginResult = { status: 'ready'; user: User } | { status: 'mfa_requi
 
 /** The QR code as a square module matrix, row by row (true = dark); the quiet zone is not included. */
 export type QrMatrix = { size: number; modules: boolean[] }
+/** A sent bug report: its short id; `sample_dropped`: its mic sample was left off (an older server refused it, #782). */
+export type SentReport = { id: string; sample_dropped: boolean }
 /** Mirrors `clips::editor::ClipSource` (hand-written: it never crosses the server protocol). */
 export type ClipSource = {
   id: string
@@ -599,9 +601,11 @@ export const api = {
   addReaction: (messageId: string, emoji: string) => invoke<void>('add_reaction', { messageId, emoji }),
   removeReaction: (messageId: string, emoji: string) => invoke<void>('remove_reaction', { messageId, emoji }),
   listReactors: (messageId: string, emoji: string) => invoke<string[]>('list_reactors', { messageId, emoji }),
-  /** Returns the report's short id. */
+  /** Returns the report's short id, and whether its mic sample was left off (#782: an older server refused it). */
   submitReport: (text: string, ui?: ReportUi, micSample = false) =>
-    invoke<string>('submit_report', { text, ...(ui ? { ui } : {}), ...(micSample ? { micSample } : {}) }),
+    invoke<SentReport | string>('submit_report', { text, ...(ui ? { ui } : {}), ...(micSample ? { micSample } : {}) }).then(
+      (r): SentReport => (typeof r === 'string' ? { id: r, sample_dropped: false } : r),
+    ),
   /** When the last mic sample was saved (unix seconds); `null`: none to attach (#584). */
   micSampleSaved: () => invoke<number | null>('mic_sample_saved').catch(() => null),
   /** An idea (#218): only the text, no log or diagnostics. Returns its short id. */

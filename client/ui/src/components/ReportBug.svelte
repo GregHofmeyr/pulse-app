@@ -53,7 +53,8 @@
     st = idea
       ? await submitFlow(text, { submit: api.submitIdea, onStep: (s) => (st = s), noun: 'Idea' })
       : await submitFlow(text, { submit: (t) => api.submitReport(t, ui(), hasSample && withSample), onStep: (s) => (st = s) })
-    if (st.step === 'sent') setTimeout(onClose, 1500)
+    // a note to read (#782) keeps the dialog up until Done
+    if (st.step === 'sent' && !st.note) setTimeout(onClose, 1500)
   }
 
   async function save() {
@@ -80,6 +81,7 @@
       <p class="note">Your voice, 15 s from Voice settings. Only used to fix this.</p>
     {/if}
     {#if st.message}<p class:ok={done} class:err={st.step === 'failed'} role="status">{st.message}</p>{/if}
+    {#if st.note}<p class="note">{st.note}</p>{/if}
     <div class="actions">
       {#if st.step === 'failed' && !saveOnly && !idea}
         <button type="button" class="btn btn-lg btn-primary" onclick={save}>Save report</button>

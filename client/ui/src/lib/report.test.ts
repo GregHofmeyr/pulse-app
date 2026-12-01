@@ -9,6 +9,13 @@ describe('report flow', () => {
     expect(s).toEqual({ step: 'sent', message: 'Thanks! Report #TVWXYZ sent.' })
   })
 
+  it('sent without the mic sample: a note says so (#782)', async () => {
+    const s = await submitFlow('x', { submit: async () => ({ id: 'TVWXYZ', sample_dropped: true }), onStep: () => {} })
+    expect(s).toEqual({ step: 'sent', message: 'Thanks! Report #TVWXYZ sent.', note: 'Sent without your mic sample.' })
+    const went = await submitFlow('x', { submit: async () => ({ id: 'TVWXYZ', sample_dropped: false }), onStep: () => {} })
+    expect(went).toEqual({ step: 'sent', message: 'Thanks! Report #TVWXYZ sent.' })
+  })
+
   it('an idea is thanked as one (#218)', async () => {
     const s = await submitFlow('pin clips', { submit: async () => 'TVWXYZ', onStep: () => {}, noun: 'Idea' })
     expect(s).toEqual({ step: 'sent', message: 'Thanks! Idea #TVWXYZ sent.' })

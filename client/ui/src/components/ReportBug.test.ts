@@ -150,6 +150,46 @@ describe('Report a bug / Suggest an idea (#218)', () => {
       expect(invoke).toHaveBeenCalledWith('submit_report', expect.objectContaining({ text: 'my mic crackles', micSample: true }))
     })
 
+    it('an older server refused the sample: the sent dialog says so and stays up (#782)', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] })
+      try {
+        invoke.mockImplementation(async (cmd) =>
+          cmd === 'mic_sample_saved' ? 1_790_000_000 : cmd === 'submit_report' ? { id: 'TVWXYZ', sample_dropped: true } : undefined,
+        )
+        const onClose = vi.fn()
+        show({ onClose })
+        await vi.advanceTimersByTimeAsync(0)
+        flushSync()
+        tick()
+        type('my mic crackles')
+        button('Send')!.click()
+        flushSync()
+        await vi.advanceTimersByTimeAsync(0)
+        flushSync()
+        expect(dialog().textContent).toContain('Report #TVWXYZ sent.')
+        expect(dialog().textContent).toContain('Sent without your mic sample.')
+        await vi.advanceTimersByTimeAsync(3000)
+        expect(onClose).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('the sample went: no note', async () => {
+      invoke.mockImplementation(async (cmd) =>
+        cmd === 'mic_sample_saved' ? 1_790_000_000 : cmd === 'submit_report' ? { id: 'TVWXYZ', sample_dropped: false } : undefined,
+      )
+      show()
+      await settleTask(0)
+      flushSync()
+      tick()
+      type('x')
+      await send()
+      flushSync()
+      expect(dialog().textContent).toContain('Report #TVWXYZ sent.')
+      expect(dialog().textContent).not.toContain('without your mic sample')
+    })
+
     it('ticked and saved to a file, the WAVs are copied beside it', async () => {
       withSample()
       show({ saveOnly: true })

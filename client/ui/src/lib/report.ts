@@ -64,18 +64,22 @@ export function reportUi(live: LiveLike | null, watching: { ghost?: boolean }[],
 }
 
 export type ReportStep = 'edit' | 'sending' | 'sent' | 'failed' | 'saving' | 'saved'
-export type ReportState = { step: ReportStep; message: string }
+/** `note`: a second line once sent (#782: the mic sample couldn't go with it). */
+export type ReportState = { step: ReportStep; message: string; note?: string }
 
-/** The Rust side already retried once on a network blip; a failure here is final. */
+/** The Rust side already retried once on a network blip; a failure here is final. `submit` answers with the short id,
+ *  or (a bug report) the id and whether its mic sample was left off. */
 export async function submitFlow(
   text: string,
   /** `noun`: what the thanks calls it ("Report", or "Idea" for #218). */
-  deps: { submit: (t: string) => Promise<string>; onStep: (s: ReportState) => void; noun?: string },
+  deps: { submit: (t: string) => Promise<string | { id: string; sample_dropped?: boolean }>; onStep: (s: ReportState) => void; noun?: string },
 ): Promise<ReportState> {
   deps.onStep({ step: 'sending', message: '' })
   try {
-    const short = await deps.submit(text)
-    return { step: 'sent', message: `Thanks! ${deps.noun ?? 'Report'} #${short} sent.` }
+    const r = await deps.submit(text)
+    const short = typeof r === 'string' ? r : r.id
+    const message = `Thanks! ${deps.noun ?? 'Report'} #${short} sent.`
+    return typeof r !== 'string' && r.sample_dropped ? { step: 'sent', message, note: 'Sent without your mic sample.' } : { step: 'sent', message }
   } catch (e) {
     const msg = errorText(e)
     const unreachable = msg.startsWith("can't reach the server") || msg.startsWith('the server is having trouble')
