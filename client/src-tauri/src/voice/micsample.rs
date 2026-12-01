@@ -153,10 +153,11 @@ pub fn peak_dbfs(samples: &[i16]) -> f64 {
     super::miclevels::dbfs(peak as f32 / 32768.0)
 }
 
-/// The rate a sample travels at in a bug report (#584): a third of the size, and still all of speech up to 8 kHz.
-pub const REPORT_RATE: u32 = 16_000;
-/// The most one WAV may be in a report (the server's own cap): 15 s at 16 kHz is 469 KB.
-pub const REPORT_MAX_BYTES: usize = 512 * 1024;
+/// The rate a sample travels at in a bug report (#584): half the size, and still all of speech up to 12 kHz,
+/// sibilants included.
+pub const REPORT_RATE: u32 = 24_000;
+/// The most one WAV may be in a report (the server's own cap): 15 s at 24 kHz is 703 KB.
+pub const REPORT_MAX_BYTES: usize = 768 * 1024;
 
 /// When the last saved pair was written (unix seconds), if both files are in `dir` (they outlive the session).
 pub fn saved(dir: &Path) -> Option<u64> {
@@ -197,7 +198,7 @@ pub fn read_wav(b: &[u8]) -> std::io::Result<Vec<i16>> {
 pub fn report_wav(samples: &[i16]) -> Vec<u8> {
     let mut rs = super::resampler::StreamResampler::new(INTERNAL_RATE, REPORT_RATE);
     let input: Vec<f32> = samples.iter().map(|v| f32::from(*v) / 32768.0).collect();
-    let mut out = Vec::with_capacity(samples.len() / 3 + REPORT_RATE as usize / 10);
+    let mut out = Vec::with_capacity(samples.len() / 2 + REPORT_RATE as usize / 10);
     rs.push(&input, &mut out);
     // flush what the resampler still holds (its delay is under 25 ms)
     rs.push(&[0.0; INTERNAL_RATE as usize / 20], &mut out);
@@ -374,7 +375,7 @@ mod tests {
                 .decode(b64)
                 .unwrap();
             assert_eq!(&wav[0..4], b"RIFF");
-            assert_eq!(wav.len(), 44 + REPORT_RATE as usize * 2, "1 s at 16 kHz");
+            assert_eq!(wav.len(), 44 + REPORT_RATE as usize * 2, "1 s at 24 kHz");
         }
         std::fs::remove_file(dir.path().join(SENT_FILE)).unwrap();
         assert!(saved(dir.path()).is_none(), "half a pair isn't a sample");

@@ -9,8 +9,8 @@ use crate::error::{AppError, AppResult};
 pub const MAX_TEXT_CHARS: usize = 4000;
 pub const MAX_META_BYTES: usize = 16 * 1024;
 pub const MAX_LOG_BYTES: usize = 512 * 1024;
-/// Each of a mic sample's two WAVs (#584): 15 s at 16 kHz mono 16-bit is 469 KB.
-pub const MAX_SAMPLE_BYTES: usize = 512 * 1024;
+/// Each of a mic sample's two WAVs (#584): 15 s at 24 kHz mono 16-bit is 703 KB.
+pub const MAX_SAMPLE_BYTES: usize = 768 * 1024;
 
 /// A mic sample's two WAVs, decoded and checked.
 pub struct Sample {

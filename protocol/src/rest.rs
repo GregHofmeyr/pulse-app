@@ -2982,7 +2982,7 @@ pub struct CreateReportRequest {
     pub mic_sample: Option<ReportMicSample>,
 }
 
-/// A mic sample sent with a bug report (#584): the two taps as base64 16 kHz mono 16-bit WAVs (`raw`: the device
+/// A mic sample sent with a bug report (#584): the two taps as base64 24 kHz mono 16-bit WAVs (`raw`: the device
 /// before processing, `sent`: what listeners got). It is someone's voice: stored with the report, readable only from
 /// the server's command line, never logged (its `Debug` shows sizes only).
 #[derive(Clone, PartialEq, Serialize, Deserialize, TS)]

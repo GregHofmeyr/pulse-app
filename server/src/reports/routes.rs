@@ -7,8 +7,8 @@ use crate::AppState;
 use crate::auth::AuthUser;
 use crate::error::{AppError, AppResult};
 
-/// Room for a 512 KB log, text and meta, and a mic sample's two 512 KB WAVs as base64 (#584); everything else keeps
-/// axum's default.
+/// Room for a 512 KB log, text and meta, and a mic sample's two 768 KB WAVs as base64 (2 MB, #584); everything else
+/// keeps axum's default.
 const BODY_LIMIT: usize = 3 * 1024 * 1024;
 
 pub fn router() -> Router<AppState> {

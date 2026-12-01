@@ -491,7 +491,8 @@ async fn id_of(r: reqwest::Response) -> String {
 async fn a_mic_sample_is_stored_beside_its_report_and_read_back() {
     let app = spawn().await;
     let (_, token) = register(&app, "alex").await;
-    let (raw, sent) = (wav(480_044, 1), wav(480_044, 2));
+    // 15 s at 24 kHz
+    let (raw, sent) = (wav(720_044, 1), wav(720_044, 2));
     let id =
         id_of(post_json(&app, &token, "/reports", with_sample("bug", &raw, &sent)).await).await;
     let full = store::find(&app.db, &store::short(&id)).await.unwrap();
@@ -505,6 +506,23 @@ async fn a_mic_sample_is_stored_beside_its_report_and_read_back() {
     assert_eq!(p.file_name().unwrap(), "report-ABCDEF-mic-raw.wav");
     assert!(store::write_sample_file(dir.path(), "ABCDEF", "raw", b"x").is_err());
     assert_eq!(std::fs::read(&p).unwrap(), b"RIFF");
+}
+
+#[tokio::test]
+async fn the_largest_report_with_a_sample_fits_the_body_limit() {
+    // two WAVs at the cap and a log at its cap (the client sends half that) still fit the 3 MB route limit
+    let app = spawn().await;
+    let (_, token) = register(&app, "alex").await;
+    let big = wav(store::MAX_SAMPLE_BYTES, 1);
+    let mut body = with_sample("bug", &big, &big);
+    body["log"] = json!("y".repeat(store::MAX_LOG_BYTES));
+    let id = id_of(post_json(&app, &token, "/reports", body).await).await;
+    assert!(
+        store::find(&app.db, &store::short(&id))
+            .await
+            .unwrap()
+            .has_sample
+    );
 }
 
 #[tokio::test]
@@ -522,7 +540,7 @@ async fn bad_mic_samples_are_refused_and_nothing_is_stored() {
     let app = spawn().await;
     let (_, token) = register(&app, "alex").await;
     let ok = wav(1000, 0);
-    let too_big = wav(512 * 1024 + 1, 0);
+    let too_big = wav(store::MAX_SAMPLE_BYTES + 1, 0);
     let not_wav = vec![0u8; 1000];
     for (what, body) in [
         ("too big", with_sample("bug", &too_big, &ok)),
