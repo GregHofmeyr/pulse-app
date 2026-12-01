@@ -24,6 +24,25 @@ export type PatchNotes = {
 }
 
 export const patchNotes: PatchNotes = {
+  id: '0.2.25',
+  version: '0.2.25',
+  date: '1 December 2026',
+  new: [],
+  fixes: [
+    'Profiles open smoothly on Linux: name effects, animated banners and avatars play for a few seconds, then rest. Hover to play them again',
+    'Speaking rings on Linux stay lit but still while someone talks, so voice uses far less CPU',
+    'In a narrow window the call buttons fit and click where they look, and Go Live turns into an icon',
+    'The side columns make room in a small window, so the voice stage never gets squeezed',
+    'Invite cards shine for a moment, then rest',
+  ],
+  qol: [
+    'F1, Sports and the Podium Prophet and Squad Win badges are gone, to keep Pulse focused',
+  ],
+  message: 'Smoother on Linux 🐧\nAnd a tidier Pulse',
+}
+
+/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
+export const previousPatchNotes: PatchNotes | null = {
   id: '0.2.24',
   version: '0.2.24',
   date: '1 December 2026',
@@ -50,23 +69,4 @@ export const patchNotes: PatchNotes = {
     'Keyboard focus no longer gets stuck on hidden controls',
   ],
   message: 'Voice that looks after itself 🎧\nPlus a pile of polish',
-}
-
-/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
-export const previousPatchNotes: PatchNotes | null = {
-  id: '0.2.23',
-  version: '0.2.23',
-  date: '30 November 2026',
-  new: [],
-  fixes: [
-    'Speaking rings rest while Pulse is in the background, so voice uses less CPU while you game',
-    'Pulse no longer wakes up on every mouse move unless you\'ve bound a mouse button',
-    'Voice uses less CPU at idle and while you\'re deafened',
-    'Images in chat use a fraction of the memory: they show a sharp, right-sized copy, and open full size when you click',
-    'Avatars use far less memory in big servers',
-    'The emoji picker opens using about 90% less memory',
-    'Pulse hands memory back after you leave voice',
-  ],
-  qol: [],
-  message: 'Lighter and faster ⚡\nLess CPU, less memory',
 }
