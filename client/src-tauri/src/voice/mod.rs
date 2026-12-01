@@ -2901,11 +2901,17 @@ impl VoiceManager {
                     if let Some(user_ids) = speaking.observe(levels(), Instant::now()) {
                         events(VoiceEvent::Speaking { user_ids });
                     }
+                    let playing = devices::relock(&shared.controls).playout_on();
                     far_only.tick(
                         speaking.current().iter().map(String::as_str),
                         &me_id,
-                        devices::relock(&shared.controls).playout_on(),
+                        playing,
                     );
+                    // deafened, AEC3 hears no far end and its figures freeze: no hint (#565, #744)
+                    if !playing && let Some(detected) = echo_hint.deafened() {
+                        tracing::info!("voice: echo hint off (deafened)");
+                        events(VoiceEvent::EchoDetected { detected });
+                    }
                     if Instant::now() >= next_echo {
                         next_echo += echohint::SAMPLE_EVERY;
                         let sample = echohint::Sample {
