@@ -8,6 +8,8 @@
   //   name:   short | long | swash (capitals and f's that reach past their letter);   ring: a speaking ring style key;   webkit: clip as WebKitGTK does (no overflow-clip-margin)
   //   settings: Settings on `section` (voice, chat, notifications, ...);   server: Server settings (you own it) on `section`
   //   (its nav label, e.g. Overview, Emoji);   menu: a right-click menu, `menu` = participant | member | message | conversation | line
+  //   mixer: Settings' Volume mixer on its own (#755: its section titles must fit at every width)
+  //   (`transformed`: opened inside a transformed box, as a grid tile or a popover mid-entrance; the cross is the cursor, #763)
   import { tick } from 'svelte'
   import ProfileEditor from '../src/components/profileEditor/ProfileEditor.svelte'
   import ShowUp from '../src/components/profileEditor/ShowUp.svelte'
@@ -24,6 +26,7 @@
   import MessageMenu from '../src/components/MessageMenu.svelte'
   import LineMenu from '../src/components/LineMenu.svelte'
   import ConversationMenu from '../src/components/ConversationMenu.svelte'
+  import VolumeMixer from '../src/components/VolumeMixer.svelte'
   import { profileEditor, ProfileEditorState, type EditorSection } from '../src/lib/profileEditor.svelte'
   import { app } from '../src/lib/store.svelte'
   import { emptyState } from '../src/lib/state'
@@ -69,6 +72,7 @@
     void tick().then(() => [...document.querySelectorAll<HTMLElement>('nav button')].find((b) => b.textContent?.trim() === q.get('section'))?.click())
   })
   const menu = q.get('menu') ?? 'participant'
+  const transformed = q.has('transformed')
   const opener = document.body
   const noop = () => {}
 
@@ -134,7 +138,11 @@
   <Settings section={settingsSection} onClose={noop} onLogout={noop} />
 {:else if view === 'server'}
   <ServerSettings server={owned as never} onClose={noop} />
+{:else if view === 'mixer'}
+  <div class="pad"><VolumeMixer /></div>
 {:else if view === 'menu'}
+  {#if transformed}<span class="cursor" aria-hidden="true"></span>{/if}
+  <div class="menu-box" class:transformed>
   {#if menu === 'participant'}
     <ParticipantMenu channelId="V1" serverId="S1" userId="U2" x={24} y={24} {opener} onClose={noop} onMessage={noop} onVoiceSettings={noop} />
   {:else if menu === 'member'}
@@ -147,6 +155,7 @@
   {:else if menu === 'conversation'}
     <ConversationMenu channel={{ id: 'D1', server_id: null, kind: 'dm', name: null, position: 0 } as never} muted={false} show="all" at={{ x: 24, y: 24 }} onClose={noop} onLeft={noop} />
   {/if}
+  </div>
 {:else if view === 'full' || view === 'full-server'}
   <FullProfile userId={me.id} serverId={view === 'full-server' ? 'S1' : null} onClose={() => {}} />
 {/if}
@@ -154,7 +163,7 @@
 {#if !shot}
   <div class="bar">
     <select aria-label="View" value={view} onchange={(e) => go('view', e.currentTarget.value)}>
-      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server', 'leaderboard', 'rows', 'settings', 'server', 'menu'] as v (v)}<option>{v}</option>{/each}
+      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server', 'leaderboard', 'rows', 'settings', 'server', 'menu', 'mixer'] as v (v)}<option>{v}</option>{/each}
     </select>
     <select aria-label="Theme" value={themeKey} onchange={(e) => go('theme', e.currentTarget.value)}>
       {#each THEMES as t (t.key)}<option value={t.key}>{t.label}</option>{/each}
@@ -196,4 +205,6 @@
   figcaption { margin-bottom: 8px; font-size: 11px; color: var(--text-3); }
   .bar { position: fixed; left: 8px; bottom: 8px; z-index: 1000; display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(100vw - 16px); padding: 6px; border-radius: 8px; background: var(--bg-3); box-shadow: var(--shadow-2); font-size: 12px; }
   select { font-size: 12px; }
+  .menu-box.transformed { position: absolute; left: 0; top: 0; width: 300px; height: 200px; transform: translate(240px, 160px); outline: 1px dashed var(--text-3); }
+  .cursor { position: fixed; left: 16px; top: 16px; width: 16px; height: 16px; background: linear-gradient(var(--danger, red), var(--danger, red)) center / 2px 100% no-repeat, linear-gradient(var(--danger, red), var(--danger, red)) center / 100% 2px no-repeat; pointer-events: none; z-index: 1001; }
 </style>

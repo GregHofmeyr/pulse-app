@@ -12,7 +12,7 @@ use livekit::prelude::*;
 use livekit::webrtc::audio_source::native::NativeAudioSource;
 use livekit::webrtc::audio_source::{AudioSourceOptions, RtcAudioSource};
 use pulse_client::api::Api;
-use pulse_client::stream::audio::{MixerSource, Outlet, StreamAudio};
+use pulse_client::stream::audio::{MixerSource, Outlet, StreamAudio, UNWATCH_LINGER};
 use pulse_client::voice::devices::AudioConfig;
 use pulse_client::voice::{AudioMode, VoiceManager};
 use pulse_protocol::ids::{ChannelId, ServerId, UserId};
@@ -593,6 +593,139 @@ async fn deafened_stream_audio_is_paused_at_the_sfu() {
     );
     assert!(!sam_vm.toggle_deafen().await.deafened);
     wait_for("the new track after undeafening", 5, || async {
+        heard_over(&sam, Duration::from_millis(100)).await > 0
+    })
+    .await;
+    assert_eq!(sam.playing_tracks().await, (1, 0));
+
+    drop(feeder);
+    sam.leave().await;
+    sam_vm.leave().await;
+    alex.leave().await;
+}
+
+/// alex streams with sound; sam, in the call, follows the call's playout and hears it.
+async fn sam_hears_alex(
+    f: &Fixture,
+    sam_token: &str,
+) -> (StreamAudio, Feeder, Arc<VoiceManager>, StreamAudio) {
+    let alex = StreamAudio::default();
+    alex.ensure_connected(&f.api, &f.token, f.channel, false, no_mixer())
+        .await
+        .unwrap();
+    let feeder = Feeder::start(alex.start_publishing_raw().await.unwrap());
+    let sam_vm = voice_call(f, sam_token).await;
+    let sam = StreamAudio::default();
+    sam.follow_playout(sam_vm.playout());
+    sam.ensure_connected(&f.api, sam_token, f.channel, false, mixer_of(&sam_vm))
+        .await
+        .unwrap();
+    wait_for("sam to hear alex's stream audio", 20, || async {
+        sam.watch(f.uid, true).await.unwrap();
+        sam.heard_frames().await > 50
+    })
+    .await;
+    (alex, feeder, sam_vm, sam)
+}
+
+/// Unwatching and rewatching straight away plays the stream again (#776): LiveKit nets out an
+/// unsubscribe and a subscribe that arrive together and hands over no new track, and the SDK's two
+/// requests can arrive swapped. Also right when the lingering unsubscribe goes out.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs dev LiveKit: just voice-it"]
+async fn a_quick_unwatch_and_rewatch_plays_again() {
+    let _turn = livekit_turn().await;
+    let f = fixture().await;
+    let (_, sam_token) = member(&f, "sam").await;
+    let (alex, feeder, sam_vm, sam) = sam_hears_alex(&f, &sam_token).await;
+
+    for round in 0..20 {
+        sam.watch(f.uid, false).await.unwrap();
+        sam.watch(f.uid, true).await.unwrap();
+        wait_for(
+            &format!("sam to hear alex again after rewatch {round}"),
+            10,
+            || async { sam.heard_frames().await > 50 },
+        )
+        .await;
+        assert_eq!(sam_vm.mixer_sources().await, 1, "one stream source");
+    }
+
+    // rewatching just as the unsubscribe goes out, or just after
+    for after_ms in [0, 100, 300] {
+        sam.watch(f.uid, false).await.unwrap();
+        tokio::time::sleep(UNWATCH_LINGER + Duration::from_millis(after_ms)).await;
+        sam.watch(f.uid, true).await.unwrap();
+        wait_for(
+            &format!("sam to hear alex again {after_ms} ms after the unsubscribe"),
+            15,
+            || async { sam.heard_frames().await > 50 },
+        )
+        .await;
+        assert_eq!(sam_vm.mixer_sources().await, 1, "one stream source");
+    }
+
+    // an unwatch stops playing at once, and unsubscribes after the linger
+    sam.watch(f.uid, false).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(
+        sam.heard_frames().await,
+        0,
+        "nothing plays after unwatching"
+    );
+    assert_eq!(sam_vm.mixer_sources().await, 0);
+    assert_eq!(sam.playing_tracks().await, (0, 0));
+
+    drop(feeder);
+    sam.leave().await;
+    sam_vm.leave().await;
+    alex.leave().await;
+}
+
+/// A quick rewatch while deafened stays paused at the SFU (#785): the track kept from before the
+/// unwatch is paused like any other, and undeafening resumes it. An unwatch while deafened and a
+/// rewatch after undeafening plays.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs dev LiveKit: just voice-it"]
+async fn a_quick_rewatch_while_deafened_stays_paused() {
+    let _turn = livekit_turn().await;
+    let f = fixture().await;
+    let (_, sam_token) = member(&f, "sam").await;
+    let (alex, feeder, sam_vm, sam) = sam_hears_alex(&f, &sam_token).await;
+
+    assert!(sam_vm.toggle_deafen().await.deafened);
+    assert!(
+        goes_quiet(&sam, Duration::from_millis(500), 5).await,
+        "stream audio still arrives while deafened"
+    );
+    for round in 0..5 {
+        sam.watch(f.uid, false).await.unwrap();
+        sam.watch(f.uid, true).await.unwrap();
+        assert_eq!(
+            sam.playing_tracks().await,
+            (1, 1),
+            "rewatched and paused ({round})"
+        );
+        assert_eq!(
+            heard_over(&sam, Duration::from_secs(1)).await,
+            0,
+            "stream audio arrives after a rewatch while deafened ({round})"
+        );
+    }
+
+    assert!(!sam_vm.toggle_deafen().await.deafened);
+    wait_for("stream audio after undeafening", 5, || async {
+        heard_over(&sam, Duration::from_millis(100)).await > 0
+    })
+    .await;
+    assert_eq!(sam.playing_tracks().await, (1, 0));
+
+    // unwatched while deafened (the kept track stays paused), rewatched after undeafening
+    assert!(sam_vm.toggle_deafen().await.deafened);
+    sam.watch(f.uid, false).await.unwrap();
+    assert!(!sam_vm.toggle_deafen().await.deafened);
+    sam.watch(f.uid, true).await.unwrap();
+    wait_for("stream audio after rewatching undeafened", 5, || async {
         heard_over(&sam, Duration::from_millis(100)).await > 0
     })
     .await;

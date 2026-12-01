@@ -4,7 +4,7 @@
   // (`buildRights`); the list acts on the pick (Delete asks there first). Placed and driven as the channel menu is.
   import { onMount, untrack } from 'svelte'
   import Icon, { type IconName } from './Icon.svelte'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import { buildRights, isArchived, isFavourite } from '../lib/builds'
   import { buildMenuItems, type BuildMenuItem } from '../lib/buildSelect'
   import { placeMenu } from '../lib/menuPlace'
@@ -77,7 +77,7 @@
   }
 </script>
 
-<div bind:this={el} class="build-menu menu menu-surface pop-in" role="menu" aria-label="Actions for {message.build?.title ?? 'build'}" tabindex="-1"
+<div use:portal bind:this={el} class="build-menu menu menu-surface pop-in" role="menu" aria-label="Actions for {message.build?.title ?? 'build'}" tabindex="-1"
   style:left="{left}px" style:top="{top}px" style:--pop-origin={origin} onkeydown={keydown} use:clickOutside={(e) => close(e.type === 'keydown')}>
   {#each list as it (it)}
     {#if it === 'select'}<span class="menu-sep"></span>{/if}

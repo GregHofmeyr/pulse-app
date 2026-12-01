@@ -1,11 +1,13 @@
 //! Voice: our own capture/playback pipeline over LiveKit (rules: spikes/voice/FINDINGS.md).
 
+pub mod apm;
 pub mod backlog;
 pub mod controls;
 pub(crate) mod deafened;
 pub mod denoise;
 pub mod devices;
 pub mod echo;
+pub mod echohint;
 pub mod gate;
 pub mod heal;
 pub mod latency;
@@ -1053,6 +1055,12 @@ pub enum VoiceEvent {
     /// source. Debounced (`miclevels::ClipHint`), sent on each change.
     MicClipping {
         clipping: bool,
+    },
+    /// AEC3 keeps hearing a strong echo of the speakers while others talk (or has stopped: #565):
+    /// the call shows "Echo detected", suggesting headphones or a lower speaker volume. Debounced
+    /// (`echohint::EchoHint`), sent on each change.
+    EchoDetected {
+        detected: bool,
     },
     /// We've been talking into a muted mic (reported to the server for The Doos badge).
     MutedTalk,
@@ -2865,6 +2873,11 @@ impl VoiceManager {
                 let mut speaking = speaking::SpeakingTracker::default();
                 let mut ring = ringlevels::RingLevels::default();
                 let mut peers: Vec<(String, f32)> = Vec::new();
+                // "echo detected" (#565): AEC3's statistics every few seconds, never per frame
+                let mut far_only = echohint::FarOnly::default();
+                let mut echo_hint = echohint::EchoHint::default();
+                let mut next_echo = Instant::now() + echohint::SAMPLE_EVERY;
+                let mut echo_samples = 0u32;
                 loop {
                     tick.tick().await;
                     if !alive.load(Ordering::SeqCst) {
@@ -2887,6 +2900,32 @@ impl VoiceManager {
                     };
                     if let Some(user_ids) = speaking.observe(levels(), Instant::now()) {
                         events(VoiceEvent::Speaking { user_ids });
+                    }
+                    far_only.tick(
+                        speaking.current().iter().map(String::as_str),
+                        &me_id,
+                        devices::relock(&shared.controls).playout_on(),
+                    );
+                    if Instant::now() >= next_echo {
+                        next_echo += echohint::SAMPLE_EVERY;
+                        let sample = echohint::Sample {
+                            stats: devices::relock(&shared.apm).statistics(),
+                            far_only: far_only.take(),
+                        };
+                        let change = echo_hint.update(&sample);
+                        if echo_samples.is_multiple_of(echohint::LOG_EVERY)
+                            || change == Some(true)
+                            || (change == Some(false) && echo_samples > 0)
+                        {
+                            tracing::info!(
+                                "voice: echo {}",
+                                echohint::Summary(&sample, echo_hint.on())
+                            );
+                        }
+                        echo_samples = echo_samples.wrapping_add(1);
+                        if let Some(detected) = change {
+                            events(VoiceEvent::EchoDetected { detected });
+                        }
                     }
                     let watched = devices::relock(&shared.controls).rings_shown();
                     if let Some(levels) = ring.frame_from(levels(), speaking.current(), watched) {

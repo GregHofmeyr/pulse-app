@@ -7,10 +7,11 @@
 <script lang="ts">
   // The composer's + menu (#461): Attach files, then the wheel, poll, plan and game invite, then Send later…, each only
   // where it applies (the composer passes what's on offer). Above the + button, its left edge on the button's.
-  // Arrow keys, Home and End move between the items; Escape or Tab closes it, back on the + button.
+  // Arrow keys, Home and End move between the items; Escape or Tab closes it, back on the + button. Drawn out at the
+  // page (#775), so a transformed panel round the composer can't misplace it.
   import { onMount, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
 
   let { anchor, items, onClose }: {
     /** The + button (`data-menu-toggle`, so a press on it toggles instead). */
@@ -54,7 +55,7 @@
   }
 </script>
 
-<div bind:this={el} class="plus menu-surface pop-in" role="menu" aria-label="Add to your message" tabindex="-1" style={pos}
+<div use:portal bind:this={el} class="plus menu-surface pop-in" role="menu" aria-label="Add to your message" tabindex="-1" style={pos}
   use:clickOutside={onClose} onkeydown={key}>
   {#each items as it (it.id)}
     {#if it.sep}<div class="menu-sep" role="separator"></div>{/if}

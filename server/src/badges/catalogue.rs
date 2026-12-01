@@ -50,6 +50,8 @@ pub mod stat {
     pub const STEAM_FORTNIGHT_SECS: &str = "steam_fortnight_secs";
     /// The most podium prediction points in one F1 season in any one server (#386).
     pub const F1_SEASON_POINTS: &str = "f1_season_points";
+    /// Deadlock matches won with someone from your servers, both sharing squad stats (#402).
+    pub const DEADLOCK_SQUAD_WINS: &str = "deadlock_squad_wins";
 
     /// Every fixed key (the prefixed ones excluded).
     pub const ALL: &[&str] = &[
@@ -82,6 +84,7 @@ pub mod stat {
         STEAM_FORTNIGHT_SECS,
         STEAM_COMPLETION_PCT,
         F1_SEASON_POINTS,
+        DEADLOCK_SQUAD_WINS,
     ];
 }
 
@@ -647,6 +650,15 @@ pub static CATALOGUE: &[Def] = &[
             (150, Mythical),
         ],
     ),
+    // Deadlock (#402): the first win with your squad
+    counter(
+        "squad_win",
+        "Squad Win",
+        "Won a Deadlock match with someone from your servers.",
+        "🤝",
+        stat::DEADLOCK_SQUAD_WINS,
+        &[(1, Uncommon)],
+    ),
     hidden(counter(
         "logo_egg",
         "Egg Hunter",
@@ -903,6 +915,23 @@ mod tests {
             [tier(0), tier(9), tier(10), tier(49), tier(150)],
             [0, 0, 1, 2, 5]
         );
+    }
+
+    #[test]
+    fn squad_win_is_the_first_deadlock_win_with_the_squad() {
+        use Rarity::*;
+        let def = find("squad_win").unwrap();
+        assert_eq!(def.unit, Unit::Count);
+        assert_eq!(thresholds(def), [1]);
+        assert_eq!(rarities(def), [Uncommon]);
+        let held = HashMap::new();
+        let tier = |n: i64| {
+            evaluate(&stats(&[(stat::DEADLOCK_SQUAD_WINS, n)]), &held)
+                .get("squad_win")
+                .copied()
+                .unwrap_or(0)
+        };
+        assert_eq!([tier(0), tier(1), tier(7)], [0, 1, 1]);
     }
 
     #[test]
