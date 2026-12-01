@@ -9,7 +9,7 @@
   import { app, clock, ui } from '../lib/store.svelte'
   import { placeMenu } from '../lib/menuPlace'
   import { api, errorText } from '../lib/tauri'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import { muteUntil } from '../lib/muteDurations'
   import { serverLevel } from '../lib/conversations'
   import { NOTIFY_LEVELS, serverLevelToSet } from '../lib/notifyLevels'
@@ -115,7 +115,7 @@
   }
 </script>
 
-<div bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {name}" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
+<div use:portal bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {name}" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
   onkeydown={keydown} use:clickOutside={(e) => close(e.type === 'keydown')}
   onpointerover={(e) => {
     const t = (e.target as Element).closest?.('[data-item]')

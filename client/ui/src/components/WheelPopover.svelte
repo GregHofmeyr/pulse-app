@@ -17,7 +17,7 @@
   import Wheel from './Wheel.svelte'
   import WheelEditor from './WheelEditor.svelte'
   import SaveWheelForm from './SaveWheelForm.svelte'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal, tabWrap } from '../lib/actions'
   import { popoverStyle } from '../lib/reactions'
   import { errorText, wheelCmd } from '../lib/tauri'
   import {
@@ -57,13 +57,22 @@
 
   // Escape in a field (#264) first leaves it, or empties the add field; a second Escape closes the popover. The
   // quick wheel outlives the popover and a saved one saves as you go, so there's nothing to ask about.
+  // Drawn out at the page (#790), so Tab stays in it (off it would land nowhere near the composer) and Escape closes it
+  // back on the + button.
   function keydown(e: KeyboardEvent) {
-    const t = e.target
-    if (e.key !== 'Escape' || !(t instanceof HTMLInputElement) || t.closest('form.save')) return
+    if (root && tabWrap(e, root)) return
+    if (e.key !== 'Escape' || e.defaultPrevented) return
     e.preventDefault()
     e.stopPropagation()
-    if (t.getAttribute('aria-label') === 'Add an option' && addDraft) addDraft = ''
-    else root?.focus() // out of the field, still in the popover (a name leaving it saves, as on blur)
+    const t = e.target
+    if (t instanceof HTMLInputElement && !t.closest('form.save')) {
+      if (t.getAttribute('aria-label') === 'Add an option' && addDraft) addDraft = ''
+      else root?.focus() // out of the field, still in the popover (a name leaving it saves, as on blur)
+      return
+    }
+    const back = anchor
+    onClose()
+    if (back.isConnected) back.focus()
   }
 
   $effect(() => {
@@ -228,7 +237,7 @@
   const canSpin = $derived(shown.length >= WHEEL_LIMITS.minOptions && !busy && !spinning)
 </script>
 
-<div bind:this={root} class="wheel-popover pop-in" role="dialog" aria-label="Picker wheel" tabindex="-1" use:clickOutside={onClose} onkeydown={keydown} {style}>
+<div use:portal bind:this={root} class="wheel-popover pop-in" role="dialog" aria-label="Picker wheel" tabindex="-1" use:clickOutside={onClose} onkeydown={keydown} {style}>
   <div class="stage">
     <Wheel options={shown} weights={shownWeights} palette={current?.palette ?? null} {rotation} landed={result?.winner ?? null} result={result ? result.options[result.winner] : null} size={210} onSpin={spin} spinDisabled={!canSpin} />
     <div class="what">

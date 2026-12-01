@@ -6,7 +6,7 @@
   import { onMount, untrack } from 'svelte'
   import { errorText } from '../lib/tauri'
   import { placeMenu } from '../lib/menuPlace'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
   import { deleteCategory, moveCategory } from '../lib/dmLayout.svelte'
   import { app } from '../lib/store.svelte'
   import type { DmCategory } from '../lib/protocol/DmCategory'
@@ -71,7 +71,7 @@
   }
 </script>
 
-<div bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {category.name}" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
+<div use:portal bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="Actions for {category.name}" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
   onkeydown={keydown} use:clickOutside={(e) => close(e.type === 'keydown')}>
   <button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onRename)}>Rename category…</button>
   {#if index > 0}<button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(() => move(-1))}>Move up</button>{/if}

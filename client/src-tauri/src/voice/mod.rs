@@ -3,7 +3,7 @@
 pub mod apm;
 pub mod backlog;
 pub mod controls;
-mod deafened;
+pub(crate) mod deafened;
 pub mod denoise;
 pub mod devices;
 pub mod echo;
@@ -2638,6 +2638,12 @@ impl VoiceManager {
         // absorbs it). Not under the session lock: opening can take seconds, and Leave, mute and
         // volume must not wait on it (the reopener takes turns and checks `alive`).
         p.adopt(&cfg).await
+    }
+
+    /// Whether calls play out (not deafened by you or the server), now and as it changes: watched
+    /// stream audio is paused at the SFU while it doesn't (#761), as the call's own audio is.
+    pub fn playout(&self) -> tokio::sync::watch::Receiver<bool> {
+        self.playout.subscribe()
     }
 
     /// The live call's mixer input and its current generation, so stream audio received on the

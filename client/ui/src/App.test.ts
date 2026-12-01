@@ -164,7 +164,8 @@ describe('App: a held crash report', () => {
     held('crash')
     conn('logged_out')
     expect(document.querySelector('form')).not.toBeNull()
-    expect(ui.heldReport).toBeNull()
+    // #132: the data is cleared once the Shell is gone, a tick after the login screen shows
+    await vi.waitFor(() => expect(ui.heldReport).toBeNull())
   })
 })
 

@@ -4,7 +4,7 @@
   // which is also the way back for both). Keyboard and focus as in the other cursor menus.
   import { onMount, untrack } from 'svelte'
   import { placeMenu } from '../lib/menuPlace'
-  import { clickOutside } from '../lib/actions'
+  import { clickOutside, portal } from '../lib/actions'
 
   let { x, y, opener, onClose, onHideWeekend, onTurnOff }: {
     x: number
@@ -58,7 +58,7 @@
   }
 </script>
 
-<div bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="F1 strip" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
+<div use:portal bind:this={el} class="menu menu-surface pop-in" role="menu" aria-label="F1 strip" tabindex="-1" style:left="{left}px" style:top="{top}px" style:--pop-origin={origin}
   onkeydown={keydown} use:clickOutside={(e) => close(e.type === 'keydown')}>
   <button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onHideWeekend)}>Hide for this weekend</button>
   <button type="button" class="menu-item" role="menuitem" data-item onclick={() => pick(onTurnOff)}>Turn off F1 strip</button>
