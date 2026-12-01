@@ -289,6 +289,16 @@ town's weather (#451). Change it and `just deploy`; places already looked up kee
                          DELETE FROM _sqlx_migrations WHERE version = 39; COMMIT;"
   ```
   (the example undoes `0039`; roll back newest first, one migration at a time).
+  - `0090_drop_dead_columns.sql` says "Rollback = restore the pre-deploy backup (or leave it: an older server never
+    names either column)". The "leave it" half is wrong: row 90 blocks an older image. Restore the deploy's backup, or
+    put both columns back as 0001 had them and delete the row, in one transaction, server stopped, before 89:
+    `ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'online' CHECK (status IN ('online', 'dnd'));
+    ALTER TABLE user_badges ADD COLUMN first_earner INTEGER NOT NULL DEFAULT 0; DELETE FROM _sqlx_migrations WHERE
+    version = 90;` (re-adding them lets a later deploy run 0090 again).
+  - `0089_dm_pin_order.sql` says "Rollback = leave it (older servers ignore it)": they ignore the column, but row 89
+    still blocks them. `ALTER TABLE dm_placements DROP COLUMN pin_position; DELETE FROM _sqlx_migrations WHERE
+    version = 89;` in one transaction, server stopped, after 90, before 88. (Pinned conversations lose their own
+    order and go back to newest first.)
   - `0088_attachment_display.sql` adds one nullable column: `ALTER TABLE attachments DROP COLUMN display_size; DELETE
     FROM _sqlx_migrations WHERE version = 88;` in one transaction, server stopped, before 87. Images sent meanwhile
     show their full-size original again; their display copies stay in R2 as `attachments/<key>.display` (harmless, a
