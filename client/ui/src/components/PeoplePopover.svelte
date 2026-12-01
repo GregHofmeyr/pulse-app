@@ -13,9 +13,12 @@
   import { app } from '../lib/store.svelte'
   import { displayName } from '../lib/selectors'
 
-  let { label, people, serverId, x, y, opener, note = '', onClose }: {
+  let { label, icon, people, serverId, x, y, opener, note = '', onClose }: {
     /** What it lists ("Reacted with 👍"), its heading and the dialog's name. */
     label: string
+    /** An image drawn after the heading in place of its last word: a reaction's emoji as the chips draw it (twemoji, or
+     *  a custom emoji's still), not the system font's glyph. `text` is the heading before it ("Reacted with"). */
+    icon?: { text: string; src: string }
     /** Who, in order; null while they load. */
     people: string[] | null
     serverId: string | null
@@ -72,7 +75,7 @@
 
 <div use:portal bind:this={el} class="people menu-surface pop-in" role="dialog" aria-label={label} tabindex="-1" style:left="{left}px" style:top="{top}px"
   onkeydown={keydown} use:clickOutside={(e) => { if (e.type !== 'keydown') close(false) }}>
-  <div class="head name-clip">{label}</div>
+  <div class="head name-clip">{#if icon}{icon.text} <img src={icon.src} alt="" draggable="false" />{:else}{label}{/if}</div>
   {#if people === null}
     <Loading />
   {:else}
@@ -95,6 +98,8 @@
 <style>
   .people { position: fixed; z-index: 55; width: max-content; min-width: 180px; max-width: 260px; max-height: min(320px, 60vh); padding: 6px; gap: 2px; font-size: 13px; outline: none; overflow-y: auto; --pop-origin: top left; }
   .head { padding: 4px 6px 6px; color: var(--text-3); font-size: 12px; }
+  /* as a reaction chip draws it (#182: edged on light themes) */
+  .head img { width: 16px; height: 16px; vertical-align: -3px; filter: drop-shadow(0 0 1px var(--emoji-edge)); }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
   .who { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 6px; border-radius: var(--radius-sm); }
   .who:hover { background: var(--bg-3); }
