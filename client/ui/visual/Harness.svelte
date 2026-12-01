@@ -16,6 +16,12 @@
   //   pop-out window, its video playing in place (#627)
   //   voice: a voice stage of four tiles, `speakers` (1-4, default 2) of them talking with the `ring` style, their levels
   //   faked at the core's ~14 Hz (#806: what an endless ring costs on WebKitGTK)
+  //   call: a voice stage in a call (its controls bar) beside the voice chat panel (its header), the stage `stage` px wide
+  //   (default 500) and the chat `chat` px (default 360): their buttons' click areas must match where they're painted
+  //   at every width, and no bar may spill out of its column (Go Live on two lines, the leave button clipped). With
+  //   `probe` (here or on `shell`) the page checks every bar button and writes the result to #hit-report and the
+  //   title (hit:pass | hit:fail); visual/hit-targets.py runs it in WebKitGTK with real pointer events
+  //   shell: the whole app's Shell over the fixtures (open Main, then Lounge, to get the call)
   //   invite: a server invite card in a chat, `pack` = sealed (yours to open) | open (#806: its endless shine)
   import { tick } from 'svelte'
   import ProfileEditor from '../src/components/profileEditor/ProfileEditor.svelte'
@@ -40,6 +46,8 @@
   import VolumeMixer from '../src/components/VolumeMixer.svelte'
   import ServerInviteCard from '../src/components/ServerInviteCard.svelte'
   import { voice } from '../src/lib/voice.svelte'
+  import VoicePanel from '../src/components/VoicePanel.svelte'
+  import Shell from '../src/routes/Shell.svelte'
   import { apply as applyLevels } from '../src/lib/ringLevels.svelte'
   import { profileEditor, ProfileEditorState, type EditorSection } from '../src/lib/profileEditor.svelte'
   import { app } from '../src/lib/store.svelte'
@@ -66,7 +74,7 @@
   // everyone is a member of both servers, so the leaderboard and the archive find their names
   const members = Object.values(people).map((p) => ({ user: p.user, nickname: null }))
   app.state = { ...emptyState(), me, servers, people, members: { S1: members, S2: members }, profiles: { [me.id]: profile } } as never
-  if (view === 'rows' || view === 'menu') {
+  if (view === 'rows' || view === 'menu' || view === 'call' || view === 'shell') {
     const ch = (id: string, kind: string, name: string | null, position: number) => ({ id, server_id: kind === 'dm' ? null : 'S1', kind, name, position })
     app.state = {
       ...app.state,
@@ -75,6 +83,44 @@
       dmMembers: { D1: [me.id, twin.id] },
     } as never
   }
+
+  if (view === 'call' || view === 'shell') {
+    voice.channelId = 'V1'
+    voice.connection = 'connected'
+    voice.stage = { stage: 'connected', attempt: null } as never
+  }
+  const stageW = Number(q.get('stage')) || 500
+  // `probe`: each bar button must be what's under its own centre (elementFromPoint, the hit test the pointer uses)
+  // and lie wholly inside every box that clips it; Go Live's words stay on one line
+  let hitReport = $state('')
+  function probeBars(): string[] {
+    const fails: string[] = []
+    const lines: string[] = []
+    for (const el of document.querySelectorAll<HTMLElement>('.controls > button, .head button')) {
+      const r = el.getBoundingClientRect()
+      if (!r.width || !r.height) continue
+      const name = el.getAttribute('aria-label') || el.textContent?.trim() || '?'
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button')
+      let clipped = ''
+      for (let a = el.parentElement; a; a = a.parentElement) {
+        const cs = getComputedStyle(a)
+        if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue
+        const c = a.getBoundingClientRect()
+        if (r.left < c.left - 0.5 || r.right > c.right + 0.5) clipped = `clipped by ${a.tagName.toLowerCase()}.${[...a.classList][0] ?? ''}`
+      }
+      const label = el.querySelector('.golive-label')
+      const wrapped = label && label.getClientRects().length > 1 ? 'wraps' : ''
+      const bad = [hit === el ? '' : `hit ${hit?.getAttribute('aria-label') || hit?.textContent?.trim() || 'nothing'}`, clipped, wrapped].filter(Boolean)
+      const line = `${name}: x ${Math.round(r.left)}..${Math.round(r.right)} ${bad.length ? 'FAIL ' + bad.join(', ') : 'ok'}`
+      lines.push(line)
+      if (bad.length) fails.push(line)
+    }
+    document.title = fails.length ? 'hit:fail' : 'hit:pass'
+    return lines
+  }
+  if (q.has('probe')) setTimeout(() => (hitReport = probeBars().join('\n')), Number(q.get('probe')) || 1500)
+  ;(window as never as { probeBars: typeof probeBars }).probeBars = probeBars
+  const chatW = Number(q.get('chat')) || 360
 
   // `voice`: four people on a stage, the first `speakers` talking, every one with the query's ring style
   const VOICE_IDS = ['U2', 'U3', 'U4', 'U5']
@@ -199,16 +245,26 @@
   <div class="voice">
     {#each VOICE_IDS as id (id)}<div class="slot"><UserTile entry={{ userId: id, name: people[id].user.display_name ?? '', muted: false, deafened: false, pending: false }} serverId="S1" height={380} onMenu={noop} /></div>{/each}
   </div>
+{:else if view === 'shell'}
+  <Shell user={me as never} onLogout={noop} />
+{:else if view === 'call'}
+  <!-- the Shell's columns: the stage (main.panel.content) and the right panel's voice chat -->
+  <div class="call">
+    <main class="call-stage" style:width="{stageW}px"><VoicePanel channelId="V1" serverId="S1" onMessage={noop} onVoiceSettings={noop} /></main>
+    <aside class="call-chat" style:width="{chatW}px"><TextChannel channelId="V1" serverId="S1" panel={{ onClose: noop, shown: true }} /></aside>
+  </div>
 {:else if view === 'invite'}
   <div class="pad"><ServerInviteCard code={q.get('pack') === 'open' ? 'OPEN' : 'SEALED'} /></div>
 {:else if (view === 'full' || view === 'full-server') && fullOpen}
   <FullProfile userId={me.id} serverId={view === 'full-server' ? 'S1' : null} onClose={() => {}} />
 {/if}
 
+{#if hitReport}<pre id="hit-report">{hitReport}</pre>{/if}
+
 {#if !shot}
   <div class="bar">
     <select aria-label="View" value={view} onchange={(e) => go('view', e.currentTarget.value)}>
-      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server', 'leaderboard', 'rows', 'settings', 'server', 'menu', 'builds', 'popout', 'mixer', 'voice', 'invite'] as v (v)}<option>{v}</option>{/each}
+      {#each ['looks', 'badges', 'stats', 'typing', 'namestyle', 'ring', 'showup', 'matrix', 'full', 'full-server', 'leaderboard', 'rows', 'settings', 'server', 'menu', 'builds', 'popout', 'mixer', 'voice', 'call', 'shell', 'invite'] as v (v)}<option>{v}</option>{/each}
     </select>
     <select aria-label="Theme" value={themeKey} onchange={(e) => go('theme', e.currentTarget.value)}>
       {#each THEMES as t (t.key)}<option value={t.key}>{t.label}</option>{/each}
@@ -246,6 +302,10 @@
   .dm { min-width: 0; display: flex; flex-direction: column; background: var(--bg-2); }
   .voice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; max-width: 1100px; }
   .voice .slot { position: relative; height: 380px; }
+  .call { display: flex; gap: 8px; height: 100vh; padding: 0 8px 8px; box-sizing: border-box; }
+  .call-stage { position: relative; flex-shrink: 0; min-width: 0; display: flex; flex-direction: column; border-radius: var(--radius); overflow: hidden; background: var(--bg-2); }
+  .call-chat { flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; border-radius: var(--radius); overflow: hidden; background: var(--bg-1); }
+  #hit-report { position: fixed; right: 8px; top: 8px; z-index: 1000; margin: 0; padding: 6px; background: var(--bg-3); font-size: 11px; pointer-events: none; }
   .builds { display: flex; height: 100vh; justify-content: flex-end; }
   .popout { width: min(420px, 100vw); height: 640px; overflow: hidden; }
   .popout :global(.build-popout) { height: 640px; }

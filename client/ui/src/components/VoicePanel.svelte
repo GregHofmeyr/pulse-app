@@ -320,7 +320,8 @@
         </button>
         {#if canGoLive}
           <!-- aria-disabled, not disabled: a disabled button swallows the hover that shows the tooltip -->
-          <button class="golive" class:off={!windows} aria-disabled={!windows} data-tip={windows ? undefined : "Streaming from Linux isn't supported yet"} onclick={() => pickSource(channelId)}>Go Live</button>
+          <!-- its words when there's room, its icon alone when the stage is narrow (never two lines) -->
+          <button class="golive" class:off={!windows} aria-label="Go Live" aria-disabled={!windows} data-tip={windows ? 'Go Live' : "Streaming from Linux isn't supported yet"} onclick={() => pickSource(channelId)}><Icon name="screen" size={20} /><span class="golive-label">Go Live</span></button>
         {/if}
         {#if mineHidden}
           <!-- small and always here while you're live with your tile hidden; it only changes your own view -->
@@ -365,8 +366,10 @@
   .spotify:hover { color: var(--text); }
   .spotify.waiting { color: var(--text); background: var(--ok-soft); box-shadow: inset 0 0 0 1px var(--ok); }
   .stage-area { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .title { color: var(--text); font-size: 15px; font-weight: 600; flex: 1; }
-  .status { font-size: 12px; font-weight: 600; color: var(--ok-text); padding: 4px 10px; border-radius: var(--radius-lg); background: var(--ok-soft); }
+  /* a narrow stage: the name, then the status, give way (ellipsis); the header's buttons keep their size and place */
+  .head > :global(svg) { flex-shrink: 0; }
+  .title { color: var(--text); font-size: 15px; font-weight: 600; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status { min-width: 0; flex-shrink: 100; font-size: 12px; font-weight: 600; color: var(--ok-text); padding: 4px 10px; border-radius: var(--radius-lg); background: var(--ok-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .status.warn { color: var(--warn-text); background: var(--warn-soft); }
   .error { margin: 12px 18px 0; color: var(--danger-text); font-size: 13px; }
   .eye[aria-pressed='true'], .chat[aria-pressed='true'] { color: var(--text); }
@@ -386,8 +389,13 @@
   .slot:global(.snap) { transition: none; }
   .slot > :global(.tile) { width: 100%; height: 100%; }
   .empty { margin: 20px; color: var(--text-3); }
-  .bar-wrap { height: 84px; flex-shrink: 0; display: grid; place-items: center; }
-  .controls { padding: 8px; background: var(--bg-inset); border-radius: var(--radius-xl); display: flex; gap: 8px; }
+  /* The controls fit the stage at any width (the stage squeezes when the window is narrow): past a point they ran out
+     of the column, clipped, with Go Live wrapped onto two lines and the click areas off from the painted buttons in
+     the Linux app. Narrower, Go Live drops its words, then the gaps and the buttons tighten, and the buttons may still
+     shrink (to 28px) rather than spill. The bar is a size container, so all this follows the stage's width. */
+  .bar-wrap { height: 84px; flex-shrink: 0; display: grid; place-items: center; padding: 0 8px; container-type: inline-size; }
+  .controls { box-sizing: border-box; min-width: 0; max-width: 100%; padding: 8px; background: var(--bg-inset); border-radius: var(--radius-xl); display: flex; gap: 8px; }
+  .controls > button { flex: 0 1 auto; min-width: 28px; }
   .ctl { width: 48px; height: 48px; border: 0; border-radius: 14px; background: var(--bg-3); color: var(--text); display: grid; place-items: center; }
   .ctl:hover { background: var(--bg-4); }
   .ctl.open { background: var(--bg-4); }
@@ -398,7 +406,18 @@
   /* server muted / deafened (#140): filled, with a ring, whatever your own toggle says */
   .ctl.server { background: var(--danger); color: var(--on-danger); box-shadow: 0 0 0 2px var(--ring), 0 0 0 4px var(--danger); }
   .leave { width: 64px; height: 48px; border: 0; border-radius: 14px; background: var(--danger); color: var(--on-danger); display: grid; place-items: center; }
-  .golive { height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .golive { height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 600; display: grid; place-items: center; white-space: nowrap; overflow: hidden; }
+  .golive :global(svg) { display: none; }
+  @container (max-width: 400px) {
+    .golive { width: 48px; padding: 0; }
+    .golive :global(svg) { display: block; }
+    .golive-label { display: none; }
+  }
+  @container (max-width: 300px) {
+    .controls { padding: 6px; gap: 4px; }
+    .ctl, .golive { width: 40px; }
+    .leave { width: 48px; }
+  }
   .golive.off { opacity: .5; cursor: not-allowed; }
   .ctl.on:hover, .leave:hover, .golive:not(.off):hover { filter: brightness(1.1); }
   .primary { height: 44px; padding: 0 22px; border: 0; border-radius: var(--radius-lg); background: var(--accent); color: var(--on-accent); font-weight: 600; }
