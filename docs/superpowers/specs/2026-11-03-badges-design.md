@@ -112,8 +112,8 @@ Rarity in brackets (tiered badges: per tier, tuned on the badge page). ⓗ = hid
 - **Perfectionist** [Mythical] — reached the top tier of 5 tiered badges.
 - **Combo** [tiers] — 100 messages + 100 h voice + 10 clips, then 500/500/25, then 1 000/1 000/100 (name TBD).
 - **Logo egg** ⓗ [Epic] — the hidden logo-click egg from the v1 plan (new icon).
-- **Skill Issue** ⓗ [Epic] — awarded for something spectacularly embarrassing. **Trigger TBD by the owner** (the group's
-  own running jokes).
+- **Skill Issue** ⓗ [Epic] — fumbling a quote: editing the same quote 3 times within 2 minutes (owner, 2026-12-02,
+  #125).
 
 **Hand-given** (unique, awarded by the owner with the admin command; never earnable, never "???"):
 - **Founder** [Mythical, one of a kind] — the owner.

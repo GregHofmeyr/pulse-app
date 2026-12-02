@@ -298,14 +298,21 @@ async fn edit_quote(
     }
     // The quote as it read before goes into its edit history (#415), as a message's does.
     let content = super::render_content(&lines);
-    let edited_at = now();
-    crate::messages::history::record(&mut tx, id, &content, &edited_at).await?;
+    let at = jiff::Timestamp::now();
+    let edited_at = crate::db::stamp(at);
+    let kept = crate::messages::history::record(&mut tx, id, &content, &edited_at).await?;
     sqlx::query("UPDATE messages SET content = ?, edited_at = ? WHERE id = ?")
         .bind(&content)
         .bind(&edited_at)
         .bind(id.to_string())
         .execute(&mut *tx)
         .await?;
+    // fumbling it: the third edit within two minutes (#125); one that changed nothing isn't an edit
+    let check = if kept {
+        crate::badges::hooks::quote_edited(&mut tx, me, id, at).await?
+    } else {
+        vec![]
+    };
     tx.commit().await?;
     if let Some(ended) = overdue {
         crate::qoty::ending::announce(&s, ended).await;
@@ -317,6 +324,7 @@ async fn edit_quote(
             .publish(&s.db, Event::MessageUpdated { message })
             .await;
     }
+    crate::badges::engine::after(&s, &check).await;
     answer(&s, me, id, event).await
 }
 

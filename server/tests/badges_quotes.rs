@@ -477,3 +477,84 @@ async fn posting_a_quote_reads_the_pinned_quote_clock() {
             .is_some()
     );
 }
+
+impl World {
+    /// `token` rewrites quote `id` to one line by `speaker` saying `text`.
+    async fn edit(
+        &self,
+        token: &str,
+        id: pulse_protocol::ids::MessageId,
+        speaker: UserId,
+        text: &str,
+    ) {
+        let r = self
+            .app
+            .http
+            .put(self.app.url(&format!("/quotes/{id}")))
+            .bearer_auth(token)
+            .json(&json!({ "lines": [{ "speaker_id": speaker, "text": text }] }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 200, "edit quote");
+    }
+}
+
+/// #125: fumbling a quote, the third edit of the same quote within two minutes, is a Skill Issue.
+#[tokio::test]
+async fn skill_issue_for_three_edits_of_one_quote_in_two_minutes() {
+    let w = world().await;
+    let q = w.alex_quotes(&[w.sam.0]).await;
+    w.edit(&w.alex.1, q.id, w.sam.0, "somethin").await;
+    w.edit(&w.alex.1, q.id, w.sam.0, "something?").await;
+    assert!(
+        badge(&w.app, &w.alex.1, w.alex.0, "skill_issue")
+            .await
+            .is_none(),
+        "two edits"
+    );
+    w.edit(&w.alex.1, q.id, w.sam.0, "something!").await;
+    assert!(
+        badge(&w.app, &w.alex.1, w.alex.0, "skill_issue")
+            .await
+            .is_some()
+    );
+    assert_eq!(stat_of(&w.app, w.alex.0, stat::SKILL_ISSUE).await, 1);
+    // earned once: more fumbling doesn't stack
+    for t in ["a", "b", "c"] {
+        w.edit(&w.alex.1, q.id, w.sam.0, t).await;
+    }
+    assert_eq!(stat_of(&w.app, w.alex.0, stat::SKILL_ISSUE).await, 1);
+    // the quoted person earns nothing
+    assert_eq!(stat_of(&w.app, w.sam.0, stat::SKILL_ISSUE).await, 0);
+}
+
+/// #125: edits spread over different quotes, saves that change nothing, and edits more than two minutes apart don't
+/// count.
+#[tokio::test]
+async fn skill_issue_needs_three_real_edits_of_the_same_quote_within_the_window() {
+    let w = world().await;
+    let a = w.alex_quotes(&[w.sam.0]).await;
+    let b = w.alex_quotes(&[w.sam.0]).await;
+    w.edit(&w.alex.1, a.id, w.sam.0, "one").await;
+    w.edit(&w.alex.1, a.id, w.sam.0, "two").await;
+    w.edit(&w.alex.1, b.id, w.sam.0, "three").await;
+    // a save that leaves it as it was isn't an edit
+    w.edit(&w.alex.1, a.id, w.sam.0, "two").await;
+    assert_eq!(stat_of(&w.app, w.alex.0, stat::SKILL_ISSUE).await, 0);
+    // a's two edits were long ago: a third now is still only one within the window
+    sqlx::query(
+        "UPDATE message_edits SET replaced_at = '2026-01-01T00:00:00.000Z' WHERE message_id = ?",
+    )
+    .bind(a.id.to_string())
+    .execute(&w.app.db)
+    .await
+    .unwrap();
+    w.edit(&w.alex.1, a.id, w.sam.0, "three").await;
+    assert_eq!(stat_of(&w.app, w.alex.0, stat::SKILL_ISSUE).await, 0);
+    assert!(
+        badge(&w.app, &w.alex.1, w.alex.0, "skill_issue")
+            .await
+            .is_none()
+    );
+}

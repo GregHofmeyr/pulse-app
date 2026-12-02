@@ -15,7 +15,7 @@ const LEAKS: &[&str] = &[
     "Quoted yourself",
     "skill_issue",
     "Skill Issue",
-    "spectacularly embarrassing",
+    "same quote 3 times",
     "logo_egg",
     "Egg Hunter",
     "highlight_reel",
@@ -385,7 +385,6 @@ async fn hand_given_defs_are_listed_but_never_hidden() {
         assert_eq!(d.tiers.len(), 1);
         assert_eq!(d.tiers[0].rarity, BadgeRarity::Mythical);
     }
-    // Skill Issue has no trigger yet but isn't hand-given.
     assert!(c.badges.iter().filter(|d| d.hand_given).count() == 3);
 }
 

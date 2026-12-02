@@ -41,6 +41,8 @@ pub mod stat {
     pub const HIGHLIGHT_REEL: &str = "highlight_reel";
     pub const STREAM_SECS: &str = "stream_secs";
     pub const LOGO_EGG: &str = "logo_egg";
+    /// Edited the same quote three times within two minutes (#125).
+    pub const SKILL_ISSUE: &str = "skill_issue";
     pub const EARLY_ADOPTER: &str = "early_adopter";
     /// Steam games completed 100 % (#379), from the linked account's stored achievements.
     pub const STEAM_PERFECT_GAMES: &str = "steam_perfect_games";
@@ -75,6 +77,7 @@ pub mod stat {
         HIGHLIGHT_REEL,
         STREAM_SECS,
         LOGO_EGG,
+        SKILL_ISSUE,
         EARLY_ADOPTER,
         STEAM_PERFECT_GAMES,
         STEAM_FORTNIGHT_SECS,
@@ -98,7 +101,7 @@ pub static HINTS: &[(&str, &str)] = &[
     ("logo_egg", "The logo up top is ticklish. Keep at it."),
     (
         "skill_issue",
-        "Do something so bad the group never lets you forget it.",
+        "Getting someone's words right first time is overrated.",
     ),
 ];
 
@@ -557,7 +560,7 @@ pub static CATALOGUE: &[Def] = &[
         hidden: false,
         stacking: false,
         unit: Unit::Count,
-        // Three of the four hidden badges that can be earned (Skill Issue is only ever given).
+        // Any three of the five hidden badges (all earnable since Skill Issue's trigger, #125).
         rule: Rule::HiddenCount {
             tiers: &[(3, Epic)],
         },
@@ -637,16 +640,15 @@ pub static CATALOGUE: &[Def] = &[
         stat::LOGO_EGG,
         &[(1, Epic)],
     )),
-    Def {
-        key: "skill_issue",
-        name: "Skill Issue",
-        description: "Did something spectacularly embarrassing.",
-        icon: "🤡",
-        hidden: true,
-        stacking: false,
-        unit: Unit::Count,
-        rule: Rule::Never { rarity: Epic },
-    },
+    // Fumbling a quote (#125): the third edit of the same quote within two minutes (`hooks::quote_edited`).
+    hidden(counter(
+        "skill_issue",
+        "Skill Issue",
+        "Edited the same quote 3 times in 2 minutes.",
+        "🤡",
+        stat::SKILL_ISSUE,
+        &[(1, Epic)],
+    )),
 ];
 
 /// One-of-a-kind badges the owner gives with the admin command; adding one is one entry here.
@@ -969,7 +971,7 @@ mod tests {
     }
 
     #[test]
-    fn skill_issue_and_hand_given_are_never_evaluated() {
+    fn hand_given_are_never_evaluated() {
         let s: HashMap<String, i64> = CATALOGUE
             .iter()
             .chain(HAND_GIVEN)
@@ -978,13 +980,13 @@ mod tests {
             .collect();
         let got = evaluate(&s, &HashMap::new());
         assert!(!got.is_empty());
-        for key in ["skill_issue", "founder", "partner", "patient_zero"] {
+        for key in ["founder", "partner", "patient_zero"] {
             assert!(!got.contains_key(key), "{key} was evaluated");
         }
     }
 
     #[test]
-    fn how_did_we_get_here_needs_the_three_earnable_hidden_badges() {
+    fn how_did_we_get_here_needs_three_of_the_earnable_hidden_badges() {
         use Rarity::*;
         let def = find("how_did_we_get_here").unwrap();
         assert_eq!(def.tiers(), [(3, Epic)]);
@@ -992,8 +994,8 @@ mod tests {
             .iter()
             .filter(|d| d.hidden && d.earnable())
             .count();
-        // Four can be earned now (Zalgo joined, #210); any three will do.
-        assert_eq!(earnable_hidden, 4);
+        // Five can be earned now (Zalgo joined, #210; Skill Issue, #125); any three will do.
+        assert_eq!(earnable_hidden, 5);
         let mut s = stats(&[(stat::FRIENDLY_FIRE, 1), (stat::HIGHLIGHT_REEL, 1)]);
         assert_eq!(evaluate(&s, &HashMap::new()).get(def.key), None);
         s.insert(stat::LOGO_EGG.into(), 1);
@@ -1060,6 +1062,24 @@ mod tests {
                 "logo_egg",
                 "skill_issue"
             ]
+        );
+    }
+
+    #[test]
+    fn skill_issue_is_hidden_and_earned_once_from_its_stat() {
+        use Rarity::*;
+        let def = find("skill_issue").unwrap();
+        assert!(def.hidden && def.earnable() && !def.stacking);
+        assert_eq!(def.stat(), Some(stat::SKILL_ISSUE));
+        assert_eq!(def.tiers(), [(1, Epic)]);
+        assert!(hint("skill_issue").is_some());
+        assert_eq!(
+            evaluate(&stats(&[(stat::SKILL_ISSUE, 0)]), &HashMap::new()).get(def.key),
+            None
+        );
+        assert_eq!(
+            evaluate(&stats(&[(stat::SKILL_ISSUE, 1)]), &HashMap::new()).get(def.key),
+            Some(&1)
         );
     }
 

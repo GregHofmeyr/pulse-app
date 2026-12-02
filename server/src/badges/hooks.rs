@@ -15,6 +15,9 @@ use crate::error::AppResult;
 const SMITH_USES: i64 = 10;
 /// Distinct reactors (other than the author) that make a clip a Highlight Reel.
 const HIGHLIGHT_REACTORS: i64 = 5;
+/// Edits of one quote, within [`SKILL_ISSUE_WINDOW`], that make a Skill Issue (#125).
+const SKILL_ISSUE_EDITS: i64 = 3;
+const SKILL_ISSUE_WINDOW: jiff::SignedDuration = jiff::SignedDuration::from_mins(2);
 
 /// `user` used these emoji keys (a message's live keys, or one reaction): each `custom:<id>`
 /// someone else uploaded is one more use for its uploader, and the use that makes ten counts the
@@ -162,4 +165,29 @@ pub async fn quoted(
         stats::add(conn, poster, stat::QUOTED_OTHERS, 1).await?;
     }
     Ok(check)
+}
+
+/// `editor` just edited their quote `quote` at `now`, in the transaction that kept the text it replaced in its edit
+/// history (an edit that changed nothing kept none, and doesn't count). The third edit of the same quote within two
+/// minutes is fumbling it: Skill Issue (#125). Only a quote's poster can edit it, so its history's edits are theirs.
+/// Returns the users to check.
+pub async fn quote_edited(
+    conn: &mut SqliteConnection,
+    editor: UserId,
+    quote: MessageId,
+    now: Timestamp,
+) -> AppResult<Vec<UserId>> {
+    let since = crate::db::stamp(now - SKILL_ISSUE_WINDOW);
+    let edits: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM message_edits WHERE message_id = ? AND replaced_at >= ?",
+    )
+    .bind(quote.to_string())
+    .bind(&since)
+    .fetch_one(&mut *conn)
+    .await?;
+    if edits < SKILL_ISSUE_EDITS {
+        return Ok(vec![]);
+    }
+    stats::set_max(conn, editor, stat::SKILL_ISSUE, 1).await?;
+    Ok(vec![editor])
 }
