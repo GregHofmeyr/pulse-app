@@ -44,6 +44,25 @@ describe('launch screen markup (index.html)', () => {
     removeLaunchScreen()
     expect(document.querySelector('#launch-screen:not(.ls-out) ~ #app .boot')).toBeNull()
   })
+  it('the logo reveal is done by 0.5s (#750), so a fast start does not cut it off', () => {
+    // every reveal animation (not the idle pulse or the give-up), with its per-bar delay: delay + duration <= 0.5s
+    const secs = (v: string) => parseFloat(v)
+    const rule = (sel: string) => html.match(new RegExp(`#launch-screen ${sel} \\{([^}]*)\\}`))![1]
+    const anims = (sel: string) => rule(sel).match(/animation: ([^;]*);/)![1].split(/, (?=ls-)/).map((a) => a.split(' '))
+    const end = (a: string[], delay: string) => secs(a[1]) + secs(delay)
+    for (const sel of ['\\.ls-bg', '\\.ls-word']) {
+      for (const a of anims(sel)) expect(end(a, a.find((x, i) => i > 1 && /^[\d.]+s$/.test(x)) ?? '0s'), sel).toBeLessThanOrEqual(0.5)
+    }
+    const bar = anims('\\.ls-bar')
+    const delays = [...html.matchAll(/animation-delay: ([^;]*);/g)].map((m) => m[1].split(', '))
+    expect(delays).toHaveLength(3)
+    for (const d of delays) {
+      bar.forEach((a, i) => {
+        if (a[0] === 'ls-pulse') expect(secs(d[i]), 'pulse waits for the reveal').toBeGreaterThanOrEqual(0.5)
+        else expect(end(a, d[i]), a[0]).toBeLessThanOrEqual(0.5)
+      })
+    }
+  })
   it('shows a static logo under prefers-reduced-motion', () => {
     const block = html.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n      \}/)![1]
     expect(block).toMatch(/\.ls-bar/)
