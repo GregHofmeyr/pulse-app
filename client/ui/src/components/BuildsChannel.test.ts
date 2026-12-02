@@ -9,11 +9,18 @@ import { FakeIntersectionObserver, fakeMatchMedia } from '../lib/testMotion'
 
 const invoke = vi.fn(async (_cmd: string, _args?: unknown): Promise<unknown> => undefined)
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: never) => invoke(cmd, args), convertFileSrc: (s: string) => s }))
+const listeners = new Map<string, (e: { payload: unknown }) => void>()
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: async (name: string, fn: (e: { payload: unknown }) => void) => {
+    listeners.set(name, fn)
+    return () => {}
+  },
+}))
 vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
 vi.stubGlobal('matchMedia', fakeMatchMedia(false).matchMedia)
 
 import BuildsChannel from './BuildsChannel.svelte'
-import { app } from '../lib/store.svelte'
+import { app, startListening } from '../lib/store.svelte'
 import { buildFeedKey } from '../lib/builds'
 import { applyEvent, applyReady, emptyState } from '../lib/state'
 import { testMe, testReady } from '../lib/testReady'
@@ -245,13 +252,62 @@ describe('BuildsChannel: gallery and list', () => {
     flushSync()
     const n = calls('list_builds').length
     app.state = applyEvent(app.state, { t: 'MessageUpdated', d: { message: build('M001', { title: 'Raven renamed' }) } }, Date.now())
-    app.state = applyEvent(app.state, { t: 'MessageCreated', d: { message: build('M003'), nonce: null } }, Date.now())
     flushSync()
     await vi.advanceTimersByTimeAsync(2000)
     flushSync()
     expect(calls('list_builds')).toHaveLength(n)
     expect(order()).toEqual(['M002', 'M001'])
     expect(document.querySelector('[data-build-id="M001"]')?.textContent).toContain('Raven renamed')
+  })
+
+  it('a new build in a searched view: the search is asked again in the background, debounced, and a match joins in place (#801)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await startListening()
+    let matches = [build('M002', { title: 'Raven' }), build('M001', { title: 'Raven old' })]
+    answer = (a) => (a.q ? matches : [build('M002'), build('M001')])
+    cmp = mount(BuildsChannel, { target: document.body, props: { channelId: 'B1', serverId: 'S1' } })
+    flushSync()
+    await vi.advanceTimersByTimeAsync(0)
+    const box = document.querySelector<HTMLInputElement>('input[type=search]')!
+    box.value = 'raven'
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(300)
+    flushSync()
+    const n = calls('list_builds').length
+    const shown = document.querySelector('[data-build-id="M002"]')
+    // a burst of two builds, one matching: one fetch, after the burst
+    matches = [build('M004', { title: 'Raven new' }), ...matches]
+    listeners.get('pulse://event')!({ payload: { t: 'MessageCreated', d: { message: build('M003'), nonce: null } } })
+    await vi.advanceTimersByTimeAsync(1000)
+    listeners.get('pulse://event')!({ payload: { t: 'MessageCreated', d: { message: build('M004', { title: 'Raven new' }), nonce: null } } })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(calls('list_builds')).toHaveLength(n)
+    await vi.advanceTimersByTimeAsync(600)
+    flushSync()
+    expect(calls('list_builds')).toHaveLength(n + 1)
+    expect(calls('list_builds').at(-1)![1]).toMatchObject({ q: 'raven', before: null })
+    expect(order()).toEqual(['M004', 'M002', 'M001'])
+    // in place: the cards already shown are the same elements (no reload, no flash)
+    expect(document.querySelector('[data-build-id="M002"]')).toBe(shown)
+  })
+
+  it('a re-search is dropped when the search changes before it lands (#801)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await startListening()
+    answer = (a) => (a.q === 'raven' ? [build('M002', { title: 'Raven' })] : a.q ? [] : [build('M002')])
+    cmp = mount(BuildsChannel, { target: document.body, props: { channelId: 'B1', serverId: 'S1' } })
+    flushSync()
+    await vi.advanceTimersByTimeAsync(0)
+    const box = document.querySelector<HTMLInputElement>('input[type=search]')!
+    box.value = 'raven'
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(300)
+    listeners.get('pulse://event')!({ payload: { t: 'MessageCreated', d: { message: build('M003'), nonce: null } } })
+    box.value = ''
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(3000)
+    flushSync()
+    expect(calls('list_builds').filter((c) => (c[1] as { q: string | null }).q === 'raven')).toHaveLength(1)
   })
 
   it("the panel's Sort picks an order and remembers it for the channel (#623)", async () => {

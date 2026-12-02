@@ -127,6 +127,9 @@ export type VoiceEvent =
   /** What you send stays well below normal speech while you talk, with Automatic gain control off, or has stopped
    * (#783): debounced by the core, sent on each change. */
   | { kind: 'mic_quiet'; quiet: boolean }
+  /** Someone's audio stalled and the self-heal won't fix it (it didn't help, or ran too recently: #793). Sent each
+   * time a stall is left unhealed. */
+  | { kind: 'heal_gave_up' }
   /** `retrying`: the core keeps trying to get the mic back by itself (false once only a rejoin helps). */
   | { kind: 'mic'; live: boolean; error: string | null; retrying?: boolean }
   /** You've been talking into a muted mic (reported for The Doos badge). */
