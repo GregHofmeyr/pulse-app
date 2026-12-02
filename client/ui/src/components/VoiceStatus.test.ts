@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { flushSync, mount, tick, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -58,6 +60,8 @@ beforeEach(async () => {
   voice.echoHintDismissed = false
   voice.micQuiet = false
   voice.quietHintDismissed = false
+  voice.healGaveUp = false
+  voice.healHintDismissed = false
   localStorage.removeItem('pulse.audio')
   voice.deviceGaps = { input: null, output: null }
   voice.micError = null
@@ -380,6 +384,49 @@ describe('VoiceStatus panel behaviour', () => {
     emit({ kind: 'mic_quiet', quiet: true })
     flushSync()
     expect(document.querySelector('.vc-quiet')).toBeNull()
+  })
+
+  it('heal_gave_up_offers_a_rejoin_of_the_same_channel', async () => {
+    // #793: the self-heal won't fix a stalled peer; the button leaves and joins the same channel again
+    connect()
+    expect(document.querySelector('.vc-heal')).toBeNull()
+    emit({ kind: 'heal_gave_up' })
+    flushSync()
+    const hint = document.querySelector('.vc-heal')
+    expect(hint?.getAttribute('role')).toBe('status')
+    expect(hint?.textContent).toContain("Can't hear someone?")
+    invoke.mockClear()
+    ;(hint?.querySelector('.vc-rejoin') as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(invoke.mock.calls.some((c) => c[0] === 'join_voice')).toBe(true))
+    const cmds = invoke.mock.calls.map((c) => c[0])
+    expect(cmds.indexOf('leave_voice'), 'leaves first').toBeGreaterThanOrEqual(0)
+    expect(cmds.indexOf('leave_voice')).toBeLessThan(cmds.indexOf('join_voice'))
+    expect((invoke.mock.calls.find((c) => c[0] === 'join_voice')![1] as { channelId: string }).channelId).toBe('V1')
+    flushSync()
+    expect(document.querySelector('.vc-heal'), 'gone once rejoining').toBeNull()
+  })
+
+  it('heal_gave_up_hint_dismisses_for_the_call', () => {
+    connect()
+    emit({ kind: 'heal_gave_up' })
+    flushSync()
+    ;(document.querySelector('.vc-heal [aria-label="Dismiss"]') as HTMLButtonElement).click()
+    flushSync()
+    expect(document.querySelector('.vc-heal')).toBeNull()
+    expect(invoke.mock.calls.some((c) => c[0] === 'leave_voice'), 'dismissing leaves nothing').toBe(false)
+    emit({ kind: 'heal_gave_up' })
+    flushSync()
+    expect(document.querySelector('.vc-heal')).toBeNull()
+    // the next call starts without it
+    emit({ kind: 'state', channel_id: null, connection: 'disconnected', controls: { muted: false, deafened: false } })
+    expect(voice.healGaveUp).toBe(false)
+    expect(voice.healHintDismissed).toBe(false)
+  })
+
+  it('the rejoin hint fits a narrow sidebar: the button wraps under the line and ellipsises', () => {
+    const css = readFileSync(resolve(__dirname, 'VoiceStatus.svelte'), 'utf8')
+    expect(css).toMatch(/\.vc-quiet, \.vc-heal \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto;/)
+    expect(css).toMatch(/\.vc-heal \.vc-rejoin \{[^}]*grid-row: 2;[^}]*max-width: 100%;[^}]*text-overflow: ellipsis;/)
   })
 
   it('mic_quiet_hint_is_hidden_when_auto_gain_is_already_on', () => {

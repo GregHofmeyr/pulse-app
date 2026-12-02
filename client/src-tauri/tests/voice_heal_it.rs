@@ -9,6 +9,7 @@
 //! child process of this test binary: a peer in this process would hold the old WebRTC runtime.
 
 use std::process::Command;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -137,6 +138,8 @@ struct HealCall {
     sam: String,
     /// Every connection state the UI was told, in order.
     states: Arc<Mutex<Vec<Connection>>>,
+    /// How many times the UI was told a stall is left unhealed (#793).
+    gave_up: Arc<AtomicU32>,
     sam_process: Option<OtherProcess>,
     _app: testing::TestApp,
 }
@@ -168,11 +171,15 @@ impl HealCall {
         let vt = api.voice_token(&sam, lounge).await.unwrap();
         let states = Arc::new(Mutex::new(Vec::new()));
         let sink = states.clone();
+        let gave_up = Arc::new(AtomicU32::new(0));
+        let gave_up_sink = gave_up.clone();
         let vm = Arc::new(
-            VoiceManager::new(Arc::new(move |e| {
-                if let VoiceEvent::State { connection, .. } = e {
-                    sink.lock().unwrap().push(connection);
+            VoiceManager::new(Arc::new(move |e| match e {
+                VoiceEvent::State { connection, .. } => sink.lock().unwrap().push(connection),
+                VoiceEvent::HealGaveUp => {
+                    gave_up_sink.fetch_add(1, Ordering::SeqCst);
                 }
+                _ => {}
             }))
             .with_self_heal(HEAL_AFTER, Duration::from_secs(600)),
         );
@@ -187,6 +194,7 @@ impl HealCall {
             lounge,
             sam: sam_id.to_string(),
             states,
+            gave_up,
             sam_process: Some(OtherProcess::sam_talks(&vt.url, &vt.token)),
             _app: app,
         }
@@ -292,6 +300,11 @@ async fn a_stalled_track_heals_on_a_new_runtime() {
     tokio::time::sleep(Duration::from_secs(HEAL_AFTER.as_secs() + 5)).await;
     assert!(call.hears_sam().await);
     assert_eq!(vm.heals(), 1);
+    assert_eq!(
+        call.gave_up.load(Ordering::SeqCst),
+        0,
+        "a heal that helped offered a rejoin"
+    );
     call.end().await;
 }
 
@@ -356,6 +369,11 @@ async fn a_heal_that_doesnt_help_is_not_retried() {
         })
         .await,
         "the failed heal wasn't recognised"
+    );
+    // #793: the UI is told, so the call can offer a rejoin
+    assert!(
+        call.gave_up.load(Ordering::SeqCst) >= 1,
+        "the UI wasn't told"
     );
     tokio::time::sleep(HEAL_AFTER * 3).await;
     assert_eq!(vm.heals(), 1, "healed again");
