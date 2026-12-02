@@ -945,6 +945,9 @@ button, .menu-item, [role='option'], .hover-row { transition: background-color v
 /* While you stream, the UI stops animating so it doesn't cost game frames (spec 3.3). */
 .streaming *, .streaming *::before, .streaming *::after,
 .unfocused *, .unfocused *::before, .unfocused *::after { animation-play-state: paused !important; transition: none !important; }
+/* except the launch screen (#750): Pulse often starts behind another window (at sign-in, from the tray), and a paused
+   reveal left the logo invisible until you focused it. It plays once and goes. */
+.unfocused #launch-screen *, .unfocused #launch-screen *::before, .unfocused #launch-screen *::after { animation-play-state: running !important; }
 /* Settings panes (Voice & Audio, Chat): page layout, and a labelled field. */
 .settings-pane { display: flex; flex-direction: column; gap: 20px; }
 .settings-pane > h2 { margin: 0; font-size: 20px; font-weight: 600; }
