@@ -85,21 +85,14 @@ export function observe(el: Element, cb: (visible: boolean) => void): () => void
 
 export type AnimateState = { focused: boolean; visible: boolean; hovered: boolean; reducedMotion: boolean; streaming: boolean }
 
-/** Profile pictures (plan reconciliation 13): cards animate when focused and on-screen; lists only under the pointer. "Animate emoji" does not apply. */
-export function shouldAnimateProfile(place: 'card' | 'list', s: AnimateState): boolean {
+/** Profile pictures (plan reconciliation 13): cards animate when focused and on-screen; lists only under the pointer.
+ *  On WebKitGTK a card's animated picture or banner also waits for the pointer: playing one there pinned the web
+ *  process's main thread and, on an Intel iGPU, held about 13 GB of buffer memory for as long as it played (measured
+ *  live, 2 Dec 2026; with WEBKIT_DISABLE_DMABUF_RENDERER the memory stayed flat but the stall ran three times as long).
+ *  This replaces the brief 5 s play (#806). "Animate emoji" does not apply. */
+export function shouldAnimateProfile(place: 'card' | 'list', s: AnimateState, webkitGtk: boolean = onWebKitGtk()): boolean {
   if (s.streaming || !s.focused || !s.visible || s.reducedMotion) return false
-  return place === 'card' || s.hovered
-}
-
-/** How long a card's animated picture plays on WebKitGTK before it rests on its still (#806). */
-export const BRIEF_MS = 5000
-
-/** A profile picture's or banner's brief play (#806): on WebKitGTK a card's animated picture (which would play for as
- *  long as the card is open) plays BRIEF_MS, then rests until hovered. Each frame of it re-composites the whole window
- *  there (a 20 fps banner measured at about +0.8 CPU-s in 6 s in WebKitGTK 2.54 at 2560x1600); WebView2 keeps it moving.
- *  0: no limit (lists animate only while hovered anyway). */
-export function profileBrief(place: 'list' | 'card', webkitGtk: boolean = onWebKitGtk()): number {
-  return place === 'card' && webkitGtk ? BRIEF_MS : 0
+  return (place === 'card' && !webkitGtk) || s.hovered
 }
 
 /**

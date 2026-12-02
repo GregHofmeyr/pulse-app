@@ -111,6 +111,13 @@ describe('shouldAnimateProfile', () => {
     expect(shouldAnimateProfile('card', { ...on, streaming: true })).toBe(false)
     expect(shouldAnimateProfile('list', { ...on, hovered: true, streaming: true })).toBe(false)
   })
+  it('on WebKitGTK cards wait for the pointer too', async () => {
+    const { shouldAnimateProfile } = await fresh()
+    expect(shouldAnimateProfile('card', on, true)).toBe(false)
+    expect(shouldAnimateProfile('card', { ...on, hovered: true }, true)).toBe(true)
+    expect(shouldAnimateProfile('card', { ...on, hovered: true, focused: false }, true)).toBe(false)
+    expect(shouldAnimateProfile('list', { ...on, hovered: true }, true)).toBe(true)
+  })
   it("Animate emoji = never doesn't stop avatars", async () => {
     const m = await fresh()
     m.setAnimateMode('never')
@@ -239,18 +246,11 @@ describe('wireEmoji', () => {
   })
 })
 
-// #806: on WebKitGTK every frame of an animated picture re-composites the whole window, so a card's plays briefly
+// #806: wireAnimated's brief play (no longer used by profile cards, which wait for the pointer on WebKitGTK)
 describe('a brief play (#806)', () => {
   const STILL = 'pulse-media://localhost/still'
   const ANIM = 'pulse-media://localhost/anim'
   afterEach(() => vi.useRealTimers())
-
-  it('profileBrief limits only a card, only on WebKitGTK', async () => {
-    const m = await fresh()
-    expect(m.profileBrief('card', true)).toBe(m.BRIEF_MS)
-    expect(m.profileBrief('card', false)).toBe(0)
-    expect(m.profileBrief('list', true)).toBe(0)
-  })
 
   it('plays that long, rests on the still, plays again while hovered, and starts over after going off screen', async () => {
     vi.useFakeTimers()

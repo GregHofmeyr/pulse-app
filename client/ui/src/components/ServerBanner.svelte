@@ -4,13 +4,13 @@
   import type { Attachment } from 'svelte/attachments'
   import { avatarColors } from '../lib/avatar'
   import { mediaUrl } from '../lib/emoji'
-  import { profileBrief, shouldAnimateProfile, wireAnimated } from '../lib/animate.svelte'
+  import { shouldAnimateProfile, wireAnimated } from '../lib/animate.svelte'
 
   let { id, hash = null, still = null }: { id: string; hash?: string | null; still?: string | null } = $props()
 
   const colors = $derived(avatarColors(id))
   const wire = $derived<Attachment<HTMLImageElement>>((img) => {
-    if (hash && still && still !== hash) return wireAnimated(img, mediaUrl(hash), mediaUrl(still), (s) => shouldAnimateProfile('card', s), undefined, profileBrief('card'))
+    if (hash && still && still !== hash) return wireAnimated(img, mediaUrl(hash), mediaUrl(still), (s) => shouldAnimateProfile('card', s))
   })
 </script>
 

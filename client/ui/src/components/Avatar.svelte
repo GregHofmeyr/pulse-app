@@ -3,7 +3,7 @@
   import { app } from '../lib/store.svelte'
   import { userOf } from '../lib/selectors'
   import { mediaUrl, smallAvatarFits, smallMediaUrl } from '../lib/emoji'
-  import { profileBrief, shouldAnimateProfile, wireAnimated } from '../lib/animate.svelte'
+  import { shouldAnimateProfile, wireAnimated } from '../lib/animate.svelte'
   import { openCard } from '../lib/profileCard.svelte'
   import type { Attachment } from 'svelte/attachments'
 
@@ -39,7 +39,7 @@
 
   // An animated avatar shows its still until the rule says otherwise; a still-only one never changes.
   const wire = $derived<Attachment<HTMLImageElement>>((img) => {
-    if (animated) return wireAnimated(img, mediaUrl(hash!), stillSrc!, (s) => shouldAnimateProfile(place, s), () => over || !!hovered?.(), profileBrief(place))
+    if (animated) return wireAnimated(img, mediaUrl(hash!), stillSrc!, (s) => shouldAnimateProfile(place, s), () => over || !!hovered?.())
   })
   // Only an animated avatar watches the pointer (it plays while hovered). A touch tap ends with the touch.
   const track: Attachment<HTMLElement> = (el) => {
