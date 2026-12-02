@@ -227,13 +227,24 @@ describe('VolumeMixer collapsible sections (#164)', () => {
   const toggle = (title: string) => section(title).querySelector<HTMLButtonElement>('h4 button')!
   const body = (title: string) => document.getElementById(toggle(title).getAttribute('aria-controls')!)!
 
-  it('every section starts open, with a chevron toggle in its heading', () => {
+  const others = ['Call sounds', 'Stream sounds', 'Notifications', 'Media']
+
+  it('only Calls starts open (#755), every section with a chevron toggle in its heading', () => {
     show()
-    for (const t of ['Calls', 'Call sounds', 'Stream sounds', 'Notifications', 'Media']) {
-      expect(toggle(t).getAttribute('aria-expanded'), t).toBe('true')
-      expect(toggle(t).querySelector('svg'), t).not.toBeNull()
-      expect(body(t).inert, t).toBe(false)
+    expect(toggle('Calls').getAttribute('aria-expanded')).toBe('true')
+    expect(body('Calls').inert).toBe(false)
+    for (const t of others) {
+      expect(toggle(t).getAttribute('aria-expanded'), t).toBe('false')
+      expect(body(t).inert, t).toBe(true)
     }
+    for (const t of ['Calls', ...others]) expect(toggle(t).querySelector('svg'), t).not.toBeNull()
+  })
+
+  it('a saved choice beats the default (#755): someone who had everything open keeps it open', () => {
+    localStorage.setItem('pulse.mixerCollapsed', '[]')
+    reloadMixerCollapsed()
+    show()
+    for (const t of ['Calls', ...others]) expect(body(t).inert, t).toBe(false)
   })
 
   it('collapsing hides only its rows; the master slider and Reset stay in the header', () => {
@@ -245,7 +256,7 @@ describe('VolumeMixer collapsible sections (#164)', () => {
     expect(body('Calls').contains(slider('Voices'))).toBe(true)
     expect(slider('Calls volume').closest('[inert]')).toBeNull()
     expect(button('Reset Calls to defaults').closest('[inert]')).toBeNull()
-    expect(body('Call sounds').inert).toBe(false)
+    expect(body('Call sounds').inert).toBe(true)
     toggle('Calls').click()
     flushSync()
     expect(body('Calls').inert).toBe(false)
@@ -272,24 +283,25 @@ describe('VolumeMixer collapsible sections (#164)', () => {
     expect(col('row')).toBe(col('head'))
   })
 
-  it('remembers which sections are closed on this device', () => {
+  it('remembers which sections are open and closed on this device', () => {
     show()
     toggle('Media').click()
-    toggle('Stream sounds').click()
+    toggle('Calls').click()
     flushSync()
     unmount(cmp!)
     cmp = undefined
     reloadMixerCollapsed()
     show()
-    expect(body('Media').inert).toBe(true)
+    expect(body('Media').inert).toBe(false)
+    expect(body('Calls').inert).toBe(true)
     expect(body('Stream sounds').inert).toBe(true)
-    expect(body('Calls').inert).toBe(false)
   })
 
-  it('a garbled saved value opens everything', () => {
+  it('a garbled saved value falls back to the default', () => {
     localStorage.setItem('pulse.mixerCollapsed', '{nope')
     reloadMixerCollapsed()
     show()
     expect(body('Calls').inert).toBe(false)
+    expect(body('Media').inert).toBe(true)
   })
 })
