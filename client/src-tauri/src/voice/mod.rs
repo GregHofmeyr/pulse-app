@@ -218,9 +218,20 @@ impl CloseRoom for Room {
     async fn close_room(&self) {
         // nothing to retry (the room is let go either way), but a bug report should show it
         if let Err(e) = self.close().await {
-            tracing::warn!(error = %e, room = %self.name(), "voice: room close failed");
+            if close_error_is_expected(&e) {
+                tracing::debug!(error = %e, room = %self.name(), "voice: room close failed");
+            } else {
+                tracing::warn!(error = %e, room = %self.name(), "voice: room close failed");
+            }
         }
     }
+}
+
+/// A close that found the room already closed (the old room after a voice self-heal: LiveKit
+/// drops it once the next room joins with the same identity) is expected: logged at debug so it stays out of bug reports
+/// (#793). Every other close error keeps its warning.
+fn close_error_is_expected(e: &RoomError) -> bool {
+    matches!(e, RoomError::AlreadyClosed)
 }
 
 /// A connected room that no session owns yet. A dropped livekit `Room` stays connected (its task
@@ -3472,6 +3483,18 @@ pub(crate) fn room_options() -> RoomOptions {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn closing_an_already_closed_room_is_expected_other_close_errors_are_not() {
+        use super::close_error_is_expected as expected;
+        use livekit::prelude::RoomError;
+        assert!(
+            expected(&RoomError::AlreadyClosed),
+            "the old room after a heal"
+        );
+        assert!(!expected(&RoomError::Internal("x".into())));
+        assert!(!expected(&RoomError::TrackAlreadyPublished));
+    }
+
     #[test]
     fn publish_allowed_without_permission_info() {
         assert!(publish_allowed(None));
