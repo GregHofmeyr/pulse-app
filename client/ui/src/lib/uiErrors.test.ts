@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const uiLog = vi.fn()
-vi.mock('./tauri', () => ({ api: { uiLog: (...a: unknown[]) => uiLog(...a) } }))
+vi.mock('./tauri', async () => ({ api: (await import('./testTauri')).strictApi({ uiLog: (...a: unknown[]) => uiLog(...a) }) }))
 
 import { logUncaughtErrors } from './uiErrors'
 

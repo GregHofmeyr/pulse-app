@@ -4,8 +4,8 @@ import { applyEvent, emptyState, type AppState } from './state'
 import { noteReactionEvent, react } from './reactions'
 import { api } from './tauri'
 
-vi.mock('./tauri', () => ({
-  api: { addReaction: vi.fn(), removeReaction: vi.fn(), listReactors: vi.fn() },
+vi.mock('./tauri', async () => ({
+  api: (await import('./testTauri')).strictApi({ addReaction: vi.fn(), removeReaction: vi.fn(), listReactors: vi.fn() }),
   errorText: (e: unknown) => String(e),
 }))
 

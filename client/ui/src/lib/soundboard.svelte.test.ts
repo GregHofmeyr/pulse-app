@@ -9,11 +9,11 @@ const voiceState = vi.hoisted(() => ({ channelId: 'V1' as string | null, speakin
 vi.mock('./voice.svelte', () => ({ voice: voiceState }))
 const play = vi.fn(async () => {})
 const warm = vi.fn(async () => {})
-vi.mock('./tauri', () => ({
-  soundboardCmd: {
+vi.mock('./tauri', async () => ({
+  soundboardCmd: (await import('./testTauri')).strictApi({
     play: (...a: unknown[]) => (play as (...x: unknown[]) => Promise<void>)(...a),
     warm: (...a: unknown[]) => (warm as (...x: unknown[]) => Promise<void>)(...a),
-  },
+  }),
 }))
 
 import { callChanged, setSoundMute, setSoundboardVolume, soundboard, startSoundboardListening } from './soundboard.svelte'
