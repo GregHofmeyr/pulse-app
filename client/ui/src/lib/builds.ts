@@ -199,7 +199,7 @@ function withHeld(m: Message, old: Message): Message {
 }
 
 /** A copy of yours of a channel's build: in any of its feeds, else the open build page's. */
-function heldCopy(s: AppState, channel: string, id: string): Message | undefined {
+export function heldCopy(s: AppState, channel: string, id: string): Message | undefined {
   for (const feed of Object.values(s.buildFeeds)) {
     if (feed.channelId !== channel) continue
     const m = feed.items.find((x) => x.id === id)
@@ -417,4 +417,4 @@ export function buildRights(s: AppState, serverId: string, m: Message): { edit: 
 }
 
 /** The build page's quick-access menu entries: Pin to side (#619) and Pop out (#620). */
-export type BuildActionItem = 'pin' | 'popout'
+export type BuildActionItem = 'pin' | 'popout' | 'forward'

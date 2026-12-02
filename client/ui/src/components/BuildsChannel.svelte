@@ -8,6 +8,7 @@
   import BuildMenu from './BuildMenu.svelte'
   import BuildsSelectBar from './BuildsSelectBar.svelte'
   import DeleteBuildsDialog from './DeleteBuildsDialog.svelte'
+  import ForwardPicker from './ForwardPicker.svelte'
   import Icon from './Icon.svelte'
   import BuildPage from './BuildPage.svelte'
   import BuildQuickAdd from './BuildQuickAdd.svelte'
@@ -348,8 +349,14 @@
   /** Delete…, asked first: the builds it deletes, how many of the selection it skips, and how. */
   let asking = $state<{ count: number; skipped: number; go: () => Promise<void> } | null>(null)
   const report = (what: string) => (e: unknown) => { ui.notice = `Couldn't ${what}: ${errorText(e)}` }
+  /** Forward… (#801): the chat picker, hung off the build's card or row. */
+  let forwarding = $state<{ message: Message; anchor: HTMLElement } | null>(null)
   function pickMenu(it: BuildMenuItem, m: Message) {
     if (it === 'open') return openPage(m)
+    if (it === 'forward') {
+      const anchor = scroller?.querySelector<HTMLElement>(`[data-build-id="${m.id}"]`)
+      return void (anchor && (forwarding = { message: m, anchor }))
+    }
     if (it === 'edit') return void (editing = m)
     if (it === 'select') return startSelecting(m)
     if (it === 'favourite' || it === 'unfavourite') return toggleFavourite(m, it === 'favourite')
@@ -525,6 +532,9 @@
 {#each menu ? [menu] : [] as mm (mm)}
   <BuildMenu message={mm.message} {serverId} x={mm.x} y={mm.y} opener={mm.opener} onPick={pickMenu} onClose={() => (menu = null)} />
 {/each}
+{#if forwarding}
+  <ForwardPicker anchor={forwarding.anchor} message={forwarding.message} author={nameOf(forwarding.message.author_id)} onClose={() => (forwarding = null)} />
+{/if}
 {#if asking}
   <DeleteBuildsDialog count={asking.count} skipped={asking.skipped} onConfirm={asking.go} onClose={() => (asking = null)} />
 {/if}

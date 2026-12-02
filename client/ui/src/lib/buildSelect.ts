@@ -8,7 +8,7 @@ import type { IconName } from '../components/Icon.svelte'
 type Rights = ReturnType<typeof buildRights>
 
 /** A build's right-click menu items, in order. */
-export type BuildMenuItem = 'open' | 'favourite' | 'unfavourite' | 'edit' | 'archive' | 'restore' | 'delete' | 'select'
+export type BuildMenuItem = 'open' | 'favourite' | 'unfavourite' | 'forward' | 'edit' | 'archive' | 'restore' | 'delete' | 'select'
 
 /** Edit for its author; Archive (or Restore) and Delete for its author or the server's owner, as the build page's
  *  Actions menu (`buildRights`); Open, Favourite (or Unfavourite: your own star) and Select for anyone. */
@@ -16,6 +16,8 @@ export function buildMenuItems(r: Rights, archived: boolean, favourite: boolean)
   return [
     'open',
     favourite ? 'unfavourite' : 'favourite',
+    // as a link card to its page (#801)
+    'forward',
     ...(r.edit ? (['edit'] as const) : []),
     ...(r.archive ? [archived ? ('restore' as const) : ('archive' as const)] : []),
     ...(r.delete ? (['delete'] as const) : []),

@@ -922,12 +922,21 @@ async fn a_retried_create_gets_the_same_build() {
     assert_eq!(list(&w.app, &w.alex.1, w.ch.id, "").await.len(), 1);
 }
 
-/// A build itself isn't forwarded, as a quote or a clip isn't (#631).
+/// A build is forwarded as a link card to its page (#801): where it is and who made it, none of it carried along (no
+/// title, notes, screenshots or links), so a reader outside its server learns only that it's a build. Its screenshots
+/// aren't reachable through the forward either.
 #[tokio::test]
-async fn a_build_isnt_forwarded() {
+async fn a_build_is_forwarded_as_a_link_card() {
     let w = world().await;
     let text = general(&w.app, &w.alex.1, w.server).await;
-    let m = build_ok(&w.app, &w.alex.1, w.ch.id, json!({ "title": "Raven crit" })).await;
+    let a = shot(&w.app, &w.alex.1, w.ch.id).await;
+    let m = build_ok(
+        &w.app,
+        &w.alex.1,
+        w.ch.id,
+        json!({ "title": "Raven crit", "notes": "secret sauce", "attachments": [a] }),
+    )
+    .await;
     let r = post_json(
         &w.app,
         &w.alex.1,
@@ -935,7 +944,57 @@ async fn a_build_isnt_forwarded() {
         json!({ "channel_id": text.id }),
     )
     .await;
-    assert_eq!(r.status(), 400);
+    assert_eq!(r.status(), 200);
+    let fwd: Message = r.json().await.unwrap();
+    assert_eq!(fwd.content, "↪ Forwarded a build");
+    assert!(fwd.attachments.is_empty(), "no screenshots carried");
+    let f = fwd.forwarded.unwrap();
+    assert_eq!(f.message_id, m.id);
+    assert_eq!(f.channel_kind, ChannelKind::Builds);
+    assert_eq!(f.thread_root_id, None);
+    assert_eq!(f.channel_name, w.ch.name, "named in its own server");
+    assert_eq!(f.content, "");
+    assert!(f.embeds.is_empty());
+    assert!(!f.unavailable);
+
+    // to kim, outside the server: nothing names the channel, and the forward opens none of its files
+    let (kim_id, kim) = register(&w.app, "kim").await;
+    let dm = create_dm(&w.app, &w.alex.1, &[kim_id]).await;
+    let r = post_json(
+        &w.app,
+        &w.alex.1,
+        &format!("/messages/{}/forward", m.id),
+        json!({ "channel_id": dm.id }),
+    )
+    .await;
+    assert_eq!(r.status(), 200);
+    let fwd: Message = r.json().await.unwrap();
+    let f = fwd.forwarded.as_ref().unwrap();
+    assert_eq!(f.channel_name, None);
+    assert_eq!(f.content, "");
+    let urls: Vec<serde_json::Value> = get_json(
+        &w.app,
+        &kim,
+        &format!("/messages/{}/attachments/urls", fwd.id),
+    )
+    .await;
+    assert!(
+        urls.is_empty(),
+        "the build's screenshots through the forward: {urls:?}"
+    );
+
+    // deleted, the card says it's gone
+    let r = w
+        .app
+        .http
+        .delete(w.app.url(&format!("/builds/{}", m.id)))
+        .bearer_auth(&w.alex.1)
+        .send()
+        .await
+        .unwrap();
+    assert!(r.status().is_success(), "delete build: {}", r.status());
+    let seen: Vec<Message> = get_json(&w.app, &kim, &format!("/channels/{}/messages", dm.id)).await;
+    assert!(seen[0].forwarded.as_ref().unwrap().unavailable);
 }
 
 /// A comment on a build is forwarded as any reply is (#631): the forward names the builds channel and the build.

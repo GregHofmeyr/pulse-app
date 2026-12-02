@@ -12,9 +12,9 @@ const action = (k: string) => BULK_ACTIONS.find((a) => a.key === k)!
 
 describe('buildMenuItems', () => {
   it('offers Edit to the author, Archive and Delete to the author or owner, Open, Favourite and Select to anyone', () => {
-    expect(buildMenuItems({ edit: true, archive: true, delete: true }, false, false)).toEqual(['open', 'favourite', 'edit', 'archive', 'delete', 'select'])
-    expect(buildMenuItems({ edit: false, archive: true, delete: true }, true, true)).toEqual(['open', 'unfavourite', 'restore', 'delete', 'select'])
-    expect(buildMenuItems({ edit: false, archive: false, delete: false }, false, false)).toEqual(['open', 'favourite', 'select'])
+    expect(buildMenuItems({ edit: true, archive: true, delete: true }, false, false)).toEqual(['open', 'favourite', 'forward', 'edit', 'archive', 'delete', 'select'])
+    expect(buildMenuItems({ edit: false, archive: true, delete: true }, true, true)).toEqual(['open', 'unfavourite', 'forward', 'restore', 'delete', 'select'])
+    expect(buildMenuItems({ edit: false, archive: false, delete: false }, false, false)).toEqual(['open', 'favourite', 'forward', 'select'])
   })
 })
 

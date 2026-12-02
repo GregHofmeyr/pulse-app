@@ -53,6 +53,9 @@ pub fn stand_in(view: &Forwarded) -> String {
     if view.gif.is_some() {
         return "↪ Forwarded a GIF".to_owned();
     }
+    if view.channel_kind == ChannelKind::Builds && view.thread_root_id.is_none() {
+        return "↪ Forwarded a build".to_owned();
+    }
     STAND_IN.to_owned()
 }
 
@@ -196,6 +199,11 @@ async fn view(
     out.content = f.content.clone();
     out.gif = f.gif.clone();
     out.unavailable = false;
+    // A build itself (#801): a link card to its page, nothing of it carried along. Its screenshots and video are the
+    // server's to show, to its members, who see the build from their own copy; the card says only where it is.
+    if channel_kind == ChannelKind::Builds && out.thread_root_id.is_none() {
+        return Ok((out, vec![]));
+    }
     // The original's previews and files, read as a message of its own.
     let mut original = [skeleton(f)];
     crate::embeds::attach(db, &mut original).await?;
@@ -284,13 +292,16 @@ pub async fn attach(db: &SqlitePool, msgs: &mut [Message]) -> AppResult<()> {
     Ok(())
 }
 
-/// Whose files a message's file links are: a live forward's are its original's. `None`: its own.
+/// Whose files a message's file links are: a live forward's are its original's. `None`: its own. A forwarded build's
+/// stay its own (#801): the card carries none of them, and a reader outside its server mustn't reach them through it.
 pub(crate) async fn files_of(db: &SqlitePool, message: MessageId) -> AppResult<Option<MessageId>> {
-    let source: Option<String> =
-        sqlx::query_scalar("SELECT source_id FROM message_forwards WHERE message_id = ?")
-            .bind(message.to_string())
-            .fetch_optional(db)
-            .await?;
+    let source: Option<String> = sqlx::query_scalar(
+        "SELECT f.source_id FROM message_forwards f WHERE f.message_id = ?
+           AND NOT EXISTS (SELECT 1 FROM builds b WHERE b.message_id = f.source_id)",
+    )
+    .bind(message.to_string())
+    .fetch_optional(db)
+    .await?;
     source.as_deref().map(parse).transpose()
 }
 
@@ -381,8 +392,8 @@ async fn target(s: &AppState, me: UserId, id: ChannelId) -> AppResult<Channel> {
 }
 
 /// `POST /messages/{id}/forward`: the forward, as a send answers. The original must be a live message `me` can see (a
-/// server's: as a member; 404 otherwise) that is plain words, files or a GIF (not a quote, clip, poll, plan or system
-/// line: 400), and the target a chat they can post in. Rate limited as a send and as a forward.
+/// server's: as a member; 404 otherwise) that is plain words, files or a GIF, or a build (a link card to its page,
+/// #801); not a quote, clip, poll, plan or system line (400). The target must be a chat they can post in. Rate limited as a send and as a forward.
 async fn forward(
     State(s): State<AppState>,
     AuthUser(me): AuthUser,
@@ -404,8 +415,8 @@ async fn forward(
         return Err(AppError::NotFound);
     }
     // A forward names the kind of chat its original was in: every client reads `builds` since protocol 5 (#634, the
-    // gateway's minimum), so a comment on a build can be forwarded (#631). A build itself can't, as a quote or a clip
-    // can't (the `special` check below).
+    // gateway's minimum), so a comment on a build can be forwarded (#631). A build itself goes as a link card (#801):
+    // none of it is stored, so a reader outside its server learns only that it's a build; members open its page.
     let stored = match &src.forwarded {
         // a forward's original, as it was forwarded
         Some(f) if f.unavailable => {
@@ -420,6 +431,15 @@ async fn forward(
             source_created_at: f.created_at.clone(),
             content: f.content.clone(),
             gif: f.gif.clone(),
+            has_comment: false,
+        },
+        None if src.build.is_some() && src.thread_root_id.is_none() => Stored {
+            source_id: src.id,
+            source_channel_id: src.channel_id,
+            source_author_id: src.author_id,
+            source_created_at: src.created_at.clone(),
+            content: String::new(),
+            gif: None,
             has_comment: false,
         },
         None => {

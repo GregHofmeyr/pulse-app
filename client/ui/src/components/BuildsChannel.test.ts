@@ -366,9 +366,19 @@ describe('BuildsChannel: right-click menu', () => {
     pages = [[mine('M002'), build('M001')]]
     await show()
     rightClick(card('M002'))
-    expect(items()).toEqual(['Open', 'Favourite', 'Edit', 'Archive', 'Delete…', 'Select'])
+    expect(items()).toEqual(['Open', 'Favourite', 'Forward…', 'Edit', 'Archive', 'Delete…', 'Select'])
     rightClick(card('M001'))
-    expect(items()).toEqual(['Open', 'Favourite', 'Select'])
+    expect(items()).toEqual(['Open', 'Favourite', 'Forward…', 'Select'])
+  })
+
+  it('Forward… opens the chat picker for the build (#801)', async () => {
+    pages = [[build('M001')]]
+    await show()
+    rightClick(card('M001'))
+    item('Forward…').click()
+    flushSync()
+    const picker = document.querySelector<HTMLElement>('[role=dialog][aria-label="Forward message"]')!
+    expect(picker.querySelector('.preview')!.textContent).toContain('Build M001')
   })
 
   it("the server's owner gets Archive and Delete on anyone's, but not Edit", async () => {
@@ -376,7 +386,7 @@ describe('BuildsChannel: right-click menu', () => {
     pages = [[build('M001')]]
     await show()
     rightClick(card('M001'))
-    expect(items()).toEqual(['Open', 'Favourite', 'Archive', 'Delete…', 'Select'])
+    expect(items()).toEqual(['Open', 'Favourite', 'Forward…', 'Archive', 'Delete…', 'Select'])
   })
 
   it('opens from the keyboard (the menu key or Shift+F10) with the focus on its first item', async () => {
@@ -401,7 +411,7 @@ describe('BuildsChannel: right-click menu', () => {
     const row = document.querySelector<HTMLElement>('.build-row .open')!
     row.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }))
     flushSync()
-    expect(items()).toEqual(['Open', 'Favourite', 'Edit', 'Archive', 'Delete…', 'Select'])
+    expect(items()).toEqual(['Open', 'Favourite', 'Forward…', 'Edit', 'Archive', 'Delete…', 'Select'])
   })
 
   it('Open opens the build page; Archive archives it', async () => {

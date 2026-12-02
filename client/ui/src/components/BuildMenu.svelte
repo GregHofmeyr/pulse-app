@@ -26,6 +26,7 @@
     open: { label: 'Open', icon: 'expand' },
     favourite: { label: 'Favourite', icon: 'star' },
     unfavourite: { label: 'Unfavourite', icon: 'star' },
+    forward: { label: 'Forward…', icon: 'message' },
     edit: { label: 'Edit', icon: 'pencil' },
     archive: { label: 'Archive', icon: 'inbox' },
     restore: { label: 'Restore', icon: 'inbox' },
