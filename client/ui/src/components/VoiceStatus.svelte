@@ -107,6 +107,14 @@
       <button class="btn btn-secondary vc-agc" data-tip="Turn on Automatic gain control" onclick={() => void voiceApi.turnOnAutoGain().catch(() => {})}>Turn on auto gain</button>
     </p>
   {/if}
+  {#if voice.healGaveUp && !voice.healHintDismissed && voice.channelId}
+    <!-- #793: the self-heal won't fix someone's stalled audio; a rejoin of your own may -->
+    <p class="vc-mic vc-echo vc-heal" role="status">
+      <span>Can't hear someone?</span>
+      <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissHealHint()}><Icon name="x" size={14} /></button>
+      <button class="btn btn-secondary vc-rejoin" data-tip="Leave and join this channel again" onclick={() => void voiceApi.rejoin().catch(() => {})}>Rejoin</button>
+    </p>
+  {/if}
   <!-- the call card: its connection details, then (in a call) Go Live and Soundboard (#221), right above the account
        row's mute and deafen -->
   <div class="vc-card">
@@ -164,6 +172,6 @@
   .vc-echo { display: flex; align-items: center; gap: 8px; }
   .vc-echo span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   /* the button under the line, so the text keeps its width in the narrowest sidebar */
-  .vc-quiet { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
-  .vc-quiet .vc-agc { grid-row: 2; justify-self: start; display: block; padding: 2px 8px; border: 1px solid var(--warn-text); background: transparent; color: var(--warn-text); font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vc-quiet, .vc-heal { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+  .vc-quiet .vc-agc, .vc-heal .vc-rejoin { grid-row: 2; justify-self: start; display: block; padding: 2px 8px; border: 1px solid var(--warn-text); background: transparent; color: var(--warn-text); font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
