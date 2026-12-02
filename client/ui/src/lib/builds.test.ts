@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildFeedKey, buildCursor, compareBuilds, feedCursor, buildThumb, refreshedBuild, unsureBuilds, isArchived, isQuickDrop, loadBuildPage, matchesBuildFilter, openBuildFeed, buildFeedFailed, setBuildFacets, buildFacetsOf, dropSearchFacets } from './builds'
+import { buildFeedKey, buildCursor, compareBuilds, feedCursor, buildThumb, refreshedBuild, searchRefreshed, unsureBuilds, isArchived, isQuickDrop, loadBuildPage, matchesBuildFilter, openBuildFeed, buildFeedFailed, setBuildFacets, buildFacetsOf, dropSearchFacets } from './builds'
 import { applyEvent, applyReady, emptyState, type AppState } from './state'
 import type { Message } from './protocol/Message'
 import type { Build } from './protocol/Build'
@@ -311,6 +311,33 @@ describe('sorted feeds (#786)', () => {
     expect(ids(s, key)?.slice(0, 3)).toEqual(['M1', 'M8', 'M2'])
     // after the cursor ('zz'): it comes with a later page
     s = applyEvent(s, created(build('M9', { title: '~~~' })), 0)
+    expect(ids(s, key)).not.toContain('M9')
+  })
+
+  it('a background re-search adds only the new matches, in place, keeping the feed\'s pages (#801)', () => {
+    // a full first page (not at the end yet), newest first
+    const key = buildFeedKey('B1', { q: 'raven' })
+    let s = openBuildFeed(emptyState(), 'B1', { q: 'raven' })
+    const page = Array.from({ length: 30 }, (_, i) => build(`M${String(50 - i).padStart(3, '0')}`))
+    s = loadBuildPage(s, key, page)
+    const before = s.buildFeeds[key]
+    s = searchRefreshed(s, key, [build('M099'), ...page.slice(0, 29)])
+    const feed = s.buildFeeds[key]
+    expect(feed.items.map((m) => m.id).slice(0, 3)).toEqual(['M099', 'M050', 'M049'])
+    expect(feed.items).toHaveLength(31)
+    // where the next page starts and whether the end was reached are kept
+    expect(feed.cursor).toEqual(before.cursor)
+    expect(feed.start).toBe(false)
+    // nothing new: the same state, so nothing redraws
+    expect(searchRefreshed(s, key, page.slice(0, 5))).toBe(s)
+    // a dropped feed stays dropped
+    expect(searchRefreshed(s, buildFeedKey('B1', { q: 'other' }), [build('M100')])).toBe(s)
+  })
+
+  it('a background re-search places a new match in a sorted search\'s order, only as far as it reaches (#801)', () => {
+    const [s0, key] = sorted({ sort: 'title', q: 'raven' }, [build('M1', { title: 'Alpha' }), build('M2', { title: 'Gamma' })], true)
+    let s = searchRefreshed(s0, key, [build('M8', { title: 'beta' }), build('M9', { title: '~~~' })])
+    expect(ids(s, key)?.slice(0, 3)).toEqual(['M1', 'M8', 'M2'])
     expect(ids(s, key)).not.toContain('M9')
   })
 
