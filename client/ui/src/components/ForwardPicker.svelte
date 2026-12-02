@@ -108,13 +108,15 @@
 
 <style>
   .forward { width: 360px; max-width: calc(100vw - 12px); max-height: 460px; padding: 12px; gap: 8px; color: var(--text); outline: none; --pop-origin: top left; }
+  /* only the list gives way when the picker is short: the rest keeps its height (#801 title was clipped) */
+  .forward > :not(.list) { flex-shrink: 0; }
   h3 { margin: 0; }
   .preview { margin: 0; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .preview strong { color: var(--text); }
   .list { flex: 1; min-height: 80px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
   .target { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; }
   .target:hover, .target:focus-visible { background: var(--bg-4); }
-  .target.on { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--focus-ring); }
+  .target.on { background: var(--accent-soft); }
   .name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .context { flex: 1; min-width: 0; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .comment { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
