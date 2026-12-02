@@ -36,7 +36,9 @@ function show(m: Message, mine = false) {
       C1: { id: 'C1', server_id: 'S1', kind: 'text', name: 'general', position: 0 },
       C2: { id: 'C2', server_id: 'S1', kind: 'text', name: 'plans', position: 1 },
       D1: { id: 'D1', server_id: null, kind: 'dm', name: null, position: 0 },
+      B1: { id: 'B1', server_id: 'S1', kind: 'builds', name: 'raven-builds', position: 2 },
     },
+    games: { S1: [{ id: 'G1', server_id: 'S1', name: 'The First Descendant', created_by: 'U2', created_at: '2026-10-01T00:00:00Z' }] },
     dmMembers: { D1: ['U1', 'U2'] },
     people: { U2: { user: { ...me, id: 'U2', username: 'sam', display_name: 'sam' } } as never },
     messages: { C1: [m] },
@@ -60,6 +62,7 @@ beforeEach(() => {
   invoke.mockImplementation(async () => undefined)
   ui.notice = null
   ui.goTo = null
+  ui.openBuild = null
 })
 afterEach(() => {
   if (cmp) unmount(cmp)
@@ -137,6 +140,41 @@ describe('a forward (#302)', () => {
     card.querySelector<HTMLButtonElement>('.head')!.click()
     await flushMicrotasks(6)
     expect(ui.goTo).toBeNull()
+    expect(ui.notice).toContain("can't see")
+  })
+
+  it('a forwarded build is a link card (#801): its title and game from your copy, opening its page', async () => {
+    const build = msg({ id: 'M9', channel_id: 'B1', content: '', build: {
+      title: 'Raven crit', title_auto: false, game_id: 'G1', game_guessed: false, link: null, notes: null, quick_drop: false,
+      updated_at: null, archived_at: null, archived_by: null, reply_count: 0, last_reply_id: null, replies_seen: null,
+    } })
+    invoke.mockImplementation(async (cmd: string) => (cmd === 'get_build' ? build : undefined))
+    show(msg({ id: 'M8', content: '↪ Forwarded a build', caption_is_fallback: true, forwarded: fwd({ message_id: 'M9', channel_id: 'B1', channel_kind: 'builds', channel_name: 'raven-builds', content: '' }) }))
+    await flushMicrotasks(6)
+    flushSync()
+    expect(invoke.mock.calls.filter((c) => c[0] === 'get_build').map((c) => c[1])).toEqual([{ messageId: 'M9' }])
+    const card = document.querySelector<HTMLElement>('.fwd')!
+    expect(card.querySelector('.from')!.textContent).toBe('Forwarded from #raven-builds in Main')
+    expect(card.querySelector('.build .b-title')!.textContent).toBe('Raven crit')
+    expect(card.querySelector('.build .b-game')!.textContent).toBe('The First Descendant')
+    expect(card.querySelector('.content')).toBeNull()
+    card.querySelector<HTMLButtonElement>('.build')!.click()
+    await flushMicrotasks(6)
+    expect(ui.openBuild).toEqual({ channelId: 'B1', messageId: 'M9' })
+  })
+
+  it('a forwarded build from a server you are not in: just "A build", nothing fetched or opened (#801)', async () => {
+    show(msg({ id: 'M8', content: '↪ Forwarded a build', caption_is_fallback: true, forwarded: fwd({ message_id: 'M9', channel_id: 'B7', channel_kind: 'builds', channel_name: null, server_id: 'S7', content: '' }) }))
+    await flushMicrotasks(6)
+    flushSync()
+    const card = document.querySelector<HTMLElement>('.fwd')!
+    expect(card.querySelector('.from')!.textContent).toBe('Forwarded from a server channel')
+    expect(card.querySelector('.build .b-title')!.textContent).toBe('A build')
+    expect(card.querySelector('.build .thumb')).toBeNull()
+    expect(invoke.mock.calls.some((c) => c[0] === 'get_build')).toBe(false)
+    card.querySelector<HTMLButtonElement>('.build')!.click()
+    await flushMicrotasks(6)
+    expect(ui.openBuild).toBeNull()
     expect(ui.notice).toContain("can't see")
   })
 

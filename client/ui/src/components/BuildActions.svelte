@@ -23,9 +23,10 @@
     onDeleted?: () => void
   } = $props()
 
-  const ITEM: Record<BuildActionItem, { label: string; icon: 'pin' | 'expand' }> = {
+  const ITEM: Record<BuildActionItem, { label: string; icon: 'pin' | 'expand' | 'message' }> = {
     pin: { label: 'Pin to side', icon: 'pin' },
     popout: { label: 'Pop out', icon: 'expand' },
+    forward: { label: 'Forward…', icon: 'message' },
   }
 
   let opener: HTMLButtonElement | undefined = $state()

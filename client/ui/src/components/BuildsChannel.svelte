@@ -8,13 +8,14 @@
   import BuildMenu from './BuildMenu.svelte'
   import BuildsSelectBar from './BuildsSelectBar.svelte'
   import DeleteBuildsDialog from './DeleteBuildsDialog.svelte'
+  import ForwardPicker from './ForwardPicker.svelte'
   import Icon from './Icon.svelte'
   import BuildPage from './BuildPage.svelte'
   import BuildQuickAdd from './BuildQuickAdd.svelte'
   import BuildRow from './BuildRow.svelte'
   import BuildsHeader from './BuildsHeader.svelte'
   import BuildsPanel from './BuildsPanel.svelte'
-  import { buildFacetsOf, buildFeedFailed, dropBuildFeed, dropSearchFacets, buildFeedKey, feedCursor, buildFilter, loadBuildPage, openBuildFeed, refreshedBuild, setBuildFacets, settleBuild, unsureBuilds, type BuildFeed, type BuildFilter } from '../lib/builds'
+  import { buildFacetsOf, buildFeedFailed, dropBuildFeed, dropSearchFacets, buildFeedKey, feedCursor, buildFilter, loadBuildPage, openBuildFeed, refreshedBuild, searchRefreshed, setBuildFacets, settleBuild, unsureBuilds, type BuildFeed, type BuildFilter } from '../lib/builds'
   import { barActions as shownActions, bulkPartial, bulkPlan, bulkSummary, runChunks, rangeSelected, toggleSelected, type BulkAction, type BuildMenuItem, type SelectBarAction } from '../lib/buildSelect'
   import { buildRights, isFavourite, refetchedFeed } from '../lib/builds'
   import { menuPoint } from '../lib/participantMenu'
@@ -139,6 +140,8 @@
       // a star changes no counts; a sorted or searched view isn't fetched again either: events place or update its
       // builds where they're held, keeping the scroll (#786)
       if (!ours) return
+      // a new build may match the search in view: asked again in the background (#801)
+      if (e.t === 'MessageCreated' && filter.q) research = { key, n: (research?.n ?? 0) + 1 }
       // a fetch already under way may predate the change: its answer is ignored and the counts asked for a second later
       facetsSeq++
       facetsSoon = true
@@ -197,6 +200,38 @@
   $effect(() => {
     if (!unfetched(feed) || failedKey === key) return
     untrack(() => void fetchPage(false))
+  })
+
+  // --- a search in view when a new build arrives (#801): only the server matches words, so its first page is fetched
+  // again, debounced (a burst of builds is one fetch), and what's new joins in place: no reload, no scroll jump ---
+  const RESEARCH_MS = 1500
+  let research = $state<{ key: string; n: number } | null>(null)
+  async function researchFeed(k: string, f: BuildFilter) {
+    const held = app.state.buildFeeds[k]
+    if (!held) return
+    // a page fetch under way: asked again once it's had time to land
+    if (held.loading) {
+      research = { key: k, n: (research?.n ?? 0) + 1 }
+      return
+    }
+    const epoch = epochs.get(k)
+    try {
+      const page = (await api.listBuilds(channelId, f)) ?? []
+      if (epochs.get(k) !== epoch) return // the words changed or the channel closed meanwhile
+      app.state = searchRefreshed(app.state, k, page)
+    } catch {
+      // the view stays as it was; the next new build asks again
+    }
+  }
+  $effect(() => {
+    const r = research
+    if (!r || r.key !== key) return
+    const f = filter
+    const t = setTimeout(() => {
+      research = null
+      void researchFeed(r.key, f)
+    }, RESEARCH_MS)
+    return () => clearTimeout(t)
   })
   // the Favourites feed: its first page, then every older one in turn (it's shown whole)
   $effect(() => {
@@ -348,8 +383,14 @@
   /** Delete…, asked first: the builds it deletes, how many of the selection it skips, and how. */
   let asking = $state<{ count: number; skipped: number; go: () => Promise<void> } | null>(null)
   const report = (what: string) => (e: unknown) => { ui.notice = `Couldn't ${what}: ${errorText(e)}` }
+  /** Forward… (#801): the chat picker, hung off the build's card or row. */
+  let forwarding = $state<{ message: Message; anchor: HTMLElement } | null>(null)
   function pickMenu(it: BuildMenuItem, m: Message) {
     if (it === 'open') return openPage(m)
+    if (it === 'forward') {
+      const anchor = scroller?.querySelector<HTMLElement>(`[data-build-id="${m.id}"]`)
+      return void (anchor && (forwarding = { message: m, anchor }))
+    }
     if (it === 'edit') return void (editing = m)
     if (it === 'select') return startSelecting(m)
     if (it === 'favourite' || it === 'unfavourite') return toggleFavourite(m, it === 'favourite')
@@ -525,6 +566,9 @@
 {#each menu ? [menu] : [] as mm (mm)}
   <BuildMenu message={mm.message} {serverId} x={mm.x} y={mm.y} opener={mm.opener} onPick={pickMenu} onClose={() => (menu = null)} />
 {/each}
+{#if forwarding}
+  <ForwardPicker anchor={forwarding.anchor} message={forwarding.message} author={nameOf(forwarding.message.author_id)} onClose={() => (forwarding = null)} />
+{/if}
 {#if asking}
   <DeleteBuildsDialog count={asking.count} skipped={asking.skipped} onConfirm={asking.go} onClose={() => (asking = null)} />
 {/if}

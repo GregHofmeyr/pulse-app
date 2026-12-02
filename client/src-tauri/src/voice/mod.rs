@@ -1080,6 +1080,10 @@ pub enum VoiceEvent {
     MicQuiet {
         quiet: bool,
     },
+    /// Someone's audio stalled and the self-heal won't fix it: an earlier heal didn't help, or one
+    /// ran too recently (#793). The call offers "Can't hear someone? Rejoin". Sent each time a
+    /// stall is left unhealed; the UI shows it once per call.
+    HealGaveUp,
     /// We've been talking into a muted mic (reported to the server for The Doos badge).
     MutedTalk,
     /// We're talking into our own muted mic: the UI plays the "you're muted" sound (#252). Its own,
@@ -1828,16 +1832,20 @@ impl VoiceManager {
             .request(peer, tokio::time::Instant::now());
         match gate {
             heal::Gate::Go => {}
+            // #793: left unhealed, the call offers a rejoin of the user's own instead
             heal::Gate::RateLimited { ago } => {
                 tracing::info!(%peer, %track, healed_s_ago = ago.as_secs(), "voice: self-heal: healed recently; not again yet");
+                (self.events)(VoiceEvent::HealGaveUp);
                 return;
             }
             heal::Gate::DidntHelp => {
                 tracing::warn!(%peer, %track, "voice: self-heal: didn't help (the peer stalled again on the new runtime); not trying again in this run");
+                (self.events)(VoiceEvent::HealGaveUp);
                 return;
             }
             heal::Gate::GaveUp => {
                 tracing::info!(%peer, %track, "voice: self-heal: an earlier heal didn't help; not trying again in this run");
+                (self.events)(VoiceEvent::HealGaveUp);
                 return;
             }
         }
@@ -2555,6 +2563,10 @@ impl VoiceManager {
                                 (true, heal::Peek::RetryIn(wait)) => (false, now + wait),
                                 (true, heal::Peek::Stop) => (true, now),
                             };
+                            // #793: a stall the rate limit holds back may stay unheard for minutes: offer a rejoin
+                            if evidence.is_some() && matches!(peek, heal::Peek::RetryIn(_)) {
+                                events(VoiceEvent::HealGaveUp);
+                            }
                             let stop = peek == heal::Peek::Stop;
                             if stalls.counted(&track, send, again)
                                 && !stop
@@ -5123,6 +5135,15 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&VoiceEvent::MutedCue).unwrap(),
             r#"{"kind":"muted_cue"}"#
+        );
+    }
+
+    #[test]
+    fn heal_gave_up_event_serialises_for_the_ui() {
+        // #793: the call's "Can't hear someone? Rejoin" hint
+        assert_eq!(
+            serde_json::to_string(&VoiceEvent::HealGaveUp).unwrap(),
+            r#"{"kind":"heal_gave_up"}"#
         );
     }
 

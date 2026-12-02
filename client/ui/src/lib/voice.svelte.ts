@@ -41,6 +41,10 @@ export const voice = $state({
   micQuiet: false,
   /** The quiet hint was dismissed: it stays away for the rest of this call. */
   quietHintDismissed: false,
+  /** The self-heal left someone's stalled audio unhealed (#793): the call status offers a rejoin. */
+  healGaveUp: false,
+  /** The rejoin hint was dismissed: it stays away for the rest of this call. */
+  healHintDismissed: false,
   /** Bumped when the audio config is changed outside Voice settings (the quiet hint's button): an open Settings
    *  page re-reads it, so its next save doesn't put the old value back. */
   audioConfigRev: 0,
@@ -247,6 +251,8 @@ export async function startVoiceListening() {
           voice.echoHintDismissed = false
           voice.micQuiet = false
           voice.quietHintDismissed = false
+          voice.healGaveUp = false
+          voice.healHintDismissed = false
         }
         voice.channelId = e.channel_id
         voice.connection = e.connection
@@ -306,6 +312,9 @@ export async function startVoiceListening() {
         break
       case 'mic_quiet':
         voice.micQuiet = e.quiet
+        break
+      case 'heal_gave_up':
+        voice.healGaveUp = true
         break
       case 'mic':
         // a failure keeps the call listen-only (#351): the No mic chip says why until the mic goes out
@@ -461,6 +470,18 @@ export const voiceApi = {
   /** The "you sound quiet" hint (#783), for the rest of this call. */
   dismissQuietHint() {
     voice.quietHintDismissed = true
+  },
+  /** The "can't hear someone?" hint (#793), for the rest of this call. */
+  dismissHealHint() {
+    voice.healHintDismissed = true
+  },
+  /** The rejoin hint's button (#793): leave the call and join the same channel again, as by hand. */
+  async rejoin() {
+    const channelId = voice.channelId
+    if (!channelId) return
+    voice.healGaveUp = false
+    await voiceApi.leave()
+    await voiceApi.join(channelId)
   },
   /** The quiet hint's button (#783): Automatic gain control on, saved and applied live as the Settings switch does. */
   async turnOnAutoGain() {

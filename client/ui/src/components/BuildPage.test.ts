@@ -200,18 +200,18 @@ describe('BuildPage', () => {
     // alex's own build
     await page(build('M001', {}, { author_id: 'U1' }))
     await openActions()
-    expect(actionItems()).toEqual(['Pin to side', 'Pop out', 'Edit', 'Archive', 'Delete'])
+    expect(actionItems()).toEqual(['Pin to side', 'Pop out', 'Forward…', 'Edit', 'Archive', 'Delete'])
     unmount(cmp!)
     // sam's build, alex neither its author nor the owner: only Pin to side (#619)
     await page(build('M001'))
     await openActions()
-    expect(actionItems()).toEqual(['Pin to side', 'Pop out'])
+    expect(actionItems()).toEqual(['Pin to side', 'Pop out', 'Forward…'])
     unmount(cmp!)
     // sam's build, alex the server's owner
     start('U1')
     await page(build('M001'))
     await openActions()
-    expect(actionItems()).toEqual(['Pin to side', 'Pop out', 'Archive', 'Delete'])
+    expect(actionItems()).toEqual(['Pin to side', 'Pop out', 'Forward…', 'Archive', 'Delete'])
   })
 
   // #619
@@ -223,10 +223,21 @@ describe('BuildPage', () => {
     expect(pinnedBuild.key).toEqual({ channelId: 'B1', messageId: 'M001' })
     expect(pinnedBuild.message?.id).toBe('M001')
     await openActions()
-    expect(actionItems()).toEqual(['Unpin', 'Pop out'])
+    expect(actionItems()).toEqual(['Unpin', 'Pop out', 'Forward…'])
     ;[...document.querySelectorAll<HTMLElement>('.build-actions [role=menuitem]')].find((e) => e.textContent?.trim() === 'Unpin')!.click()
     flushSync()
     expect(pinnedBuild.key).toBeNull()
+  })
+
+  // #801
+  it('Forward… opens the chat picker for the build, by its title', async () => {
+    await page(build('M001'))
+    await openActions()
+    ;[...document.querySelectorAll<HTMLElement>('.build-actions [role=menuitem]')].find((e) => e.textContent?.trim() === 'Forward…')!.click()
+    flushSync()
+    const picker = document.querySelector<HTMLElement>('[role=dialog][aria-label="Forward message"]')
+    expect(picker).not.toBeNull()
+    expect(picker!.querySelector('.preview')!.textContent).toContain('Build M001')
   })
 
   // #620
@@ -245,7 +256,7 @@ describe('BuildPage', () => {
     await page(build('M001', { archived_at: '2026-10-05T00:00:00Z', archived_by: 'U1' }, { author_id: 'U1' }))
     expect(document.querySelector('.build-view .badge')?.textContent).toBe('ARCHIVED')
     await openActions()
-    expect(actionItems()).toEqual(['Pin to side', 'Pop out', 'Edit', 'Restore', 'Delete'])
+    expect(actionItems()).toEqual(['Pin to side', 'Pop out', 'Forward…', 'Edit', 'Restore', 'Delete'])
     ;[...document.querySelectorAll<HTMLElement>('.build-actions [role=menuitem]')].find((e) => e.textContent?.trim() === 'Restore')!.click()
     await flush()
     expect(calls('set_build_archived')[0][1]).toEqual({ messageId: 'M001', archived: false })

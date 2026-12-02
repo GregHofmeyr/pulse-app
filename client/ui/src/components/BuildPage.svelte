@@ -14,6 +14,7 @@
   import BuildVideo from './BuildVideo.svelte'
   import BuildView from './BuildView.svelte'
   import Icon from './Icon.svelte'
+  import ForwardPicker from './ForwardPicker.svelte'
   import ImageViewer from './ImageViewer.svelte'
   import ThreadChat from './ThreadChat.svelte'
   import { attachmentLink } from '../lib/attachmentLinks'
@@ -88,7 +89,13 @@
   let editing = $state(false)
   /** Pin to side (#619), or Unpin when it's the pinned one; Pop out (#620): its own window, kept current and closed on
    *  delete by lib/buildWindow.svelte.ts. */
+  /** Forward… (#801): the chat picker, hung off the Actions button. */
+  let forwardAt = $state<HTMLElement | null>(null)
   function pickItem(it: BuildActionItem) {
+    if (it === 'forward') {
+      forwardAt = document.querySelector<HTMLElement>('[data-testid="build-page"] .build-actions [data-menu-toggle]')
+      return
+    }
     if (it === 'popout') {
       popOutBuild(message).catch((e) => (error = errorText(e)))
       return
@@ -108,7 +115,7 @@
         <button type="button" class="btn btn-quiet comments-toggle" aria-expanded={showComments} aria-controls={commentsId} onclick={toggleComments}>
           <Icon name="message" size={14} /><span class="label">Comments</span>{#if b.reply_count > 0}<span class="count">{b.reply_count}</span>{/if}
         </button>
-        <BuildActions {message} canEdit={rights.edit} canArchive={rights.archive} canDelete={rights.delete} items={['pin', 'popout']} onItem={pickItem} onEdit={() => (editing = true)} onDeleted={onBack} />
+        <BuildActions {message} canEdit={rights.edit} canArchive={rights.archive} canDelete={rights.delete} items={['pin', 'popout', 'forward']} onItem={pickItem} onEdit={() => (editing = true)} onDeleted={onBack} />
       </div>
     {/if}
   </div>
@@ -143,6 +150,9 @@
 
 {#if viewing !== null}
   <ImageViewer images={shots} messageId={message.id} start={viewing} onClose={() => (viewing = null)} />
+{/if}
+{#if forwardAt}
+  <ForwardPicker anchor={forwardAt} {message} author={nameOf(message.author_id)} onClose={() => (forwardAt = null)} />
 {/if}
 <PersonMenu menu={authorMenu} onMessage={messagePerson} onClose={() => (authorMenu = null)} />
 

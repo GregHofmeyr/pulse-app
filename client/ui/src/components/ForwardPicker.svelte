@@ -35,6 +35,8 @@
   const shown = $derived(forwardList(targets, query, recents))
   const preview = $derived.by(() => {
     const f = message.forwarded
+    // a build goes as a link card to its page (#801)
+    if (!f && message.build) return message.build.title
     const text = (f ? f.content : message.caption_is_fallback ? '' : message.content).replace(/\s+/g, ' ').trim()
     const files = message.attachments?.length ?? 0
     return text || (files ? `${files} file${files === 1 ? '' : 's'}` : 'a message')

@@ -149,6 +149,19 @@ export function loadBuildPage(s: AppState, key: string, page: Message[]): AppSta
   return { ...s, buildFeeds: { ...s.buildFeeds, [key]: { ...feed, items, start: page.length < BUILD_PAGE, loading: false, gone: undefined, cursor } } }
 }
 
+/** A searched feed's first page fetched again in the background after a new build arrived (#801: events can't match
+ * words). Builds it finds that aren't held join in their place; everything else (the pages already loaded, where the next
+ * one starts, whether it reached the end) stays, so nothing flickers or jumps. */
+export function searchRefreshed(s: AppState, key: string, page: Message[]): AppState {
+  const feed = s.buildFeeds[key]
+  if (!feed) return s
+  const have = new Set(feed.items.map((m) => m.id))
+  const gone = new Set(feed.gone)
+  let items = feed.items
+  for (const m of page) if (!have.has(m.id) && !gone.has(m.id) && reaches(feed, m)) items = placed(feed, items, m)
+  return items === feed.items ? s : { ...s, buildFeeds: { ...s.buildFeeds, [key]: { ...feed, items } } }
+}
+
 /** A feed's fetch failed: it can be tried again. */
 export function buildFeedFailed(s: AppState, key: string): AppState {
   const feed = s.buildFeeds[key]
@@ -199,7 +212,7 @@ function withHeld(m: Message, old: Message): Message {
 }
 
 /** A copy of yours of a channel's build: in any of its feeds, else the open build page's. */
-function heldCopy(s: AppState, channel: string, id: string): Message | undefined {
+export function heldCopy(s: AppState, channel: string, id: string): Message | undefined {
   for (const feed of Object.values(s.buildFeeds)) {
     if (feed.channelId !== channel) continue
     const m = feed.items.find((x) => x.id === id)
@@ -417,4 +430,4 @@ export function buildRights(s: AppState, serverId: string, m: Message): { edit: 
 }
 
 /** The build page's quick-access menu entries: Pin to side (#619) and Pop out (#620). */
-export type BuildActionItem = 'pin' | 'popout'
+export type BuildActionItem = 'pin' | 'popout' | 'forward'
