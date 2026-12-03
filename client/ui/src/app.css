@@ -1113,6 +1113,9 @@ textarea.input { height: auto; padding: 8px 10px; line-height: 1.4; }
 .settings-section-title:has(> .info-tip) { display: flex; align-items: center; gap: 4px; }
 .info-tip { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: help; }
 .info-tip:hover { color: var(--text); }
+.info-tip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* beside a label or a toggle's name: no taller than the text, and it never pushes the row wider */
+.info-tip.inline { display: inline-grid; width: 18px; height: 18px; vertical-align: middle; margin-left: 2px; }
 .settings-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .settings-list-item { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: var(--radius-md); background: var(--bg-2); }
 

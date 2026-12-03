@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InfoTip from './InfoTip.svelte'
   import { onDestroy } from 'svelte'
   import Icon from './Icon.svelte'
   import {
@@ -41,7 +42,7 @@
 </script>
 
 <!-- #754: one-line picks, two or more to a row; the ▶ preview is first, a pick's description is its tooltip -->
-<h3 class="settings-section-title">Sounds<button type="button" class="info-tip" aria-label="About sound volumes" data-tip="How loud each sound plays, and the ringtone (Ringing), is in the Volume mixer below."><Icon name="info" size={14} /></button></h3>
+<h3 class="settings-section-title">Sounds<InfoTip label="About sound volumes" tip="How loud each sound plays, and the ringtone (Ringing), is in the Volume mixer below." /></h3>
 <div class="settings-field">
   <div class="sets" role="radiogroup" aria-label="Sound set">
     {#each SOUND_SETS as s, i (s.id)}

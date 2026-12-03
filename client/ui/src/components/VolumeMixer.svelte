@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InfoTip from './InfoTip.svelte'
   // Settings → Voice & Audio → Volume mixer: a slider for everything Pulse plays, in sections. Each section's master
   // multiplies its items (and per-person / per-stream volumes multiply those, in the core).
   import Icon from './Icon.svelte'
@@ -47,7 +48,7 @@
   }
 </script>
 
-<h3 class="settings-section-title">Volume mixer<button type="button" class="info-tip" aria-label="About the volume mixer" data-tip="Each section's top slider turns everything under it up or down together. 0% is off."><Icon name="info" size={14} /></button></h3>
+<h3 class="settings-section-title">Volume mixer<InfoTip label="About the volume mixer" tip="Each section's top slider turns everything under it up or down together. 0% is off." /></h3>
 
 <div class="sections">
   {#each MIXER_SECTIONS as s (s.id)}
