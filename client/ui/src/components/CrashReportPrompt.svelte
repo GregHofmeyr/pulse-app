@@ -43,7 +43,7 @@
   <span class="prompt" role="status">{what} Send the crash report (with the app log)?
     <button class="link" disabled={busy} onclick={send}>Send</button>
     <button class="link" disabled={busy} onclick={discard}>Don't send</button>
-    {#if error}<span class="err" role="alert">{error}</span>{/if}
+    {#if error}<span class="error-text" role="alert">{error}</span>{/if}
   </span>
 {:else if done}
   <span class="prompt" role="status">{done}</span>
@@ -53,5 +53,5 @@
   .prompt { font-size: 12px; font-weight: 600; color: var(--warn-text); padding: 4px 10px; border-radius: var(--radius-lg); background: var(--warn-soft); margin-right: 6px; }
   button.link { border: 0; background: none; color: inherit; font-size: inherit; font-weight: 600; text-decoration: underline; padding: 0 2px; }
   button:disabled { opacity: .6; }
-  .err { display: block; margin-top: 2px; font-weight: 500; color: var(--danger-text); }
+  .error-text { display: block; margin-top: 2px; font-weight: 500; }
 </style>

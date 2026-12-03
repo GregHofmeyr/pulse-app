@@ -153,7 +153,7 @@
       {/each}
     </ul>
   {/if}
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 <style>
@@ -162,5 +162,5 @@
   ul { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); margin: 0; list-style: none; max-height: 180px; overflow-y: auto; --pop-origin: top; }
   li { cursor: pointer; }
   li.add { color: var(--accent-text); }
-  .err { margin: 4px 0 0; font-size: 12px; color: var(--danger-text); }
+  .error-text { margin: 4px 0 0; }
 </style>

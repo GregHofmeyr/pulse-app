@@ -146,7 +146,7 @@
     if (opener && e.target instanceof Node && opener.contains(e.target)) return
     onClose()
   }}>
-  <div class="head">Queue{party.queue.length ? ` · ${party.queue.length}` : ''}
+  <div class="head caption-label">Queue{party.queue.length ? ` · ${party.queue.length}` : ''}
     <InfoTip inline label="About the queue" tip="Paste a link, or drop one on the watch party. Right-click a video for more, drag to reorder." /></div>
   {#if party.queue.length}
     <ol class="rows" aria-label="Up next">
@@ -179,7 +179,7 @@
       autocomplete="off" spellcheck="false" />
     <button type="submit" class="btn btn-primary sm" disabled={adding || !link.trim()}>Add</button>
   </form>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 {#if menu && menuItem}
@@ -204,7 +204,6 @@
 
 <style>
   .pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: min(360px, calc(100vw - 32px)); padding: 10px; display: flex; flex-direction: column; gap: 8px; --pop-origin: top right; }
-  .head { font-size: 12px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
   .rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow-y: auto; }
   .row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: var(--radius-sm); min-width: 0; cursor: default; }
   .row[draggable='true'] { cursor: grab; }
@@ -225,7 +224,6 @@
   .add { display: flex; gap: 6px; }
   .add input { flex: 1; min-width: 0; }
   .sm { height: 28px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; }
   .menu { position: fixed; z-index: 60; width: max-content; min-width: 180px; max-width: 260px; gap: 2px; font-size: 13px; outline: none; --pop-origin: top left; }
   .none { padding: 6px 10px; color: var(--text-3); font-size: 12px; }
 </style>

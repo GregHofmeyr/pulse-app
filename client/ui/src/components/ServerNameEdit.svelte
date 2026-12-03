@@ -53,11 +53,11 @@
 
 <div class="rename">
   <input class="input input-sm" use:focus bind:value maxlength="64" aria-label="Rename {server.name}" onkeydown={key} onblur={() => void save(false)} />
-  {#if error}<small class="err" role="alert">{error}</small>{/if}
+  {#if error}<small class="error-text" role="alert">{error}</small>{/if}
 </div>
 
 <style>
   .rename { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
   .input { width: 100%; font-weight: 600; }
-  .err { color: var(--danger-text); font-size: 12px; font-weight: 400; position: absolute; left: 16px; bottom: 2px; }
+  .error-text { font-size: 12px; font-weight: 400; position: absolute; left: 16px; bottom: 2px; }
 </style>

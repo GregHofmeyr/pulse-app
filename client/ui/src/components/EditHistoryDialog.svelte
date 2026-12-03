@@ -43,11 +43,11 @@
 
 <div bind:this={el} class="history menu-surface pop-in" role="dialog" aria-label="Edit history" tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
   <div class="head">
-    <h3 class="menu-label">Edit history</h3>
+    <h3 class="popover-title">Edit history</h3>
     <button type="button" class="btn btn-quiet sm" onclick={close}>Close</button>
   </div>
   {#if error}
-    <p class="error" role="alert">{error}</p>
+    <p class="error-text" role="alert">{error}</p>
   {:else if !versions}
     <Loading />
   {:else}
@@ -65,12 +65,11 @@
 <style>
   .history { width: 340px; max-width: calc(100vw - 12px); max-height: 320px; padding: 12px; gap: 8px; color: var(--text); outline: none; --pop-origin: top left; }
   .head { display: flex; align-items: center; gap: 8px; }
-  h3 { flex: 1; margin: 0; }
+  h3 { flex: 1; }
   .sm { height: 24px; padding: 0 8px; font-size: 12px; }
   .list { margin: 0; padding: 0; list-style: none; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
   .version { padding: 6px 8px; border-radius: var(--radius-sm); background: var(--bg-inset); }
   .version.current { background: var(--bg-4); }
   .when { font-size: 11px; color: var(--text-3); }
   .text { margin: 2px 0 0; font-size: 13px; color: var(--text-body); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; }
 </style>

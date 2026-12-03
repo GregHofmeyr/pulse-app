@@ -49,7 +49,7 @@
 <article class="build-view" class:archived data-layout={layout}>
   <header>
     <div class="top">
-      <span class="caption">{caption}{#if gameName && guessed}<span class="auto-picked">{' · auto picked'}</span>{/if}</span>
+      <span class="caption caption-label">{caption}{#if gameName && guessed}<span class="auto-picked">{' · auto picked'}</span>{/if}</span>
       <span class="meta" data-tip={meta} role="presentation" oncontextmenu={onAuthorMenu}>{meta}</span>
     </div>
     <h1>{title}</h1>
@@ -90,7 +90,7 @@
   /* the caption line: the caption wraps; the meta sits at its right when it fits, else on its own line (right-aligned),
      and ellipsises only when that line is too narrow (#618 testing, #645 review: never squeezed to nothing) */
   .top { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; min-width: 0; }
-  .caption { flex: 0 1 auto; min-width: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); overflow-wrap: anywhere; }
+  .caption { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
   h1 { margin: 0; font-size: 22px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
   .meta { flex: 0 1 auto; min-width: 0; margin-left: auto; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }

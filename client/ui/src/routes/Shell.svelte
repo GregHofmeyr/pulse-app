@@ -1033,7 +1033,7 @@
   <div class="modal dialog pop-in" role="dialog" aria-modal="true" aria-label="Create a server" tabindex="-1" use:modal={() => (creating = false)}><form class="dialog-form" onsubmit={createServer}>
     <h2 class="modal-title">Create a server</h2>
     <label>NAME <input class="input" bind:value={newName} maxlength="64" required placeholder="Game Night" /></label>
-    {#if createError}<p class="error">{createError}</p>{/if}
+    {#if createError}<p class="error-text">{createError}</p>{/if}
     <div class="dialog-actions">
       <button type="button" class="btn btn-lg btn-secondary" onclick={() => (creating = false)}>Cancel</button>
       <button class="btn btn-lg btn-primary" disabled={!newName.trim()}>Create</button>
@@ -1168,7 +1168,6 @@
   .me-btn.server, .me-btn.server:hover { background: var(--danger); color: var(--on-danger); }
   .content { position: relative; flex: 1; min-width: 0; background: var(--bg-2); display: flex; flex-direction: column; }
   .empty { margin: auto; color: var(--text-3); }
-  .error { color: var(--danger-text); }
   .tab .count-pill { margin-left: 4px; }
   .tab .invc { color: var(--accent-text); display: grid; margin-left: -2px; }
   .tab .dot { margin-left: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); display: inline-block; }

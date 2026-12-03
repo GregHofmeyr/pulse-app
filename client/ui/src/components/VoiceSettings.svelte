@@ -173,7 +173,7 @@
 {#if noSoundServer}<p class="hint">No sound server found: pick devices in your system sound settings.</p>{/if}
 
 <div class="two">
-  <label>INPUT GAIN <strong>{(cfg.input_gain_pct / 100).toFixed(1)}×</strong>
+  <label class="settings-label">INPUT GAIN <strong>{(cfg.input_gain_pct / 100).toFixed(1)}×</strong>
     <input type="range" min="50" max="400" step="10" bind:value={cfg.input_gain_pct} onchange={apply} />
   </label>
   <div class="settings-field"><span class="settings-label">INPUT SENSITIVITY</span>
@@ -256,7 +256,7 @@
 {#if testing && silentFor > 3000}
   <p class="warn" role="status" data-tip="Some Bluetooth headsets need a different headset codec.">No sound from your mic. Check it isn't muted, or pick another input.</p>
 {/if}
-{#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 {#snippet toggle(t: (typeof toggles)[number])}
@@ -286,7 +286,7 @@
 
 <style>
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-  label { display: flex; flex-direction: column; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--text-2); }
+  label { display: flex; flex-direction: column; gap: 8px; }
   label strong { color: var(--text); letter-spacing: 0; }
   input[type='range'] { accent-color: var(--accent); }
   .hint { margin: -8px 0 0; font-size: 12px; color: var(--text-3); }
@@ -300,7 +300,6 @@
   .sens input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 6px; height: 22px; border-radius: 3px; background: var(--text); box-shadow: 0 0 0 2px var(--ring); }
   .warn { margin: -8px 0 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--warn-soft); color: var(--warn-text); font-size: 13px; overflow-wrap: anywhere; }
   .check { display: flex; align-items: center; gap: 12px; padding: 16px; background: var(--bg-2); border-radius: var(--radius); }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .toggles { display: flex; flex-direction: column; }
   .row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
   .row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

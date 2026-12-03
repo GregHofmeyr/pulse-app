@@ -186,12 +186,12 @@
       {@render notesPicture()}
       <span class="meta"><span class="name"><span class="name-clip">{NOTES_NAME}</span></span><span class="prev">Just for you</span></span>
     </button>
-    {#if notesError}<p class="err" role="alert">{notesError}</p>{/if}
+    {#if notesError}<p class="error-text" role="alert">{notesError}</p>{/if}
   {/if}
   {#each sections.notes as c (c.channel.id)}{@render row(c)}{/each}
   {#if sections.pinned.length || lifted}
     <div class="drop" data-drop="pinned">
-      <div class="label"><span class="section static"><Icon name="pin" size={11} />Pinned</span></div>
+      <div class="label caption-label"><span class="section static"><Icon name="pin" size={11} />Pinned</span></div>
       {#each sections.pinned as c (c.channel.id)}{@render row(c)}{/each}
     </div>
   {/if}
@@ -199,13 +199,13 @@
     {@const cat = sec.category}
     <div class="drop" data-drop="category:{cat.id}">
     {#if renaming === cat.id}
-      <div class="label renaming">
+      <div class="label caption-label renaming">
         <input class="input input-sm grow" use:focus bind:value={renameValue} maxlength={DM_CATEGORY_CHARS} aria-label="Rename category {cat.name}"
           onkeydown={(e) => renameKey(e, cat.id)} onblur={() => void saveRename(cat.id)} />
       </div>
     {:else}
       {@const total = sec.items.reduce((n, c) => n + (c.muted ? c.mentions : c.unread), 0)}
-      <div class="label">
+      <div class="label caption-label">
         <button type="button" class="section" aria-expanded={!cat.collapsed} aria-haspopup="menu"
           onclick={() => void toggle(cat.id, !cat.collapsed)} oncontextmenu={(e) => openCatMenu(e, cat)} onkeydown={(e) => catKey(e, cat)}>
           <span class="caret" class:shut={cat.collapsed}><Icon name="chevron" size={11} /></span>{cat.name}
@@ -222,10 +222,10 @@
     {/if}
     </div>
   {/each}
-  {#if layoutError}<p class="err" role="alert">{layoutError}</p>{/if}
+  {#if layoutError}<p class="error-text" role="alert">{layoutError}</p>{/if}
   <div class="drop" data-drop="rest">
     {#if (sections.pinned.length || sections.categories.length) && (sections.rest.length || lifted)}
-      <div class="label"><span class="section static">Conversations</span></div>
+      <div class="label caption-label"><span class="section static">Conversations</span></div>
     {/if}
     {#each sections.rest as c (c.channel.id)}{@render row(c)}{/each}
   </div>
@@ -280,7 +280,7 @@
   .row.active { --call-gap: var(--bg-3); }
   /* the unread pill of the channel list and server tabs (#173) */
   /* the headings: Pinned, your categories (#305), and the rest; as the channel list's */
-  .label { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--text-3); text-transform: uppercase; }
+  .label { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px; }
   .label.renaming { padding-left: 2px; padding-right: 2px; }
   .label .grow { flex: 1; min-width: 0; }
   .section { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -292,7 +292,7 @@
   .empty { padding: 12px 10px; font-size: 13px; color: var(--text-3); }
   /* your notes (#308): a round tile the size of a DM's avatar */
   .notes-pic { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--bg-3); color: var(--text-2); }
-  .err { padding: 0 10px 6px; font-size: 12px; color: var(--danger-text); }
+  .error-text { padding: 0 10px 6px; }
   /* drag onto a section (#419): sections lay out as part of the list; the lifted row follows the pointer above the
      rest (the hit test looks past it); the section under it lights its heading */
   .drop { display: contents; }

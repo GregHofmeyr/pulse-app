@@ -58,9 +58,9 @@
 <div class="backdrop modal-backdrop" role="presentation" data-backdrop onclick={onClose}></div>
 <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1" use:modal={onClose}>
   <nav aria-label="Settings sections">
-    <h1>Settings</h1>
+    <h1 class="caption-label">Settings</h1>
     {#each groups as g, i (g.label)}
-      <span class="nav-label">{g.label}</span>
+      <span class="nav-label caption-label">{g.label}</span>
       {#if i === 0}<button onclick={openProfile}>Profile</button>{/if}
       {#each g.sections as s (s.key)}
         <button class:on={current === s.key} aria-current={current === s.key ? 'page' : undefined} onclick={() => (current = s.key)}>{s.label}</button>
@@ -83,12 +83,12 @@
   /* a window, not a dialog: bg-1 (the panes are drawn for it), nav and content set their own padding */
   .modal { width: min(940px, calc(100vw - 32px)); height: min(720px, calc(100vh - 64px)); flex-direction: row; gap: 0; padding: 0; background: var(--bg-1); overflow: hidden; }
   nav { width: 200px; flex-shrink: 0; padding: 24px 12px; background: var(--bg-0); display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
-  h1 { margin: 0 10px 12px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  h1 { margin: 0 10px 12px; }
   nav button { flex-shrink: 0; text-align: left; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-weight: 600; }
   nav button:hover { background: var(--bg-2); color: var(--text); }
   nav button.on { background: var(--bg-3); color: var(--text); }
   /* a group's label, as Server settings' (#756); the first sits right under the title */
-  .nav-label { margin: 14px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  .nav-label { margin: 14px 10px 4px; }
   h1 + .nav-label { margin-top: 0; }
   /* Log out (#168): set apart under the last section, in the danger colour */
   .nav-sep { height: 1px; flex-shrink: 0; margin: 8px 10px; background: var(--line-soft); }

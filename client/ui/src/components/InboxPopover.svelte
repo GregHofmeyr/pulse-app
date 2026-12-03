@@ -114,7 +114,7 @@
 
 <div class="inbox-pop menu-surface pop-in" role="dialog" aria-label="Inbox" use:clickOutside={onClose}>
   <div class="head">
-    <h2>Inbox{#if badge > 0}<span class="count count-pill" aria-label="{badge} unread">{badgeText(badge)}</span>{/if}</h2>
+    <h2 class="popover-title">Inbox{#if badge > 0}<span class="count count-pill" aria-label="{badge} unread">{badgeText(badge)}</span>{/if}</h2>
     <button type="button" class="btn btn-quiet sm" disabled={badge === 0} onclick={() => void markAllRead()}>Mark all read</button>
   </div>
   <div class="tabs"><Segmented label="Show" size="sm" options={TABS} value={inbox.tab} onchange={setTab} track /></div>
@@ -138,7 +138,7 @@
         <button type="button" class="btn btn-quiet sm done" onclick={() => void done(r)}>{r.due ? 'Done' : 'Cancel'}</button>
       </div>
     {/each}
-    {#if reminderError}<p class="error" role="alert">{reminderError}</p>{/if}
+    {#if reminderError}<p class="error-text" role="alert">{reminderError}</p>{/if}
     {#if inbox.tab === 'reminders'}
       {#if !reminders.list.length}<p class="none">No reminders. <InfoTip inline label="How to set a reminder" tip="Right-click a message (or its More) and pick Remind me." /></p>{/if}
     {:else if inbox.tab === 'scheduled'}
@@ -160,7 +160,7 @@
         </button>
       {:else}
         {#if threads.error}
-          <p class="error" role="alert">{threads.error} <button type="button" class="link" onclick={() => void refreshThreads()}>Try again</button></p>
+          <p class="error-text" role="alert">{threads.error} <button type="button" class="link" onclick={() => void refreshThreads()}>Try again</button></p>
         {:else if !threads.loaded}
           <Loading />
         {:else}
@@ -187,7 +187,7 @@
         <InfoTip inline label="About the inbox" tip="Mentions and replies to you from the last 30 days land here." /></p>
     {/if}
     {#if itemTab && list?.error}
-      <p class="error" role="alert">{list.error} <button type="button" class="link" onclick={() => void loadMore(itemTab)}>Try again</button></p>
+      <p class="error-text" role="alert">{list.error} <button type="button" class="link" onclick={() => void loadMore(itemTab)}>Try again</button></p>
     {:else if itemTab && (!list || list.loading)}
       <Loading />
     {/if}
@@ -200,7 +200,7 @@
   /* the pins popover's surface, dropped from the top bar's button on the right */
   .inbox-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; width: min(420px, calc(100vw - 24px)); max-height: min(70vh, 640px); padding: 14px 6px 6px; gap: 8px; color: var(--text); }
   .head { display: flex; align-items: center; gap: 8px; padding: 0 8px; }
-  h2 { flex: 1; margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  h2 { flex: 1; display: flex; align-items: center; gap: 6px; }
   /* the six tabs outgrow 420px: the row scrolls inside the popover, never past its edge (#454) */
   .tabs { min-width: 0; display: flex; padding: 0 8px; }
   .list { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
@@ -228,6 +228,6 @@
   mark.me { color: var(--accent-text); background: var(--accent-soft); border-radius: 4px; padding: 0 3px; font-weight: 600; }
   .sm { height: 26px; padding: 0 8px; font-size: 12px; }
   .none { margin: 6px 8px; color: var(--text-3); font-size: 13px; }
-  .error { margin: 6px 8px; color: var(--danger-text); font-size: 13px; }
+  .error-text { margin: 6px 8px; }
   .link { border: 0; padding: 0; background: none; color: var(--accent-text); font: inherit; text-decoration: underline; cursor: pointer; }
 </style>

@@ -111,7 +111,7 @@
     <label class="row"><input type="checkbox" role="switch" class="switch" bind:checked={e.unread_only} /> <span>Only unread</span></label>
     <input class="input input-sm" type="search" bind:value={query} placeholder="Find people and chats" aria-label="Find people and chats" />
     <div class="pick">
-      <p class="head" id="{uid}-people">From {e.people.length ? `(${e.people.length})` : 'anyone'}</p>
+      <p class="head caption-label" id="{uid}-people">From {e.people.length ? `(${e.people.length})` : 'anyone'}</p>
       <ul aria-labelledby="{uid}-people">
         {#each shownPeople as p (p.id)}
           <li><label><input type="checkbox" checked={e.people.includes(p.id)} onchange={() => (e.people = toggle(e.people, p.id))} /><Avatar id={p.id} name={p.name} size={18} /><span class="name">{p.name}</span></label></li>
@@ -119,7 +119,7 @@
           <li class="none">Nobody matches.</li>
         {/each}
       </ul>
-      <p class="head" id="{uid}-chats">In {e.channels.length ? `(${e.channels.length})` : 'any chat'}</p>
+      <p class="head caption-label" id="{uid}-chats">In {e.channels.length ? `(${e.channels.length})` : 'any chat'}</p>
       <ul aria-labelledby="{uid}-chats">
         {#each shownChats as c (c.id)}
           <li><label><input type="checkbox" checked={e.channels.includes(c.id)} onchange={() => (e.channels = toggle(e.channels, c.id))} /><span class="name">{c.label}</span></label></li>
@@ -128,7 +128,7 @@
         {/each}
       </ul>
     </div>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     <div class="actions">
       {#if e.original !== null}<button type="button" class="btn btn-quiet sm danger" disabled={saving} onclick={() => void remove()}>Delete</button>{/if}
       <span class="grow"></span>
@@ -147,7 +147,7 @@
   .editor { margin: 0 8px; padding: 10px; border: 1px solid var(--bg-4); border-radius: var(--radius-sm); background: var(--bg-2); display: flex; flex-direction: column; gap: 8px; }
   .row { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; }
   .pick { max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-  .head { margin: 4px 0 2px; color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .head { margin: 4px 0 2px; }
   ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1px; }
   li label { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: var(--radius-xs); font-size: 13px; color: var(--text-2); cursor: pointer; }
   li label:hover { background: var(--bg-3); color: var(--text); }
@@ -157,5 +157,4 @@
   .grow { flex: 1; }
   .sm { height: 26px; padding: 0 10px; font-size: 12px; }
   .danger { color: var(--danger-text); }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; }
 </style>

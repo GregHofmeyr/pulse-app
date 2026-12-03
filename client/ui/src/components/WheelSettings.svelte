@@ -137,7 +137,7 @@
     <h2>Wheels<InfoTip label="About wheels" tip={server ? 'Anyone in the server can make, edit and delete its wheels, and spin them in its chats.' : 'Only you see these. Spin them in any chat with the wheel button by the message box.'} /></h2>
     <span class="count" aria-label="Wheels">{list.length}</span>
   </header>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   {#if adding}
     <form class="new" onsubmit={create}>
       <input class="input input-sm" bind:value={newName} maxlength={WHEEL_LIMITS.nameChars} placeholder="Name the wheel" aria-label="New wheel's name"
@@ -203,7 +203,6 @@
   header { display: flex; align-items: baseline; gap: 12px; }
   h2 { margin: 0; font-size: 20px; font-weight: 600; }
   .count { color: var(--text-3); font-size: 13px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
   .add { align-self: flex-start; }
   .new { display: flex; gap: 6px; align-items: center; }

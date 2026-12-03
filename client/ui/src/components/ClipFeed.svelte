@@ -283,7 +283,7 @@
   {/if}
   {#if feed?.start && items.length === 0 && pending.length === 0}<p class="empty">{unfiltered ? 'No clips yet. Share one!' : 'No clips match.'}</p>{/if}
   {#if failedKey === key}
-    <p class="error" role="alert">{error} <button type="button" class="link-btn" onclick={() => (failedKey = null)}>Try again</button></p>
+    <p class="error-text" role="alert">{error} <button type="button" class="link-btn" onclick={() => (failedKey = null)}>Try again</button></p>
   {/if}
 </div>
 
@@ -306,7 +306,7 @@
   @container clip-feed (max-width: 419.98px) {
     .grid { grid-template-columns: minmax(0, 1fr); }
   }
-  .error { margin: 8px 18px; color: var(--danger-text); font-size: 13px; }
+  .error-text { margin: 8px 18px; }
   /* a jumped-to clip (#120): a fading highlight, or a static outline under reduced motion, as a jumped-to message */
   .feed :global(.jump-flash) { animation: jump-flash 3s ease-out; }
   .feed :global(.jump-flash.still) { animation: none; outline: 2px solid var(--focus-ring); outline-offset: -2px; }

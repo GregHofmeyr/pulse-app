@@ -135,13 +135,13 @@
   <div class="card-editor">
     <ProfileCard user={pu} card={pc} badges={st.profile.badges} showcase={st.shown} stats={previewStats(st.profile.stats, st.draft)} serverId={null} preview
       editable={{ name: nameField, pronouns: pronounsField, bio: bioField, avatar: avatarPicture, banner: bannerPicture }} />
-    {#if st.uploadError}<p class="up-err" role="alert">{st.uploadError}</p>{/if}
+    {#if st.uploadError}<p class="up-err error-text" role="alert">{st.uploadError}</p>{/if}
   </div>
 {/if}
 
 <style>
   .card-editor { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
-  .up-err { margin: 0; max-width: var(--card-w); text-align: center; font-size: 13px; color: var(--danger-text); overflow-wrap: anywhere; }
+  .up-err { max-width: var(--card-w); text-align: center; }
   .layer { display: contents; }
 
   /* a field on the card: plain until hovered or focused; a dashed outline invites, a solid accent one says "typing".

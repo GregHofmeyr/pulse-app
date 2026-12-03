@@ -53,7 +53,7 @@
 
 <aside class="members" aria-label="Group members">
   {#each sections as g (g.key)}
-  <div class="label">{g.label} — {g.list.length}</div>
+  <div class="label caption-label">{g.label} — {g.list.length}</div>
   {#each g.list as p (p.user.id)}
     {@const custom = customStatusOf(app.state, p.user.id, clock.nowIso)}
     {@const playing = custom ? null : playingOf(app.state, p.user.id)}
@@ -68,13 +68,13 @@
     </div>
   {/each}
   {/each}
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </aside>
 <PersonMenu {menu} {onMessage} onRemove={remove} onClose={() => (menu = null)} />
 
 <style>
   .members { width: var(--right-w, 220px); flex-shrink: 0; background: var(--bg-1); border-radius: var(--radius); padding: 8px; overflow-y: auto; }
-  .label { padding: 14px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  .label { padding: 14px 10px 6px; }
   .row { height: 44px; padding: 0 10px; border-radius: var(--radius-md); display: flex; align-items: center; gap: 10px; }
   .row:hover { background: var(--bg-2); --ring: var(--bg-2); }
   /* offline (#170): dimmed slightly, as on Discord; back to full while hovered */
@@ -86,5 +86,5 @@
   .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sp { flex-shrink: 0; color: var(--text-3); }
   .who small { color: var(--text-3); font-weight: 400; }
-  .err { margin: 8px 10px; font-size: 13px; color: var(--danger-text); }
+  .error-text { margin: 8px 10px; }
 </style>

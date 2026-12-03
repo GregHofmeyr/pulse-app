@@ -31,7 +31,7 @@
       <p>You own <strong>{server.name}</strong>, so you can't leave it: transfer ownership or delete it first.</p>
     {:else}
       <p data-tip="You leave its voice channels, and its unreads go from your inbox. Your messages stay.">You'll need an invite to come back to <strong>{server.name}</strong>.</p>
-      {#if error}<p class="err" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
       <div class="actions">
         <button type="button" class="btn btn-danger" disabled={busy} onclick={go}>Leave server</button>
       </div>
@@ -41,8 +41,7 @@
 
 <style>
   .danger { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--danger-text); border-radius: var(--radius-md); }
-  p { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
+  p:where(:not(.error-text)) { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
   p strong { color: var(--text); overflow-wrap: anywhere; }
-  .err { font-size: 13px; color: var(--danger-text); }
   .actions { display: flex; justify-content: flex-end; }
 </style>

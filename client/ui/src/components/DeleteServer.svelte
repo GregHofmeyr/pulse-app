@@ -36,7 +36,7 @@
       <span>Type <strong>{server.name}</strong> to confirm</span>
       <input class="input" type="text" bind:value={typed} autocomplete="off" spellcheck="false" aria-label="Server name" disabled={busy} />
     </label>
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="submit" class="btn btn-danger" disabled={!matches || busy}>Delete server</button>
     </div>
@@ -45,9 +45,8 @@
 
 <style>
   .danger { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--danger-text); border-radius: var(--radius-md); }
-  p { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
+  p:where(:not(.error-text)) { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
   label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); }
   label strong, p strong { color: var(--text); overflow-wrap: anywhere; }
-  .err { font-size: 13px; color: var(--danger-text); }
   .actions { display: flex; justify-content: flex-end; }
 </style>

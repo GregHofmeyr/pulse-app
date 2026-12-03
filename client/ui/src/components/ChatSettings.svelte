@@ -51,7 +51,7 @@
       {@render toggle('Plan something', 'The Plan button and /plan post invites with RSVPs, forecasts and reminders. Off, plans others post still show. This device only.', planPrefs.on, () => setPlanSomething(!planPrefs.on))}
       {@render toggle('Plan reminders', 'A ping an hour before a plan you said Going or Maybe to. Every device.', app.state.planReminders, () => void changeReminders(!app.state.planReminders))}
     </div>
-    {#if remindersError}<small class="err" role="alert">{remindersError}</small>{/if}
+    {#if remindersError}<small class="error-text" role="alert">{remindersError}</small>{/if}
   </div>
   <!-- Clip drop (#382): its own feature (Windows only), apart from Game activity -->
   <ClipDropSettings />
@@ -65,6 +65,5 @@
 {/snippet}
 
 <style>
-  .err { color: var(--danger-text); }
   .toggles { display: flex; flex-direction: column; }
 </style>

@@ -118,7 +118,7 @@
         <input class="input" bind:value={code} required placeholder="6-digit code or recovery code" autocomplete="one-time-code"
           inputmode="text" autocapitalize="off" spellcheck="false" />
       </label>
-      {#if error}<p class="error" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
       <button class="primary btn-primary" disabled={busy}>{busy ? '…' : 'Verify'}</button>
       <button type="button" class="link" disabled={busy} onclick={() => back()}>Back</button>
     {:else}
@@ -133,7 +133,7 @@
           autocomplete={mode === 'login' ? 'current-password' : 'new-password'} />
       </label>
 
-      {#if error}<p class="error" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
       <button class="primary btn-primary" disabled={busy}>{busy ? '…' : mode === 'login' ? 'Log in' : 'Create account'}</button>
       <button type="button" class="link" onclick={() => { mode = mode === 'login' ? 'register' : 'login'; error = '' }}>
         {mode === 'login' ? 'Got an invite? Create an account' : 'Already have an account? Log in'}
@@ -163,7 +163,6 @@
   .primary:disabled { opacity: .6; }
   .link { background: none; border: 0; color: var(--text-3); font-size: 13px; }
   .link:hover { color: var(--text); }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .notice { margin: 0; color: var(--warn-text); font-size: 13px; }
   .update-hint { margin: 0; color: var(--accent-text); font-size: 13px; }
   .report { background: none; border: 0; color: var(--warn-text); font-size: 13px; opacity: .8; }

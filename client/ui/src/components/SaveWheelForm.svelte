@@ -48,7 +48,7 @@
   {/if}
   <input class="input input-sm" bind:value={name} maxlength={WHEEL_LIMITS.nameChars} placeholder="Name the wheel" aria-label="Wheel name"
     {@attach focusOnShow} onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel() } }} />
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   <div class="btns">
     <button type="button" class="btn btn-secondary" onclick={onCancel}>Cancel</button>
     <button type="submit" class="btn btn-primary" disabled={!name.trim() || saving}>Save</button>
@@ -57,6 +57,5 @@
 
 <style>
   .save { display: flex; flex-direction: column; gap: 8px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; }
   .btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 </style>

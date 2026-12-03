@@ -285,7 +285,7 @@ describe('QuoteComposer', () => {
     await dropOn(document.querySelector('button.post'))
     await dropOn(null)
     expect(calls('read_quote_image')).toHaveLength(0)
-    expect(rows()[0].querySelector('.err')).toBeNull()
+    expect(rows()[0].querySelector('.error-text')).toBeNull()
   })
 
   it('the line under a file drag lights up, and goes out on leave or drop', async () => {
@@ -322,7 +322,7 @@ describe('QuoteComposer', () => {
     type(textOf(0), 'keep me')
     await dropOn(textOf(0), ['/home/alex/notes.txt'])
     expect(calls('upload_quote_media')).toHaveLength(0)
-    expect(rows()[0].querySelector('.err')!.textContent).toBe(words)
+    expect(rows()[0].querySelector('.error-text')!.textContent).toBe(words)
     expect(textOf(0).value).toBe('keep me')
     expect(rows()[0].querySelector('.note')).toBeNull()
   })

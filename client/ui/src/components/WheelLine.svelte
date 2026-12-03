@@ -142,7 +142,7 @@
         {@render acts()}
         <span class="time">{time}</span>
       {/if}
-      {#if error}<span class="err" role="alert">{error}</span>{/if}
+      {#if error}<span class="error-text" role="alert">{error}</span>{/if}
     </div>
     {#if phase === 'card'}
       <button type="button" class="icon-btn icon-btn-xs dismiss" aria-label="Dismiss" data-tip="Dismiss" onclick={dismiss}><Icon name="x" size={14} /></button>
@@ -155,7 +155,7 @@
     <div class="txt">
       <p class="top"><span class="sr-only">🎡 </span><span class="swatch" style:background={sliceStyle(spin.winner, n, spin.palette).fill}></span><strong class="won">{winner}</strong></p>
       <p class="sub">{@render who()} spun {label} · {n} options · {time}{#if savedAs} · <span class="saved">Saved as {savedAs}</span>{/if}</p>
-      {#if error}<p class="err" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     </div>
     <span class="acts icons" class:held={saving || busy}>
       <button type="button" class="icon-btn icon-btn-sm" aria-label="Spin again" data-tip="Spin again" disabled={busy} onclick={() => again(false)}><Icon name="spinAgain" size={16} /></button>
@@ -188,7 +188,7 @@
   .top { display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 1.3; }
   .won { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 700; }
   .sub { font-size: 12px; color: var(--text-3); }
-  .txt .err { margin: 2px 0 0; }
+  .txt .error-text { margin: 2px 0 0; }
   /* the actions show on hover or focus (and while one is in use); still there for Tab, so focus reveals them */
   .icons { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
   .icons .icon-btn { opacity: 0; }
@@ -200,6 +200,6 @@
   .acts .link-btn:disabled { opacity: .5; cursor: default; }
   .saved { color: var(--text-3); }
   .time { font-size: 11px; color: var(--text-3); }
-  .err { flex-basis: 100%; color: var(--danger-text); font-size: 12px; }
+  .error-text { flex-basis: 100%; }
   .save-pop { width: 280px; padding: 12px; z-index: 50; --pop-origin: top left; }
 </style>

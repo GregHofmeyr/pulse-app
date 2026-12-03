@@ -108,12 +108,12 @@
 <section class="bulk" aria-labelledby="bulk-h">
   <h3 id="bulk-h" class="menu-label">Archive old builds</h3>
   <div class="field">
-    <span class="field-label" aria-hidden="true">Game</span>
+    <span class="field-label settings-label" aria-hidden="true">Game</span>
     <Select size="sm" label="Game to archive" value={game} onchange={(v) => (game = v)}
       options={[{ value: null, label: 'All games' }, ...games.map((g) => ({ value: g.id, label: g.name }))]} />
   </div>
   <div class="field">
-    <span class="field-label" aria-hidden="true">Saved before</span>
+    <span class="field-label settings-label" aria-hidden="true">Saved before</span>
     <div class="when" role="group" aria-label="Saved before">
       <button type="button" class="toggle-chip" aria-pressed={'days' in before && before.days === 30} onclick={() => pickDays(30)}>30 days ago</button>
       <button type="button" class="toggle-chip" aria-pressed={'days' in before && before.days === 90} onclick={() => pickDays(90)}>90 days ago</button>
@@ -128,7 +128,7 @@
   {/if}
   <button type="button" class="btn btn-secondary go" disabled={busy || none} onclick={ask}>{none ? 'No builds match' : 'Archive matching builds…'}</button>
   <p class="sr-only" role="status">{none ? 'No builds match. Try another game or an earlier day.' : ''}</p>
-  {#if error && !preview}<p class="err" role="alert">{error}</p>{/if}
+  {#if error && !preview}<p class="error-text" role="alert">{error}</p>{/if}
 </section>
 
 {#if preview}
@@ -141,7 +141,7 @@
         {#each preview.builds.slice(0, SHOWN) as b (b.message_id)}<li>{b.title}</li>{/each}
       </ul>
       {#if count > SHOWN}<p class="more">and {count - SHOWN} more</p>{/if}
-      {#if error}<p class="err" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
       <div class="actions">
         <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
         <button type="button" class="btn btn-lg btn-primary" disabled={busy} onclick={confirm}>Archive {countText}</button>
@@ -155,16 +155,16 @@
      panel's content box, stacked */
   h3 { margin: 0; padding: 0 var(--inset); }
   .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .field-label { padding-inline: var(--inset); font-size: 12px; font-weight: 600; color: var(--text-3); }
+  .field-label { padding-inline: var(--inset); }
   /* 30 days, 90 days and the calendar chip in one row; the picked day shows in the calendar's tooltip and name */
   .when { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
   .when .toggle-chip { justify-content: center; min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; }
   .when .cal { width: 36px; padding: 0; }
   .go { width: 100%; min-width: 0; }
-  .err { margin: 0; padding-inline: var(--inset); font-size: 12px; color: var(--danger-text); overflow-wrap: anywhere; }
+  .error-text { padding-inline: var(--inset); }
   .overlay { position: fixed; inset: 0; z-index: 30; }
   .modal { width: min(420px, 100%); }
-  .modal p { margin: 0; font-size: 14px; color: var(--text-2); }
+  .modal p:where(:not(.error-text)) { margin: 0; font-size: 14px; color: var(--text-2); }
   ul { margin: 0; padding-left: 18px; max-height: 240px; overflow-y: auto; font-size: 14px; color: var(--text); }
   li { overflow-wrap: anywhere; }
   .more { font-size: 13px; }

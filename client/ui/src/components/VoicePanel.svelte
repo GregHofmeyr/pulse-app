@@ -263,8 +263,8 @@
     {#if shareBoxOpen && inCall}<StageShareBox {channelId} onClose={() => (shareBoxOpen = false)} />{/if}
   </div>
 
-  {#if voice.error}<p class="error" role="alert">{voice.error}</p>{/if}
-  {#if voice.stalled && inHere}<p class="error" role="alert">Your audio device stopped responding. Check it's connected, then rejoin.</p>{/if}
+  {#if voice.error}<p class="error-text" role="alert">{voice.error}</p>{/if}
+  {#if voice.stalled && inHere}<p class="error-text" role="alert">Your audio device stopped responding. Check it's connected, then rejoin.</p>{/if}
 
   {#if fullStreamer}
     {#key fullStreamer}<FullView {channelId} streamer={fullStreamer} {serverId} {onMessage} {onVoiceSettings} />{/key}
@@ -303,7 +303,7 @@
 
   {#if serverId}<QotyStrip {serverId} />{/if}
 
-  {#if goLiveUi.error && goLiveUi.channelId === channelId}<p class="error" role="alert">{goLiveUi.error}</p>{/if}
+  {#if goLiveUi.error && goLiveUi.channelId === channelId}<p class="error-text" role="alert">{goLiveUi.error}</p>{/if}
 
   <div class="bar-wrap">
     {#if inHere}
@@ -371,7 +371,7 @@
   .title { color: var(--text); font-size: 15px; font-weight: 600; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .status { min-width: 0; flex-shrink: 100; font-size: 12px; font-weight: 600; color: var(--ok-text); padding: 4px 10px; border-radius: var(--radius-lg); background: var(--ok-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .status.warn { color: var(--warn-text); background: var(--warn-soft); }
-  .error { margin: 12px 18px 0; color: var(--danger-text); font-size: 13px; }
+  .error-text { margin: 12px 18px 0; }
   .eye[aria-pressed='true'], .chat[aria-pressed='true'] { color: var(--text); }
   /* the chat's dot and count (#230): the row's chat icon's (ChannelList.svelte), ringed in the header's colour */
   .chat { position: relative; --ring: var(--bg-2); }

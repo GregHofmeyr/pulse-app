@@ -91,7 +91,7 @@
       <div class="player"><ClipPlayer {message} {compact} onDownload={download} downloadKey={clipKey(message.id)} onDownloadError={inlineError.show} /></div>
       <ReactionRow {message} {meId} {nameOf} onError={inlineError.show} {suggest} alwaysAdd />
       {#if onOpenReplies && !compact}<ClipReplies {message} {onOpenReplies} {unsentReplies} />{/if}
-      {#if inlineError.text}<p class="err" role="alert">{inlineError.text}</p>{/if}
+      {#if inlineError.text}<p class="error-text" role="alert">{inlineError.text}</p>{/if}
     </div>
   </article>
 {/if}
@@ -124,5 +124,4 @@
   .grow { flex: 1; }
   .player { width: 100%; max-width: 640px; }
   .compact .player { max-width: 100%; }
-  .err { margin: 0; font-size: 12px; color: var(--danger-text); }
 </style>

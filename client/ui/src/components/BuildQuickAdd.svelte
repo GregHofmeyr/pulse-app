@@ -175,7 +175,7 @@
     <button type="button" class="btn btn-quiet details" onclick={details}>Add details</button>
     <button type="button" class="icon-btn icon-btn-sm" aria-label="Close quick add" onclick={close}><Icon name="x" size={16} /></button>
   </div>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   <!-- one live region, always there, so a screen reader hears "Saving…" and then "Saved" -->
   <div class="status" aria-live="polite">
     {#if last && !saved}
@@ -183,7 +183,7 @@
     {:else if saved?.build}
       <p class="saved">
         {#if game}
-          <span class="caption">{game}{#if saved.build.game_guessed}<span class="auto-picked">{' · auto picked'}</span>
+          <span class="caption caption-label">{game}{#if saved.build.game_guessed}<span class="auto-picked">{' · auto picked'}</span>
             <button type="button" class="clear-game" aria-label="Not {game}: clear the game" data-tip="Not this game" disabled={clearing} onclick={() => void clearGame()}><Icon name="x" size={11} /></button>{/if}</span>
         {/if}
         <span class="title">{saved.build.title}</span>
@@ -204,11 +204,10 @@
   .quick-input:focus { border-color: var(--focus-ring); outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .shot { display: inline-flex; align-items: center; gap: 6px; max-width: 200px; padding: 2px 4px 2px 6px; border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .shot img { width: 24px; height: 18px; object-fit: cover; border-radius: 2px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   /* nothing to say yet: no gap for it */
   .status:empty { margin-top: -6px; }
   .saved { margin: 0; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--text-2); }
-  .saved .caption { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  .saved .caption { display: inline-flex; align-items: center; gap: 2px; }
   .clear-game { display: inline-flex; padding: 2px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-3); cursor: pointer; }
   .clear-game:hover { background: var(--bg-3); color: var(--text); }
   .saved .title { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

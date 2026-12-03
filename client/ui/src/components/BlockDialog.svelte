@@ -38,7 +38,7 @@
     <h1 class="modal-title">Block {name}</h1>
     <p>Their DMs, calls and pings won't reach you, and they'll see you offline. They aren't told.</p>
     <fieldset>
-      <legend>Their messages in servers you share</legend>
+      <legend class="settings-label">Their messages in servers you share</legend>
       <label class="choice" data-tip="Their messages collapse into one line you can open.">
         <input type="radio" name="block-mode" value="line" bind:group={mode} disabled={busy} />
         <span>Show a 'Blocked message' line</span>
@@ -48,7 +48,7 @@
         <span>Hide completely</span>
       </label>
     </fieldset>
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="btn btn-lg btn-danger" disabled={busy} onclick={go} data-tip="Invites and sounds don't reach you either, and you won't hear them in voice. Your profile looks empty to them.">Block</button>
@@ -59,11 +59,10 @@
 <style>
   .overlay { position: fixed; inset: 0; z-index: 30; }
   .modal { width: min(440px, 100%); }
-  p { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
+  p:where(:not(.error-text)) { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
   fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
-  legend { margin-bottom: 8px; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--text-2); }
+  legend { margin-bottom: 8px; }
   .choice { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: var(--radius-sm); background: var(--bg-2); cursor: pointer; }
   .choice span { min-width: 0; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
-  .err { font-size: 13px; color: var(--danger-text); }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

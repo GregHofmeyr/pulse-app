@@ -350,7 +350,7 @@
   .screen { position: relative; background: #000; border-radius: var(--radius-md); aspect-ratio: 16 / 9; max-height: 52vh; width: 100%; display: grid; place-items: center; overflow: hidden; }
   video { width: 100%; height: 100%; object-fit: contain; display: block; }
   .status, .problem { margin: 0; color: var(--text-2); font-size: 14px; }
-  .problem { position: absolute; inset: auto 12px 12px; text-align: center; color: var(--warn); }
+  .problem { position: absolute; inset: auto 12px 12px; text-align: center; color: var(--warn-text); }
   .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .ico { width: 32px; height: 32px; border-radius: var(--radius-sm); border: 0; background: var(--bg-3); color: var(--text); display: grid; place-items: center; cursor: pointer; }
   .ico:hover { background: var(--bg-4); }

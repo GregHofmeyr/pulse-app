@@ -138,7 +138,7 @@
         <p class="hint sub" data-tip="Without it your matches still show, just later.">For your newest matches, add deadlock-api's bot as a Steam friend: invite on <a href={DEADLOCK_BOT_PAGE} target="_blank" rel="noopener noreferrer">deadlock-api.com</a>.</p>
         <p class="note sub" data-bot-warning>{BOT_WARNING}</p>
       </div>
-      {#if steam.error}<p class="error" role="alert">{steam.error}</p>{/if}
+      {#if steam.error}<p class="error-text" role="alert">{steam.error}</p>{/if}
     </div>
   {/if}
   {#if gamePrefs.enabled && gameActivity.detecting}
@@ -168,11 +168,11 @@
   {:else}
     <button type="button" class="btn btn-secondary add" onclick={() => void pick()}><Icon name="plus" size={14} /> Add a game</button>
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 <style>
-  p { margin: 0; color: var(--text-2); font-size: 13px; }
+  p:where(:not(.error-text)) { margin: 0; color: var(--text-2); font-size: 13px; }
   /* under the master switch, as far in as its sub rows (app.css .switch-row.sub) */
   .sub:not(.switch-row) { margin-left: 20px; }
   .steam, .deadlock { display: flex; flex-direction: column; gap: 6px; }
@@ -187,5 +187,4 @@
   .add-form { display: flex; flex-direction: column; gap: 6px; }
   .name-field { display: flex; align-items: center; gap: 8px; font-weight: 600; }
   .actions { display: flex; gap: 6px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
 </style>

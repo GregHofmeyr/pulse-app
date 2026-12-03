@@ -141,7 +141,7 @@
       <strong>{soundboard.volume_pct}%</strong>
     </div>
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   <div class="body">
     <nav class="rail" aria-label="Soundboard sections">
       {#each sections as s (s.id)}
@@ -170,7 +170,7 @@
       {:else}
         {#each sections as sec (sec.id)}
           <section data-section={sec.id}>
-            <div class="head">
+            <div class="head caption-label">
               <span class="label">{sec.label}</span>
               {#if sec.server && countIn(sec.server.id) > TIDY_THRESHOLD}
                 <button class="link-btn tidy" type="button" onclick={() => onTidy(sec.server!.id)}>Tidy up?</button>
@@ -223,7 +223,7 @@
   .vol-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--bg-1); border-bottom: 1px solid var(--line); font-size: 12px; color: var(--text-2); }
   .vol-row input { flex: 1; accent-color: var(--accent); }
   .vol-row strong { width: 38px; text-align: right; color: var(--text); font-weight: 600; }
-  .error { margin: 0; padding: 6px 12px; color: var(--danger-text); font-size: 12px; border-bottom: 1px solid var(--line); }
+  .error-text { padding: 6px 12px; border-bottom: 1px solid var(--line); }
   .body { flex: 1; min-height: 0; display: flex; }
   .rail { display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--bg-1); border-right: 1px solid var(--line); overflow-y: auto; }
   .rail-btn { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); cursor: pointer; padding: 0; }
@@ -231,7 +231,7 @@
   .srv { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
   .init { display: grid; place-items: center; background: var(--bg-4); color: var(--text); font-size: 12px; font-weight: 700; }
   .grid { flex: 1; min-width: 0; overflow-y: auto; padding: 0 8px 8px; }
-  .head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 2px 4px; background: var(--bg-2); color: var(--text-3); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  .head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 2px 4px; background: var(--bg-2); }
   .tidy { font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 600; }
   .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .tile { position: relative; min-width: 0; height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; border-radius: var(--radius-md); background: var(--bg-3); cursor: pointer; transition: background-color var(--dur-fast) var(--ease); }

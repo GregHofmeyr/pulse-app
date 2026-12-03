@@ -66,7 +66,7 @@
       <input type="checkbox" role="switch" class="switch" checked={autoSend ?? false} disabled={autoSend === null}
         onchange={(e) => setAutoSend(e.currentTarget.checked)} />
     </label>
-    {#if reportError}<p class="err" role="alert">{reportError}</p>{/if}
+    {#if reportError}<p class="error-text" role="alert">{reportError}</p>{/if}
   </div>
 
   <div>
@@ -81,7 +81,7 @@
       <button class="btn btn-secondary btn-danger-text" onclick={() => { confirming = true; result = ''; error = '' }}>Sign out all other devices</button>
     {/if}
     {#if result}<p class="ok" role="status">{result}</p>{/if}
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   </div>
 
   <div><ChangePassword /></div>
@@ -93,5 +93,5 @@
   .q { margin: 0 0 10px; font-size: 13px; color: var(--text-2); }
   .actions { display: flex; gap: 8px; }
   .ok { margin: 10px 0 0; font-size: 13px; color: var(--text-2); }
-  .err { margin: 2px 0 0; font-size: 13px; color: var(--danger-text); }
+  .error-text { margin: 2px 0 0; }
 </style>

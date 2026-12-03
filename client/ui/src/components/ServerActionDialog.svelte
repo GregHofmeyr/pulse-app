@@ -64,7 +64,7 @@
           onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void go() } }} />
       </label>
     {/if}
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="btn btn-lg btn-danger" disabled={busy || !unlocked} onclick={go} data-tip={detail}>{confirm}</button>
@@ -75,9 +75,8 @@
 <style>
   .overlay { position: fixed; inset: 0; z-index: 30; }
   .modal { width: min(400px, 100%); }
-  p { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
+  p:where(:not(.error-text)) { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
   p strong, label strong { color: var(--text); overflow-wrap: anywhere; }
   label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); }
-  .err { font-size: 13px; color: var(--danger-text); }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

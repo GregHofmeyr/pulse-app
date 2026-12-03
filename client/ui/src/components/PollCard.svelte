@@ -68,7 +68,7 @@
     {#if over}· <span class="final">Final results</span>
     {:else if !results}· <span>Vote to see results</span>{/if}
   </p>
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 <style>
@@ -97,7 +97,7 @@
   .foot { margin: 8px 0 0; font-size: 12px; color: var(--text-3); }
   .edited { color: var(--text-3); }
   .final { color: var(--text-2); font-weight: 600; }
-  .err { margin: 6px 0 0; font-size: 12px; color: var(--danger-text); }
+  .error-text { margin: 6px 0 0; }
   /* motion (off under reduced motion: no .animated) */
   .animated .fill { transition: transform var(--dur) var(--ease); }
 </style>

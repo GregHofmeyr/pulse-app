@@ -102,7 +102,7 @@
         onclick={() => void toggleOnTop()}><Icon name="pin" size={14} /><span>On top</span></button>
     {/if}
   </div>
-  {#if onTopError}<p class="on-top-error" role="alert">{onTopError}</p>{/if}
+  {#if onTopError}<p class="on-top-error error-text" role="alert">{onTopError}</p>{/if}
   {#if snap}
     <div class="scroll">
       <BuildView title={snap.title} gameName={snap.game_name} guessed={snap.game_guessed} authorName={snap.author_name}
@@ -128,7 +128,7 @@
   .on-top { flex-shrink: 0; height: 28px; padding: 0 10px; gap: 5px; font-size: 12px; }
   .on-top[aria-pressed='true'] { color: var(--accent-text); }
   .on-top[aria-pressed='false'] { color: var(--text-3); }
-  .on-top-error { flex-shrink: 0; margin: 0; padding: 6px 12px; color: var(--danger-text); font-size: 12px; overflow-wrap: anywhere; border-bottom: 1px solid var(--bg-3); }
+  .on-top-error { flex-shrink: 0; padding: 6px 12px; border-bottom: 1px solid var(--bg-3); }
   .scroll { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 12px 14px 18px; }
   .gone { margin: 0; padding: 18px 14px; color: var(--text-3); font-size: 13px; }
   /* a narrow window: nothing may spill sideways (wrap or ellipsis), one screenshot under another */

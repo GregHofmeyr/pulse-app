@@ -31,7 +31,7 @@
     </div>
     {#each sections as s (s.title)}
       <section class:soon={s.soft}>
-        <h2>{s.title}</h2>
+        <h2 class="caption-label">{s.title}</h2>
         <ul>
           {#each s.items as item, i (i)}<li>{item}</li>{/each}
         </ul>
@@ -45,7 +45,7 @@
           <p class="date">{previous.date}</p>
           {#each previousSections as s (s.title)}
             <section>
-              <h2>{s.title}</h2>
+              <h2 class="caption-label">{s.title}</h2>
               <ul>
                 {#each s.items as item, i (i)}<li>{item}</li>{/each}
               </ul>
@@ -67,7 +67,7 @@
   .heading { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .date { margin: 0; font-size: 12px; color: var(--text-3); }
   section { display: flex; flex-direction: column; gap: 6px; }
-  h2 { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  h2 { margin: 0; }
   ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
   li { font-size: 13px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
   li::marker { color: var(--text-3); }

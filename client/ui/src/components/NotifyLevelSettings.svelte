@@ -63,7 +63,7 @@
       {/each}
     </div>
     <small class="sr-only" id="{uid}-help">{HELP}</small>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   </div>
 </section>
 
@@ -73,5 +73,4 @@
   .level { padding-right: 14px; }
   .level :global(svg) { flex-shrink: 0; color: var(--accent-text); }
   .pick { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--radius-md); cursor: pointer; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
 </style>

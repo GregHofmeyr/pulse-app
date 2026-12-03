@@ -57,7 +57,7 @@
       <button type="button" class="open" disabled={sharing} data-tip="Show it on the stage for everyone in the call" onclick={() => void share()}>Share to stage</button>
     {/if}
   </div>{/if}
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </section>
 
 <style>
@@ -74,5 +74,4 @@
   .open:hover:not(:disabled):not(.on-stage) { background: var(--card-hover); }
   .open:disabled { opacity: 0.6; cursor: default; }
   .on-stage { cursor: default; color: var(--card-text-2); }
-  .err { margin: 0; font-size: 12px; color: var(--danger-text); }
 </style>

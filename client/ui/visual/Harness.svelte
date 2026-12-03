@@ -61,6 +61,7 @@
   import { RING_STYLES } from '../src/lib/speakingRing'
   import { me, people, profile, servers, twin } from './fixtures'
   import GalleryA from './GalleryA.svelte'
+  import GalleryB from './GalleryB.svelte'
 
   const q = new URLSearchParams(location.search)
   const view = q.get('view') ?? 'looks'
@@ -260,6 +261,8 @@
   <GalleryC />
 {:else if view === 'gallery-d'}
   <GalleryD />
+{:else if view === 'gallery-b'}
+  <GalleryB />
 {:else if view === 'invite'}
   <div class="pad"><ServerInviteCard code={q.get('pack') === 'open' ? 'OPEN' : 'SEALED'} /></div>
 {:else if view === 'gallery-a'}<GalleryA />

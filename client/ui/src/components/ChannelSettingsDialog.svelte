@@ -52,7 +52,7 @@
         <InfoTip label="About bitrate" tip="Higher keeps more detail in voices, but uses more data for everyone in the call." />
       </div>
     </div>
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" onclick={onClose}>Done</button>
     </div>
@@ -67,6 +67,5 @@
   .name { margin-top: -8px; font-size: 14px; color: var(--text-2); }
   .pick { display: flex; align-items: center; gap: 4px; }
   .pick > :global(:first-child) { flex: 1; min-width: 0; }
-  .err { font-size: 13px; color: var(--danger-text); }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

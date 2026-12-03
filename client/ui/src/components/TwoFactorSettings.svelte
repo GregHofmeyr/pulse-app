@@ -128,7 +128,7 @@
 <h3 class="settings-section-title">Two-factor authentication</h3>
 
 {#if view === 'status' && !status && error}
-  <p class="err" role="alert">{error}</p>
+  <p class="error-text" role="alert">{error}</p>
   <button class="btn btn-secondary" onclick={refresh}>Try again</button>
 {:else if view === 'status' && !status}
   <Loading label="Checking…" />
@@ -148,7 +148,7 @@
 {:else if view === 'password'}
   <form onsubmit={start}>
     <p class="q">Enter your password to start.</p>
-    <label>Password <PasswordInput aria-label="Password" class="input input-sm" bind:value={password} required autocomplete="current-password" /></label>
+    <label class="settings-label">Password <PasswordInput aria-label="Password" class="input input-sm" bind:value={password} required autocomplete="current-password" /></label>
     <div class="actions">
       <button class="btn btn-primary" disabled={busy}>Continue</button>
       <button type="button" class="btn btn-secondary" disabled={busy} onclick={reset}>Cancel</button>
@@ -165,7 +165,7 @@
       {/each}
     </svg>
     <p class="key"><code>{setup.secret}</code></p>
-    <label>Code <input class="input input-sm" bind:value={code} required inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" /></label>
+    <label class="settings-label">Code <input class="input input-sm" bind:value={code} required inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" /></label>
     <div class="actions">
       <button class="btn btn-primary" disabled={busy}>Turn on</button>
       <button type="button" class="btn btn-secondary" disabled={busy} onclick={reset}>Cancel</button>
@@ -189,7 +189,7 @@
         ? 'Enter a code from your authenticator app. Your old recovery codes stop working.'
         : 'Enter a code from your authenticator app, or a recovery code.'}
     </p>
-    <label>Code
+    <label class="settings-label">Code
       <input class="input input-sm" bind:value={code} required autocomplete="one-time-code" autocapitalize="off" spellcheck="false"
         placeholder={view === 'regen' ? '6-digit code' : '6-digit code or recovery code'} />
     </label>
@@ -199,11 +199,11 @@
     </div>
   </form>
 {/if}
-{#if view !== 'status' && error}<p class="err" role="alert">{error}</p>{/if}
+{#if view !== 'status' && error}<p class="error-text" role="alert">{error}</p>{/if}
 
 <style>
   form { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
-  label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+  label { display: flex; flex-direction: column; gap: 6px; }
   /* :global: the password field's input lives inside PasswordInput */
   input, label :global(input) { width: 240px; }
   .q { margin: 0 0 10px; font-size: 13px; color: var(--text-2); }
@@ -215,5 +215,5 @@
   .key code, .codes code { font-family: ui-monospace, monospace; letter-spacing: .04em; }
   .codes { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 24px; font-size: 13px; }
   .ok { margin: 10px 0 10px; font-size: 13px; color: var(--text-2); }
-  .err { margin: 10px 0 0; font-size: 13px; color: var(--danger-text); }
+  .error-text { margin: 10px 0 0; }
 </style>

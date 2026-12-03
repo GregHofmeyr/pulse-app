@@ -77,7 +77,7 @@
 {#snippet tiles()}
   {#if me && pu}
     <div class="group">
-      <h3 id="ns-font">Font</h3>
+      <h3 class="caption-label" id="ns-font">Font</h3>
       <div class="grid" role="radiogroup" aria-label="Name font" tabindex="-1" onkeydown={arrows}>
         <button type="button" role="radio" class="tile" aria-label="Default" aria-checked={st.draft.font === null} tabindex={fontKnown ? (st.draft.font === null ? 0 : -1) : 0} onclick={() => (st.draft.font = null)}>
           <Name userId={me.id} serverId={null} user={{ ...pu, style: { ...pu.style, font: null, effect: null } }} text="Gg" interactive={false} />
@@ -91,7 +91,7 @@
     </div>
 
     <div class="group">
-      <h3 id="ns-effect">Effect</h3>
+      <h3 class="caption-label" id="ns-effect">Effect</h3>
       <div class="grid" role="radiogroup" aria-label="Name effect" tabindex="-1" onkeydown={arrows}>
         <button type="button" role="radio" class="tile" aria-label="None" aria-checked={st.draft.effect === null} tabindex={effectKnown ? (st.draft.effect === null ? 0 : -1) : 0} onclick={() => (st.draft.effect = null)}>
           <span class="none-text">None</span>
@@ -105,7 +105,7 @@
     </div>
 
     <div class="group">
-      <h3 id="ns-colour">Colour</h3>
+      <h3 class="caption-label" id="ns-colour">Colour</h3>
       <div class="swatches" role="radiogroup" aria-label="Name colour" tabindex="-1" onkeydown={arrows}>
         <button type="button" role="radio" class="swatch none" aria-label="Default" data-tip="Default colour" aria-checked={colourKey === 'default'} tabindex={colourKey === 'default' ? 0 : -1} onclick={() => setColours([])}></button>
         {#each NAME_SOLIDS as p (p.key)}
@@ -142,7 +142,7 @@
 <style>
   .group { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-bottom: 20px; }
   .group:last-child { margin-bottom: 0; }
-  h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  h3 { margin: 0; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; min-width: 0; }
   .tile { display: grid; place-items: center; min-width: 0; height: 68px; padding: 0 12px; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--bg-3); color: var(--text); font: inherit; font-size: 20px; font-weight: 600; cursor: pointer; }
   .tile:hover { background: var(--bg-4); }

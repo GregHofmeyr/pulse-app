@@ -128,7 +128,7 @@
     {:else}
       <p class="empty">Nobody yet.</p>
     {/if}
-    {#if followError}<p class="error" role="alert">{followError}</p>{/if}
+    {#if followError}<p class="error-text" role="alert">{followError}</p>{/if}
   </div>
 
   <div class="settings-field">
@@ -151,7 +151,7 @@
     {:else}
       <p class="empty">Nobody yet.</p>
     {/if}
-    {#if quietError}<p class="error" role="alert">{quietError}</p>{/if}
+    {#if quietError}<p class="error-text" role="alert">{quietError}</p>{/if}
   </div>
 </section>
 
@@ -166,7 +166,6 @@
   .empty { margin: 0; color: var(--text-3); font-size: 13px; }
   /* the list is the shared .settings-list (app.css) */
   .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .add { align-self: flex-start; }
   .who-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .until { color: var(--text-3); font-size: 12px; }

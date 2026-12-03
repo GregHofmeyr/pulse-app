@@ -533,8 +533,10 @@ describe('ChannelList by categories', () => {
   it('a heading shows the name as stored; CSS upper-cases it', () => {
     showLive()
     expect(headingOf('C2').textContent?.trim()).toBe('Gaming')
-    const css = readFileSync(resolve(__dirname, 'ChannelList.svelte'), 'utf8').match(/<style>([\s\S]*)<\/style>/)![1]
-    expect(css).toMatch(/\.label \{[^}]*text-transform: uppercase/)
+    // the shared caption style (app.css) upper-cases it
+    expect(headingOf('C2').closest('.label')!.classList.contains('caption-label')).toBe(true)
+    const css = readFileSync(resolve(__dirname, '../app.css'), 'utf8')
+    expect(css).toMatch(/\.caption-label \{[^}]*text-transform: uppercase/)
   })
 
   it.each([
@@ -611,7 +613,7 @@ describe('ChannelList by categories', () => {
     press(field, 'Enter')
     await settle(4)
     expect(invoke).toHaveBeenCalledWith('rename_category', { categoryId: 'C2', name: 'Games' })
-    expect(document.querySelector('.cat[data-category="C2"] .err')?.textContent).toBe('That name is too long')
+    expect(document.querySelector('.cat[data-category="C2"] .error-text')?.textContent).toBe('That name is too long')
     invoke.mockResolvedValueOnce(cat('C2', 'Games', 1))
     press(field, 'Enter')
     await settle(4)

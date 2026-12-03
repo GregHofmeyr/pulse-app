@@ -93,7 +93,7 @@
 
 <div bind:this={el} {id} class="build-peek pop-in" class:menu-surface={!docked} class:docked role="dialog" tabindex="-1" aria-label={`Peek: ${b.title}`} style={place} use:float={!docked}
   onmouseenter={onEnter} onmouseleave={onLeave}>
-  {#if game}<span class="caption">{game}{#if b.game_guessed}<span class="auto-picked">{' · auto picked'}</span>{/if}</span>{/if}
+  {#if game}<span class="caption caption-label">{game}{#if b.game_guessed}<span class="auto-picked">{' · auto picked'}</span>{/if}</span>{/if}
   <span class="title">{b.title}</span>
   {#if isArchived(message)}<span class="badge">ARCHIVED</span>{/if}
   {#if notes}<p class="notes">{notes}</p>{/if}
@@ -106,7 +106,7 @@
 <style>
   .build-peek { position: fixed; z-index: 60; width: 280px; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow-y: auto; }
   .build-peek.docked { position: static; width: auto; flex-shrink: 0; max-height: 40%; border-top: 1px solid var(--line-menu); padding: 12px 18px 14px; }
-  .caption { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .caption { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .title { font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
   .badge { padding: 1px 7px; border-radius: var(--radius-xs); border: 1px solid var(--bg-4); color: var(--text-2); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
   .notes { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }

@@ -120,7 +120,7 @@
     </label>
   </div>
   <div class="foot">
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     <button type="button" class="btn btn-primary btn-lg post" disabled={!ready} onclick={post}>{editing ? 'Save changes' : 'Post plan'}</button>
   </div>
 </div>
@@ -138,6 +138,6 @@
   .grow { flex: 1; min-height: 90px; }
   .note { flex: 1; resize: none; min-height: 72px; font: inherit; }
   .foot { display: flex; align-items: center; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
-  .error { flex: 1; margin: 0; color: var(--danger-text); font-size: 12px; }
+  .error-text { flex: 1; }
   .post { margin-left: auto; }
 </style>

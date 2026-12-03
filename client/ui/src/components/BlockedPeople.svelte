@@ -102,7 +102,7 @@
   {:else}
     <p class="empty">Nobody yet.</p>
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 {#if menu}
@@ -125,13 +125,12 @@
 {/if}
 
 <style>
-  p { margin: 0; color: var(--text-2); font-size: 13px; }
+  p:where(:not(.error-text)) { margin: 0; color: var(--text-2); font-size: 13px; }
   .add { align-self: flex-start; }
   .row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: default; }
   .row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
   .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .mode { font-size: 12px; color: var(--text-3); white-space: nowrap; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .menu { position: fixed; z-index: 60; width: max-content; min-width: 200px; gap: 2px; outline: none; --pop-origin: top left; }
   .menu-item[aria-checked='true']::after { content: '✓'; margin-left: auto; padding-left: 12px; color: var(--accent-text); }
 </style>

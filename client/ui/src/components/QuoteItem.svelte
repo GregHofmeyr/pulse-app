@@ -237,7 +237,7 @@
             <Icon name="reply" size={14} />{unsentReplies === 1 ? 'Unsent reply' : `${unsentReplies} unsent replies`}
           </button>
         {/if}
-        {#if inlineError.text}<p class="err" role="alert">{inlineError.text}</p>{/if}
+        {#if inlineError.text}<p class="error-text" role="alert">{inlineError.text}</p>{/if}
       </div>
       {#if !message.deleted && !compact}
         <div class="actions" class:open={picking || focusIn}>
@@ -328,7 +328,7 @@
   .new { padding: 0 6px; border-radius: var(--radius-sm); background: var(--quote-green); color: var(--on-quote-green); font-size: 10px; font-weight: 700; text-transform: uppercase; }
   .unsent-reply { margin: 4px 0 0 10px; padding: 0; border: 0; background: none; color: var(--danger-text); font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
   .unsent-reply:hover { text-decoration: underline; }
-  .err { margin: 2px 0 0; font-size: 12px; color: var(--danger-text); }
+  .error-text { margin: 2px 0 0; }
   .actions { position: absolute; top: calc(-10px + 1.5 * var(--bar-room)); right: 18px; display: flex; opacity: 0; pointer-events: none; background: var(--bg-3); border: 1px solid var(--bg-4); border-radius: var(--radius-sm); will-change: opacity; }
   /* fades in, hides at once (#173): sweeping down a channel never leaves half-faded bars behind */
   .quote:hover .actions, .actions.open { opacity: 1; pointer-events: auto; transition: opacity var(--dur) var(--ease); }

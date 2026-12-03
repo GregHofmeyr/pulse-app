@@ -103,7 +103,7 @@ describe('join failure', () => {
     await settleTask()
     expect(voice.joinFailed?.channelId).toBe('V1')
     // VoiceStatus shows the failure (with Retry and Dismiss); the panel doesn't repeat it
-    expect(q('.panel .error[role=alert]')).toBeNull()
+    expect(q('.panel .error-text[role=alert]')).toBeNull()
   })
 })
 

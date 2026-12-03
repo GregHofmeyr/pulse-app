@@ -15,13 +15,13 @@
 </script>
 
 <section class="typing">
-  <h2>Typing text</h2>
+  <h2 class="settings-section-title">Typing text</h2>
   <div class="typing-row">
     <span class="typing-who name-clip">{name}</span><span class="typing-is">is</span>
     <input class="input text" type="text" aria-label="Typing text" aria-invalid={!!problem} placeholder="typing…" bind:value={st.draft.typingText}
       data-tip="What shows while you type, in every server and DM. Blank is the plain “is typing…”." />
   </div>
-  {#if problem}<p class="error" role="alert">{problem}</p>{/if}
+  {#if problem}<p class="error-text" role="alert">{problem}</p>{/if}
   <div class="chips" role="group" aria-label="Suggestions">
     {#each TYPING_SUGGESTIONS as t (t)}
       <button type="button" class="toggle-chip" aria-pressed={text === t} onclick={() => (st.draft.typingText = t)}><span class="chip-text">{t}</span></button>
@@ -34,7 +34,7 @@
 <style>
   .typing { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   /* the section heading, as the Looks and Badges groups set theirs */
-  h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  h2 { margin: 0; }
   .count { margin: 0; font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
   .count { text-align: right; }
   .typing-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -48,5 +48,5 @@
   .typing-preview { display: flex; margin: 0; min-width: 0; overflow: hidden; font-size: 13px; color: var(--text-2); }
   .typing-preview strong { flex: 0 1 auto; max-width: 45%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
   .said { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
-  .error { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--danger-text); font-size: 13px; }
+  .error-text { min-width: 0; }
 </style>

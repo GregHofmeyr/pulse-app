@@ -122,7 +122,7 @@
         <button type="button" class="btn btn-sm" onclick={() => (editing = false)}>Cancel</button>
         <button type="button" class="btn btn-sm btn-primary" disabled={saving} onclick={save}>Save</button>
       </div>
-      {#if saveError}<p class="err" role="alert">{saveError}</p>{/if}
+      {#if saveError}<p class="error-text" role="alert">{saveError}</p>{/if}
     {:else}
       <button type="button" class="btn" onclick={edit}>Edit showcase</button>
     {/if}
@@ -209,5 +209,4 @@
   .mini:hover:not(:disabled) { background: var(--panel-top); color: var(--card-text); }
   .mini:disabled { opacity: .3; cursor: default; }
   .actions { display: flex; gap: 6px; }
-  .err { margin: 0; font-size: 12px; color: var(--danger-text); }
 </style>

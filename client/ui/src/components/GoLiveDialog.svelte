@@ -171,20 +171,20 @@
 
     <!-- the fieldsets disable their pickers while starting -->
     <fieldset disabled={busy}>
-      <legend>Resolution</legend>
+      <legend class="settings-label">Resolution</legend>
       <Segmented label="Resolution" size="sm" options={resolutions.map((r) => ({ value: r, label: `${r}p` }))} value={res} onchange={(v) => (res = v)} />
     </fieldset>
     <fieldset disabled={busy}>
-      <legend>Frame rate</legend>
+      <legend class="settings-label">Frame rate</legend>
       <Segmented label="Frame rate" size="sm" options={FPS.map((f) => ({ value: f, label: `${f} fps` }))} value={fps} onchange={(v) => (fps = v)} />
     </fieldset>
     <div class="sound-row">
-      <span class="legend">Sound</span>
+      <span class="legend settings-label">Sound</span>
       <div class="sound-select"><Select label="Sound" value={sound} options={soundOptions} onchange={pickSound} disabled={busy} row={soundRow} /></div>
     </div>
     {#if inServer}<label class="check" data-tip="People in the server who aren't in this call can watch without showing up; you see how many (👻)"><input type="checkbox" bind:checked={allowGhosts} disabled={busy} /> Allow ghost viewers</label>{/if}
 
-    {#if pickError || stream.error}<p class="err" role="alert">{pickError || stream.error}</p>{/if}
+    {#if pickError || stream.error}<p class="error-text" role="alert">{pickError || stream.error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="btn btn-lg btn-primary" disabled={busy} onclick={() => goLive()}>{busy ? 'Starting…' : stream.error ? 'Retry' : 'Go Live'}</button>
@@ -200,13 +200,13 @@
   .source { display: flex; align-items: center; gap: 10px; }
   .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 13px; }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; align-items: center; }
-  legend { float: left; width: 96px; flex-shrink: 0; padding: 0; color: var(--text-2); font-size: 12px; font-weight: 600; }
+  legend { float: left; width: 96px; flex-shrink: 0; padding: 0; }
   fieldset:disabled :global(.seg) { opacity: .5; }
   label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
   input { accent-color: var(--accent); }
   /* the sound dropdown (#458), level with the picker rows' legends */
   .sound-row { display: flex; align-items: center; }
-  .sound-row .legend { width: 96px; flex-shrink: 0; color: var(--text-2); font-size: 12px; font-weight: 600; }
+  .sound-row .legend { width: 96px; flex-shrink: 0; }
   .sound-select { flex: 1; min-width: 0; }
   .sound-opt { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .sound-opt > :global(svg) { flex-shrink: 0; color: var(--text-3); }
@@ -214,6 +214,5 @@
   .opt-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .level { flex-shrink: 0; display: inline-block; width: 36px; height: 6px; border-radius: var(--radius-xs); background: var(--line); overflow: hidden; }
   .level .fill { display: block; width: 100%; height: 100%; background: var(--accent); transform-origin: left; transition: transform var(--dur); }
-  .err { margin: 0; font-size: 13px; color: var(--danger-text); }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

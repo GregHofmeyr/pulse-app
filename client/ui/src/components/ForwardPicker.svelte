@@ -85,7 +85,7 @@
 </script>
 
 <div class="forward menu-surface pop-in" role="dialog" aria-label="Forward message" tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
-  <h3 class="menu-label">Forward message</h3>
+  <h3 class="popover-title">Forward message</h3>
   <p class="preview"><strong>{author}</strong> {preview}</p>
   <input bind:this={search} class="input input-sm" type="search" placeholder="Search chats" aria-label="Search chats" bind:value={query} onkeydown={searchKey} />
   <div class="list" role="listbox" aria-label="Chats">
@@ -99,7 +99,7 @@
     {/each}
   </div>
   <textarea class="input input-sm comment" rows="2" placeholder="Add a comment (optional)" aria-label="Comment" bind:value={comment} onkeydown={commentKey}></textarea>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   <div class="foot">
     <button type="button" class="btn btn-sm btn-quiet" onclick={close}>Cancel</button>
     <button type="button" class="btn btn-sm btn-primary" disabled={!chosen || busy} onclick={() => void go()}>{chosen ? `Forward to ${targetLabel(chosen)}` : 'Forward'}</button>
@@ -110,7 +110,6 @@
   .forward { width: 360px; max-width: calc(100vw - 12px); max-height: 460px; padding: 12px; gap: 8px; color: var(--text); outline: none; --pop-origin: top left; }
   /* only the list gives way when the picker is short: the rest keeps its height (#801 title was clipped) */
   .forward > :not(.list) { flex-shrink: 0; }
-  h3 { margin: 0; }
   .preview { margin: 0; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .preview strong { color: var(--text); }
   .list { flex: 1; min-height: 80px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
@@ -121,7 +120,6 @@
   .context { flex: 1; min-width: 0; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .comment { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
   .none { margin: 6px 8px; color: var(--text-3); font-size: 13px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; }
   .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .foot .btn { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

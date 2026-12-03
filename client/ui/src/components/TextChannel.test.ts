@@ -221,7 +221,7 @@ describe('TextChannel: a failed delete', () => {
     for (let i = 0; i < 5; i++) await tick()
     flushSync()
     expect(invoke).toHaveBeenCalledWith('delete_message', { messageId: 'M0001' })
-    expect(document.querySelector('.error[role=alert]')).toBeNull()
+    expect(document.querySelector('.chan > .error-text[role=alert]')).toBeNull()
     expect(document.querySelector('.msg [role=alert]')?.textContent).toBe('cannot delete')
     unmount(c)
   })

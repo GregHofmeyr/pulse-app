@@ -116,7 +116,7 @@ describe('ListeningPanel', () => {
       show(known())
       shareBtn()!.click()
       await settle(3)
-      expect(document.querySelector('.err')!.textContent).toContain('too many shares')
+      expect(document.querySelector('.error-text')!.textContent).toContain('too many shares')
     })
   })
 })

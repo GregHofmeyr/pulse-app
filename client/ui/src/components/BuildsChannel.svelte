@@ -538,7 +538,7 @@
           {:else}
             {#if favs.length}
               <section class="section" data-section="favourites" aria-labelledby="builds-favs-{channelId}">
-                <h3 class="section-head" id="builds-favs-{channelId}"><Icon name="star" size={14} /><span class="section-name">Favourites</span></h3>
+                <h3 class="section-head caption-label" id="builds-favs-{channelId}"><Icon name="star" size={14} /><span class="section-name">Favourites</span></h3>
                 {@render list(favs)}
               </section>
               <div class="sep" role="separator"></div>
@@ -547,7 +547,7 @@
           {/if}
           <div class="sentinel" bind:this={sentinel}></div>
           {#if failedKey === key || failedKey === favKey}
-            <p class="error" role="alert">{error} <button type="button" class="link-btn" onclick={() => (failedKey = null)}>Try again</button></p>
+            <p class="error-text" role="alert">{error} <button type="button" class="link-btn" onclick={() => (failedKey = null)}>Try again</button></p>
           {/if}
         </div>
         {#if panel}
@@ -585,11 +585,11 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; padding: 16px 18px 8px; align-items: start; }
   .rows { display: flex; flex-direction: column; }
   /* the Favourites section's head and the line under it: one line that never spills */
-  .section-head { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 14px 18px 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .section-head { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 14px 18px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .section-head :global(svg) { flex-shrink: 0; color: var(--first-gold); fill: currentColor; }
   .section-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .sep { flex-shrink: 0; height: 1px; margin: 8px 18px; background: var(--bg-3); }
   .sentinel { height: 1px; flex-shrink: 0; }
   .empty { margin: 0; padding: 24px 18px; color: var(--text-3); font-size: 13px; }
-  .error { margin: 8px 18px; color: var(--danger-text); font-size: 13px; }
+  .error-text { margin: 8px 18px; }
 </style>

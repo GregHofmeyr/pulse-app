@@ -113,9 +113,9 @@
   <div class="backdrop modal-backdrop" role="presentation" data-backdrop onclick={onCancel}></div>
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label={kind === 'avatar' ? 'Crop avatar' : 'Crop banner'} tabindex="-1" use:modal={onCancel}>
     {#if tooBig}
-      <p class="error" role="alert">Profile pictures and banners can be up to 8 MB.</p>
+      <p class="error-text" role="alert">Profile pictures and banners can be up to 8 MB.</p>
     {:else if unreadable}
-      <p class="error" role="alert">That file isn't a picture Pulse can read (PNG, JPEG, GIF or WebP).</p>
+      <p class="error-text" role="alert">That file isn't a picture Pulse can read (PNG, JPEG, GIF or WebP).</p>
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div class="stage" role="application" aria-label="Crop area" tabindex="0" bind:this={stage}
@@ -157,6 +157,5 @@
   .box.round { border-radius: 50%; }
   .zoom { display: flex; align-items: center; gap: 12px; color: var(--text-2); font-size: 12px; font-weight: 600; }
   .zoom input { flex: 1; }
-  .error { margin: 0; color: var(--danger-text); }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

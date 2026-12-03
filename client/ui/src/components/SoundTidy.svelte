@@ -59,7 +59,7 @@
         {/each}
       </ul>
     {/if}
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     <div class="actions"><button type="button" class="btn btn-lg btn-secondary" onclick={onClose}>Done</button></div>
   </div>
 </div>
@@ -67,8 +67,7 @@
 <style>
   .overlay { position: fixed; inset: 0; z-index: 30; }
   .modal { width: min(460px, 100%); }
-  p { margin: 0; font-size: 14px; color: var(--text-2); }
-  .err { font-size: 13px; color: var(--danger-text); }
+  p:where(:not(.error-text)) { margin: 0; font-size: 14px; color: var(--text-2); }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   li { display: flex; align-items: center; gap: 10px; min-width: 0; }
   li.none { color: var(--text-3); font-size: 14px; }

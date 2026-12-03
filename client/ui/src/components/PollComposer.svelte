@@ -197,8 +197,8 @@
   </div>
   {/if}
   <div class="foot">
-    {#if error}<p class="error" role="alert">{error}</p>
-    {:else if confirming}<p class="error" role="alert">{clearedLabel(cleared)}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>
+    {:else if confirming}<p class="error-text" role="alert">{clearedLabel(cleared)}</p>{/if}
     <button type="button" class="btn btn-lg post" class:btn-primary={!confirming} class:btn-danger={confirming} disabled={!ready} onclick={post}>
       {editing ? (confirming ? 'Clear votes and save' : 'Save changes') : 'Post poll'}</button>
   </div>
@@ -224,6 +224,6 @@
   .add { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--accent-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .add:hover { background: var(--bg-3); }
   .foot { display: flex; align-items: center; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
-  .error { flex: 1; margin: 0; color: var(--danger-text); font-size: 12px; }
+  .error-text { flex: 1; }
   .post { margin-left: auto; }
 </style>

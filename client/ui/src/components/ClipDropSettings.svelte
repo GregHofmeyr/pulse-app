@@ -65,16 +65,15 @@
         </div>
       </div>
     {/if}
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   </div>
 {/if}
 
 <style>
-  p { margin: 0; color: var(--text-2); font-size: 13px; }
+  p:where(:not(.error-text)) { margin: 0; color: var(--text-2); font-size: 13px; }
   .folders { display: flex; flex-direction: column; gap: 6px; margin-left: 24px; }
   .title { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
   .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
   .actions { display: flex; gap: 6px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
 </style>

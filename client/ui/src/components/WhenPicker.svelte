@@ -79,13 +79,13 @@
 </script>
 
 <div use:portal={portalled} bind:this={el} class="when menu-surface pop-in" role="dialog" aria-label={title} tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
-  <h3 class="menu-label">{title}</h3>
+  <h3 class="popover-title">{title}</h3>
   <div class="row">
     <div class="field"><span class="menu-label" aria-hidden="true">Day</span><DateField bind:button={first} bind:value={date} label="Day" min={toDay(new Date())} /></div>
     <label class="field"><span class="menu-label">Time</span><input class="input input-sm" type="time" bind:value={time} aria-label="Time" /></label>
   </div>
   <small class="hint" aria-live="polite">{hint}</small>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   <div class="foot">
     <button type="button" class="btn btn-sm btn-quiet" onclick={onClose}>Cancel</button>
     <button type="button" class="btn btn-sm btn-primary" disabled={!ready} onclick={() => void go()}>{confirm}</button>
@@ -94,11 +94,9 @@
 
 <style>
   .when { width: 300px; max-width: calc(100vw - 12px); padding: 12px; gap: 8px; color: var(--text); --pop-origin: bottom left; }
-  h3 { margin: 0; }
   .row { display: flex; gap: 8px; }
   .field { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .field .menu-label { padding: 0 2px; }
   .hint { color: var(--text-3); font-size: 12px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; }
   .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

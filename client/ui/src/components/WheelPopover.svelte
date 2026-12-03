@@ -265,7 +265,7 @@
     {#if !current && quick.length && !saving}
       <button type="button" class="btn btn-secondary" onclick={() => (saving = true)}>Save as wheel <Icon name="chevronRight" size={14} /></button>
     {/if}
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   </div>
   <div class="side">
     {#if serverId}
@@ -316,7 +316,7 @@
   .what .name { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .what small { color: var(--text-3); font-size: 11px; }
   .spin { align-self: stretch; }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; text-align: center; }
+  .error-text { text-align: center; }
   /* the private spin's result, under the name: Remove winner & spin (the winner is over the wheel, #271) */
   .result { margin: 0; min-height: 20px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 6px; font-size: 14px; color: var(--text); text-align: center; }
   .result .link-btn { font-size: 13px; }

@@ -531,13 +531,13 @@
   {@const open = !isCollapsed(sec.key)}
   {#if sec.category && renamingCat === sec.category.id}
     {@const cat = sec.category}
-    <div class="label renaming" class:first>
+    <div class="label caption-label renaming" class:first>
       <input class="input input-sm grow" use:focus bind:value={catValue} maxlength="64" aria-label="Rename category {cat.name}"
         onkeydown={(e) => catRenameKey(e, cat)} onblur={() => void saveCatRename(cat, false)} />
     </div>
-    {#if catError}<small class="err" role="alert">{catError}</small>{/if}
+    {#if catError}<small class="error-text" role="alert">{catError}</small>{/if}
   {:else}
-    <div class="label" class:first>
+    <div class="label caption-label" class:first>
       <button type="button" class="section" aria-expanded={open} aria-haspopup={arrange && sec.category ? 'menu' : undefined}
         onclick={() => toggleSection(sec.key)} oncontextmenu={(e) => headingMenu(e, sec)} onkeydown={(e) => headingKey(e, sec)}>
         <span class="caret" class:shut={!open}><Icon name="chevron" size={11} /></span>{sec.name}
@@ -569,7 +569,7 @@
       </div>
     </div>
   {/if}
-  {#if addError}<small class="err">{addError}</small>{/if}
+  {#if addError}<small class="error-text">{addError}</small>{/if}
 {/snippet}
 
 {#snippet renameField(c: Channel, icon: IconName)}
@@ -578,7 +578,7 @@
     <input class="input input-sm grow" use:focus bind:value={renameValue} maxlength="64" aria-label="Rename {c.kind === 'voice' ? c.name : `#${c.name}`}"
       onkeydown={(e) => renameKey(e, c)} onblur={() => void saveRename(c, false)} />
   </div>
-  {#if renameError}<small class="err" role="alert">{renameError}</small>{/if}
+  {#if renameError}<small class="error-text" role="alert">{renameError}</small>{/if}
 {/snippet}
 
 {#snippet channelRow(c: Channel, icon: IconName)}
@@ -682,7 +682,7 @@
   {#if layout.archived.length}
     {@const open = !!archivedOpen[serverId]}
     <div class="archived" data-archived>
-      <div class="label">
+      <div class="label caption-label">
         <button type="button" class="section" aria-expanded={open} onclick={() => (archivedOpen = { ...archivedOpen, [serverId]: !open })}>
           <span class="caret" class:shut={!open}><Icon name="chevron" size={11} /></span>Archived
         </button>
@@ -692,13 +692,13 @@
     </div>
   {/if}
   {#if newCat?.serverId === serverId}
-    <div class="label new-cat" class:first={layout.top.length === 0 && layout.sections.length === 0}>
+    <div class="label caption-label new-cat" class:first={layout.top.length === 0 && layout.sections.length === 0}>
       <input class="input input-sm grow" use:focus bind:value={catDraft} maxlength="64" placeholder="New category" aria-label="New category name"
         onkeydown={newCatKey} onblur={() => (newCat = null)} />
     </div>
-    {#if newCatError}<small class="err" role="alert">{newCatError}</small>{/if}
+    {#if newCatError}<small class="error-text" role="alert">{newCatError}</small>{/if}
   {/if}
-  {#if chanError}<small class="err" role="alert">{chanError}</small>{/if}
+  {#if chanError}<small class="error-text" role="alert">{chanError}</small>{/if}
 </div>
 {#if chanMenu}
   {@const c = chanMenu.channel}
@@ -746,7 +746,7 @@
   .archived .row { color: var(--text-3); }
   .archived .row:hover, .archived .row.active { color: var(--text-2); }
   .archived .n { font-weight: 500; }
-  .label { padding: 16px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--text-3); text-transform: uppercase; }
+  .label { padding: 16px 10px 6px; }
   .label { display: flex; align-items: center; justify-content: space-between; }
   .label.first { padding-top: 12px; }
   .label.renaming, .label.new-cat { padding-left: 4px; padding-right: 4px; }
@@ -763,7 +763,7 @@
   .kinds { display: flex; gap: 2px; }
   .row.renaming { padding-right: 4px; }
   .row.renaming:hover { background: transparent; }
-  .err { padding: 0 10px; color: var(--danger-text); font-size: 12px; }
+  .error-text { padding: 0 10px; }
   .row { min-height: 34px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-row); display: flex; align-items: center; gap: 8px; text-align: left; font-size: 14px; }
   .row:hover, .row.hover { background: var(--bg-2); color: var(--text); }
   /* background and colour only: a bolder weight would widen the name */

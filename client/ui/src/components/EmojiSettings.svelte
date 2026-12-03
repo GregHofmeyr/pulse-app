@@ -120,7 +120,7 @@
     <span class="count" aria-label="Emoji used">{emoji.length} / {MAX}</span>
   </header>
 
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 
   {#if uploaded}
     <div class="add">
@@ -186,7 +186,6 @@
   header { display: flex; align-items: baseline; gap: 12px; }
   h2 { margin: 0; font-size: 20px; font-weight: 600; }
   .count { color: var(--text-3); font-size: 13px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
   /* a label round the file input, looking like the shared button (as Add sound is) */
   .file { position: relative; align-self: flex-start; cursor: pointer; }

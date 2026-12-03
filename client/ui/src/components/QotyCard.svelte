@@ -111,7 +111,7 @@
           {/each}
         </div>
         <div class="who">{speakers} · <span>Quote of the Year {card.year}</span></div>
-        {#if inlineError.text}<p class="err" role="alert">{inlineError.text}</p>{/if}
+        {#if inlineError.text}<p class="error-text" role="alert">{inlineError.text}</p>{/if}
       {:else if deleted}
         <div class="q"><p class="gone">This quote was deleted.</p></div>
         <div class="who">{speakers ? `${speakers} · ` : ''}<span>Quote of the Year {card.year}</span></div>
@@ -145,7 +145,7 @@
   /* the image and the clips' download icon over its corner (#206), shown while the pointer is over it */
   .shot { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; }
   .shot:hover :global(.clip-dl) { opacity: 1; }
-  .err { position: relative; margin: 0; font-size: 12px; color: var(--danger-text); }
+  .error-text { position: relative; }
   .who { font-size: 14px; font-weight: 600; color: var(--quote-green); }
   .who span { color: var(--island-text); }
   .tally { display: flex; align-items: center; gap: 8px; }

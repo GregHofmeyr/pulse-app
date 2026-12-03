@@ -75,7 +75,7 @@
 </script>
 
 <section class="stats-section">
-  <h2>Card stats</h2>
+  <h2 class="settings-section-title">Card stats</h2>
   <ol class="stats" bind:this={list} aria-label="Card stats" onpointerdown={pressed} onpointerup={released} onpointercancel={() => (press = null)} use:railDrag={{ item: 'stat', axis: 'y', onDrop: dropped, disabled: rows.length < 2 }}>
     {#each rows as key (key)}
       {@const shown = on.includes(key)}
@@ -94,7 +94,7 @@
 <style>
   .stats-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   /* the section heading, as the Looks and Badges groups set theirs */
-  h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  h2 { margin: 0; }
   .stats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .row { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; padding: 6px 12px 6px 6px; border-radius: var(--radius-md); background: var(--bg-3); touch-action: none; }
   .row { cursor: grab; }

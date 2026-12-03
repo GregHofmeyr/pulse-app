@@ -105,7 +105,7 @@
             <button type="button" class="btn btn-quiet sm danger" disabled={!!busy} onclick={() => void run(b.id, () => removeBookmark(b.id))}>Remove</button>
           </div>
         {/if}
-        {#if errors[b.id]}<p class="error" role="alert">{errors[b.id]}</p>{/if}
+        {#if errors[b.id]}<p class="error-text" role="alert">{errors[b.id]}</p>{/if}
       </li>
     {/each}
   </ul>
@@ -138,6 +138,6 @@
   .actions { display: flex; gap: 4px; justify-content: flex-end; }
   .sm { height: 26px; padding: 0 8px; font-size: 12px; }
   .danger { color: var(--danger-text); }
-  .error { margin: 0 0 0 8px; color: var(--danger-text); font-size: 12px; }
+  .error-text { margin: 0 0 0 8px; }
   .none { margin: 6px 8px; color: var(--text-3); font-size: 13px; }
 </style>

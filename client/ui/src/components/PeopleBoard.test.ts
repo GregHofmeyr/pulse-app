@@ -120,7 +120,7 @@ describe('PeopleBoard Join game (#397)', () => {
     flushSync()
     vi.mocked(invoke).mockImplementationOnce(async () => { throw 'Steam did not open' })
     joinGame('sam')!.click()
-    await vi.waitFor(() => expect(document.querySelector('.board > .error')?.textContent).toBe('Steam did not open'))
+    await vi.waitFor(() => expect(document.querySelector('.board > .error-text')?.textContent).toBe('Steam did not open'))
     vi.mocked(invoke).mockImplementation(async () => undefined)
   })
 })

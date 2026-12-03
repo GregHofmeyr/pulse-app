@@ -55,11 +55,11 @@
         <button class="btn btn-primary" class:off={blocked} aria-disabled={blocked} disabled={updates.installing}
           data-tip={blocked ? 'Finish your call first' : undefined} onclick={restart}>Restart to update</button>
         {#if blocked}<p class="hint">Finish your call first.</p>{/if}
-        {#if updates.error}<p class="err" role="alert">Couldn't update: {updates.error}</p>{/if}
+        {#if updates.error}<p class="error-text" role="alert">Couldn't update: {updates.error}</p>{/if}
       {:else}
         <button class="btn btn-secondary" disabled={checking} onclick={check}>{checking ? 'Checking…' : 'Check for updates'}</button>
         {#if result === 'current'}<p class="ok" role="status">You're up to date.</p>{/if}
-        {#if result === 'failed'}<p class="err" role="alert">Couldn't check for updates: {error}</p>{/if}
+        {#if result === 'failed'}<p class="error-text" role="alert">Couldn't check for updates: {error}</p>{/if}
       {/if}
     {:else if info.packageManager}
       <p class="hint">Updates come from your package manager.</p>
@@ -70,8 +70,8 @@
 <style>
   .version { margin: 0 0 10px; font-size: 13px; color: var(--text-2); }
   .ok { margin: 0 0 10px; font-size: 13px; color: var(--text-2); }
-  button + .ok, button + .err, button + .hint { margin: 10px 0 0; }
+  button + .ok, button + .error-text, button + .hint { margin: 10px 0 0; }
   .hint { margin: 0; font-size: 12px; color: var(--text-3); }
-  .err { margin: 10px 0 0; font-size: 13px; color: var(--danger-text); }
+  .error-text { margin: 10px 0 0; }
   .off { opacity: .5; cursor: not-allowed; }
 </style>
