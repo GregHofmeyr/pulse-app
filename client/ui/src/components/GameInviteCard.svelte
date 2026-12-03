@@ -50,9 +50,9 @@
       <span class="name" data-tip={invite.name}>{invite.name}</span>
     {/if}
     {#if invite.ended}
-      <button type="button" class="join" disabled>No longer in this game</button>
+      <button type="button" class="btn btn-quiet join" disabled>No longer in this game</button>
     {:else if invite.joinable && !mine}
-      <button type="button" class="join" disabled={joining} onclick={() => void join()}><Icon name="play" size={14} /> Join game</button>
+      <button type="button" class="btn btn-primary join" disabled={joining} onclick={() => void join()}><Icon name="play" size={14} /> Join game</button>
     {/if}
     {#if error}<p class="err" role="alert">{error}</p>{/if}
   </div>
@@ -68,10 +68,7 @@
   .head { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); }
   .logo { display: block; max-width: 60%; max-height: 44px; object-fit: contain; object-position: left center; }
   .name { font-weight: 700; font-size: 15px; color: var(--text); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* a live action: the accent, like Join on the Playing card */
-  .join { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: filter var(--dur-fast); }
-  .join:hover:not(:disabled) { filter: brightness(1.08); }
-  .join:disabled { opacity: .6; cursor: default; }
-  .ended .join { background: var(--bg-3); color: var(--text-3); opacity: 1; }
+  /* ended: a quiet, greyed button that says why, not a faded accent one */
+  .ended .join { color: var(--text-3); opacity: 1; }
   .err { margin: 0; color: var(--danger-text); font-size: 13px; }
 </style>

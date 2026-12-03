@@ -141,7 +141,7 @@
       </div>
     </div>
   {:else}
-    <label class="file" class:off={busy || emoji.length >= MAX}>
+    <label class="btn btn-secondary file" class:off={busy || emoji.length >= MAX}>
       {busy ? 'Uploading…' : 'Add emoji'}
       <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" disabled={busy || emoji.length >= MAX} onchange={pick} />
     </label>
@@ -188,8 +188,9 @@
   .count { color: var(--text-3); font-size: 13px; }
   .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
-  .file { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; align-self: flex-start; border-radius: var(--radius-sm); background: var(--bg-3); font-weight: 600; font-size: 13px; cursor: pointer; }
-  .file.off { opacity: .5; cursor: default; }
+  /* a label round the file input, looking like the shared button (as Add sound is) */
+  .file { position: relative; align-self: flex-start; cursor: pointer; }
+  .file.off { opacity: .5; cursor: default; pointer-events: none; }
   .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   .file:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .add { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--bg-4); border-radius: var(--radius-lg); }

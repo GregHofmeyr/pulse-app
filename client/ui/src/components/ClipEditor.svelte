@@ -282,9 +282,9 @@
           <button type="button" class="ico" aria-label="Previous frame" data-tip="Previous frame (,)" onclick={() => step(-1000 / fps)}><Icon name="frameBack" /></button>
           <button type="button" class="ico" aria-label="Next frame" data-tip="Next frame (.)" onclick={() => step(1000 / fps)}><Icon name="frameFwd" /></button>
           <span class="sep"></span>
-          <button type="button" class="act" data-tip="Cut at the playhead (C)" onclick={cutHere}><Icon name="scissors" size={16} /> Cut here</button>
-          <button type="button" class="act" data-tip="Drop the selected piece (Delete)" disabled={cut.selected === null} onclick={dropPiece}><Icon name="trash" size={16} /> Drop piece</button>
-          <button type="button" class="act" data-tip="Undo (Ctrl+Z)" disabled={cut.past.length === 0} onclick={undoStep}><Icon name="undo" size={16} /> Undo</button>
+          <button type="button" class="btn btn-secondary" data-tip="Cut at the playhead (C)" onclick={cutHere}><Icon name="scissors" size={16} /> Cut here</button>
+          <button type="button" class="btn btn-secondary" data-tip="Drop the selected piece (Delete)" disabled={cut.selected === null} onclick={dropPiece}><Icon name="trash" size={16} /> Drop piece</button>
+          <button type="button" class="btn btn-secondary" data-tip="Undo (Ctrl+Z)" disabled={cut.past.length === 0} onclick={undoStep}><Icon name="undo" size={16} /> Undo</button>
           <span class="grow"></span>
           <span class="readout" class:over={block === 'over'} data-readout>
             {formatDuration(keptTimeAt(cut, time))} / {formatDuration(total)} kept · {pieces} {pieces === 1 ? 'piece' : 'pieces'}
@@ -354,8 +354,6 @@
   .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .ico { width: 32px; height: 32px; border-radius: var(--radius-sm); border: 0; background: var(--bg-3); color: var(--text); display: grid; place-items: center; cursor: pointer; }
   .ico:hover { background: var(--bg-4); }
-  .act { height: 32px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--bg-4); background: transparent; color: var(--text); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; font-size: 13px; }
-  .act:disabled { opacity: 0.45; cursor: default; }
   .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
   .grow { flex: 1; }
   .readout { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-2); }

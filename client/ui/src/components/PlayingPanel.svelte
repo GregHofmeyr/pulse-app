@@ -45,7 +45,7 @@
     {/if}
     {#if elapsed}<span class="time">for {elapsed}</span>{/if}
     {#if join}
-      <button type="button" class="join" disabled={joining} data-tip={join.kind === 'lobby' ? "Join their Steam lobby" : "Join their game server"} onclick={() => void joinGame()}>Join</button>
+      <button type="button" class="btn btn-sm btn-primary join" disabled={joining} data-tip={join.kind === 'lobby' ? "Join their Steam lobby" : "Join their game server"} onclick={() => void joinGame()}>Join</button>
     {/if}
   </div>
 </section>
@@ -61,8 +61,6 @@
   .logo { display: block; max-width: 60%; max-height: calc(40px * var(--k, 1)); object-fit: contain; object-position: left center; }
   .name { font-weight: 700; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .time { font-size: calc(12px * var(--k, 1)); color: var(--card-text-2); }
-  /* a live action: the accent (owner pick 5), the panel's Listen-on-Spotify size */
-  .join { margin-top: 2px; height: 28px; padding: 0 12px; display: inline-flex; align-items: center; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; transition: filter var(--dur-fast); }
-  .join:hover:not(:disabled) { filter: brightness(1.08); }
-  .join:disabled { opacity: .6; cursor: default; }
+  /* a live action: the accent (owner pick 5), the compact size */
+  .join { margin-top: 2px; }
 </style>
