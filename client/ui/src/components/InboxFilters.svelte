@@ -92,15 +92,15 @@
 </script>
 
 <div class="filters" role="group" aria-label="Filters">
-  <button type="button" class="chip" aria-pressed={!picked} onclick={() => setFilter(null)}>Everything</button>
+  <button type="button" class="toggle-chip" aria-pressed={!picked} onclick={() => setFilter(null)}>Everything</button>
   {#each filters as f (f.name)}
-    <button type="button" class="chip" aria-pressed={picked?.name === f.name} onclick={() => setFilter(f.name)}>{f.name}</button>
+    <button type="button" class="toggle-chip" aria-pressed={picked?.name === f.name} onclick={() => setFilter(f.name)}>{f.name}</button>
     {#if picked?.name === f.name}
       <button type="button" class="edit-btn" aria-label="Edit filter {f.name}" data-tip="Edit filter" onclick={() => startEdit(f)}><Icon name="pencil" size={12} /></button>
     {/if}
   {/each}
   {#if filters.length < MAX_FILTERS}
-    <button type="button" class="chip add" onclick={startNew}><Icon name="plus" size={12} /> New filter</button>
+    <button type="button" class="toggle-chip add" onclick={startNew}><Icon name="plus" size={12} /> New filter</button>
   {/if}
 </div>
 
@@ -140,11 +140,8 @@
 
 <style>
   .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 8px; }
-  .chip { height: 24px; padding: 0 10px; border: 1px solid var(--bg-4); border-radius: var(--radius-lg); background: transparent; color: var(--text-2); font: inherit; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
-  .chip:hover { background: var(--bg-3); color: var(--text); }
-  /* the filter in force: the live choice, in the accent */
-  .chip[aria-pressed='true'] { background: var(--accent-soft); border-color: transparent; color: var(--accent-text); font-weight: 600; }
-  .chip.add { border-style: dashed; color: var(--text-3); }
+  /* the filters are app.css's .toggle-chip; making a new one is the dashed chip */
+  .add { border-style: dashed; color: var(--text-3); }
   .edit-btn { width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-3); display: grid; place-items: center; }
   .edit-btn:hover { background: var(--bg-3); color: var(--text); }
   .editor { margin: 0 8px; padding: 10px; border: 1px solid var(--bg-4); border-radius: var(--radius-sm); background: var(--bg-2); display: flex; flex-direction: column; gap: 8px; }

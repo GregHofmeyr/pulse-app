@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
   import Icon from './Icon.svelte'
+  import Segmented from './Segmented.svelte'
   import Select, { type SelectOption } from './Select.svelte'
   import { modal } from '../lib/actions'
   import type { Picked } from '../lib/stream/room'
@@ -168,17 +169,14 @@
       <button type="button" class="btn btn-secondary" disabled={busy} onclick={changeSource}>Change source</button>
     </div>
 
+    <!-- the fieldsets disable their pickers while starting -->
     <fieldset disabled={busy}>
       <legend>Resolution</legend>
-      {#each resolutions as r}
-        <label><input type="radio" name="res" value={r} bind:group={res} /> {r}p</label>
-      {/each}
+      <Segmented label="Resolution" size="sm" options={resolutions.map((r) => ({ value: r, label: `${r}p` }))} value={res} onchange={(v) => (res = v)} />
     </fieldset>
     <fieldset disabled={busy}>
       <legend>Frame rate</legend>
-      {#each FPS as f}
-        <label><input type="radio" name="fps" value={f} bind:group={fps} /> {f} fps</label>
-      {/each}
+      <Segmented label="Frame rate" size="sm" options={FPS.map((f) => ({ value: f, label: `${f} fps` }))} value={fps} onchange={(v) => (fps = v)} />
     </fieldset>
     <div class="sound-row">
       <span class="legend">Sound</span>
@@ -201,11 +199,12 @@
   video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius-md); object-fit: contain; }
   .source { display: flex; align-items: center; gap: 10px; }
   .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 13px; }
-  fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-  legend { float: left; width: 96px; padding: 0; color: var(--text-2); font-size: 12px; font-weight: 600; }
+  fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; align-items: center; }
+  legend { float: left; width: 96px; flex-shrink: 0; padding: 0; color: var(--text-2); font-size: 12px; font-weight: 600; }
+  fieldset:disabled :global(.seg) { opacity: .5; }
   label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
   input { accent-color: var(--accent); }
-  /* the sound dropdown (#458), level with the radio rows' legends */
+  /* the sound dropdown (#458), level with the picker rows' legends */
   .sound-row { display: flex; align-items: center; }
   .sound-row .legend { width: 96px; flex-shrink: 0; color: var(--text-2); font-size: 12px; font-weight: 600; }
   .sound-select { flex: 1; min-width: 0; }

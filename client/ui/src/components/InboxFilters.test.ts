@@ -48,7 +48,7 @@ async function show() {
   flushSync()
   await flushMicrotasks(8)
 }
-const chips = () => [...document.querySelectorAll<HTMLButtonElement>('.filters .chip')]
+const chips = () => [...document.querySelectorAll<HTMLButtonElement>('.filters .toggle-chip')]
 const chip = (name: string) => chips().find((c) => c.textContent?.trim() === name)!
 const rows = () => [...document.querySelectorAll<HTMLButtonElement>('.item')]
 const inboxCalls = () => invoke.mock.calls.filter(([c]) => c === 'inbox').map(([, a]) => a)

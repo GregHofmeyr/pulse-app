@@ -124,7 +124,7 @@ describe('the image editor', () => {
   it('crops to a ratio, turns the picture, and saves a PNG of the crop', async () => {
     const { onSave } = open()
     await decoded()
-    document.querySelector<HTMLButtonElement>('.ratio:nth-child(2)')!.click()
+    document.querySelector<HTMLButtonElement>('[role=radiogroup][aria-label="Crop ratio"] [role=radio]:nth-child(2)')!.click()
     flushSync()
     expect(dims()).toBe('300 × 300')
     button('Rotate right').click()

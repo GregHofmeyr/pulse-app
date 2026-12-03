@@ -46,7 +46,7 @@
 <div class="settings-field">
   <div class="sets" role="radiogroup" aria-label="Sound set">
     {#each SOUND_SETS as s, i (s.id)}
-      <div class="set" class:selected={prefs.set === s.id}>
+      <div class="set choice-card" class:selected={prefs.set === s.id}>
         <button class="play btn-primary" aria-label="Preview {s.label}" data-tip="Preview" onclick={() => previewSet(s.id)}><Icon name="play" size={12} /></button>
         <div class="pick" role="radio" aria-checked={prefs.set === s.id} tabindex={prefs.set === s.id ? 0 : -1}
           aria-label={s.label} aria-describedby="sound-set-{s.id}-blurb" data-tip={s.blurb} bind:this={rows[i]}
@@ -64,7 +64,7 @@
 <div class="settings-field">
   <div class="sets" role="radiogroup" aria-label="Ringtone">
     {#each RINGTONES as t, i (t.id)}
-      <div class="set" class:selected={prefs.ringtone === t.id}>
+      <div class="set choice-card" class:selected={prefs.ringtone === t.id}>
         <button class="play btn-primary" aria-label="Preview ringtone {t.label}" data-tip="Preview" onclick={() => previewRingtone(t.id)}><Icon name="play" size={12} /></button>
         <div class="pick" role="radio" aria-checked={prefs.ringtone === t.id} tabindex={prefs.ringtone === t.id ? 0 : -1}
           aria-label={t.label} aria-describedby="ringtone-{t.id}-blurb" data-tip={t.blurb} bind:this={toneRows[i]}
@@ -80,10 +80,9 @@
 <style>
   /* as many 36px picks to a row as fit (one at the narrowest), reading across */
   .sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; }
-  .set { min-width: 0; display: flex; align-items: center; gap: 4px; padding-left: 4px; background: var(--bg-2); border: 1px solid transparent; border-radius: var(--radius-md); }
-  .set.selected { border-color: var(--focus-ring); }
+  /* each pick is app.css's .choice-card */
+  .set { gap: 4px; padding-left: 4px; }
   .pick { flex: 1; min-width: 0; padding: 8px 10px 8px 4px; border-radius: var(--radius-md); cursor: pointer; font-weight: 600; font-size: 13px; }
   .label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .set.selected .pick { color: var(--accent-text); }
   .play { width: 26px; height: 26px; flex-shrink: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
 </style>

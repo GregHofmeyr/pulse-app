@@ -320,7 +320,7 @@
           <legend>Quality</legend>
           {#each Object.keys(PRESETS) as id (id)}
             {@const p = id as PresetId}
-            <label class="preset" class:on={preset === p} data-preset={p}>
+            <label class="preset choice-card" data-preset={p}>
               <input type="radio" name="preset" value={p} bind:group={preset} />
               {PRESETS[p].label} · {RESOLUTION[p]} · {sizeText(p)}
             </label>
@@ -363,8 +363,9 @@
   .field > span, legend { font-size: 12px; font-weight: 600; color: var(--text-2); padding: 0; }
   textarea { resize: none; }
   small { align-self: flex-end; color: var(--text-3); font-size: 11px; }
-  .preset { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--bg-4); font-size: 14px; cursor: pointer; font-variant-numeric: tabular-nums; }
-  .preset.on { border-color: var(--focus-ring); }
+  /* app.css's .choice-card, picked by its checked radio; one step up from the modal's bg-2 */
+  .presets { --choice-card-bg: var(--bg-3); }
+  .preset { padding: 8px 10px; font-size: 14px; cursor: pointer; font-variant-numeric: tabular-nums; }
   input[type='radio'] { accent-color: var(--accent); }
   .send { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
   .why { margin: 0; font-size: 13px; color: var(--text-2); }

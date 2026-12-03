@@ -95,4 +95,39 @@ describe('Segmented', () => {
       expect(document.activeElement).toBe(tabs[focused])
     }
   })
+
+  it('as a radiogroup keeps a native radio group\'s keys: one tab stop, arrows (all four) pick and wrap, Home / End', () => {
+    const onchange = vi.fn()
+    cmp = mount(Segmented, { target: document.body, props: { label: 'Show', options, value: 'threads', onchange } })
+    flushSync()
+    const radios = [...seg().querySelectorAll<HTMLButtonElement>('[role=radio]')]
+    expect(radios.map((r) => r.tabIndex)).toEqual([-1, -1, 0, -1, -1, -1])
+    const cases: [string, string, number][] = [['ArrowRight', 'reminders', 3], ['ArrowDown', 'reminders', 3], ['ArrowLeft', 'mentions', 1], ['ArrowUp', 'mentions', 1], ['Home', 'all', 0], ['End', 'saved', 5]]
+    for (const [key, picked, focused] of cases) {
+      radios[2].dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+      expect(onchange).toHaveBeenLastCalledWith(picked)
+      expect(document.activeElement).toBe(radios[focused])
+    }
+  })
+
+  it('with no option picked, the first is the tab stop', () => {
+    cmp = mount(Segmented, { target: document.body, props: { label: 'Show', options, value: 'gone', onchange: () => {} } })
+    flushSync()
+    expect([...seg().querySelectorAll<HTMLButtonElement>('[role=radio]')].map((r) => r.tabIndex)).toEqual([0, -1, -1, -1, -1, -1])
+  })
+
+  it('a value picker is the bordered row; view tabs (track, or a tablist) take the shared .tab-track look', () => {
+    cmp = mount(Segmented, { target: document.body, props: { label: 'Show', options, value: 'all', onchange: () => {} } })
+    flushSync()
+    expect(seg().classList.contains('tab-track')).toBe(false)
+    unmount(cmp)
+    cmp = mount(Segmented, { target: document.body, props: { label: 'Show', options, value: 'all', onchange: () => {}, track: true } })
+    flushSync()
+    expect(seg().getAttribute('role')).toBe('radiogroup')
+    expect(seg().classList.contains('tab-track')).toBe(true)
+    unmount(cmp)
+    cmp = mount(Segmented, { target: document.body, props: { label: 'Show', options, value: 'all', onchange: () => {}, tabs: 'x' } })
+    flushSync()
+    expect(seg().classList.contains('tab-track')).toBe(true)
+  })
 })
