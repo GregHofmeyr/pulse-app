@@ -97,7 +97,6 @@
   header { display: flex; align-items: baseline; gap: 12px; }
   h2 { margin: 0; font-size: 20px; font-weight: 600; }
   .count { color: var(--text-3); font-size: 13px; }
-  .hint { margin: -12px 0 0; color: var(--text-3); font-size: 12px; }
   .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
   .add { align-self: flex-start; }

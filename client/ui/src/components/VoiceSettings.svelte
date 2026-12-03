@@ -304,7 +304,6 @@
   .toggles { display: flex; flex-direction: column; }
   .row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
   .row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .row small { overflow-wrap: anywhere; }
   .row .switch { flex-shrink: 0; }
   .row.as-others { margin-top: -8px; padding: 12px 16px; border: 0; border-radius: 14px; background: var(--bg-2); }
   .row.auto { padding: 0; border: 0; }

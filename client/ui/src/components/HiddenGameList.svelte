@@ -69,7 +69,7 @@
 <style>
   .hidden-games { display: flex; flex-direction: column; gap: 6px; }
   .games-title { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
-  .hint, .empty { margin: 0; color: var(--text-2); font-size: 13px; }
+  .empty { margin: 0; color: var(--text-2); font-size: 13px; }
   .empty { color: var(--text-3); }
   .add { align-self: flex-start; }
   .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }

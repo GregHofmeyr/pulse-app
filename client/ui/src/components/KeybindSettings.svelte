@@ -135,7 +135,7 @@
   {#if linux}
     <!-- apps can't grab keys on Linux; the example stays copyable, so it's a fold, not a tooltip -->
     <details class="how">
-      <summary>How?</summary>
+      <summary>How to bind these</summary>
       <p>Bind these commands in your desktop's keyboard settings. Hyprland: <code>bindn = , Next, exec, pulse-app --toggle-mute</code> (<code>bindn</code> keeps the key working in other apps).</p>
     </details>
     <div class="list">
