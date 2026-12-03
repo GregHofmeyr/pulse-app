@@ -172,7 +172,7 @@ describe('the profile editor', () => {
     await open('looks')
     await vi.waitFor(() => {
       flushSync()
-      if (!document.querySelector('.error')) throw new Error('no error yet')
+      if (!document.querySelector('.error-text')) throw new Error('no error yet')
     })
     expect(document.querySelector('[role=alert]')?.textContent).toContain('offline')
     expect(button('Retry')).toBeTruthy()

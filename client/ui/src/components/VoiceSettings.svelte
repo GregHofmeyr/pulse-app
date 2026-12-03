@@ -256,7 +256,7 @@
 {#if testing && silentFor > 3000}
   <p class="warn" role="status" data-tip="Some Bluetooth headsets need a different headset codec.">No sound from your mic. Check it isn't muted, or pick another input.</p>
 {/if}
-{#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 {#snippet toggle(t: (typeof toggles)[number])}
@@ -300,7 +300,6 @@
   .sens input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 6px; height: 22px; border-radius: 3px; background: var(--text); box-shadow: 0 0 0 2px var(--ring); }
   .warn { margin: -8px 0 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--warn-soft); color: var(--warn-text); font-size: 13px; overflow-wrap: anywhere; }
   .check { display: flex; align-items: center; gap: 12px; padding: 16px; background: var(--bg-2); border-radius: 14px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .toggles { display: flex; flex-direction: column; }
   .row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
   .row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

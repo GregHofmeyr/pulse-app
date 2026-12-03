@@ -992,7 +992,7 @@
   {#if jumpNotice}<p class="jump-notice" role="status">{jumpNotice}</p>{/if}
   {#if dragging}<div class="drop-zone" aria-hidden="true"><span>Drop files to send them</span></div>{/if}
   <TypingIndicator line={typing} serverId={serverId || null} />
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   {#if isQuotes}
     <!-- the new-quote composer stays mounted (hidden) while one is edited, so its draft survives -->
     {#key channelId}
@@ -1075,7 +1075,7 @@
   .sched-btn { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); font: inherit; font-size: 12px; }
   .sched-btn:hover, .sched-btn[aria-expanded='true'] { background: var(--bg-3); color: var(--text); }
   .sched-failed { color: var(--danger-text); }
-  .error { margin: 0 18px 4px; color: var(--danger-text); font-size: 13px; }
+  .error-text { margin: 0 18px 4px; }
   /* a jumped-to message: a fading highlight, or a static outline under reduced motion */
   .list :global(.jump-flash) { animation: jump-flash 3s ease-out; }
   .list :global(.jump-flash.still) { animation: none; outline: 2px solid var(--focus-ring); outline-offset: -2px; }

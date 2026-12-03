@@ -131,7 +131,7 @@
             <BuildVideo link={b.link!} messageId={message.id} bind:enlarged canEnlarge={layout === 'wide'} {fill} onError={(t) => (error = t)} />
           {/snippet}
         </BuildView>
-        {#if error}<p class="error" role="alert">{error}</p>{/if}
+        {#if error}<p class="error-text" role="alert">{error}</p>{/if}
       </div>
       <!-- hidden, not removed: what's being typed survives hiding them -->
       <section class="comments" id={commentsId} aria-label="Comments" hidden={!showComments}>
@@ -168,7 +168,7 @@
   @container (max-width: 340px) {
     .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
-  .error { margin: 8px 0 0; color: var(--danger-text); font-size: 13px; }
+  .error-text { margin: 8px 0 0; }
   .gone { margin: 0; padding: 24px 18px; color: var(--text-3); font-size: 13px; }
   .body { flex: 1; display: flex; min-height: 0; min-width: 0; }
   .main { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 18px 22px 24px; }

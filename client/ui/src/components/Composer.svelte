@@ -599,7 +599,7 @@
         <button type="button" class="icon-btn icon-btn-xs" aria-label="Dismiss" data-tip="Not this one"
           onmousedown={(e) => e.preventDefault()} onclick={() => nudged.add(nudgeLink.key)}><Icon name="x" size={14} /></button>
       </div>
-      {#if nudgeError}<p class="nudge-error" role="alert">{nudgeError}</p>{/if}
+      {#if nudgeError}<p class="nudge-error error-text" role="alert">{nudgeError}</p>{/if}
     </div>
   {/if}
   {#snippet usage(c: SlashCommand)}
@@ -685,7 +685,7 @@
   .stage-nudge { min-width: 0; padding: 4px 4px 4px 10px; gap: 4px; color: var(--text); }
   .nudge-row { display: flex; align-items: center; gap: 6px; }
   .nudge-share { height: 28px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
-  .nudge-error { margin: 0 6px 4px 0; color: var(--danger-text); font-size: 12px; }
+  .nudge-error { margin: 0 6px 4px 0; }
   .emoji-btn { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); display: grid; place-items: center; }
   /* one step up from the box's bg-3, as every icon button's hover */
   .emoji-btn:hover, .emoji-btn.on { background: var(--bg-4); color: var(--text); }

@@ -219,7 +219,7 @@
     {#if !support}
       <p class="hint">Checking…</p>
     {:else if !support.can_send}
-      <p class="err" role="alert">{support.reason ?? 'Sounds can’t be added on this install.'}</p>
+      <p class="error-text" role="alert">{support.reason ?? 'Sounds can’t be added on this install.'}</p>
       <div class="actions"><button type="button" class="btn btn-lg btn-secondary" onclick={cancel}>Close</button></div>
     {:else}
       <form onsubmit={(e) => { e.preventDefault(); void save() }}>
@@ -259,7 +259,7 @@
           {/if}
         {/if}
         <input class="input" aria-label="Name" placeholder="Name" bind:value={name} disabled={busy} />
-        {#if nameProblem}<p class="err" role="alert">{nameProblem}</p>{/if}
+        {#if nameProblem}<p class="error-text" role="alert">{nameProblem}</p>{/if}
         <div class="emoji-row">
           <button type="button" class="btn btn-secondary emoji-btn" aria-label="Choose emoji" data-menu-toggle
             bind:this={emojiBtn} disabled={busy} onclick={() => (picking = !picking)}>
@@ -277,7 +277,7 @@
           <span class="settings-label">Boost {boost}%</span>
           <input type="range" min="10" max="200" step="5" aria-label="Boost" bind:value={boost} disabled={busy} />
         </label>
-        {#if error}<p class="err" role="alert">{error}</p>{/if}
+        {#if error}<p class="error-text" role="alert">{error}</p>{/if}
         <div class="actions">
           {#if clip}
             <div class="prev">
@@ -301,9 +301,8 @@
   .overlay { position: fixed; inset: 0; z-index: 30; }
   .modal { width: min(460px, 100%); }
   form { display: flex; flex-direction: column; gap: 12px; }
-  p { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
+  p:where(:not(.error-text)) { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
   .hint { font-size: 13px; color: var(--text-3); }
-  .err { font-size: 13px; color: var(--danger-text); }
   .file { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .path { font-size: 13px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wave { width: 100%; height: 72px; background: var(--bg-inset); border-radius: var(--radius-md); touch-action: none; }

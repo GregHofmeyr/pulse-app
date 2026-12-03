@@ -273,7 +273,7 @@ describe('BuildQuickAdd', () => {
     type('Raven crit')
     enter()
     await flush()
-    expect(document.querySelector('.quick-add .error')).not.toBeNull()
+    expect(document.querySelector('.quick-add .error-text')).not.toBeNull()
     // put back as it was: the retry is the same save
     expect(field().value).toBe('Raven crit')
     enter()

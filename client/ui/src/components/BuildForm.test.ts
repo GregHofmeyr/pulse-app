@@ -251,7 +251,7 @@ describe('BuildForm', () => {
     await flush()
     save().click()
     await flush()
-    expect(q('.err').textContent).toContain('reach the server')
+    expect(q('.error-text').textContent).toContain('reach the server')
     const nonce = (calls('create_build')[0][1] as { body: { nonce: string } }).body.nonce
     ;[...document.querySelectorAll<HTMLButtonElement>('.build-form .foot button')].find((b) => b.textContent === 'Cancel')!.click()
     await flush()

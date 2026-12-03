@@ -79,7 +79,7 @@
       <button type="button" class="btn btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
     </div>
   </form>
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 {:else}
   <button class="btn btn-secondary" onclick={start}>Change password</button>
   {#if done}<p class="ok" role="status">Password changed. Other devices were signed out.</p>{/if}
@@ -93,5 +93,5 @@
   .q { margin: 0; font-size: 13px; color: var(--text-2); }
   .actions { display: flex; gap: 8px; }
   .ok { margin: 10px 0 0; font-size: 13px; color: var(--text-2); }
-  .err { margin: 10px 0 0; font-size: 13px; color: var(--danger-text); }
+  .error-text { margin: 10px 0 0; }
 </style>

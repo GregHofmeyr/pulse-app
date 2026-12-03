@@ -218,7 +218,7 @@
     <button type="button" class="icon-btn icon-btn-sm" aria-label="Minimise" data-tip="Minimise" onclick={() => void show('pill')}><Icon name="min" size={16} /></button>
     <button type="button" class="icon-btn icon-btn-sm" aria-label="Hide for me" data-tip="Hide for me" onclick={() => void show('hidden')}><Icon name="x" size={16} /></button>
   </div>
-  {#if error}<p class="error strip-error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text strip-error" role="alert">{error}</p>{/if}
 {:else if place === 'corner' && mode === 'pill'}
   <!-- svelte-ignore a11y_no_static_element_interactions (the hover zone: the pill and its card are the controls; a press in a hovered card keeps it open) -->
   <div class="corner stage-corner" bind:this={zone} onpointerenter={pointerEnter} onpointermove={pointerMove} onpointerleave={pointerLeave}
@@ -240,7 +240,7 @@
           <span class="grow"></span>
           {@render stopBtn()}
         </div>
-        {#if error}<p class="error" role="alert">{error}</p>{/if}
+        {#if error}<p class="error-text" role="alert">{error}</p>{/if}
       </div>
     {:else}
       <button type="button" class="pill" aria-label="{card.title}, on Spotify: open" aria-expanded="false" onclick={() => void grow('pinned', true)}>
@@ -279,6 +279,5 @@
   .pill { display: inline-flex; align-items: center; gap: 8px; max-width: 260px; height: 34px; padding: 0 12px 0 6px; border-radius: var(--radius-xl); border: 1px solid var(--line-soft); background: var(--bg-2); color: var(--text-2); font-size: 12px; box-shadow: var(--shadow-1); }
   .pill:hover { background: var(--bg-3); color: var(--text); }
   .pill-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; }
   .strip-error { margin: 6px 20px 0; }
 </style>

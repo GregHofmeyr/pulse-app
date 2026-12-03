@@ -207,7 +207,7 @@ describe('a text channel', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await settle(4)
     expect(document.querySelector('input[aria-label="Rename #general"]')).not.toBeNull()
-    expect(document.querySelector('.err')?.textContent).not.toBe('')
+    expect(document.querySelector('.error-text')?.textContent).not.toBe('')
   })
 
   it('delete_asks_in_a_dialog_first_and_cancel_keeps_it', async () => {

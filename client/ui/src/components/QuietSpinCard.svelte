@@ -82,7 +82,7 @@
         {#if n > WHEEL_LIMITS.minOptions}· <button type="button" class="link-btn" disabled={busy} onclick={() => again(true)}>Remove winner &amp; spin</button>{/if}
       </span>
     {/if}
-    {#if error}<span class="err" role="alert">{error}</span>{/if}
+    {#if error}<span class="error-text" role="alert">{error}</span>{/if}
   </div>
 </div>
 
@@ -95,5 +95,4 @@
   .acts { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--text-3); }
   .acts .link-btn { font-size: 13px; }
   .acts .link-btn:disabled { opacity: .5; cursor: default; }
-  .err { color: var(--danger-text); font-size: 12px; }
 </style>

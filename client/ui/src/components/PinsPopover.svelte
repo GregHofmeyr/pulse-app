@@ -142,5 +142,5 @@
   .note { color: var(--text-3); font-size: 12px; }
   .sm { height: 26px; padding: 0 8px; font-size: 12px; }
   .none { margin: 2px 8px; color: var(--text-3); font-size: 13px; }
-  .error { margin: 2px 8px; color: var(--danger-text); font-size: 13px; }
+  .error-text { margin: 2px 8px; }
 </style>

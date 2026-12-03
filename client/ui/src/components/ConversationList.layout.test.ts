@@ -377,6 +377,6 @@ describe('pinned in your order (#185)', () => {
     await flushMicrotasks(6)
     flushSync()
     expect(pinnedNames()).toEqual(['sam', 'jo'])
-    expect(document.querySelector('.err[role=alert]')).not.toBeNull()
+    expect(document.querySelector('.error-text[role=alert]')).not.toBeNull()
   })
 })

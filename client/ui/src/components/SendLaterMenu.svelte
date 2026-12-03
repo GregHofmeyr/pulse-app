@@ -74,7 +74,7 @@
       <div class="sep" role="separator"></div>
       <button type="button" class="menu-item" role="menuitem" onclick={() => { onClose(); onShowScheduled() }}>Scheduled in this chat ({count})</button>
     {/if}
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   </div>
 {/if}
 
@@ -83,5 +83,5 @@
   .menu-label { padding: 4px 8px; }
   .note { margin: 4px 8px 6px; color: var(--text-3); font-size: 13px; }
   .sep { height: 1px; margin: 4px 6px; background: var(--line); }
-  .error { margin: 4px 8px; color: var(--danger-text); font-size: 12px; }
+  .error-text { margin: 4px 8px; }
 </style>

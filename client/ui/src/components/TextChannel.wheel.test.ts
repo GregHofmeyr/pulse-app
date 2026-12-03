@@ -96,7 +96,7 @@ describe('/wheel in the message box', () => {
       return []
     })
     send(box, '/wheel a, b')
-    await vi.waitFor(() => expect(document.querySelector('.chan > .error')?.textContent).toContain('one spin every few seconds'))
+    await vi.waitFor(() => expect(document.querySelector('.chan > .error-text')?.textContent).toContain('one spin every few seconds'))
   })
 
   // #262: the message box suggests the chat's commands; /whe + Tab gives "/wheel ", then the options spin it

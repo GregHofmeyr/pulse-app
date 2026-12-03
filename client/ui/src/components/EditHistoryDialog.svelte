@@ -47,7 +47,7 @@
     <button type="button" class="btn btn-quiet sm" onclick={close}>Close</button>
   </div>
   {#if error}
-    <p class="error" role="alert">{error}</p>
+    <p class="error-text" role="alert">{error}</p>
   {:else if !versions}
     <Loading />
   {:else}
@@ -72,5 +72,4 @@
   .version.current { background: var(--bg-4); }
   .when { font-size: 11px; color: var(--text-3); }
   .text { margin: 2px 0 0; font-size: 13px; color: var(--text-body); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; }
 </style>

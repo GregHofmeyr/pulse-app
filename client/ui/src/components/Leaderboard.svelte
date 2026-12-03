@@ -304,7 +304,7 @@
 
   <div class="scroll">
     {#if error}
-      <p class="error" role="alert">{error}</p>
+      <p class="error-text" role="alert">{error}</p>
     {:else if !board}
       <Loading />
     {:else if empty}
@@ -519,7 +519,7 @@
 
   .none { margin: 0 8px 4px; color: var(--text-3); font-size: 13px; line-height: 1.45; }
   .link { border: 0; padding: 0; background: none; color: var(--accent-text); font: inherit; text-decoration: underline; cursor: pointer; }
-  .error { margin: 8px; color: var(--danger-text); font-size: 13px; }
+  .error-text { margin: 8px; }
   .blank { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 40px 24px; text-align: center; color: var(--text-2); font-size: 14px; line-height: 1.5; }
   .blank .mark { font-size: 64px; color: var(--quote-green-text); padding-top: 18px; }
   .blank p { margin: 0; max-width: 30ch; }

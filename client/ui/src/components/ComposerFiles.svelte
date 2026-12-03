@@ -79,7 +79,7 @@
         <span style:transform={`scaleX(${progress})`}></span>
       </div>
     {/if}
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   </div>
 {/if}
 
@@ -103,5 +103,5 @@
   .remove:hover, .mark:hover, .edit:hover { background: var(--bg-4); }
   .bar { margin-top: 8px; height: 4px; border-radius: var(--radius-xs); background: var(--bg-4); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform var(--dur) var(--ease); }
-  .error { margin: 6px 0 0; font-size: 12px; color: var(--danger-text); }
+  .error-text { margin: 6px 0 0; }
 </style>

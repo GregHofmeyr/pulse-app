@@ -104,7 +104,7 @@
           <button type="button" class="wipe" aria-label="Clear the text and emoji" data-tip="Clear" disabled={busy} onclick={() => { text = ''; emoji = null }}><Icon name="x" size={14} /></button>
         {/if}
       </div>
-      {#if problem}<p class="err" role="alert">{problem}</p>{:else if error}<p class="err" role="alert">{error}</p>{/if}
+      {#if problem}<p class="error-text" role="alert">{problem}</p>{:else if error}<p class="error-text" role="alert">{error}</p>{/if}
       <label class="clear-after">
         <span>Clear after</span>
         <Select size="sm" label="Clear after" value={clearAfter} disabled={busy} onchange={(v) => (clearAfter = v ?? 'never')}
@@ -147,8 +147,7 @@
   .recent { display: flex; flex-direction: column; gap: 2px; }
   .recent .menu-item { min-width: 0; }
   .recent :global(.custom-status) { font-size: 13px; color: var(--text); }
-  .lbl { padding: 0 2px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
-  .err { margin: 0; font-size: 13px; color: var(--danger-text); }
+  .lbl { padding: 0 2px 4px; }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .reset { margin-right: auto; }
 </style>

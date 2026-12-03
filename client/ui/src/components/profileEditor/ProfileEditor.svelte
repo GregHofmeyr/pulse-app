@@ -124,7 +124,7 @@
         {#if section === 'appearance'}
           <div class="appearance"><AppearanceSettings /></div>
         {:else if loadError}
-          <p class="error" role="alert">{loadError} <button type="button" class="btn btn-secondary retry" onclick={() => me && load(me.id)}>Retry</button></p>
+          <p class="error-text" role="alert">{loadError} <button type="button" class="btn btn-secondary retry" onclick={() => me && load(me.id)}>Retry</button></p>
         {:else if !st || !me || !pu || !pc}
           <Loading />
         {:else}
@@ -148,7 +148,7 @@
     </div>
     {#if section !== 'appearance'}
       <footer>
-        {#if st?.error}<p class="error" role="alert">{st.error}</p>{/if}
+        {#if st?.error}<p class="error-text" role="alert">{st.error}</p>{/if}
         <span class="state">
           {#if st?.dirty}Unsaved changes{:else if justSaved}<span class="ok" role="status">Saved</span>{/if}
         </span>
@@ -179,10 +179,10 @@
   .centre > :global(*) { max-width: 100%; }
   .appearance { min-width: 0; max-width: 720px; margin: 0 auto; }
   footer { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line-soft); flex-shrink: 0; }
-  footer .error { flex-basis: 100%; }
+  footer .error-text { flex-basis: 100%; }
   .state { margin-right: auto; color: var(--warn-text); font-weight: 600; font-size: 13px; }
   .state .ok { color: var(--ok-text); }
-  .error { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--danger-text); font-size: 13px; }
+  .error-text { min-width: 0; }
   /* a Save is on its way: the way out waits (requestClose ignores it) */
   .modal-close[aria-busy='true'] { cursor: progress; opacity: .6; }
   .retry { height: 28px; margin-left: 8px; }

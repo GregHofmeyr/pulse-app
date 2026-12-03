@@ -105,7 +105,7 @@
 
 <div class="board">
   <div class="head">Your people</div>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   {#each [{ label: 'ONLINE', list: online }, { label: 'OFFLINE', list: offline }] as section (section.label)}
     {#if section.list.length}
       <div class="lbl">{section.label} — {section.list.length}</div>
@@ -173,6 +173,5 @@
   .acts { display: flex; flex-wrap: wrap; gap: 6px; }
   .acts .btn { flex: 1; gap: 5px; }
   .acts .join-game { flex-basis: 100%; }
-  .error { color: var(--danger-text); font-size: 13px; }
   .empty { padding: 24px 2px; color: var(--text-3); }
 </style>

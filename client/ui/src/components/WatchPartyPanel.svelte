@@ -318,7 +318,7 @@
     {/if}
   </div>
 
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 
   {#if open}
     {#if !origin.origin}
@@ -399,7 +399,6 @@
   .hint { font-size: 12px; color: var(--text-3); white-space: nowrap; }
   .sm { height: 28px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
   .everyone[aria-pressed='true'] { color: var(--accent-text); background: var(--accent-soft); }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .note { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
   /* 16:9, as wide as the panel allows without taking more than half the window's height */
   .player { position: relative; width: min(100%, calc(50vh * 16 / 9)); aspect-ratio: 16 / 9; margin: 0 auto; border-radius: var(--radius-xs); overflow: hidden; background: var(--bg-inset); }

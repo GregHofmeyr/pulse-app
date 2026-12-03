@@ -182,7 +182,7 @@
             <button type="button" class="join" class:open-btn={view.button.action === 'open'} disabled={!view.button.action || joining || stage === 'sealed'}
               tabindex={stage === 'sealed' ? -1 : undefined} onclick={() => void act()}>{view.button.label}</button>
           {/if}
-          {#if error}<p class="err" role="alert">{error}</p>{/if}
+          {#if error}<p class="error-text" role="alert">{error}</p>{/if}
           <span class="sweep" aria-hidden="true"></span>
         </div>
       </div>
@@ -254,7 +254,7 @@
   .join { margin-top: auto; font: inherit; font-size: 16px; font-weight: 800; padding: 12px; border-radius: var(--radius-md); border: 0; background: var(--gold); color: var(--on-gold); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .join:disabled { opacity: .6; cursor: default; }
   .join.open-btn { background: var(--bg-3); color: var(--text); }
-  .err { margin: 0; color: var(--danger-text); font-size: 13px; text-align: center; }
+  .error-text { text-align: center; }
   .sweep { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--shine), transparent); animation: pack-sweep 2.6s ease-in-out infinite 1s; pointer-events: none; }
   /* a dead invite: the card greyed, with why; no pull, no shine */
   .dead .card { box-shadow: none; }

@@ -201,7 +201,7 @@
         onRetry={() => retry(p)} onDiscard={() => (app.state = removePending(app.state, channelId, p.nonce))} />
     {/each}
   </div>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   <!-- typing isn't sent: it would show in the channel, where the replies aren't -->
   <Composer bind:this={composer} draftKey="thread:{rootId}" {placeholder} replyingTo={replyTo ? nameOf(replyTo.author_id) : null} replyingToId={replyTo?.author_id ?? null}
     onCancelReply={() => (replyTo = null)} onSend={(t) => send(t)} onTyping={() => {}} {mentionables} serverId={serverId || null} onSendGif={sendGif} />
@@ -211,5 +211,5 @@
   .thread-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0; display: flex; flex-direction: column; }
   .empty { margin: auto 18px 8px; color: var(--text-3); font-size: 13px; }
-  .error { margin: 0 18px 4px; color: var(--danger-text); font-size: 13px; }
+  .error-text { margin: 0 18px 4px; }
 </style>

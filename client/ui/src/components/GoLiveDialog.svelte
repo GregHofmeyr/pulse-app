@@ -187,7 +187,7 @@
     </div>
     {#if inServer}<label class="check" data-tip="People in the server who aren't in this call can watch without showing up; you see how many (👻)"><input type="checkbox" bind:checked={allowGhosts} disabled={busy} /> Allow ghost viewers</label>{/if}
 
-    {#if pickError || stream.error}<p class="err" role="alert">{pickError || stream.error}</p>{/if}
+    {#if pickError || stream.error}<p class="error-text" role="alert">{pickError || stream.error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="btn btn-lg btn-primary" disabled={busy} onclick={() => goLive()}>{busy ? 'Starting…' : stream.error ? 'Retry' : 'Go Live'}</button>
@@ -216,6 +216,5 @@
   .opt-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .level { flex-shrink: 0; display: inline-block; width: 36px; height: 6px; border-radius: var(--radius-xs); background: var(--line); overflow: hidden; }
   .level .fill { display: block; width: 100%; height: 100%; background: var(--accent); transform-origin: left; transition: transform var(--dur); }
-  .err { margin: 0; font-size: 13px; color: var(--danger-text); }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

@@ -120,7 +120,7 @@
     <span class="count" aria-label="Emoji used">{emoji.length} / {MAX}</span>
   </header>
 
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 
   {#if uploaded}
     <div class="add">
@@ -186,7 +186,6 @@
   header { display: flex; align-items: baseline; gap: 12px; }
   h2 { margin: 0; font-size: 20px; font-weight: 600; }
   .count { color: var(--text-3); font-size: 13px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
   .file { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; align-self: flex-start; border-radius: var(--radius-sm); background: var(--bg-3); font-weight: 600; font-size: 13px; cursor: pointer; }
   .file.off { opacity: .5; cursor: default; }

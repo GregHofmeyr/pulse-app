@@ -52,7 +52,7 @@
 
 <section class="settings-pane">
   <h2>Quote speakers<InfoTip label="About quote speakers" tip="Names in quotes that belong to a member: link one from a quote line's menu. Undo puts the plain name back on its lines." /></h2>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   {#if links.length === 0}
     <p class="empty">No names are linked yet.</p>
   {:else}
@@ -88,7 +88,6 @@
 
 <style>
   /* close under the title, as a subtitle */
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
   /* the list is the shared .settings-list (app.css) */
   li { flex-wrap: wrap; }

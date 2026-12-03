@@ -38,7 +38,7 @@
     <input bind:this={input} class="input input-sm" type="text" aria-label="Spotify link" placeholder="Paste a Spotify link" bind:value={url} maxlength="2000" />
     <button class="btn btn-primary sm" disabled={!url.trim() || busy}>Share</button>
   </form>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 <style>
@@ -47,5 +47,4 @@
   .row { display: flex; gap: 6px; }
   .row .input { flex: 1; min-width: 0; }
   .sm { height: 32px; padding: 0 12px; font-size: 13px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
 </style>

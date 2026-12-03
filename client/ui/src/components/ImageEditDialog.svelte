@@ -222,7 +222,7 @@
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label={`Edit ${file.name}`} tabindex="-1" use:modal={onCancel}>
     <h2 class="modal-title">Edit image</h2>
     {#if unreadable}
-      <p class="error" role="alert">This picture can't be edited.</p>
+      <p class="error-text" role="alert">This picture can't be edited.</p>
     {:else}
       <div class="tools">
         <Segmented label="Tool" options={[{ value: 'crop' as const, label: 'Crop' }, { value: 'draw' as const, label: 'Draw' }]} value={mode} onchange={(v) => (mode = v)} />
@@ -268,7 +268,7 @@
         </div>
       </div>
       {#if crop}<p class="dims">{Math.round(crop.w)} × {Math.round(crop.h)}</p>{/if}
-      {#if error}<p class="error" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     {/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" onclick={onCancel}>Cancel</button>
@@ -307,6 +307,5 @@
   .handle.ne { right: -8px; top: -8px; cursor: nesw-resize; }
   .handle.sw { left: -8px; bottom: -8px; cursor: nesw-resize; }
   .dims { margin: 0; font-size: 12px; color: var(--text-3); }
-  .error { margin: 0; color: var(--danger-text); }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

@@ -220,7 +220,7 @@
       {/if}
     {/if}
   {/if}
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 <style>
@@ -232,6 +232,6 @@
   .q { margin: 6px 8px; font-size: 13px; color: var(--text-2); }
   .row { display: flex; gap: 4px; }
   .name { display: flex; flex-direction: column; gap: 4px; padding: 4px; }
-  .err { margin: 6px 8px 2px; font-size: 12px; color: var(--danger-text); }
+  .error-text { margin: 6px 8px 2px; }
   .taken { margin: 0; font-size: 12px; color: var(--text-3); }
 </style>

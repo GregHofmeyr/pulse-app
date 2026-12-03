@@ -60,7 +60,7 @@
     <h2>Soundboard<InfoTip label="About the soundboard" tip="Anyone in the server can add, edit and remove sounds. Sounds are up to 6 seconds." /></h2>
     <span class="count" aria-label="Sounds">{sounds.length}</span>
   </header>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   <button type="button" class="btn btn-secondary add" onclick={() => (dialog = { kind: 'add', serverId: server.id })}>Add sound</button>
 
   {#if sounds.length === 0}
@@ -97,7 +97,6 @@
   header { display: flex; align-items: baseline; gap: 12px; }
   h2 { margin: 0; font-size: 20px; font-weight: 600; }
   .count { color: var(--text-3); font-size: 13px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
   .add { align-self: flex-start; }
   /* the list is the shared .settings-list (app.css) */

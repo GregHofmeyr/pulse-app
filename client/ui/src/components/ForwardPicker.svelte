@@ -99,7 +99,7 @@
     {/each}
   </div>
   <textarea class="input input-sm comment" rows="2" placeholder="Add a comment (optional)" aria-label="Comment" bind:value={comment} onkeydown={commentKey}></textarea>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   <div class="foot">
     <button type="button" class="btn btn-quiet" onclick={close}>Cancel</button>
     <button type="button" class="btn btn-primary" disabled={!chosen || busy} onclick={() => void go()}>{chosen ? `Forward to ${targetLabel(chosen)}` : 'Forward'}</button>
@@ -120,7 +120,6 @@
   .context { flex: 1; min-width: 0; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .comment { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
   .none { margin: 6px 8px; color: var(--text-3); font-size: 13px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; }
   .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .foot .btn { height: 30px; padding: 0 12px; font-size: 13px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

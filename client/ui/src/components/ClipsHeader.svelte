@@ -88,7 +88,7 @@
         onclick={clear}><Icon name="x" size={12} /></button></span>
     {/if}
   </div>
-  {#if error}<span class="err" role="alert">{error}</span>{/if}
+  {#if error}<span class="error-text" role="alert">{error}</span>{/if}
   <div class="toggle" role="group" aria-label="View">
     <button type="button" class="tbtn" aria-label="List view" data-tip="List" aria-pressed={view === 'list'} onclick={() => setView('list')}><Icon name="list" size={16} /></button>
     <button type="button" class="tbtn" aria-label="Wall view" data-tip="Wall" aria-pressed={view === 'wall'} onclick={() => setView('wall')}><Icon name="grid" size={16} /></button>
@@ -118,7 +118,6 @@
   .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .clear { flex-shrink: 0; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); }
   .clear:hover { background: var(--bg-4); color: var(--text); }
-  .err { color: var(--danger-text); font-size: 12px; }
   .toggle { display: flex; padding: 2px; border-radius: var(--radius-md); background: var(--bg-2); }
   .tbtn { width: 30px; height: 28px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); display: grid; place-items: center; }
   .tbtn:hover { color: var(--text); }

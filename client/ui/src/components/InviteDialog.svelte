@@ -238,5 +238,4 @@
   .opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .opt .lbl { flex-shrink: 0; width: 84px; }
   .opt .input { flex: 1; min-width: 0; }
-  .err { margin: 0; font-size: 13px; color: var(--danger-text); }
 </style>

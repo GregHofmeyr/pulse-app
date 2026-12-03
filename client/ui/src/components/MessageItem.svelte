@@ -467,7 +467,7 @@
         {:else if editing}
           <EmojiBox bind:this={editBox} bind:text={draft} class="edit" label="Edit message" describedby="{uid}-hint" onkeydown={key} mention={editMention} />
           <small class="hint" id="{uid}-hint">Enter to save · Esc to cancel · Shift+Enter for a new line</small>
-          {#if editError}<p class="err" role="alert">{editError}</p>{/if}
+          {#if editError}<p class="error-text" role="alert">{editError}</p>{/if}
         {:else if message.poll}
           <!-- a poll (#157): the card stands in for its text (which is the poll for clients that don't know polls) -->
           <PollCard {message} {nameOf} />
@@ -505,7 +505,7 @@
         {#each inviteCodes as c (c)}<ServerInviteCard code={c} />{/each}
         {#each embeds as e (e.url)}<LinkEmbed embed={e} messageId={message.id} channelId={message.channel_id} mine={mine && !archived} onError={showError} />{/each}
         {#if !pending}<ReactionRow {message} {meId} {nameOf} onError={showError} />{/if}
-        {#if inlineError.text}<p class="err" role="alert">{inlineError.text}</p>{/if}
+        {#if inlineError.text}<p class="error-text" role="alert">{inlineError.text}</p>{/if}
       </div>
       {#if !pending && !message.deleted && !editing}
         <div class="actions" class:open={picking || focusIn || !!msgMenu}>
@@ -629,7 +629,7 @@
   /* about two lines to start, grows with what's in it (images included) up to 200px, then scrolls */
   .body :global(.edit) { min-height: 58px; max-height: 200px; border-radius: var(--radius-sm); border: 1px solid var(--bg-4); background: var(--bg-1); padding: 8px; }
   .body :global(.edit:focus) { border-color: var(--focus-soft); }
-  .err { margin: 2px 0 0; font-size: 12px; color: var(--danger-text); }
+  .error-text { margin: 2px 0 0; }
   .hint { font-size: 11px; color: var(--text-3); }
   .system { padding: 6px 18px 6px 30px; font-size: 13px; color: var(--text-3); }
   .call-line { display: flex; align-items: center; gap: 6px; }

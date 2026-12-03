@@ -68,7 +68,7 @@
   {:else if bans}
     <p class="empty">Nobody's banned.</p>
   {/if}
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </section>
 <PersonMenu {menu} onUnban={unban} onClose={() => (menu = null)} />
 
@@ -80,5 +80,4 @@
   .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .when { color: var(--text-3); font-size: 12px; font-weight: 400; }
   .empty { margin: 0; color: var(--text-3); font-size: 13px; }
-  .err { margin: 0; font-size: 13px; color: var(--danger-text); }
 </style>

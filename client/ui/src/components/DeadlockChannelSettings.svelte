@@ -72,15 +72,14 @@
   {:else if current}
     <p class="now">{current.channel_id ? `Cards go to #${nameOf(current.channel_id)}.` : 'No channel: no cards are posted.'} Only the server's owner can change it.</p>
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 </section>
 
 <style>
-  p { margin: 0; color: var(--text-2); font-size: 13px; }
+  p:where(:not(.error-text)) { margin: 0; color: var(--text-2); font-size: 13px; }
   .pick { display: flex; align-items: center; gap: 8px; font-weight: 600; }
   /* the dropdown (#455): wide enough for a channel name, never past the pane */
   .pick :global(.select) { flex: 1; min-width: 180px; max-width: 320px; }
   .now { color: var(--text); }
-  .error { color: var(--danger-text); }
 </style>

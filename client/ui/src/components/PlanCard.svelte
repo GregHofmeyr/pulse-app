@@ -100,7 +100,7 @@
     {#if !cancelled}<button type="button" class="add" onclick={() => void addToCalendar()}><Icon name="calendar" size={14} /> Add to calendar</button>{/if}
     {#if plan.edited_at}<span class="edited">(edited)</span>{/if}
   </p>
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 <style>
@@ -138,5 +138,4 @@
   .retry { min-height: 24px; padding: 0 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; transition: background var(--dur-fast) var(--ease); }
   .retry:hover { background: var(--bg-3); }
   .edited { color: var(--text-3); }
-  .err { margin: 0; font-size: 12px; color: var(--danger-text); }
 </style>

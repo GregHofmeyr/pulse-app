@@ -177,7 +177,7 @@
       <p>Delete this clip? Its replies go too.</p>
       <button bind:this={keep} type="button" class="btn btn-secondary keep" disabled={busy} onclick={() => (asking = false)}>Cancel</button>
       <button type="button" class="btn btn-danger go" disabled={busy} onclick={() => void remove()}>Delete</button>
-      {#if error}<p class="err" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     </div>
   {/if}
 </div>
@@ -193,7 +193,7 @@
       <h1 class="modal-title">Edit clip</h1>
       <textarea class="input" aria-label="Caption" placeholder="Say something about it (optional)" maxlength={MAX_CAPTION} rows="3" bind:value={caption} disabled={busy}></textarea>
       <GamePicker {serverId} value={game} onChange={(id) => (game = id)} />
-      {#if error}<p class="err" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
       <div class="foot">
         <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancelEdit}>Cancel</button>
         <button type="button" class="btn btn-lg btn-primary" disabled={busy} onclick={() => void save()}>Save</button>
@@ -210,11 +210,10 @@
   .menu-item.progress:hover { background: none; }
   .ask { position: absolute; z-index: 6; right: 0; top: calc(100% + 4px); width: 240px; padding: 10px; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
   .ask p { flex-basis: 100%; margin: 0 0 4px; font-size: 13px; color: var(--text); }
-  .ask .err { margin: 4px 0 0; color: var(--danger-text); }
+  .ask .error-text { margin: 4px 0 0; color: var(--danger-text); }
   .overlay { position: fixed; inset: 0; z-index: 30; }
   .modal { width: min(420px, 100%); }
   textarea { resize: vertical; min-height: 64px; }
   /* a dialog's error line, as in every other dialog */
-  .err { margin: 0; font-size: 13px; color: var(--danger-text); }
   .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

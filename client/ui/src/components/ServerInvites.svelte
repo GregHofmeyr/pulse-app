@@ -72,7 +72,7 @@
   {:else if invites}
     <p class="empty">No invites yet.</p>
   {/if}
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </section>
 
 <style>
@@ -86,5 +86,4 @@
   .uses, .exp { color: var(--text-2); }
   .dead .uses, .dead .exp { color: var(--text-3); }
   .empty { margin: 0; color: var(--text-3); font-size: 13px; }
-  .err { margin: 0; font-size: 13px; color: var(--danger-text); }
 </style>

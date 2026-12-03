@@ -68,7 +68,7 @@
     </div>
   {/each}
   {/each}
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </aside>
 <PersonMenu {menu} {onMessage} onRemove={remove} onClose={() => (menu = null)} />
 
@@ -86,5 +86,5 @@
   .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sp { flex-shrink: 0; color: var(--text-3); }
   .who small { color: var(--text-3); font-weight: 400; }
-  .err { margin: 8px 10px; font-size: 13px; color: var(--danger-text); }
+  .error-text { margin: 8px 10px; }
 </style>

@@ -138,7 +138,7 @@
         <button type="button" class="btn btn-quiet sm done" onclick={() => void done(r)}>{r.due ? 'Done' : 'Cancel'}</button>
       </div>
     {/each}
-    {#if reminderError}<p class="error" role="alert">{reminderError}</p>{/if}
+    {#if reminderError}<p class="error-text" role="alert">{reminderError}</p>{/if}
     {#if inbox.tab === 'reminders'}
       {#if !reminders.list.length}<p class="none">No reminders. <InfoTip inline label="How to set a reminder" tip="Right-click a message (or its More) and pick Remind me." /></p>{/if}
     {:else if inbox.tab === 'scheduled'}
@@ -160,7 +160,7 @@
         </button>
       {:else}
         {#if threads.error}
-          <p class="error" role="alert">{threads.error} <button type="button" class="link" onclick={() => void refreshThreads()}>Try again</button></p>
+          <p class="error-text" role="alert">{threads.error} <button type="button" class="link" onclick={() => void refreshThreads()}>Try again</button></p>
         {:else if !threads.loaded}
           <Loading />
         {:else}
@@ -187,7 +187,7 @@
         <InfoTip inline label="About the inbox" tip="Mentions and replies to you from the last 30 days land here." /></p>
     {/if}
     {#if itemTab && list?.error}
-      <p class="error" role="alert">{list.error} <button type="button" class="link" onclick={() => void loadMore(itemTab)}>Try again</button></p>
+      <p class="error-text" role="alert">{list.error} <button type="button" class="link" onclick={() => void loadMore(itemTab)}>Try again</button></p>
     {:else if itemTab && (!list || list.loading)}
       <Loading />
     {/if}
@@ -229,6 +229,6 @@
   mark.me { color: var(--accent-text); background: var(--accent-soft); border-radius: 4px; padding: 0 3px; font-weight: 600; }
   .sm { height: 26px; padding: 0 8px; font-size: 12px; }
   .none { margin: 6px 8px; color: var(--text-3); font-size: 13px; }
-  .error { margin: 6px 8px; color: var(--danger-text); font-size: 13px; }
+  .error-text { margin: 6px 8px; }
   .link { border: 0; padding: 0; background: none; color: var(--accent-text); font: inherit; text-decoration: underline; cursor: pointer; }
 </style>

@@ -117,7 +117,7 @@
     {:else}
       <p class="empty">Nobody yet.</p>
     {/if}
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   </div>
   <BlockedPeople />
 </section>
@@ -128,10 +128,9 @@
 {/if}
 
 <style>
-  p { margin: 0; color: var(--text-2); font-size: 13px; }
+  p:where(:not(.error-text)) { margin: 0; color: var(--text-2); font-size: 13px; }
   /* the list is the shared .settings-list (app.css) */
   .add { align-self: flex-start; }
   .reading { color: var(--text-3); }
   .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
 </style>

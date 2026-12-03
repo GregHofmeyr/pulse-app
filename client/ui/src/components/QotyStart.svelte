@@ -97,7 +97,7 @@
       </div>
       <p class="hint" class:bad={minutes === undefined}>Anything from 5 minutes to 14 days.</p>
     {/if}
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="qoty-btn go" disabled={!ready || busy} onclick={go}>{reopen ? 'Reopen' : 'Start'}</button>
@@ -117,7 +117,6 @@
   .custom input { width: 96px; }
   .hint { margin: 0; font-size: 12px; color: var(--text-3); }
   .hint.bad { color: var(--warn-text); }
-  .err { margin: 0; font-size: 13px; color: var(--danger-text); }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   /* the Quote of the Year green, at the dialog-footer size */
   .go { height: 36px; padding: 0 16px; border-radius: var(--radius-md); font-size: 14px; }

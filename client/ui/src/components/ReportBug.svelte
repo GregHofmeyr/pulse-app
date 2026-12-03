@@ -79,7 +79,7 @@
     {#if hasSample && !idea}
       <label class="sample" data-tip="15 s of your voice, from Voice settings. Only used to fix this."><input type="checkbox" bind:checked={withSample} disabled={busy || done} /><span>Attach my mic sample</span></label>
     {/if}
-    {#if st.message}<p class:ok={done} class:err={st.step === 'failed'} role="status">{st.message}</p>{/if}
+    {#if st.message}<p class:ok={done} class:error-text={st.step === 'failed'} role="status">{st.message}</p>{/if}
     {#if st.note}<p class="note">{st.note}</p>{/if}
     <div class="actions">
       {#if st.step === 'failed' && !saveOnly && !idea}
@@ -107,6 +107,5 @@
   .sample span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { margin: 0; font-size: 12px; color: var(--text-3); }
   .ok { margin: 0; font-size: 13px; color: var(--ok-text); word-break: break-all; }
-  .err { margin: 0; font-size: 13px; color: var(--danger-text); }
   .actions { display: flex; justify-content: flex-end; }
 </style>

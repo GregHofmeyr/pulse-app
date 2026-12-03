@@ -186,7 +186,7 @@
       {@render notesPicture()}
       <span class="meta"><span class="name"><span class="name-clip">{NOTES_NAME}</span></span><span class="prev">Just for you</span></span>
     </button>
-    {#if notesError}<p class="err" role="alert">{notesError}</p>{/if}
+    {#if notesError}<p class="error-text" role="alert">{notesError}</p>{/if}
   {/if}
   {#each sections.notes as c (c.channel.id)}{@render row(c)}{/each}
   {#if sections.pinned.length || lifted}
@@ -222,7 +222,7 @@
     {/if}
     </div>
   {/each}
-  {#if layoutError}<p class="err" role="alert">{layoutError}</p>{/if}
+  {#if layoutError}<p class="error-text" role="alert">{layoutError}</p>{/if}
   <div class="drop" data-drop="rest">
     {#if (sections.pinned.length || sections.categories.length) && (sections.rest.length || lifted)}
       <div class="label caption-label"><span class="section static">Conversations</span></div>
@@ -293,7 +293,7 @@
   .empty { padding: 12px 10px; font-size: 13px; color: var(--text-3); }
   /* your notes (#308): a round tile the size of a DM's avatar */
   .notes-pic { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--bg-3); color: var(--text-2); }
-  .err { padding: 0 10px 6px; font-size: 12px; color: var(--danger-text); }
+  .error-text { padding: 0 10px 6px; }
   /* drag onto a section (#419): sections lay out as part of the list; the lifted row follows the pointer above the
      rest (the hit test looks past it); the section under it lights its heading */
   .drop { display: contents; }

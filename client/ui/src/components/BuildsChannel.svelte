@@ -547,7 +547,7 @@
           {/if}
           <div class="sentinel" bind:this={sentinel}></div>
           {#if failedKey === key || failedKey === favKey}
-            <p class="error" role="alert">{error} <button type="button" class="link-btn" onclick={() => (failedKey = null)}>Try again</button></p>
+            <p class="error-text" role="alert">{error} <button type="button" class="link-btn" onclick={() => (failedKey = null)}>Try again</button></p>
           {/if}
         </div>
         {#if panel}
@@ -591,5 +591,5 @@
   .sep { flex-shrink: 0; height: 1px; margin: 8px 18px; background: var(--bg-3); }
   .sentinel { height: 1px; flex-shrink: 0; }
   .empty { margin: 0; padding: 24px 18px; color: var(--text-3); font-size: 13px; }
-  .error { margin: 8px 18px; color: var(--danger-text); font-size: 13px; }
+  .error-text { margin: 8px 18px; }
 </style>

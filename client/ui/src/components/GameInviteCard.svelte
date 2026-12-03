@@ -54,7 +54,7 @@
     {:else if invite.joinable && !mine}
       <button type="button" class="join" disabled={joining} onclick={() => void join()}><Icon name="play" size={14} /> Join game</button>
     {/if}
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   </div>
 </section>
 
@@ -73,5 +73,4 @@
   .join:hover:not(:disabled) { filter: brightness(1.08); }
   .join:disabled { opacity: .6; cursor: default; }
   .ended .join { background: var(--bg-3); color: var(--text-3); opacity: 1; }
-  .err { margin: 0; color: var(--danger-text); font-size: 13px; }
 </style>

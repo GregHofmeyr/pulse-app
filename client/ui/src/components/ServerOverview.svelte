@@ -119,7 +119,7 @@
   {:else}
     <p class="hint">Only people in {server.name} can change its icon, banner and name.</p>
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </section>
 
 {#if cropping}
@@ -148,5 +148,4 @@
   .grow { flex: 1; min-width: 0; max-width: 360px; }
   .file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   .muted { color: var(--text-3); font-size: 13px; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
 </style>

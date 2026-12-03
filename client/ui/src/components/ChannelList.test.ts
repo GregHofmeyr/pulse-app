@@ -613,7 +613,7 @@ describe('ChannelList by categories', () => {
     press(field, 'Enter')
     await settle(4)
     expect(invoke).toHaveBeenCalledWith('rename_category', { categoryId: 'C2', name: 'Games' })
-    expect(document.querySelector('.cat[data-category="C2"] .err')?.textContent).toBe('That name is too long')
+    expect(document.querySelector('.cat[data-category="C2"] .error-text')?.textContent).toBe('That name is too long')
     invoke.mockResolvedValueOnce(cat('C2', 'Games', 1))
     press(field, 'Enter')
     await settle(4)

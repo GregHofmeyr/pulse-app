@@ -30,7 +30,7 @@
   <div class="settings-field">
     <h3 class="settings-section-title">Clips</h3>
     {#if error}
-      <p class="error" role="alert">{error}</p>
+      <p class="error-text" role="alert">{error}</p>
     {:else if !usage}
       <Loading />
     {:else}
@@ -40,6 +40,5 @@
 </section>
 
 <style>
-  p { margin: 0; color: var(--text-2); }
-  .error { color: var(--danger-text); font-size: 13px; }
+  p:where(:not(.error-text)) { margin: 0; color: var(--text-2); }
 </style>

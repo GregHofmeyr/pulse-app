@@ -535,7 +535,7 @@
       <input class="input input-sm grow" use:focus bind:value={catValue} maxlength="64" aria-label="Rename category {cat.name}"
         onkeydown={(e) => catRenameKey(e, cat)} onblur={() => void saveCatRename(cat, false)} />
     </div>
-    {#if catError}<small class="err" role="alert">{catError}</small>{/if}
+    {#if catError}<small class="error-text" role="alert">{catError}</small>{/if}
   {:else}
     <div class="label caption-label" class:first>
       <button type="button" class="section" aria-expanded={open} aria-haspopup={arrange && sec.category ? 'menu' : undefined}
@@ -569,7 +569,7 @@
       </div>
     </div>
   {/if}
-  {#if addError}<small class="err">{addError}</small>{/if}
+  {#if addError}<small class="error-text">{addError}</small>{/if}
 {/snippet}
 
 {#snippet renameField(c: Channel, icon: IconName)}
@@ -578,7 +578,7 @@
     <input class="input input-sm grow" use:focus bind:value={renameValue} maxlength="64" aria-label="Rename {c.kind === 'voice' ? c.name : `#${c.name}`}"
       onkeydown={(e) => renameKey(e, c)} onblur={() => void saveRename(c, false)} />
   </div>
-  {#if renameError}<small class="err" role="alert">{renameError}</small>{/if}
+  {#if renameError}<small class="error-text" role="alert">{renameError}</small>{/if}
 {/snippet}
 
 {#snippet channelRow(c: Channel, icon: IconName)}
@@ -696,9 +696,9 @@
       <input class="input input-sm grow" use:focus bind:value={catDraft} maxlength="64" placeholder="New category" aria-label="New category name"
         onkeydown={newCatKey} onblur={() => (newCat = null)} />
     </div>
-    {#if newCatError}<small class="err" role="alert">{newCatError}</small>{/if}
+    {#if newCatError}<small class="error-text" role="alert">{newCatError}</small>{/if}
   {/if}
-  {#if chanError}<small class="err" role="alert">{chanError}</small>{/if}
+  {#if chanError}<small class="error-text" role="alert">{chanError}</small>{/if}
 </div>
 {#if chanMenu}
   {@const c = chanMenu.channel}
@@ -763,7 +763,7 @@
   .kinds { display: flex; gap: 2px; }
   .row.renaming { padding-right: 4px; }
   .row.renaming:hover { background: transparent; }
-  .err { padding: 0 10px; color: var(--danger-text); font-size: 12px; }
+  .error-text { padding: 0 10px; }
   .row { min-height: 34px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-row); display: flex; align-items: center; gap: 8px; text-align: left; font-size: 14px; }
   .row:hover, .row.hover { background: var(--bg-2); color: var(--text); }
   /* background and colour only: a bolder weight would widen the name */

@@ -160,7 +160,7 @@
     {#if recording}<small>Press a key, a combination or a mouse button. Esc cancels.</small>{/if}
     {#each problems as p}<p class="warn" role="status">{p}</p>{/each}
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </section>
 
 <style>
@@ -175,6 +175,5 @@
   .key.recording { border-color: var(--focus-ring); color: var(--accent-text); }
   .key:disabled { opacity: .4; }
   .clear:disabled { opacity: .3; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .warn { margin: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--warn-soft); color: var(--warn-text); font-size: 13px; }
 </style>

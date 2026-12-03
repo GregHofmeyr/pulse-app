@@ -127,7 +127,7 @@
 <h3 class="settings-section-title">Two-factor authentication</h3>
 
 {#if view === 'status' && !status && error}
-  <p class="err" role="alert">{error}</p>
+  <p class="error-text" role="alert">{error}</p>
   <button class="btn btn-secondary" onclick={refresh}>Try again</button>
 {:else if view === 'status' && !status}
   <p class="hint" role="status">Checking…</p>
@@ -198,7 +198,7 @@
     </div>
   </form>
 {/if}
-{#if view !== 'status' && error}<p class="err" role="alert">{error}</p>{/if}
+{#if view !== 'status' && error}<p class="error-text" role="alert">{error}</p>{/if}
 
 <style>
   form { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
@@ -214,5 +214,5 @@
   .key code, .codes code { font-family: ui-monospace, monospace; letter-spacing: .04em; }
   .codes { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 24px; font-size: 13px; }
   .ok { margin: 10px 0 10px; font-size: 13px; color: var(--text-2); }
-  .err { margin: 10px 0 0; font-size: 13px; color: var(--danger-text); }
+  .error-text { margin: 10px 0 0; }
 </style>

@@ -141,7 +141,7 @@
       <strong>{soundboard.volume_pct}%</strong>
     </div>
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   <div class="body">
     <nav class="rail" aria-label="Soundboard sections">
       {#each sections as s (s.id)}
@@ -223,7 +223,7 @@
   .vol-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--bg-1); border-bottom: 1px solid var(--line); font-size: 12px; color: var(--text-2); }
   .vol-row input { flex: 1; accent-color: var(--accent); }
   .vol-row strong { width: 38px; text-align: right; color: var(--text); font-weight: 600; }
-  .error { margin: 0; padding: 6px 12px; color: var(--danger-text); font-size: 12px; border-bottom: 1px solid var(--line); }
+  .error-text { padding: 6px 12px; border-bottom: 1px solid var(--line); }
   .body { flex: 1; min-height: 0; display: flex; }
   .rail { display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--bg-1); border-right: 1px solid var(--line); overflow-y: auto; }
   .rail-btn { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); cursor: pointer; padding: 0; }

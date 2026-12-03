@@ -179,7 +179,7 @@
       autocomplete="off" spellcheck="false" />
     <button type="submit" class="btn btn-primary sm" disabled={adding || !link.trim()}>Add</button>
   </form>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 {#if menu && menuItem}
@@ -224,7 +224,6 @@
   .add { display: flex; gap: 6px; }
   .add input { flex: 1; min-width: 0; }
   .sm { height: 28px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; }
   .menu { position: fixed; z-index: 60; width: max-content; min-width: 180px; max-width: 260px; gap: 2px; font-size: 13px; outline: none; --pop-origin: top left; }
   .none { padding: 6px 10px; color: var(--text-3); font-size: 12px; }
 </style>

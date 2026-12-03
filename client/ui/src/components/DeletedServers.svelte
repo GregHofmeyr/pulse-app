@@ -65,7 +65,7 @@
 
 <section class="settings-pane">
   <h2>Recently deleted<InfoTip label="About recently deleted" tip="Servers you delete stay here for 7 days, with everything in them, then go for good. Only you can restore them." /></h2>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   {#if !items}
     {#if !error}<Loading />{/if}
   {:else if items.length === 0}
@@ -88,7 +88,6 @@
 </section>
 
 <style>
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
   /* the list is the shared .settings-list (app.css) */
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

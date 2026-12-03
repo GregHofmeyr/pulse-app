@@ -58,7 +58,7 @@
   {:else}
     <p class="empty">Nobody yet.</p>
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </div>
 
 {#if picking}
@@ -72,5 +72,4 @@
   .empty { margin: 0; color: var(--text-3); font-size: 13px; }
   .add { align-self: flex-start; }
   .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-  .error { margin: 0; color: var(--danger-text); font-size: 13px; }
 </style>

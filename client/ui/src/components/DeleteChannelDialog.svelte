@@ -36,7 +36,7 @@
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Delete {label}" tabindex="-1" use:modal={cancel}>
     <h1 class="modal-title">Delete {label}</h1>
     <p>Delete {label}? {kicks}You can restore it for 7 days.</p>
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="btn btn-lg btn-danger" disabled={busy} onclick={go} data-tip="It moves to Recently deleted in Server settings, where you or the owner can restore it.">Delete channel</button>
@@ -47,7 +47,6 @@
 <style>
   .overlay { position: fixed; inset: 0; z-index: 30; }
   .modal { width: min(400px, 100%); }
-  p { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
-  .err { font-size: 13px; color: var(--danger-text); }
+  p:where(:not(.error-text)) { margin: 0; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

@@ -128,7 +128,7 @@
         {/each}
       </ul>
     </div>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     <div class="actions">
       {#if e.original !== null}<button type="button" class="btn btn-quiet sm danger" disabled={saving} onclick={() => void remove()}>Delete</button>{/if}
       <span class="grow"></span>
@@ -160,5 +160,4 @@
   .grow { flex: 1; }
   .sm { height: 26px; padding: 0 10px; font-size: 12px; }
   .danger { color: var(--danger-text); }
-  .error { margin: 0; color: var(--danger-text); font-size: 12px; }
 </style>
