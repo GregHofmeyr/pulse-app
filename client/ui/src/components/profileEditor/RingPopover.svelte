@@ -87,7 +87,7 @@
     <div class="styles" role="radiogroup" aria-label="Ring style" tabindex="-1" onkeydown={arrows}>
       {#each GROUPS as g (g.key)}
         <div class="group" role="group" aria-label={g.label}>
-          <h3>{g.label}</h3>
+          <h3 class="caption-label">{g.label}</h3>
           <div class="grid">
             {#each g.styles as r (r.key)}
               <button type="button" role="radio" class="tile" aria-label={r.label} aria-checked={st.draft.ringStyle === r.key} tabindex={st.draft.ringStyle === r.key ? 0 : -1} onclick={() => (st.draft.ringStyle = r.key)}>
@@ -104,7 +104,7 @@
     </div>
 
     <div class="group">
-      <h3>Colour</h3>
+      <h3 class="caption-label">Colour</h3>
       <div class="swatches" role="radiogroup" aria-label="Ring colour" tabindex="-1" onkeydown={arrows}>
         {#each RING_COLORS as c (c.key)}
           <button type="button" role="radio" class="swatch" aria-label={c.label} data-tip={c.key === 'profile' ? profileTip : c.label}
@@ -137,7 +137,7 @@
   .group { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-bottom: 20px; }
   .styles .group { margin-bottom: 0; }
   .group:last-child { margin-bottom: 0; }
-  h3 { margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  h3 { margin: 0; line-height: 16px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; min-width: 0; }
   /* --ring: Classic's gap ring is the surface it sits on (as in the app's lists), not a dark halo on the tile */
   .tile { --ring: var(--bg-3); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 8px; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--bg-3); color: var(--text); font: inherit; line-height: 16px; cursor: pointer; }

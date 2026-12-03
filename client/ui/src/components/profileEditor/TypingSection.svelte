@@ -15,7 +15,7 @@
 </script>
 
 <section class="typing">
-  <h2>Typing text</h2>
+  <h2 class="settings-section-title">Typing text</h2>
   <div class="typing-row">
     <span class="typing-who name-clip">{name}</span><span class="typing-is">is</span>
     <input class="input text" type="text" aria-label="Typing text" aria-invalid={!!problem} placeholder="typing…" bind:value={st.draft.typingText}
@@ -34,7 +34,7 @@
 <style>
   .typing { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   /* the section heading, as the Looks and Badges groups set theirs */
-  h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  h2 { margin: 0; }
   .count { margin: 0; font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
   .count { text-align: right; }
   .typing-row { display: flex; align-items: center; gap: 8px; min-width: 0; }

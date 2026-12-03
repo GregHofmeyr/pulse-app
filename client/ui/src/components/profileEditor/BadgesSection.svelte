@@ -153,7 +153,7 @@
   {:else}
     <section>
       <div class="head">
-        <h3>On your card</h3>
+        <h3 class="settings-section-title">On your card</h3>
         <button type="button" class="chip" class:on={auto} aria-pressed={auto} data-tip="Your five rarest, following new ones as you earn them" onclick={toggleAuto}>Use my rarest five</button>
       </div>
       <ol class="slots" class:over aria-label="Badges on your card" bind:this={row} onpointerdown={slotPress} use:railDrag={{ item: 'badge', onDrop: move, disabled: shown.length < 2 }}>
@@ -174,7 +174,7 @@
       <p class="hint">Drag to reorder, or use the arrow keys.</p>
     </section>
     <section>
-      <h3>Your badges</h3>
+      <h3 class="settings-section-title">Your badges</h3>
       <div class="grid" role="group" aria-label="Your badges" onpointerdown={tilePress}>
         {#each st.profile.badges as b (b.key)}
           {@const d = badgeStore.def(b.key)}
@@ -194,7 +194,7 @@
   .badges { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
   section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-width: 0; }
-  h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .muted, .hint { margin: 0; color: var(--text-3); font-size: 12px; }
   .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg-3); color: var(--text-2); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
   .chip:hover { background: var(--bg-4); color: var(--text); }

@@ -538,7 +538,7 @@
           {:else}
             {#if favs.length}
               <section class="section" data-section="favourites" aria-labelledby="builds-favs-{channelId}">
-                <h3 class="section-head" id="builds-favs-{channelId}"><Icon name="star" size={14} /><span class="section-name">Favourites</span></h3>
+                <h3 class="section-head caption-label" id="builds-favs-{channelId}"><Icon name="star" size={14} /><span class="section-name">Favourites</span></h3>
                 {@render list(favs)}
               </section>
               <div class="sep" role="separator"></div>
@@ -585,7 +585,7 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; padding: 16px 18px 8px; align-items: start; }
   .rows { display: flex; flex-direction: column; }
   /* the Favourites section's head and the line under it: one line that never spills */
-  .section-head { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 14px 18px 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .section-head { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 14px 18px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .section-head :global(svg) { flex-shrink: 0; color: var(--first-gold); fill: currentColor; }
   .section-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .sep { flex-shrink: 0; height: 1px; margin: 8px 18px; background: var(--bg-3); }

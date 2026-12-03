@@ -112,7 +112,7 @@
       </label>
       {#if recent.length}
         <div class="recent" role="group" aria-label="Recent">
-          <div class="lbl">Recent</div>
+          <div class="lbl caption-label">Recent</div>
           {#each recent as r (`${r.emoji ?? ''} ${r.text}`)}
             <button type="button" class="menu-item" aria-label="Use {statusWords(r, customName)}" disabled={busy} onclick={() => fill(r)}><CustomStatusLine status={r} size={16} /></button>
           {/each}

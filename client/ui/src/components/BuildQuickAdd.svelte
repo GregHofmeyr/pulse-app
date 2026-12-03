@@ -183,7 +183,7 @@
     {:else if saved?.build}
       <p class="saved">
         {#if game}
-          <span class="caption">{game}{#if saved.build.game_guessed}<span class="auto-picked">{' · auto picked'}</span>
+          <span class="caption caption-label">{game}{#if saved.build.game_guessed}<span class="auto-picked">{' · auto picked'}</span>
             <button type="button" class="clear-game" aria-label="Not {game}: clear the game" data-tip="Not this game" disabled={clearing} onclick={() => void clearGame()}><Icon name="x" size={11} /></button>{/if}</span>
         {/if}
         <span class="title">{saved.build.title}</span>
@@ -208,7 +208,7 @@
   /* nothing to say yet: no gap for it */
   .status:empty { margin-top: -6px; }
   .saved { margin: 0; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--text-2); }
-  .saved .caption { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  .saved .caption { display: inline-flex; align-items: center; gap: 2px; }
   .clear-game { display: inline-flex; padding: 2px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-3); cursor: pointer; }
   .clear-game:hover { background: var(--bg-3); color: var(--text); }
   .saved .title { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

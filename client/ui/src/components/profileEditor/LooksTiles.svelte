@@ -65,7 +65,7 @@
 
 <div class="tiles">
   <section aria-labelledby="lt-pictures">
-    <h3 id="lt-pictures">Avatar &amp; banner</h3>
+    <h3 class="settings-section-title" id="lt-pictures">Avatar &amp; banner</h3>
     <div class="row">
       <div class="cell"><ImageMenu kind="avatar" state={st} trigger={avatarTrigger} /></div>
       <div class="cell wide"><ImageMenu kind="banner" state={st} trigger={bannerTrigger} /></div>
@@ -73,7 +73,7 @@
   </section>
 
   <section aria-labelledby="lt-name">
-    <h3 id="lt-name">Name</h3>
+    <h3 class="settings-section-title" id="lt-name">Name</h3>
     <div class="row">
       <button type="button" class="tile wide" aria-label="Name style" aria-haspopup="dialog" onclick={() => (open = 'name')}>
         {#if me && pu}<span class="face-name"><Name userId={me.id} serverId={null} user={pu} text={pu.display_name} interactive={false} /></span>{/if}
@@ -88,7 +88,7 @@
   </section>
 
   <section aria-labelledby="lt-card">
-    <h3 id="lt-card">Card</h3>
+    <h3 class="settings-section-title" id="lt-card">Card</h3>
     <div class="row">
       <button type="button" class="tile mini" aria-label="Card theme" aria-haspopup="dialog" onclick={() => (open = 'theme')}>
         <MiniCard top={st.draft.themeTop} bottom={st.draft.themeBottom} />
@@ -100,7 +100,7 @@
   </section>
 
   <section aria-labelledby="lt-ring">
-    <h3 id="lt-ring">Speaking ring</h3>
+    <h3 class="settings-section-title" id="lt-ring">Speaking ring</h3>
     <div class="row">
       <button type="button" class="tile square" aria-label="Ring style" aria-haspopup="dialog" onclick={() => (open = 'ring')}>
         {#if me && pu}
@@ -125,7 +125,7 @@
   .tiles { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   section { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-bottom: 16px; border-bottom: 1px solid var(--line-soft); }
   section:last-child { border-bottom: 0; padding-bottom: 0; }
-  h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  h3 { margin: 0; }
   .nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--text); font-size: 13px; }
   .nudge span { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
   .row { display: flex; gap: 8px; min-width: 0; }

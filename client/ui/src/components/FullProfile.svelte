@@ -156,7 +156,7 @@
     <div class="right">
       {#if stats && hasStats}
         <section class="board">
-          <h2>Stats</h2>
+          <h2 class="caption-label">Stats</h2>
           <dl class="stats">
             {#each lines as l (l.key)}
               <div class="stat" data-stat={l.key}><dt>{l.label}</dt><dd>{l.value}{#if l.sub}<small>{l.sub}</small>{/if}</dd></div>
@@ -184,7 +184,7 @@
       {#if serverId}
         {#if serverArchive && serverArchive.total > 0}
           <section class="board">
-            <h2>Name Archive</h2>
+            <h2 class="caption-label">Name Archive</h2>
             <p class="count">Renamed {serverArchive.total} {serverArchive.total === 1 ? 'time' : 'times'}</p>
             <ul class="archive">
               {#each serverArchive.entries as e, i (`${i}\t${e.changed_at}\t${e.changed_by}`)}
@@ -197,7 +197,7 @@
         {#if archiveError}<p class="err" role="alert">{archiveError}</p>{/if}
       {:else if archive.length > 0}
         <section class="board">
-          <h2>Name Archive</h2>
+          <h2 class="caption-label">Name Archive</h2>
           <ul class="archive">
             {#each archive as e, i (`${i}\t${e.changed_at}\t${e.name}\t${e.server_id}\t${e.changed_by}`)}
               {@render entry(e.name, e.changed_at, e.changed_by, e.server_id, serverName(e.server_id))}
@@ -206,7 +206,7 @@
         </section>
       {/if}
       <section class="board">
-        <h2>Trophy case</h2>
+        <h2 class="caption-label">Trophy case</h2>
         <TrophyCase badges={cached?.badges ?? []} showcase={cached?.showcase ?? []} showcaseChosen={cached?.showcase_chosen ?? false} mine={userId === app.state.me?.id} />
       </section>
     </div>
@@ -254,7 +254,7 @@
   .close:hover:not(:disabled) { background: var(--card-hover); color: var(--card-text); }
   /* the boards: the card's translucent panel over its gradient (#156) */
   .board { border-radius: var(--radius-lg); padding: 14px 16px; background: var(--card-panel); color: var(--card-text); }
-  h2 { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--card-text-2); }
+  h2 { margin: 0 0 10px; color: var(--card-text-2); }
   /* stats as on the card: label left, value right, one line each; a value's second line under it, smaller */
   .stats { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
   .stat { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 0; }

@@ -191,7 +191,7 @@
   {#each sections.notes as c (c.channel.id)}{@render row(c)}{/each}
   {#if sections.pinned.length || lifted}
     <div class="drop" data-drop="pinned">
-      <div class="label"><span class="section static"><Icon name="pin" size={11} />Pinned</span></div>
+      <div class="label caption-label"><span class="section static"><Icon name="pin" size={11} />Pinned</span></div>
       {#each sections.pinned as c (c.channel.id)}{@render row(c)}{/each}
     </div>
   {/if}
@@ -199,13 +199,13 @@
     {@const cat = sec.category}
     <div class="drop" data-drop="category:{cat.id}">
     {#if renaming === cat.id}
-      <div class="label renaming">
+      <div class="label caption-label renaming">
         <input class="input input-sm grow" use:focus bind:value={renameValue} maxlength={DM_CATEGORY_CHARS} aria-label="Rename category {cat.name}"
           onkeydown={(e) => renameKey(e, cat.id)} onblur={() => void saveRename(cat.id)} />
       </div>
     {:else}
       {@const total = sec.items.reduce((n, c) => n + (c.muted ? c.mentions : c.unread), 0)}
-      <div class="label">
+      <div class="label caption-label">
         <button type="button" class="section" aria-expanded={!cat.collapsed} aria-haspopup="menu"
           onclick={() => void toggle(cat.id, !cat.collapsed)} oncontextmenu={(e) => openCatMenu(e, cat)} onkeydown={(e) => catKey(e, cat)}>
           <span class="caret" class:shut={cat.collapsed}><Icon name="chevron" size={11} /></span>{cat.name}
@@ -225,7 +225,7 @@
   {#if layoutError}<p class="err" role="alert">{layoutError}</p>{/if}
   <div class="drop" data-drop="rest">
     {#if (sections.pinned.length || sections.categories.length) && (sections.rest.length || lifted)}
-      <div class="label"><span class="section static">Conversations</span></div>
+      <div class="label caption-label"><span class="section static">Conversations</span></div>
     {/if}
     {#each sections.rest as c (c.channel.id)}{@render row(c)}{/each}
   </div>
@@ -281,7 +281,7 @@
   /* the unread pill of the channel list and server tabs (#173) */
   .pill { min-width: 16px; height: 16px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 700; display: inline-block; box-sizing: border-box; text-align: center; line-height: normal; text-box: trim-both cap alphabetic; padding: calc((16px - 1cap) / 2) 4px; }
   /* the headings: Pinned, your categories (#305), and the rest; as the channel list's */
-  .label { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--text-3); text-transform: uppercase; }
+  .label { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px; }
   .label.renaming { padding-left: 2px; padding-right: 2px; }
   .label .grow { flex: 1; min-width: 0; }
   .section { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

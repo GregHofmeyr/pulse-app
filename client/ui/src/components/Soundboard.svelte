@@ -170,7 +170,7 @@
       {:else}
         {#each sections as sec (sec.id)}
           <section data-section={sec.id}>
-            <div class="head">
+            <div class="head caption-label">
               <span class="label">{sec.label}</span>
               {#if sec.server && countIn(sec.server.id) > TIDY_THRESHOLD}
                 <button class="link-btn tidy" type="button" onclick={() => onTidy(sec.server!.id)}>Tidy up?</button>
@@ -231,7 +231,7 @@
   .srv { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
   .init { display: grid; place-items: center; background: var(--bg-4); color: var(--text); font-size: 12px; font-weight: 700; }
   .grid { flex: 1; min-width: 0; overflow-y: auto; padding: 0 8px 8px; }
-  .head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 2px 4px; background: var(--bg-2); color: var(--text-3); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  .head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 2px 4px; background: var(--bg-2); }
   .tidy { font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 600; }
   .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .tile { position: relative; min-width: 0; height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; border-radius: var(--radius-md); background: var(--bg-3); cursor: pointer; transition: background-color var(--dur-fast) var(--ease); }

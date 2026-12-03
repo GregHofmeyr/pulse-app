@@ -531,13 +531,13 @@
   {@const open = !isCollapsed(sec.key)}
   {#if sec.category && renamingCat === sec.category.id}
     {@const cat = sec.category}
-    <div class="label renaming" class:first>
+    <div class="label caption-label renaming" class:first>
       <input class="input input-sm grow" use:focus bind:value={catValue} maxlength="64" aria-label="Rename category {cat.name}"
         onkeydown={(e) => catRenameKey(e, cat)} onblur={() => void saveCatRename(cat, false)} />
     </div>
     {#if catError}<small class="err" role="alert">{catError}</small>{/if}
   {:else}
-    <div class="label" class:first>
+    <div class="label caption-label" class:first>
       <button type="button" class="section" aria-expanded={open} aria-haspopup={arrange && sec.category ? 'menu' : undefined}
         onclick={() => toggleSection(sec.key)} oncontextmenu={(e) => headingMenu(e, sec)} onkeydown={(e) => headingKey(e, sec)}>
         <span class="caret" class:shut={!open}><Icon name="chevron" size={11} /></span>{sec.name}
@@ -682,7 +682,7 @@
   {#if layout.archived.length}
     {@const open = !!archivedOpen[serverId]}
     <div class="archived" data-archived>
-      <div class="label">
+      <div class="label caption-label">
         <button type="button" class="section" aria-expanded={open} onclick={() => (archivedOpen = { ...archivedOpen, [serverId]: !open })}>
           <span class="caret" class:shut={!open}><Icon name="chevron" size={11} /></span>Archived
         </button>
@@ -692,7 +692,7 @@
     </div>
   {/if}
   {#if newCat?.serverId === serverId}
-    <div class="label new-cat" class:first={layout.top.length === 0 && layout.sections.length === 0}>
+    <div class="label caption-label new-cat" class:first={layout.top.length === 0 && layout.sections.length === 0}>
       <input class="input input-sm grow" use:focus bind:value={catDraft} maxlength="64" placeholder="New category" aria-label="New category name"
         onkeydown={newCatKey} onblur={() => (newCat = null)} />
     </div>
@@ -746,7 +746,7 @@
   .archived .row { color: var(--text-3); }
   .archived .row:hover, .archived .row.active { color: var(--text-2); }
   .archived .n { font-weight: 500; }
-  .label { padding: 16px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--text-3); text-transform: uppercase; }
+  .label { padding: 16px 10px 6px; }
   .label { display: flex; align-items: center; justify-content: space-between; }
   .label.first { padding-top: 12px; }
   .label.renaming, .label.new-cat { padding-left: 4px; padding-right: 4px; }

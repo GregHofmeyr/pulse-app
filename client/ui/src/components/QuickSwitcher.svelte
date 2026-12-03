@@ -303,7 +303,7 @@
     <div class="results" id="qs-list" role="listbox" aria-label="Results" hidden={flat.length === 0 && !messageNote}>
       {#each sections as sec, si (sec.id)}
         <div class="sec" role="group" aria-labelledby="qs-sec-{sec.id}">
-          <div class="head" id="qs-sec-{sec.id}">{sec.label}</div>
+          <div class="head caption-label" id="qs-sec-{sec.id}">{sec.label}</div>
           {#each sec.rows as r, ri (rowKey(r))}
             {@const i = starts[si] + ri}
             <!-- an option of the listbox the field drives (aria-activedescendant): the keys stay in the field -->
@@ -362,7 +362,7 @@
   .results { max-height: 440px; overflow-y: auto; padding: 6px; border-top: 1px solid var(--line-menu); display: flex; flex-direction: column; gap: 6px; }
   .results[hidden] { display: none; }
   .sec { display: flex; flex-direction: column; }
-  .head { padding: 6px 10px 4px; color: var(--text-3); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  .head { padding: 6px 10px 4px; }
   .row { min-height: 40px; gap: 10px; font-size: 14px; cursor: pointer; }
   .lead { width: 20px; height: 20px; flex-shrink: 0; display: grid; place-items: center; color: var(--text-2); }
   .chip { border-radius: var(--radius-xs); color: #fff; font-size: 11px; font-weight: 700; }

@@ -1038,6 +1038,13 @@ input.switch:disabled { cursor: default; }
 .menu-item:hover:not(:disabled), .menu-item:focus-visible, .menu-item.hi { background: var(--bg-4); }
 .menu-item.danger { color: var(--danger-text); }
 .menu-label { padding: 6px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+/* Consistency pass B: one look for each kind of small text.
+   .caption-label: an uppercase caption over a list or a group (a sidebar's section, a nav group, a popover's group), the
+   .menu-label's type without its padding. .popover-title: a popover's heading (a dialog's is .modal-title).
+   .error-text: an error line under what failed. */
+.caption-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.popover-title { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--text); }
+.error-text { margin: 0; font-size: 13px; color: var(--danger-text); overflow-wrap: anywhere; }
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--line-menu); }
 /* A menu's groups each start with a line, and an item that shows only sometimes may leave two lines together or
    one at the end: only the last of a run shows, and never one at an edge. */
