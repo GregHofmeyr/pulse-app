@@ -762,7 +762,7 @@ describe('Spotify on the stage (#234)', () => {
     input.value = 'spotify:socialsession:ABC123abc123'
     input.dispatchEvent(new Event('input'))
     flushSync()
-    box.querySelector<HTMLButtonElement>('button')!.click()
+    box.querySelector<HTMLButtonElement>('form button')!.click()
     await settleTask()
     expect(invoke).toHaveBeenCalledWith('share_to_stage', { channelId: 'V1', url: 'spotify:socialsession:ABC123abc123' })
     expect(q('[aria-label="Share Spotify to the stage"][role=dialog]')).toBeNull()
@@ -778,7 +778,7 @@ describe('Spotify on the stage (#234)', () => {
     input.value = 'https://example.com'
     input.dispatchEvent(new Event('input'))
     flushSync()
-    box.querySelector<HTMLButtonElement>('button')!.click()
+    box.querySelector<HTMLButtonElement>('form button')!.click()
     await settleTask()
     expect(box.querySelector('[role=alert]')).not.toBeNull()
   })

@@ -169,7 +169,7 @@
         <button type="button" class="icon-btn icon-btn-sm" aria-label="Remove screenshot" onclick={() => { void api.unstageAttachment(shot!.id).catch(() => {}); shot = null }}><Icon name="x" size={12} /></button>
       </span>
     {/if}
-    <input bind:this={input} class="input quick-input" type="text" aria-label="Quick add a build" placeholder="Paste a link or an image, or type a title, then press Enter"
+    <input bind:this={input} class="input quick-input" type="text" aria-label="Quick add a build" placeholder="Paste a link or image, or type a title"
       maxlength={BUILD_LIMITS.linkChars} bind:value onpaste={onPaste} onkeydown={key} />
     <button type="button" class="btn btn-primary" disabled={staging || (!value.trim() && !shot)} onclick={() => void save()}>Save</button>
     <button type="button" class="btn btn-quiet details" onclick={details}>Add details</button>

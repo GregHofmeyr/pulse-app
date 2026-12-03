@@ -75,10 +75,9 @@
     {/if}
     <textarea class="input" class:idea bind:value={text} maxlength="4000" rows={idea ? 12 : 6} required
       placeholder={idea ? 'What would make Pulse better for you?' : 'What happened? What were you doing?'} disabled={busy || done}></textarea>
-    <p class="note">{idea ? 'No logs or system info are attached, just what you write.' : 'Includes your app version, system info and recent app log.'}</p>
+    <p class="note">{idea ? 'No logs or system info, just what you write.' : 'Sends your app version, system info and recent app log.'}</p>
     {#if hasSample && !idea}
-      <label class="sample"><input type="checkbox" bind:checked={withSample} disabled={busy || done} /><span>Attach my mic sample</span></label>
-      <p class="note">Your voice, 15 s from Voice settings. Only used to fix this.</p>
+      <label class="sample" data-tip="15 s of your voice, from Voice settings. Only used to fix this."><input type="checkbox" bind:checked={withSample} disabled={busy || done} /><span>Attach my mic sample</span></label>
     {/if}
     {#if st.message}<p class:ok={done} class:err={st.step === 'failed'} role="status">{st.message}</p>{/if}
     {#if st.note}<p class="note">{st.note}</p>{/if}

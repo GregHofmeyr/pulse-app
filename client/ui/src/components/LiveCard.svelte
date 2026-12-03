@@ -72,7 +72,7 @@
       {:else if ghosts}Watching: <span class="ghosts" data-tip="Ghost viewers: people in the server outside this call">{ghosts}</span>
       {:else}Nobody is watching yet{/if}
     </p>
-    {#if live.encoderWarning}<p class="warn" role="status">Your GPU encoder isn't being used, so this will cost game FPS</p>{/if}
+    {#if live.encoderWarning}<p class="warn" role="status">GPU encoder not in use, so this costs game FPS</p>{/if}
     {#if noSoundYet}
       <!-- informational: the switch is theirs to make, never made for them -->
       <div class="row note" role="status" data-note="no-sound">

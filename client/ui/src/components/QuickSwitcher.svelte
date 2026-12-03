@@ -298,7 +298,7 @@
       <input bind:this={field} bind:value={raw} class="field" type="text" role="combobox" autofocus autocomplete="off" spellcheck="false"
         aria-label="Jump to" aria-autocomplete="list" aria-expanded={flat.length > 0} aria-controls={peeked ? 'qs-list qs-peek' : 'qs-list'}
         aria-activedescendant={flat.length ? optId(active) : undefined}
-        placeholder="Jump to a server, channel or person, > for actions, builds: for builds" onkeydown={keys} />
+        placeholder="Jump to a server, channel or person" onkeydown={keys} />
     </div>
     <div class="results" id="qs-list" role="listbox" aria-label="Results" hidden={flat.length === 0 && !messageNote}>
       {#each sections as sec, si (sec.id)}
@@ -344,7 +344,7 @@
       <BuildPeek message={peeked} serverId={serverOf(peeked)} id="qs-peek" docked closeOnEscape={false} onClose={() => (peekId = null)} onOpen={(m) => void openPeeked(m)} />
     {/if}
     {#if flat.length === 0 && !messageNote}
-      <p class="empty">{bareBuilds ? 'Type a game or words to find builds' : typed ? `Nothing matches “${raw.trim()}”` : 'Type to jump anywhere. Start with > for actions.'}</p>
+      <p class="empty">{bareBuilds ? 'Type a game or words to find builds' : typed ? `Nothing matches “${raw.trim()}”` : 'Start with > for actions, builds: for builds.'}</p>
     {/if}
     <p class="sr-only" role="status" aria-live="polite">{count}</p>
     <PersonMenu {menu} onMessage={messagePerson} onViewProfile={(id) => void viewProfile(id)} onPicked={onClose} onClose={() => (menu = null)} />

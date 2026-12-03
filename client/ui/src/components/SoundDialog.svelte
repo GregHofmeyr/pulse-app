@@ -6,6 +6,7 @@
   import { onDestroy, onMount, untrack } from 'svelte'
   import EmojiPopover from './EmojiPopover.svelte'
   import SoundEmoji from './SoundEmoji.svelte'
+  import InfoTip from './InfoTip.svelte'
   import Icon from './Icon.svelte'
   import type { Std } from '../lib/emoji'
   import type { CustomEmoji } from '../lib/protocol/CustomEmoji'
@@ -254,7 +255,7 @@
                 </g>
               {/each}
             </svg>
-            <p class="hint">Length {spanLabel(span)} (up to {MAX_SPAN_MS / 1000} s). Drag the handles or the selection, or use the arrow keys.</p>
+            <p class="hint">Length {spanLabel(span)} (up to {MAX_SPAN_MS / 1000} s) <InfoTip inline label="How to trim" tip="Drag the handles or the selection, or use the arrow keys." /></p>
           {/if}
         {/if}
         <input class="input" aria-label="Name" placeholder="Name" bind:value={name} disabled={busy} />
