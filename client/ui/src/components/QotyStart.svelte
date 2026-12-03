@@ -80,14 +80,14 @@
     </div>
     {#if !reopen}
       <label class="field">
-        <span class="lbl">Year</span>
+        <span class="lbl settings-label">Year</span>
         <input class="input" type="number" aria-label="Year" min="1970" max="9999" bind:value={year} disabled={busy} />
       </label>
     {:else}
       <p class="hint">Votes and added quotes are kept.</p>
     {/if}
     <div class="field">
-      <span class="lbl">How long</span>
+      <span class="lbl settings-label">How long</span>
       <Segmented label="Length" options={LENGTHS} value={length} onchange={(v) => (length = v)} />
     </div>
     {#if length === 'custom'}
@@ -112,7 +112,6 @@
   .mark { font-size: 34px; padding-top: 12px; color: var(--quote-green-text); }
   h1 { flex: 1; }
   .field { display: flex; flex-direction: column; gap: 6px; }
-  .lbl { font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--text-2); }
   .field input { width: 120px; }
   .custom { display: flex; align-items: center; gap: 10px; }
   .custom input { width: 96px; }

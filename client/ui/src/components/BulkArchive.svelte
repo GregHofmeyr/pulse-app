@@ -108,12 +108,12 @@
 <section class="bulk" aria-labelledby="bulk-h">
   <h3 id="bulk-h" class="menu-label">Archive old builds</h3>
   <div class="field">
-    <span class="field-label" aria-hidden="true">Game</span>
+    <span class="field-label settings-label" aria-hidden="true">Game</span>
     <Select size="sm" label="Game to archive" value={game} onchange={(v) => (game = v)}
       options={[{ value: null, label: 'All games' }, ...games.map((g) => ({ value: g.id, label: g.name }))]} />
   </div>
   <div class="field">
-    <span class="field-label" aria-hidden="true">Saved before</span>
+    <span class="field-label settings-label" aria-hidden="true">Saved before</span>
     <div class="when" role="group" aria-label="Saved before">
       <button type="button" class="toggle-chip" aria-pressed={'days' in before && before.days === 30} onclick={() => pickDays(30)}>30 days ago</button>
       <button type="button" class="toggle-chip" aria-pressed={'days' in before && before.days === 90} onclick={() => pickDays(90)}>90 days ago</button>
@@ -155,7 +155,7 @@
      panel's content box, stacked */
   h3 { margin: 0; padding: 0 var(--inset); }
   .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .field-label { padding-inline: var(--inset); font-size: 12px; font-weight: 600; color: var(--text-3); }
+  .field-label { padding-inline: var(--inset); }
   /* 30 days, 90 days and the calendar chip in one row; the picked day shows in the calendar's tooltip and name */
   .when { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
   .when .toggle-chip { justify-content: center; min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; }

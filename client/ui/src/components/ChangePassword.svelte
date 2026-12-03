@@ -64,11 +64,11 @@
 <h3 class="settings-section-title">Password</h3>
 {#if open}
   <form onsubmit={submit}>
-    <label>Current password <PasswordInput aria-label="Current password" class="input input-sm" bind:value={current} required autocomplete="current-password" /></label>
-    <label>New password <PasswordInput aria-label="New password" class="input input-sm" bind:value={next} required minlength={8} autocomplete="new-password" /></label>
-    <label>Confirm new password <PasswordInput aria-label="Confirm new password" class="input input-sm" bind:value={confirm} required autocomplete="new-password" /></label>
+    <label class="settings-label">Current password <PasswordInput aria-label="Current password" class="input input-sm" bind:value={current} required autocomplete="current-password" /></label>
+    <label class="settings-label">New password <PasswordInput aria-label="New password" class="input input-sm" bind:value={next} required minlength={8} autocomplete="new-password" /></label>
+    <label class="settings-label">Confirm new password <PasswordInput aria-label="Confirm new password" class="input input-sm" bind:value={confirm} required autocomplete="new-password" /></label>
     {#if twoFactorOn !== false}
-      <label>Code
+      <label class="settings-label">Code
         <input class="input input-sm" bind:value={code} required={twoFactorOn === true} autocomplete="one-time-code" autocapitalize="off" spellcheck="false"
           placeholder={twoFactorOn ? '6-digit code or recovery code' : 'only if two-factor is on'} />
       </label>
@@ -87,7 +87,7 @@
 
 <style>
   form { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
-  label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+  label { display: flex; flex-direction: column; gap: 6px; }
   /* :global: the password fields' inputs live inside PasswordInput */
   input, label :global(input) { width: 240px; }
   .q { margin: 0; font-size: 13px; color: var(--text-2); }

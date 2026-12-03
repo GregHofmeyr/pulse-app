@@ -173,7 +173,7 @@
 {#if noSoundServer}<p class="hint">No sound server found: pick devices in your system sound settings.</p>{/if}
 
 <div class="two">
-  <label>INPUT GAIN <strong>{(cfg.input_gain_pct / 100).toFixed(1)}×</strong>
+  <label class="settings-label">INPUT GAIN <strong>{(cfg.input_gain_pct / 100).toFixed(1)}×</strong>
     <input type="range" min="50" max="400" step="10" bind:value={cfg.input_gain_pct} onchange={apply} />
   </label>
   <div class="settings-field"><span class="settings-label">INPUT SENSITIVITY</span>
@@ -286,7 +286,7 @@
 
 <style>
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-  label { display: flex; flex-direction: column; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--text-2); }
+  label { display: flex; flex-direction: column; gap: 8px; }
   label strong { color: var(--text); letter-spacing: 0; }
   input[type='range'] { accent-color: var(--accent); }
   .hint { margin: -8px 0 0; font-size: 12px; color: var(--text-3); }

@@ -170,19 +170,19 @@
     </div>
 
     <fieldset disabled={busy}>
-      <legend>Resolution</legend>
+      <legend class="settings-label">Resolution</legend>
       {#each resolutions as r}
         <label><input type="radio" name="res" value={r} bind:group={res} /> {r}p</label>
       {/each}
     </fieldset>
     <fieldset disabled={busy}>
-      <legend>Frame rate</legend>
+      <legend class="settings-label">Frame rate</legend>
       {#each FPS as f}
         <label><input type="radio" name="fps" value={f} bind:group={fps} /> {f} fps</label>
       {/each}
     </fieldset>
     <div class="sound-row">
-      <span class="legend">Sound</span>
+      <span class="legend settings-label">Sound</span>
       <div class="sound-select"><Select label="Sound" value={sound} options={soundOptions} onchange={pickSound} disabled={busy} row={soundRow} /></div>
     </div>
     {#if inServer}<label class="check" data-tip="People in the server who aren't in this call can watch without showing up; you see how many (👻)"><input type="checkbox" bind:checked={allowGhosts} disabled={busy} /> Allow ghost viewers</label>{/if}
@@ -203,12 +203,12 @@
   .source { display: flex; align-items: center; gap: 10px; }
   .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 13px; }
   fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-  legend { float: left; width: 96px; padding: 0; color: var(--text-2); font-size: 12px; font-weight: 600; }
+  legend { float: left; width: 96px; padding: 0; }
   label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
   input { accent-color: var(--accent); }
   /* the sound dropdown (#458), level with the radio rows' legends */
   .sound-row { display: flex; align-items: center; }
-  .sound-row .legend { width: 96px; flex-shrink: 0; color: var(--text-2); font-size: 12px; font-weight: 600; }
+  .sound-row .legend { width: 96px; flex-shrink: 0; }
   .sound-select { flex: 1; min-width: 0; }
   .sound-opt { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .sound-opt > :global(svg) { flex-shrink: 0; color: var(--text-3); }

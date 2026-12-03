@@ -202,11 +202,11 @@
     onpastecapture={pasteCapture} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault() }} ondrop={drop}>
     <h1 class="modal-title">{editing ? 'Edit build' : 'Add build'}</h1>
     <label class="field">
-      <span class="label">Title <span class="counter" class:over={titleLen > BUILD_LIMITS.titleChars}>{titleLen}/{BUILD_LIMITS.titleChars}</span></span>
+      <span class="label settings-label">Title <span class="counter" class:over={titleLen > BUILD_LIMITS.titleChars}>{titleLen}/{BUILD_LIMITS.titleChars}</span></span>
       <input bind:this={titleEl} class="input" type="text" aria-label="Title" placeholder="Raven crit build" bind:value={title} disabled={busy} />
     </label>
     <div class="field">
-      <span class="label">Game</span>
+      <span class="label settings-label">Game</span>
       <GamePicker {serverId} value={game} onChange={(id) => { game = id; guessed = false }} addLabel={(n) => `+ Use '${n}' as a new game`} />
       {#if guessed}
         <p class="guess"><span class="hint">Game auto picked from the link</span>
@@ -214,11 +214,11 @@
       {/if}
     </div>
     <label class="field">
-      <span class="label">Build link</span>
+      <span class="label settings-label">Build link</span>
       <input class="input" type="url" aria-label="Build link" placeholder="A video or a build planner (optional)" maxlength={BUILD_LIMITS.linkChars} bind:value={link} disabled={busy} />
     </label>
     <div class="field">
-      <span class="label">Screenshots <InfoTip inline label="About screenshots" tip="Paste, drop or pick them. Drag to reorder." /></span>
+      <span class="label settings-label">Screenshots <InfoTip inline label="About screenshots" tip="Paste, drop or pick them. Drag to reorder." /></span>
       <ul class="shots">
         {#each shots as s, i (s.key)}
           <li draggable="true" class:dragging={dragging === i} ondragstart={(e) => { dragging = i; e.dataTransfer?.setData('text/plain', s.key) }}
@@ -239,7 +239,7 @@
       {#if shotsNote}<p class="shots-note" role="status">{shotsNote}</p>{/if}
     </div>
     <label class="field">
-      <span class="label">Notes</span>
+      <span class="label settings-label">Notes</span>
       <textarea class="input" aria-label="Notes" rows="5" placeholder="Modules, gear, how to play it (markdown works)" maxlength={BUILD_LIMITS.notesChars} bind:value={notes} disabled={busy}></textarea>
     </label>
     {#if offerSorted}
@@ -258,7 +258,7 @@
   .modal { width: min(560px, 100%); }
   .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .field { display: flex; flex-direction: column; gap: 4px; }
-  .label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--text-2); }
+  .label { display: flex; align-items: center; gap: 8px; }
   .counter { margin-left: auto; font-weight: 400; color: var(--text-3); font-variant-numeric: tabular-nums; }
   .counter.over { color: var(--danger-text); }
   .hint { font-weight: 400; color: var(--text-3); }

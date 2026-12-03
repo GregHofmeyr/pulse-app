@@ -189,15 +189,15 @@
     </ul>
 
     <section class="link" aria-label="Invite link">
-      <span class="lbl">Or send a link</span>
+      <span class="lbl settings-label">Or send a link</span>
       <div class="link-row">
         <input class="input" readonly value={link || (making ? 'Making a link…' : '')} aria-label="Invite link" oncopy={noteCopied} onfocus={(e) => e.currentTarget.select()} />
         <button type="button" class="btn btn-primary" disabled={!link || making} onclick={() => void copy()}>{#if copiedFlash}<Icon name="check" size={16} /> Copied{:else}<Icon name="copy" size={16} /> Copy{/if}</button>
       </div>
-      {#if linkError}<p class="err" role="alert">{linkError}</p>{/if}
-      <div class="opt"><span class="lbl">Expires</span><Segmented label="Expires" size="sm" options={expiryChoices(owner)} value={expiry} onchange={setExpiry} /></div>
-      <div class="opt"><span class="lbl">Uses</span><Segmented label="Uses" size="sm" options={usesChoices(owner)} value={uses} onchange={setUses} /></div>
-      <label class="opt"><span class="lbl">Button text</span>
+      {#if linkError}<p class="error-text" role="alert">{linkError}</p>{/if}
+      <div class="opt"><span class="lbl settings-label">Expires</span><Segmented label="Expires" size="sm" options={expiryChoices(owner)} value={expiry} onchange={setExpiry} /></div>
+      <div class="opt"><span class="lbl settings-label">Uses</span><Segmented label="Uses" size="sm" options={usesChoices(owner)} value={uses} onchange={setUses} /></div>
+      <label class="opt"><span class="lbl settings-label">Button text</span>
         <input class="input input-sm" maxlength={JOIN_TEXT_MAX} placeholder="Join {name}" bind:value={joinText} oninput={textChanged} onblur={textDone}
           onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); textDone() } }} />
       </label>
@@ -233,7 +233,6 @@
   .invite.sent, .invite.sent:disabled { opacity: 1; color: var(--ok-text); }
   .empty { padding: 8px; font-size: 13px; color: var(--text-3); }
   .link { position: relative; display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
-  .lbl { font-size: 12px; font-weight: 600; color: var(--text-3); }
   .link-row { display: flex; gap: 8px; }
   .link-row .input { flex: 1; min-width: 0; font-size: 13px; }
   .opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
