@@ -229,7 +229,7 @@
       <p class="fail" role="alert">{source ? "Couldn't play this video. Try again." : "Couldn't play this clip. Try again."}</p>
     {/if}
     {#if !playing && !loading && !failed}
-      <button class="big" aria-label={source ? 'Play video' : 'Play clip'} onclick={play}><Icon name="play" size={28} /></button>
+      <button class="big icon-btn icon-btn-overlay round" aria-label={source ? 'Play video' : 'Play clip'} onclick={play}><Icon name="play" size={28} /></button>
     {/if}
     {#if onDownload}<ClipDownload onclick={onDownload} key={downloadKey} onError={onDownloadError} />{/if}
   </div>
@@ -261,10 +261,10 @@
      aspect ratio is left alone: WebKit doesn't recompute it once an override is lifted */
   .clip:fullscreen .screen { max-height: none; flex: 1; min-height: 0; }
   video, img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .big { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.6); color: #fff; display: grid; place-items: center; cursor: pointer; }
-  .big:hover { background: rgba(0, 0, 0, 0.8); }
-  .fail { position: absolute; inset: auto 0 8px; margin: 0; text-align: center; color: #fff; font-size: 13px; }
-  .bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(0, 0, 0, 0.85); color: #fff; }
+  /* the shared overlay icon button (app.css .icon-btn-overlay), large */
+  .big { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; }
+  .fail { position: absolute; inset: auto 0 8px; margin: 0; text-align: center; color: var(--on-video); font-size: 13px; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--video-chrome-strong); color: var(--on-video); }
   /* over the video bar: brightens on hover (it had no hover at all) */
   .ico { background: none; border: 0; color: inherit; cursor: pointer; padding: 2px; display: grid; place-items: center; opacity: .85; }
   .ico:hover { opacity: 1; }
@@ -279,7 +279,7 @@
   /* the compact speaker's vertical volume (#208): the bar's own look, straight above the speaker with no gap so the
      hover carries from one to the other; short enough to stay clear of the download icon at the top right */
   .vol-wrap { position: relative; display: grid; }
-  .vol-pop { position: absolute; z-index: 2; bottom: 100%; left: 50%; width: 28px; height: 96px; margin-left: -14px; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: rgba(0, 0, 0, 0.85); visibility: hidden; opacity: 0; transition: opacity var(--dur) var(--ease), visibility var(--dur) var(--ease); }
+  .vol-pop { position: absolute; z-index: 2; bottom: 100%; left: 50%; width: 28px; height: 96px; margin-left: -14px; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--video-chrome-strong); visibility: hidden; opacity: 0; transition: opacity var(--dur) var(--ease), visibility var(--dur) var(--ease); }
   .vol-wrap:hover .vol-pop, .vol-wrap:focus-within .vol-pop { visibility: visible; opacity: 1; }
   /* rotated rather than writing-mode, which older WebKitGTK builds don't apply to range inputs */
   .vol-pop input { position: absolute; left: 50%; top: 50%; width: 76px; margin: 0 0 0 -38px; transform: translateY(-50%) rotate(-90deg); accent-color: var(--accent); }

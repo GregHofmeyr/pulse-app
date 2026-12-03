@@ -1086,6 +1086,6 @@
   }
   .jump-notice { margin: 0 18px 4px; color: var(--text-3); font-size: 13px; }
   /* files dragged over the chat (#57), as over a clips channel */
-  .drop-zone { position: absolute; inset: 8px; z-index: 4; display: grid; place-items: center; border: 2px dashed var(--focus-ring); border-radius: 14px; background: var(--veil); pointer-events: none; }
+  .drop-zone { position: absolute; inset: 8px; z-index: 4; display: grid; place-items: center; border: 2px dashed var(--focus-ring); border-radius: var(--radius); background: var(--veil); pointer-events: none; }
   .drop-zone span { padding: 8px 16px; border-radius: var(--radius-md); background: var(--bg-2); color: var(--text); font-size: 15px; font-weight: 600; }
 </style>

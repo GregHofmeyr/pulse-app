@@ -103,11 +103,11 @@
       {/if}
       <div class="corner">
         {#if active}
-          <button type="button" class="icon-btn icon-btn-sm icon-btn-overlay stop" aria-label="Close player" data-tip="Close player" onclick={() => stop(key)}><Icon name="x" size={14} /></button>
+          <button type="button" class="icon-btn icon-btn-sm icon-btn-overlay stop" aria-label="Close player" data-tip="Close player" onclick={() => stop(key)}><Icon name="x" size={16} /></button>
         {/if}
         {#if canEnlarge}
           <button type="button" class="icon-btn icon-btn-sm icon-btn-overlay enlarge" aria-label="Enlarge video" aria-pressed={enlarged} data-tip="Enlarge video"
-            onclick={() => (enlarged = !enlarged)}><Icon name={enlarged ? 'min' : 'expand'} size={14} /></button>
+            onclick={() => (enlarged = !enlarged)}><Icon name={enlarged ? 'min' : 'expand'} size={16} /></button>
         {/if}
       </div>
     </div>

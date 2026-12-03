@@ -226,9 +226,9 @@
             <span class="pic">{#if shotSrc(s)}<img src={shotSrc(s)} alt="" draggable="false" />{/if}</span>
             <span class="name">{shotName(s)}</span>
             <span class="tools">
-              <button type="button" class="icon-btn icon-btn-sm" aria-label="Move earlier: {shotName(s)}" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="chevronLeft" size={12} /></button>
-              <button type="button" class="icon-btn icon-btn-sm" aria-label="Move later: {shotName(s)}" disabled={i === shots.length - 1} onclick={() => move(i, 1)}><Icon name="chevronRight" size={12} /></button>
-              <button type="button" class="icon-btn icon-btn-sm" aria-label="Remove {shotName(s)}" onclick={() => remove(i)}><Icon name="x" size={12} /></button>
+              <button type="button" class="icon-btn icon-btn-sm" aria-label="Move earlier: {shotName(s)}" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="chevronLeft" size={16} /></button>
+              <button type="button" class="icon-btn icon-btn-sm" aria-label="Move later: {shotName(s)}" disabled={i === shots.length - 1} onclick={() => move(i, 1)}><Icon name="chevronRight" size={16} /></button>
+              <button type="button" class="icon-btn icon-btn-sm" aria-label="Remove {shotName(s)}" onclick={() => remove(i)}><Icon name="x" size={16} /></button>
             </span>
           </li>
         {/each}

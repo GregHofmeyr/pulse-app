@@ -99,7 +99,7 @@
 {/if}
 
 <style>
-  .card { margin: 0 20px 8px; padding: 12px; border-radius: 14px; background: var(--bg-1); border: 1px solid var(--bg-3); display: flex; flex-direction: column; gap: 8px; max-width: 420px; align-self: center; width: calc(100% - 40px); }
+  .card { margin: 0 20px 8px; padding: 12px; border-radius: var(--radius); background: var(--bg-1); border: 1px solid var(--bg-3); display: flex; flex-direction: column; gap: 8px; max-width: 420px; align-self: center; width: calc(100% - 40px); }
   .row { display: flex; align-items: center; gap: 10px; }
   .spacer { flex: 1; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
@@ -114,19 +114,20 @@
   .viewers { margin: 0; font-size: 13px; color: var(--text-2); }
   .allow { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
   .allow input { accent-color: var(--accent); }
-  .tile .allow { color: #fff; font-size: 12px; }
+  .tile .allow { color: var(--on-video); font-size: 12px; }
   .warn { margin: 0; font-size: 13px; color: var(--warn-text); }
   .pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg, var(--bg-3)); color: var(--warn-text); white-space: nowrap; }
   /* the tile variant: the preview fills the tile; the rows float over it as top and bottom bars */
   .card.tile { position: absolute; inset: 0; margin: 0; padding: 0; max-width: none; width: auto; gap: 0; border: 0; border-radius: 0; background: #000; align-self: stretch; }
   .tile .preview { position: absolute; inset: 0; }
   .tile video { height: 100%; border-radius: 0; }
-  .tile .row, .tile .viewers, .tile .warn { position: relative; z-index: 1; padding: 6px 10px; background: rgba(0, 0, 0, .55); color: #fff; }
-  .tile .row:first-child { background: linear-gradient(rgba(0, 0, 0, .7), transparent); }
-  .tile .viewers { margin-top: auto; font-size: 12px; padding-bottom: 0; background: rgba(0, 0, 0, .55); }
+  /* the bars over the video: app.css's video chrome (the strong one fades out from the top, as StreamTile's toolbar
+     fades in at the bottom) */
+  .tile .row, .tile .viewers, .tile .warn { position: relative; z-index: 1; padding: 6px 10px; background: var(--video-chrome); color: var(--on-video); }
+  .tile .row:first-child { background: linear-gradient(var(--video-chrome-strong), transparent); }
+  .tile .viewers { margin-top: auto; font-size: 12px; padding-bottom: 0; }
   .tile .warn { font-size: 12px; }
-  .tile .row:last-child { background: rgba(0, 0, 0, .55); }
   /* over the video: white, and shorter to fit the bars */
-  .tile .ghost { color: #fff; border-color: rgba(255, 255, 255, .4); height: 26px; }
-  .tile .meta { color: rgba(255, 255, 255, .8); }
+  .tile .ghost { color: var(--on-video); border-color: var(--island-line); height: 26px; }
+  .tile .meta { color: var(--island-text-2); }
 </style>

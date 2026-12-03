@@ -70,14 +70,14 @@
 {#if kicked}
   <p class="vc-note vc-kicked" role="status">
     <PersonZone userId={kicked.by} channelId={kicked.channelId}><span>{kickedText} You can join again.</span></PersonZone>
-    <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissDisconnected()}><Icon name="x" size={14} /></button>
+    <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissDisconnected()}><Icon name="x" size={16} /></button>
   </p>
 {/if}
 {#if ended}
   <p class="vc-note vc-ended" role="status">
     <span>{END_TEXT[ended.reason]}</span>
     {#if ended.reason === 'connection_lost'}<button class="btn btn-primary" onclick={() => voiceApi.join(ended.channelId)}>Rejoin</button>{/if}
-    <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissEnded()}><Icon name="x" size={14} /></button>
+    <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissEnded()}><Icon name="x" size={16} /></button>
   </p>
 {/if}
 {#if visible}
@@ -97,13 +97,13 @@
   {#if voice.echoDetected && !voice.echoHintDismissed && voice.channelId}
     <p class="vc-mic vc-echo" role="status">
       <span>Echo detected — try headphones or lower your speaker volume.</span>
-      <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissEchoHint()}><Icon name="x" size={14} /></button>
+      <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissEchoHint()}><Icon name="x" size={16} /></button>
     </p>
   {/if}
   {#if voice.micQuiet && !voice.quietHintDismissed && voice.channelId && !loadAudioConfig().auto_gain}
     <p class="vc-mic vc-echo vc-quiet" role="status">
       <span>You sound quiet.</span>
-      <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissQuietHint()}><Icon name="x" size={14} /></button>
+      <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissQuietHint()}><Icon name="x" size={16} /></button>
       <button class="btn btn-secondary vc-agc" data-tip="Turn on Automatic gain control" onclick={() => void voiceApi.turnOnAutoGain().catch(() => {})}>Turn on auto gain</button>
     </p>
   {/if}
@@ -111,7 +111,7 @@
     <!-- #793: the self-heal won't fix someone's stalled audio; a rejoin of your own may -->
     <p class="vc-mic vc-echo vc-heal" role="status">
       <span>Can't hear someone?</span>
-      <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissHealHint()}><Icon name="x" size={14} /></button>
+      <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissHealHint()}><Icon name="x" size={16} /></button>
       <button class="btn btn-secondary vc-rejoin" data-tip="Leave and join this channel again" onclick={() => void voiceApi.rejoin().catch(() => {})}>Rejoin</button>
     </p>
   {/if}
@@ -123,7 +123,7 @@
       <span class="vc-bars warn"><span></span><span></span><span></span></span>
       <span class="vc-text"><strong class="bad">Couldn't connect</strong><small data-tip={failed.error}>{failed.error}</small></span>
       <button class="btn btn-primary" onclick={() => voiceApi.retry()}>Retry</button>
-      <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissFailure()}><Icon name="x" size={14} /></button>
+      <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissFailure()}><Icon name="x" size={16} /></button>
     {:else}
       {#if clickable}
         <button class="vc-main" aria-haspopup="dialog" aria-expanded={open} data-voice-status-trigger bind:this={trigger} onkeydown={(e) => { if (open && e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); close(true) } }} onclick={() => (open = !open)}>

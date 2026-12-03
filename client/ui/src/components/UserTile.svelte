@@ -126,9 +126,6 @@
   .name { display: flex; align-items: center; gap: 8px; font-weight: 600; max-width: 90%; }
   .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .joining { font-size: 12px; font-weight: 400; color: var(--text-2); }
-  .spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--text-3); border-top-color: transparent; animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
   .bars { display: flex; align-items: flex-end; gap: 2px; }
   .bar { width: 3px; border-radius: 1px; background: var(--bg-4); }
   .bar.on { background: var(--ok); }

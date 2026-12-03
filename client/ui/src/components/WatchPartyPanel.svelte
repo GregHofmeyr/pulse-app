@@ -310,7 +310,7 @@
           onclick={() => act({ action: 'everyone_controls', on: !party.everyone_controls })}>{party.everyone_controls ? 'Everyone controls' : 'Let everyone control'}</button>
         <button type="button" class="btn btn-quiet sm" onclick={() => run(() => endWatchParty(party.channel_id))}>End</button>
       {/if}
-      <button type="button" class="icon-btn icon-btn-sm" aria-label="Leave watch party" data-tip="Leave watch party (you stay in voice)" onclick={() => run(() => leaveWatchParty(party.channel_id))}><Icon name="x" size={14} /></button>
+      <button type="button" class="icon-btn icon-btn-sm" aria-label="Leave watch party" data-tip="Leave watch party (you stay in voice)" onclick={() => run(() => leaveWatchParty(party.channel_id))}><Icon name="x" size={16} /></button>
     {:else if inCall}
       <button type="button" class="btn btn-primary sm join" disabled={busy} onclick={() => run(() => joinWatchParty(party.channel_id))}>Join watch party</button>
     {:else}

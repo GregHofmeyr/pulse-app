@@ -43,13 +43,13 @@ const popover = () => document.querySelector('[role="dialog"][aria-label="Inbox"
 describe('the inbox in the shell (#306)', () => {
   it('the top bar button shows the unread count, live, and none at zero', () => {
     expect(button().getAttribute('aria-label')).toBe('Inbox, 3 unread')
-    expect(button().querySelector('.pill')?.textContent).toBe('3')
+    expect(button().querySelector('.count-pill')?.textContent).toBe('3')
     noteInboxEvent({ t: 'InboxUpdated', d: { user_id: 'U1', unread: 120, read: [], read_upto: null, removed: [] } })
     flushSync()
-    expect(button().querySelector('.pill')?.textContent).toBe('99+')
+    expect(button().querySelector('.count-pill')?.textContent).toBe('99+')
     noteInboxEvent({ t: 'InboxUpdated', d: { user_id: 'U1', unread: 0, read: [], read_upto: null, removed: [] } })
     flushSync()
-    expect(button().querySelector('.pill')).toBeNull()
+    expect(button().querySelector('.count-pill')).toBeNull()
     expect(button().getAttribute('aria-label')).toBe('Inbox')
   })
 

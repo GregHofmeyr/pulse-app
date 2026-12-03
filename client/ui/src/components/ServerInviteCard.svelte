@@ -13,6 +13,7 @@
   // it shows is per viewer, asked of the server once the card is on screen and kept for the session
   // (lib/invitePreviews.svelte): lookups are rate limited, so it never asks in a loop.
   import { onDestroy } from 'svelte'
+  import Loading from './Loading.svelte'
   import { isMember } from '../lib/selectors'
   import { app, ui } from '../lib/store.svelte'
   import { errorText } from '../lib/tauri'
@@ -157,7 +158,7 @@
   style:--print-shadow={PACK.printShadow} style:--print-glow={PACK.printGlow} style:--drop-far={PACK.dropFar} style:--drop-near={PACK.dropNear}
   style:--card-drop={PACK.cardDrop} style:--tear-glow={PACK.tearGlow} style:--spark={PACK.spark}>
   {#if !view}
-    <p class="loading">Loading invite…</p>
+    <div class="wait"><Loading label="Loading invite…" /></div>
   {:else}
     {#if opening}<div class="burst" aria-hidden="true"></div>{/if}
 
@@ -229,7 +230,7 @@
 <style>
   /* the space a pack (and the card it holds) takes, reserved whatever it shows: nothing shifts as it loads or opens */
   .zone { --ease: cubic-bezier(.2, .8, .2, 1); position: relative; width: min(100%, 300px); height: 440px; margin-top: 4px; }
-  .loading { margin: 0; padding-top: 180px; text-align: center; font-size: 13px; color: var(--text-3); }
+  .wait { padding-top: 180px; text-align: center; }
 
   /* --- the card --- */
   /* Laid out at the size it's seen at once open (#517), so it rests untransformed: no upscaled bitmap, no compositing

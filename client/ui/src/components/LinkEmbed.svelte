@@ -291,11 +291,11 @@
   }
   .play {
     position: absolute; inset: 0; margin: auto; width: 34px; height: 34px; border-radius: 50%; border: 0;
-    display: grid; place-items: center; color: #fff; background: rgba(10, 11, 13, .62); padding: 0 0 0 2px;
+    display: grid; place-items: center; color: var(--on-video); background: var(--video-chrome); padding: 0 0 0 2px;
     box-shadow: 0 2px 10px rgba(0, 0, 0, .35); transition: transform var(--dur) var(--ease), background var(--dur) var(--ease);
   }
   .big .play { width: 56px; height: 56px; padding-left: 3px; }
-  .play:hover, .play:focus-visible { background: rgba(10, 11, 13, .82); transform: scale(1.06); }
+  .play:hover, .play:focus-visible { background: var(--video-chrome-strong); transform: scale(1.06); }
   .play :global(svg) { fill: currentColor; }
   /* Spotify (#196): a row of the icon and the kind, the title, the artist or show, and the actions */
   .sp-label { display: flex; align-items: center; gap: 6px; color: var(--text-2); }

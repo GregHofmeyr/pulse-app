@@ -49,6 +49,7 @@
   import VoicePanel from '../src/components/VoicePanel.svelte'
   import Shell from '../src/routes/Shell.svelte'
   import GalleryC from './GalleryC.svelte'
+  import GalleryD from './GalleryD.svelte'
   import { apply as applyLevels } from '../src/lib/ringLevels.svelte'
   import { profileEditor, ProfileEditorState, type EditorSection } from '../src/lib/profileEditor.svelte'
   import { app } from '../src/lib/store.svelte'
@@ -257,6 +258,8 @@
   </div>
 {:else if view === 'gallery-c'}
   <GalleryC />
+{:else if view === 'gallery-d'}
+  <GalleryD />
 {:else if view === 'invite'}
   <div class="pad"><ServerInviteCard code={q.get('pack') === 'open' ? 'OPEN' : 'SEALED'} /></div>
 {:else if view === 'gallery-a'}<GalleryA />

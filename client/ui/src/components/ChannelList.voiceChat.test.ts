@@ -69,7 +69,7 @@ describe('the voice row chat icon (#226)', () => {
     expect(chat()!.querySelector('.chat-pill')?.textContent).toBe('2')
     expect(chat()!.querySelector('.chat-dot')).toBeNull()
     expect(chat()!.getAttribute('aria-label')).toBe('Open chat for Lounge, 2 mentions')
-    expect(voiceRow().querySelector('.pill')).toBeNull()
+    expect(voiceRow().querySelector('.count-pill')).toBeNull()
   })
 
   it('a muted voice channel shows no dot, but still counts mentions', () => {

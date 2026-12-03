@@ -61,7 +61,7 @@
 <article class="pending-clip" data-job-id={job.id} aria-busy={job.stage !== 'failed' && job.stage !== 'done'}>
   <div class="media">
     {#if thumb}<img src={thumb} alt="" decoding="async" />{:else}<span class="ph" aria-hidden="true"><Icon name="film" size={26} /></span>{/if}
-    <span class="duration">{formatDuration(job.kept_ms)}</span>
+    <span class="duration video-label">{formatDuration(job.kept_ms)}</span>
   </div>
   <div class="info">
     {#if job.caption}<p class="caption">{job.caption}</p>{/if}
@@ -87,7 +87,7 @@
   .media { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius-lg) 12px 0 0; overflow: hidden; }
   .media img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .75; }
   .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-3); }
-  .duration { position: absolute; right: 8px; bottom: 8px; padding: 1px 6px; border-radius: var(--radius-xs); background: rgba(0, 0, 0, .75); color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .duration { position: absolute; right: 8px; bottom: 8px; }
   .info { padding: 8px 10px 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
   .caption { margin: 0; font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; }
   .game { padding: 1px 8px; border-radius: var(--radius-md); background: var(--bg-3); color: var(--text-2); font-size: 11px; font-weight: 600; white-space: nowrap; }

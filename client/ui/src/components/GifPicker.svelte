@@ -10,6 +10,7 @@
   // Picking one sends it; the star keeps it in your favourites.
   import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
+  import Loading from './Loading.svelte'
   import type { Snippet } from 'svelte'
   import { animatedGif } from '../lib/animate.svelte'
   import { gifLink, gridMedia, masonry } from '../lib/giphy'
@@ -182,9 +183,9 @@
       {:else if error && !cells.length}
         <p class="none" role="alert">{error}</p>
       {:else if favTab && !cells.length}
-        <p class="none">{gifFavs.loaded ? (tab === 'stickerFavs' ? 'Star a sticker to keep it here' : 'Star a GIF to keep it here') : 'Loading…'}</p>
+        {#if gifFavs.loaded}<p class="none">{tab === 'stickerFavs' ? 'Star a sticker to keep it here' : 'Star a GIF to keep it here'}</p>{:else}<div class="none"><Loading /></div>{/if}
       {:else if !cells.length}
-        <p class="none">{loading ? 'Loading…' : query.trim() ? (tab === 'stickers' ? 'No stickers found' : 'No GIFs found') : 'Nothing trending right now'}</p>
+        {#if loading}<div class="none"><Loading /></div>{:else}<p class="none">{query.trim() ? (tab === 'stickers' ? 'No stickers found' : 'No GIFs found') : 'Nothing trending right now'}</p>{/if}
       {:else}
         <div class="cols">
           {#each columns as col, i (i)}

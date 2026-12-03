@@ -54,10 +54,10 @@
     <button type="button" class="btn btn-secondary add" onclick={() => (ui.inviteTo = server.id)}><Icon name="plus" size={16} /> Invite people</button>
   {/if}
   {#if invites && invites.length}
-    <ul class="list" aria-label="Invites to {server.name}">
+    <ul class="settings-list" aria-label="Invites to {server.name}">
       {#each invites as i (i.code)}
         {@const live = i.state === 'valid'}
-        <li class="row" class:dead={!live} data-invite={i.code}>
+        <li class="row settings-list-item" class:dead={!live} data-invite={i.code}>
           <span class="code">{i.code}</span>
           <span class="who name-room">
             <PersonZone userId={i.created_by} serverId={server.id}><Name userId={i.created_by} serverId={server.id} text={displayName(app.state, server.id, i.created_by)} interactive={false} /></PersonZone>
@@ -77,9 +77,8 @@
 
 <style>
   .add { align-self: flex-start; }
-  .list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
-  .row { min-height: 44px; padding: 6px 10px; border-radius: var(--radius-md); display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px 96px 80px; align-items: center; gap: 12px; font-size: 13px; }
-  .row:hover { background: var(--bg-2); }
+  /* the shared list item (app.css .settings-list-item), laid out as columns */
+  .row { display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px 96px 80px; gap: 12px; font-size: 13px; }
   .row.dead { color: var(--text-3); }
   .code { font-weight: 600; letter-spacing: .02em; }
   .who { min-width: 0; display: flex; flex-direction: column; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

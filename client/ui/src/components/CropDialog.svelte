@@ -153,7 +153,7 @@
   .frame { position: relative; display: block; line-height: 0; overflow: hidden; }
   img { display: block; max-width: 100%; max-height: 50vh; user-select: none; }
   /* the shadow dims everything outside the crop */
-  .box { position: absolute; box-sizing: border-box; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .6); pointer-events: none; }
+  .box { position: absolute; box-sizing: border-box; border: 2px solid var(--on-video); box-shadow: 0 0 0 9999px var(--video-chrome-strong); pointer-events: none; }
   .box.round { border-radius: 50%; }
   .zoom { display: flex; align-items: center; gap: 12px; color: var(--text-2); font-size: 12px; font-weight: 600; }
   .zoom input { flex: 1; }

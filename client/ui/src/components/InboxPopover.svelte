@@ -114,7 +114,7 @@
 
 <div class="inbox-pop menu-surface pop-in" role="dialog" aria-label="Inbox" use:clickOutside={onClose}>
   <div class="head">
-    <h2>Inbox{#if badge > 0}<span class="count" aria-label="{badge} unread">{badgeText(badge)}</span>{/if}</h2>
+    <h2>Inbox{#if badge > 0}<span class="count count-pill" aria-label="{badge} unread">{badgeText(badge)}</span>{/if}</h2>
     <button type="button" class="btn btn-quiet sm" disabled={badge === 0} onclick={() => void markAllRead()}>Mark all read</button>
   </div>
   <div class="tabs"><Segmented label="Show" size="sm" options={TABS} value={inbox.tab} onchange={setTab} track /></div>
@@ -201,7 +201,6 @@
   .inbox-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; width: min(420px, calc(100vw - 24px)); max-height: min(70vh, 640px); padding: 14px 6px 6px; gap: 8px; color: var(--text); }
   .head { display: flex; align-items: center; gap: 8px; padding: 0 8px; }
   h2 { flex: 1; margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
-  .count { min-width: 16px; height: 16px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 700; display: inline-block; box-sizing: border-box; text-align: center; line-height: normal; text-box: trim-both cap alphabetic; padding: calc((16px - 1cap) / 2) 4px; }
   /* the six tabs outgrow 420px: the row scrolls inside the popover, never past its edge (#454) */
   .tabs { min-width: 0; display: flex; padding: 0 8px; }
   .list { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
