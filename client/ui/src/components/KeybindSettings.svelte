@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
   import Icon from './Icon.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { Recorder, actions, bindLabel, keybindsApi, type Action, type Keybinds, type Recorded } from '../lib/keybinds'
 
   const linux = navigator.userAgent.includes('Linux')
@@ -125,26 +126,24 @@
   {#if binds}
     <div class="row master">
       <div>
-        <strong>Global keybinds</strong>
-        {#if linux}
-          <small>Saved for Windows. On Linux Pulse never watches the keyboard or mouse itself: your desktop runs the commands below.</small>
-        {:else}
-          <small>Pulse watches the keyboard and mouse system-wide only to match these binds; nothing is recorded or sent. Turning this off removes the hooks entirely.</small>
-        {/if}
+        <strong>Global keybinds{#if linux}<InfoTip inline label="About global keybinds" tip="Saved for Windows. On Linux your desktop runs the commands below; Pulse never watches the keyboard or mouse." />{:else}<InfoTip inline label="About global keybinds" tip="Pulse watches the keyboard and mouse only to match these binds; nothing is recorded or sent. Off removes the hooks entirely. Binds work in every app, except while one running as administrator is focused." />{/if}</strong>
       </div>
       <button class="switch" aria-label="Global keybinds" aria-pressed={enabled} class:on={enabled} disabled={!!recording}
         onclick={() => setEnabled(!enabled)}><span></span></button>
     </div>
   {/if}
   {#if linux}
-    <p class="hint">On Linux, apps can't grab keys for themselves: bind these commands in your desktop's keyboard settings (Hyprland: <code>bindn = , Next, exec, pulse-app --toggle-mute</code>; <code>bindn</code> keeps the key working in other apps).</p>
+    <!-- apps can't grab keys on Linux; the example stays copyable, so it's a fold, not a tooltip -->
+    <details class="how">
+      <summary>How?</summary>
+      <p>Bind these commands in your desktop's keyboard settings. Hyprland: <code>bindn = , Next, exec, pulse-app --toggle-mute</code> (<code>bindn</code> keeps the key working in other apps).</p>
+    </details>
     <div class="list">
       {#each actions as a}
         <div class="row"><strong>{a.label}</strong><code>pulse-app --{a.key.replace('_', '-')}</code></div>
       {/each}
     </div>
   {:else if binds}
-    <p class="hint">Works everywhere and the key keeps working in other apps. Doesn't work while an app running as administrator is focused.</p>
     <div class="list">
       {#each actions as a}
         <div class="row">
@@ -165,7 +164,9 @@
 </section>
 
 <style>
-  .hint { margin: 0; font-size: 12px; color: var(--text-3); }
+  .how { font-size: 12px; color: var(--text-3); }
+  .how summary { width: fit-content; cursor: pointer; color: var(--text-2); }
+  .how p { margin: 6px 0 0; overflow-wrap: anywhere; }
   code { font-family: ui-monospace, monospace; font-size: 12px; padding: 2px 6px; border-radius: var(--radius-xs); background: var(--bg-3); color: var(--text-2); }
   .list { display: flex; flex-direction: column; }
   .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
@@ -174,7 +175,6 @@
   .key.recording { border-color: var(--focus-ring); color: var(--accent-text); }
   .key:disabled { opacity: .4; }
   .master > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-  .master small { line-height: 1.4; }
   .clear:disabled { opacity: .3; }
   .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .warn { margin: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--warn-soft); color: var(--warn-text); font-size: 13px; }

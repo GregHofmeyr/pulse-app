@@ -3,10 +3,12 @@
   // Its own feature, apart from Game activity (Settings › Privacy): it works with that off and shares nothing until
   // you share a clip. Windows only: elsewhere the section isn't shown (nothing is ever watched there).
   import Icon from './Icon.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { api, errorText } from '../lib/tauri'
   import { clipDropPrefs, setClipDropOn, setClipFolders } from '../lib/clipDropPrefs.svelte'
   import { isWindows } from '../lib/stream/platform'
   const uid = $props.id()
+  const TIP = "When NVIDIA or Game Bar saves a recording in a watched folder, Pulse offers to share it; nothing is sent unless you do. This device only."
 
   const windows = isWindows()
   // the chosen folders, else the core's defaults under Videos (asked once)
@@ -37,13 +39,12 @@
     <label class="row">
       <input type="checkbox" role="switch" class="switch" data-switch="clip-drop" checked={clipDropPrefs.on} aria-describedby="{uid}-help"
         onchange={(e) => setClipDropOn(e.currentTarget.checked)} />
-      <span>Offer new recordings as clips</span>
+      <span>Offer new recordings as clips<InfoTip inline label="About clip drop" tip={TIP} /></span>
     </label>
-    <small id="{uid}-help" data-tip="When NVIDIA or Game Bar saves a recording in a watched folder, Pulse offers to share it to a clips channel or a DM. Works without Game activity.">New recordings are offered to share; nothing is sent unless you do. This device only.</small>
+    <small class="sr-only" id="{uid}-help">{TIP}</small>
     {#if clipDropPrefs.on}
       <div class="folders">
-        <h4 class="title">Watched folders</h4>
-        <p class="hint">New videos here and in their folders one level down (NVIDIA saves each game in its own) are offered.</p>
+        <h4 class="title">Watched folders<InfoTip inline label="About watched folders" tip="New videos here, and one folder down (NVIDIA saves each game in its own), are offered." /></h4>
         {#if folders.length}
           <ul class="settings-list">
             {#each folders as f (f)}

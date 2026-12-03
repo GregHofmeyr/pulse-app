@@ -39,9 +39,9 @@ describe('KeybindSettings master switch', () => {
     await flushMicrotasks()
     expect(master().getAttribute('aria-pressed')).toBe('true')
     expect(editors().find((b) => b.classList.contains('key'))!.disabled).toBe(false)
-    const text = document.body.textContent ?? ''
-    expect(text).toContain('nothing is recorded or sent')
-    expect(text).toContain('removes the hooks entirely')
+    const tip = document.querySelector('[aria-label="About global keybinds"]')!.getAttribute('data-tip') ?? ''
+    expect(tip).toContain('nothing is recorded or sent')
+    expect(tip).toContain('removes the hooks entirely')
   })
 
   it('turning it off calls the command, reflects the new state and disables the bind editors', async () => {
