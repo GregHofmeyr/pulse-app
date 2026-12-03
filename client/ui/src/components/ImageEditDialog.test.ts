@@ -108,7 +108,8 @@ describe('the image editor', () => {
     expect(dims()).toBe('400 × 300')
     expect(document.querySelector('[role=dialog]')!.getAttribute('aria-label')).toBe('Edit shot.webp')
     // and says the copy it saves leaves the metadata out
-    expect(document.querySelector('.note')!.textContent).toContain('EXIF')
+    const save = [...document.querySelectorAll<HTMLButtonElement>('.actions button')].find((b) => b.textContent === 'Save')!
+    expect(save.dataset.tip).toContain('EXIF')
   })
 
   it('Save with nothing changed just closes', async () => {

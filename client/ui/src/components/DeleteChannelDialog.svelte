@@ -35,11 +35,11 @@
   <div class="backdrop modal-backdrop" role="presentation" data-backdrop onclick={cancel}></div>
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Delete {label}" tabindex="-1" use:modal={cancel}>
     <h1 class="modal-title">Delete {label}</h1>
-    <p>Delete {label}? {kicks}It moves to Recently deleted for 7 days, where the server owner or you can restore it.</p>
+    <p>Delete {label}? {kicks}You can restore it for 7 days.</p>
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
-      <button type="button" class="btn btn-lg btn-danger" disabled={busy} onclick={go}>Delete channel</button>
+      <button type="button" class="btn btn-lg btn-danger" disabled={busy} onclick={go} data-tip="It moves to Recently deleted in Server settings, where you or the owner can restore it.">Delete channel</button>
     </div>
   </div>
 </div>

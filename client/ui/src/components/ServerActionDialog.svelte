@@ -15,6 +15,11 @@
   const person = $derived(action.kind === 'leave' ? '' : displayName(app.state, action.serverId, action.userId))
   const title = $derived(action.kind === 'leave' ? `Leave ${server}` : action.kind === 'remove' ? `Remove ${person}` : action.kind === 'ban' ? `Ban ${person}` : `Make ${person} the owner`)
   const confirm = $derived(action.kind === 'leave' ? 'Leave server' : action.kind === 'remove' ? 'Remove' : action.kind === 'ban' ? 'Ban' : 'Transfer ownership')
+  // The rest of what happens, on the confirm button's tooltip: the dialog itself keeps one line of consequence.
+  const detail = $derived(action.kind === 'leave' ? "Your messages stay. If you're in its voice, you're disconnected."
+    : action.kind === 'remove' ? 'Their messages stay. They drop out of its voice and streams.'
+    : action.kind === 'ban' ? 'Their messages stay. Unban them in Server settings, Bans.'
+    : 'They become the owner and you become a member.')
   let typed = $state('')
   const unlocked = $derived(action.kind !== 'transfer' || typed.trim() === server)
   let busy = $state(false)
@@ -46,13 +51,13 @@
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" use:modal={cancel}>
     <h1 class="modal-title">{title}</h1>
     {#if action.kind === 'leave'}
-      <p>Leave <strong>{server}</strong>? If you're in one of its voice channels, you're disconnected. Your messages stay, and you'll need an invite to come back.</p>
+      <p>Leave <strong>{server}</strong>? You'll need an invite to come back.</p>
     {:else if action.kind === 'remove'}
-      <p>Remove <strong>{person}</strong> from <strong>{server}</strong>? They're disconnected from its voice channels and streams. Their messages stay, and they'll need a new invite to come back.</p>
+      <p>Remove <strong>{person}</strong> from <strong>{server}</strong>? They'll need a new invite to come back.</p>
     {:else if action.kind === 'ban'}
-      <p>Ban <strong>{person}</strong> from <strong>{server}</strong>? They're removed and can't join again until you unban them (Server settings, Bans). Their messages stay.</p>
+      <p>Ban <strong>{person}</strong> from <strong>{server}</strong>? They can't rejoin until you unban them.</p>
     {:else}
-      <p>Hand <strong>{server}</strong> to <strong>{person}</strong>? They become its owner, with everything only the owner can do, and you become a member like anyone else. Only they can hand it back.</p>
+      <p>Hand <strong>{server}</strong> to <strong>{person}</strong>? Only they can hand it back.</p>
       <label>
         <span>Type <strong>{server}</strong> to confirm</span>
         <input class="input" type="text" bind:value={typed} autocomplete="off" spellcheck="false" aria-label="Server name" disabled={busy}
@@ -62,7 +67,7 @@
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
-      <button type="button" class="btn btn-lg btn-danger" disabled={busy || !unlocked} onclick={go}>{confirm}</button>
+      <button type="button" class="btn btn-lg btn-danger" disabled={busy || !unlocked} onclick={go} data-tip={detail}>{confirm}</button>
     </div>
   </div>
 </div>

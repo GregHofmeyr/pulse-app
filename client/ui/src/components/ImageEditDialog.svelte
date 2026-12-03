@@ -268,13 +268,13 @@
         </div>
       </div>
       {#if crop}<p class="dims">{Math.round(crop.w)} × {Math.round(crop.h)}</p>{/if}
-      <p class="note">Saving makes a new copy of the picture without its metadata (EXIF), such as where and when a photo was taken.</p>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
     {/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" onclick={onCancel}>Cancel</button>
       {#if !unreadable}
-        <button type="button" class="btn btn-lg btn-primary" disabled={!crop || saving} onclick={() => void save()}>{saving ? 'Saving…' : 'Save'}</button>
+        <button type="button" class="btn btn-lg btn-primary" disabled={!crop || saving} onclick={() => void save()}
+          data-tip="Saves a new copy without the picture's metadata (EXIF), such as where and when it was taken.">{saving ? 'Saving…' : 'Save'}</button>
       {/if}
     </div>
   </div>
@@ -307,7 +307,7 @@
   .handle.se { right: -8px; bottom: -8px; cursor: nwse-resize; }
   .handle.ne { right: -8px; top: -8px; cursor: nesw-resize; }
   .handle.sw { left: -8px; bottom: -8px; cursor: nesw-resize; }
-  .dims, .note { margin: 0; font-size: 12px; color: var(--text-3); }
+  .dims { margin: 0; font-size: 12px; color: var(--text-3); }
   .error { margin: 0; color: var(--danger-text); }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

@@ -60,7 +60,7 @@
     <div class="backdrop modal-backdrop" role="presentation" data-backdrop onclick={() => (open = null)}></div>
     <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="View once" tabindex="-1" use:modal={() => (open = null)}>
       <h2 class="modal-title">View once</h2>
-      <p class="warn">Closing this hides it for good. It isn't screenshot-proof: anyone can still take a screenshot.</p>
+      <p class="warn">Closing hides it for good. It isn't screenshot-proof.</p>
       <div class="media">
         {#each open as o (o.file.id)}
           {#if o.file.kind === 'image'}
