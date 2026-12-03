@@ -2,7 +2,8 @@
   // Consistency pass D (view=gallery-d): the surfaces it touches that the other views don't show, over fixtures.
   //   c=video: the controls and labels over video (stream tiles, your live tile, the mini-preview, clips, a link's
   //            player, full view), over a bright picture: the worst case for white on dark glass. `dark` for a black one.
-  //   c=busy:  the joining spinner on a stage tile, and a picture uploading in the profile editor (the big spinner)
+  //   c=busy:  the joining spinner on a stage tile, and a picture uploading in the profile editor (the big spinner);
+  //            `tiles` for the tiles alone (the editor covers them)
   import ClipCard from '../src/components/ClipCard.svelte'
   import ClipPlayer from '../src/components/ClipPlayer.svelte'
   import FullView from '../src/components/FullView.svelte'
@@ -73,7 +74,7 @@
     <div class="tile"><UserTile entry={{ userId: twin.id, name: twin.display_name ?? '', muted: false, deafened: false, pending: true }} serverId="S1" height={160} onMenu={noop} /></div>
     <div class="tile"><UserTile entry={{ userId: 'U2', name: people.U2.user.display_name ?? '', muted: false, deafened: false, pending: true }} serverId="S1" height={64} onMenu={noop} /></div>
   </div>
-  <ProfileEditor state={st} />
+  {#if !q.has('tiles')}<ProfileEditor state={st} />{/if}
 {/if}
 
 <style>
