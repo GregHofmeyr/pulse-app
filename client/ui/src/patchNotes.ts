@@ -29,7 +29,7 @@ export const patchNotes: PatchNotes = {
   date: '3 December 2026',
   new: [
     'Forward a build to a chat: it shows as a card that opens the build\'s page',
-    'Skill Issue badge: edit the same quote three times in two minutes. We see you',
+    'The Skill Issue badge can now be earned. How? Figure it out 😏',
     'If voice can\'t fix itself, a "Can\'t hear someone? Rejoin" button shows up',
   ],
   fixes: [
