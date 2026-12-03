@@ -54,7 +54,7 @@
     </div>
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <div class="actions">
-      <button type="button" class="btn btn-lg btn-primary" onclick={onClose}>Done</button>
+      <button type="button" class="btn btn-lg btn-secondary" onclick={onClose}>Done</button>
     </div>
   </div>
 </div>

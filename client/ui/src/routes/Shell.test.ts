@@ -1204,7 +1204,7 @@ describe('Quote of the Year', () => {
     ;[...document.querySelectorAll('button')].find((b) => b.textContent === 'Start Quote of the Year')!.click()
     flushSync()
     expect(document.querySelector('[role=dialog][aria-label="Start Quote of the Year"]')).toBeTruthy()
-    document.querySelector<HTMLButtonElement>('[role=dialog] button[aria-label="Cancel"]')!.click()
+    ;[...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((b) => b.textContent?.trim() === 'Cancel')!.click()
     flushSync()
     expect(document.querySelector('[role=dialog][aria-label="Start Quote of the Year"]')).toBeNull()
   })

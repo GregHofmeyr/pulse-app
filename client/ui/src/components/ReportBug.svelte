@@ -85,7 +85,7 @@
       {#if st.step === 'failed' && !saveOnly && !idea}
         <button type="button" class="btn btn-lg btn-primary" onclick={save}>Save report</button>
       {:else if done}
-        <button type="button" class="btn btn-lg btn-primary" onclick={onClose}>Done</button>
+        <button type="button" class="btn btn-lg btn-secondary" onclick={onClose}>Done</button>
       {:else}
         <button class="btn btn-lg btn-primary" disabled={busy || !text.trim()}>{busy ? '…' : saveOnly ? 'Save report' : 'Send'}</button>
       {/if}

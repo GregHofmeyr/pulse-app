@@ -77,7 +77,7 @@
           <p class="file">It's no longer available.</p>
         {/each}
       </div>
-      <div class="actions"><button type="button" class="btn btn-primary" onclick={() => (open = null)}>Close</button></div>
+      <div class="actions"><button type="button" class="btn btn-lg btn-secondary" onclick={() => (open = null)}>Close</button></div>
     </div>
   </div>
 {/if}

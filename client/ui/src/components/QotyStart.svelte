@@ -1,7 +1,6 @@
 <script lang="ts">
   // Start a Quote of the Year vote (year and length), or reopen one that was ended early (same
   // lengths, no year). The server checks everything; this only asks.
-  import Icon from './Icon.svelte'
   import Segmented from './Segmented.svelte'
   import { modal } from '../lib/actions'
   import { defaultQotyYear } from '../lib/quotes'
@@ -76,7 +75,6 @@
     <div class="top">
       <span class="qoty-mark mark" aria-hidden="true">“</span>
       <h1 class="modal-title">{title}</h1>
-      <button type="button" class="icon-btn round modal-close" aria-label="Cancel" disabled={busy} onclick={cancel}><Icon name="x" size={16} /></button>
     </div>
     {#if !reopen}
       <label class="field">

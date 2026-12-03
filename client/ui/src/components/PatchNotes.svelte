@@ -28,7 +28,6 @@
         <h1 class="modal-title">Patch notes</h1>
         <p class="date">Pulse {notes.version} · {notes.date}</p>
       </div>
-      <button type="button" class="icon-btn round modal-close" aria-label="Close" onclick={onClose}><Icon name="x" size={16} /></button>
     </div>
     {#each sections as s (s.title)}
       <section class:soon={s.soft}>
@@ -56,7 +55,7 @@
       </details>
     {/if}
     <div class="actions">
-      <button type="button" class="btn btn-lg btn-primary" onclick={onClose}>Close</button>
+      <button type="button" class="btn btn-lg btn-secondary" onclick={onClose}>Close</button>
     </div>
   </div>
 </div>
