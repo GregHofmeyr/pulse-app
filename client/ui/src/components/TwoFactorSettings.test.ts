@@ -7,6 +7,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: never) => 
 
 import TwoFactorSettings from './TwoFactorSettings.svelte'
 import { nextTask } from '../lib/testSettle'
+import { LOADING_DELAY_MS } from '../lib/loading'
 
 let cmp: ReturnType<typeof mount> | undefined
 const show = async () => {
@@ -205,7 +206,9 @@ describe('TwoFactorSettings', () => {
       cmd === 'two_factor_status' ? new Promise((r) => { answer = r }) : Promise.resolve(undefined))
     await show()
     expect(document.querySelector('h3')).not.toBeNull()
-    expect(document.querySelector('[role=status]')?.textContent).toBe('Checking…')
+    // the shared Loading line: it waits LOADING_DELAY_MS before it shows, so a quick answer never flashes it
+    await new Promise((r) => setTimeout(r, LOADING_DELAY_MS)); flushSync()
+    expect(document.querySelector('.loading[role=status]')?.textContent).toBe('Checking…')
     answer(OFF); await nextTask(); flushSync()
     expect(text()).not.toContain('Checking…')
     expect(button('Set up')).toBeTruthy()

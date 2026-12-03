@@ -1026,6 +1026,13 @@ input.switch:disabled { cursor: default; }
 .btn.btn-overlay { background: var(--video-chrome); color: var(--on-video); }
 .btn.btn-overlay:hover:not(:disabled) { background: var(--video-chrome-strong); color: var(--on-video); }
 /* a label over video: a clip's length, a streamer's name tag */
+/* an inline busy mark (joining a call), 12px; -lg 24px (a picture uploading). Its colour: --spinner (default
+   --text-3). Reduced motion slows it rather than stopping it (the rule at the top leaves .spinner out), so it still
+   shows something is happening. */
+.spinner { display: inline-block; flex-shrink: 0; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--spinner, var(--text-3)); border-top-color: transparent; animation: spinner-turn .8s linear infinite; }
+.spinner-lg { width: 24px; height: 24px; border-width: 3px; }
+@keyframes spinner-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 .video-label { padding: 1px 6px; border-radius: var(--radius-xs); background: var(--video-chrome-strong); color: var(--on-video); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 /* a dialog's X: class="icon-btn round modal-close" */
 .modal-close { background: var(--bg-3); color: var(--text-2); }

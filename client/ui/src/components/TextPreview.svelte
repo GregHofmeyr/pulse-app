@@ -3,6 +3,7 @@
   // scrollable box. Markdown renders through the app's safe renderer; everything else, HTML included, is shown as its
   // source text (a text node in a <pre>, never markup). A file that isn't UTF-8 (or is binary) says it can't be shown.
   import { renderMarkdown } from '../lib/markdown'
+  import Loading from './Loading.svelte'
   import { firstLines } from '../lib/textPreview'
   import { api, errorText } from '../lib/tauri'
   import type { Attachment } from '../lib/protocol/Attachment'
@@ -38,7 +39,7 @@
   {#if failed}
     <p class="note">{failed}</p>
   {:else if text === null}
-    <p class="note">Loading preview…</p>
+    <Loading label="Loading preview…" />
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (the whole file scrolls: reachable by keyboard to scroll it) -->
     <div class="body" class:scroll={expanded} tabindex={expanded ? 0 : undefined} role={expanded ? 'region' : undefined} aria-label={expanded ? `${file.name}, whole file` : undefined}>

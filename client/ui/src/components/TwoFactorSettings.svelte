@@ -1,5 +1,6 @@
 <script lang="ts">
   import PasswordInput from './PasswordInput.svelte'
+  import Loading from './Loading.svelte'
   import { onMount } from 'svelte'
   import { twoFactor, errorText, type TwoFactorSetup } from '../lib/tauri'
   import type { TwoFactorStatus } from '../lib/protocol/TwoFactorStatus'
@@ -130,7 +131,7 @@
   <p class="err" role="alert">{error}</p>
   <button class="btn btn-secondary" onclick={refresh}>Try again</button>
 {:else if view === 'status' && !status}
-  <p class="hint" role="status">Checking…</p>
+  <Loading label="Checking…" />
 {:else if view === 'status' && status}
   {#if !status.available}
     <p class="hint">Two-factor authentication isn't set up on this server yet.</p>

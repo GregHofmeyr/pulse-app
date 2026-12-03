@@ -806,9 +806,6 @@
   .occupant.pending { opacity: .6; }
   .joining { font-size: 11px; color: var(--text-2); }
   .blocked-name { color: var(--text-3); font-style: italic; }
-  .spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--text-3); border-top-color: transparent; animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
   .flag { color: var(--danger-text); display: flex; }
   .flag.for-me { color: var(--warn-text); }
   /* the server's mute (#140), not theirs: a filled badge */

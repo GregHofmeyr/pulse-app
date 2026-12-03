@@ -7,6 +7,7 @@
   import EmojiPopover from './EmojiPopover.svelte'
   import SoundEmoji from './SoundEmoji.svelte'
   import InfoTip from './InfoTip.svelte'
+  import Loading from './Loading.svelte'
   import Icon from './Icon.svelte'
   import type { Std } from '../lib/emoji'
   import type { CustomEmoji } from '../lib/protocol/CustomEmoji'
@@ -217,7 +218,7 @@
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" use:modal={cancel}>
     <h1 class="modal-title">{title}</h1>
     {#if !support}
-      <p class="hint">Checking…</p>
+      <Loading label="Checking…" />
     {:else if !support.can_send}
       <p class="err" role="alert">{support.reason ?? 'Sounds can’t be added on this install.'}</p>
       <div class="actions"><button type="button" class="btn btn-lg btn-secondary" onclick={cancel}>Close</button></div>

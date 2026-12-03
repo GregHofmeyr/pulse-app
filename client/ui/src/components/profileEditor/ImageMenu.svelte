@@ -94,7 +94,7 @@
     <button type="button" class="hit {kind}" tabindex="-1" aria-hidden="true" data-menu-toggle onclick={toggle}></button>
     <button type="button" class="pencil {kind} icon-btn icon-btn-sm icon-btn-overlay round" aria-label="Edit {label}" aria-haspopup="menu" aria-expanded={open}
       data-menu-toggle onclick={toggle}><Icon name="pencil" size={16} /></button>
-    {#if busy}<span class="busy {kind}" role="status" aria-label="Uploading {label}"><span class="spinner"></span></span>{/if}
+    {#if busy}<span class="busy {kind}" role="status" aria-label="Uploading {label}"><span class="spinner spinner-lg"></span></span>{/if}
   {/if}
   {#if open}
     <div bind:this={list} class="menu menu-surface pop-in {kind}" role="menu" aria-label="{kind === 'avatar' ? 'Avatar' : 'Banner'} options" tabindex="-1" data-editor-layer
@@ -121,13 +121,9 @@
   .pencil { position: absolute; z-index: 2; }
   .pencil.banner { top: 8px; right: 8px; }
   .pencil.avatar { right: 0; bottom: 0; }
-  .busy { position: absolute; z-index: 3; display: grid; place-items: center; background: var(--scrim); pointer-events: none; }
+  .busy { position: absolute; z-index: 3; display: grid; place-items: center; background: var(--scrim); pointer-events: none; --spinner: var(--on-video); }
   .busy.banner { inset: 0; }
   .busy.avatar { inset: 4px; border-radius: 50%; }
-  .spinner { width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--on-video); border-top-color: transparent; animation: spin .8s linear infinite; }
-  /* a slower turn, not a stop, under reduced motion: it still shows something is happening (app.css leaves .spinner out) */
-  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
-  @keyframes spin { to { transform: rotate(360deg); } }
   .menu { position: absolute; z-index: 5; min-width: 120px; }
   .menu.banner { top: 44px; right: 8px; }
   .menu.avatar { top: 8px; left: calc(100% + 4px); }
