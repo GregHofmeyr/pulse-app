@@ -58,6 +58,7 @@
   import { NAME_EFFECTS } from '../src/lib/nameEffects'
   import { RING_STYLES } from '../src/lib/speakingRing'
   import { me, people, profile, servers, twin } from './fixtures'
+  import GalleryB from './GalleryB.svelte'
 
   const q = new URLSearchParams(location.search)
   const view = q.get('view') ?? 'looks'
@@ -253,6 +254,8 @@
     <main class="call-stage" style:width="{stageW}px"><VoicePanel channelId="V1" serverId="S1" onMessage={noop} onVoiceSettings={noop} /></main>
     <aside class="call-chat" style:width="{chatW}px"><TextChannel channelId="V1" serverId="S1" panel={{ onClose: noop, shown: true }} /></aside>
   </div>
+{:else if view === 'gallery-b'}
+  <GalleryB />
 {:else if view === 'invite'}
   <div class="pad"><ServerInviteCard code={q.get('pack') === 'open' ? 'OPEN' : 'SEALED'} /></div>
 {:else if (view === 'full' || view === 'full-server') && fullOpen}
