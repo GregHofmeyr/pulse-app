@@ -101,8 +101,8 @@
 </script>
 
 <div class="pins-pop menu-surface pop-in" role="dialog" aria-label={pinsTitle(kind)} use:clickOutside={onClose}>
-  <h2>{pinsTitle(kind)}</h2>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  <h2 class="popover-title">{pinsTitle(kind)}</h2>
+  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   {#if !pins}
     {#if !error}<Loading />{/if}
   {:else}
@@ -131,7 +131,7 @@
 <style>
   /* the leaderboard's popover, kept inside a narrow column (a voice channel's chat panel) */
   .pins-pop { position: absolute; top: calc(100% + 6px); right: 12px; z-index: 30; width: min(400px, calc(100% - 24px)); max-height: 70vh; overflow-y: auto; padding: 14px; gap: 2px; color: var(--text); }
-  h2 { margin: 0 0 8px; font-size: 15px; }
+  h2 { margin: 0 0 8px; }
   .pin { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: var(--radius-sm); }
   .pin:hover { background: var(--bg-4); }
   /* a clip's thumbnail (#257), 16:9 at the row's three lines */

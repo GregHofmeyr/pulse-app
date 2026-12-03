@@ -28,12 +28,12 @@
 </script>
 
 <div use:portal bind:this={el} class="sched-pop menu-surface pop-in" role="dialog" aria-label="Scheduled messages" tabindex="-1" style={pos} use:clickOutside={onClose} onkeydown={key}>
-  <h2>Scheduled</h2>
+  <h2 class="popover-title">Scheduled</h2>
   <div class="list"><ScheduledList {items} empty="Nothing scheduled here." emptyTip="Use the clock beside the message box to send one later." /></div>
 </div>
 
 <style>
   .sched-pop { width: min(380px, calc(100vw - 24px)); max-height: min(60vh, 520px); padding: 12px 6px 6px; gap: 6px; color: var(--text); --pop-origin: bottom left; }
-  h2 { margin: 0 8px; font-size: 15px; }
+  h2 { margin: 0 8px; }
   .list { min-height: 0; overflow-y: auto; }
 </style>

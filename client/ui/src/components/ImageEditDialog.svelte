@@ -220,7 +220,7 @@
 <div class="overlay modal-overlay fade-in">
   <div class="backdrop modal-backdrop" role="presentation" data-backdrop onclick={onCancel}></div>
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label={`Edit ${file.name}`} tabindex="-1" use:modal={onCancel}>
-    <h2 class="title">Edit image</h2>
+    <h2 class="modal-title">Edit image</h2>
     {#if unreadable}
       <p class="error" role="alert">This picture can't be edited.</p>
     {:else}
@@ -283,7 +283,6 @@
 <style>
   .overlay { position: fixed; inset: 0; z-index: 40; }
   .modal { width: min(720px, 100%); }
-  .title { margin: 0; font-size: 16px; }
   .tools, .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .row { justify-content: flex-start; gap: 6px; }
   .turns { display: flex; gap: 4px; }

@@ -43,7 +43,7 @@
 
 <div bind:this={el} class="history menu-surface pop-in" role="dialog" aria-label="Edit history" tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
   <div class="head">
-    <h3 class="menu-label">Edit history</h3>
+    <h3 class="popover-title">Edit history</h3>
     <button type="button" class="btn btn-quiet sm" onclick={close}>Close</button>
   </div>
   {#if error}
@@ -65,7 +65,7 @@
 <style>
   .history { width: 340px; max-width: calc(100vw - 12px); max-height: 320px; padding: 12px; gap: 8px; color: var(--text); outline: none; --pop-origin: top left; }
   .head { display: flex; align-items: center; gap: 8px; }
-  h3 { flex: 1; margin: 0; }
+  h3 { flex: 1; }
   .sm { height: 24px; padding: 0 8px; font-size: 12px; }
   .list { margin: 0; padding: 0; list-style: none; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
   .version { padding: 6px 8px; border-radius: var(--radius-sm); background: var(--bg-inset); }

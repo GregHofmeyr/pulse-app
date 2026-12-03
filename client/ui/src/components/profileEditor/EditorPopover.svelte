@@ -74,7 +74,7 @@
 <div bind:this={layer} class="layer" use:portal data-editor-layer role="dialog" aria-modal="true" aria-label={title}>
   <button type="button" class="scrim" tabindex="-1" aria-hidden="true" onclick={onCancel}></button>
   <div class="panel pop-in">
-    <h2>{title}</h2>
+    <h2 class="modal-title">{title}</h2>
     <div class="cols">
       <div class="tiles">{@render tiles()}</div>
       <div class="preview" aria-label="Preview">{@render preview()}</div>
@@ -92,7 +92,7 @@
   .scrim { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: var(--scrim-strong); cursor: default; }
   .panel { position: relative; display: flex; flex-direction: column; gap: 16px; width: min(960px, 100%); max-height: 100%; min-width: 0; min-height: 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--bg-2); box-shadow: var(--shadow-3); }
   /* flex: none: in a short window the columns give way, never the title (a shrinking h2 with overflow hidden was cut to a sliver) */
-  h2 { flex: none; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 20px; font-weight: 600; }
+  h2 { flex: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cols { flex: 1 1 auto; min-height: 0; display: flex; gap: 20px; }
   .tiles { flex: 1 1 0; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 4px; }
   .preview { flex: 0 1 380px; min-width: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 4px; border-radius: var(--radius-lg); background: var(--bg-1); }

@@ -108,7 +108,7 @@
   <div class="backdrop modal-backdrop" role="presentation" data-backdrop onclick={backdrop}></div>
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Edit profile" tabindex="-1" use:modal={escape}>
     <header>
-      <h1>Edit profile</h1>
+      <h1 class="modal-title">Edit profile</h1>
       <button type="button" class="icon-btn round modal-close" aria-label="Close editor" disabled={st?.saving} aria-busy={st?.saving || undefined} onclick={requestClose}><Icon name="x" size={16} /></button>
     </header>
     {#if asking}
@@ -164,7 +164,7 @@
   /* as large as the window allows, an even margin all round, shrinking with the window */
   .modal { width: min(1280px, calc(100vw - 2 * var(--editor-margin))); max-width: calc(100vw - 2 * var(--editor-margin)); height: min(880px, calc(100vh - 2 * var(--editor-margin))); max-height: calc(100vh - 2 * var(--editor-margin)); gap: 0; padding: 0; background: var(--bg-1); overflow: hidden; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 14px 20px; border-bottom: 1px solid var(--line-soft); flex-shrink: 0; }
-  h1 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
+  h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 16px 0; padding: 10px 14px; border-radius: var(--radius-lg); background: var(--bg-3); border: 1px solid var(--warn); font-weight: 600; flex-shrink: 0; }
   .confirm span { margin-right: auto; }
   .body { flex: 1; min-height: 0; display: flex; }

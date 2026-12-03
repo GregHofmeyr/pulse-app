@@ -33,7 +33,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Esc closes it, as on every popover) -->
 <div class="share-box menu-surface pop-in" role="dialog" aria-label="Share Spotify to the stage" tabindex="-1" use:clickOutside={onClose}
   onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}>
-  <h2>Share to the stage <InfoTip inline label="About sharing to the stage" tip="A Spotify Jam invite, or a song, album, playlist or podcast link. Everyone in the call sees it." /></h2>
+  <h2 class="popover-title">Share to the stage <InfoTip inline label="About sharing to the stage" tip="A Spotify Jam invite, or a song, album, playlist or podcast link. Everyone in the call sees it." /></h2>
   <form class="row" onsubmit={submit}>
     <input bind:this={input} class="input input-sm" type="text" aria-label="Spotify link" placeholder="Paste a Spotify link" bind:value={url} maxlength="2000" />
     <button class="btn btn-primary sm" disabled={!url.trim() || busy}>Share</button>
@@ -44,7 +44,6 @@
 <style>
   /* the pins popover's place and size, under the header's buttons */
   .share-box { position: absolute; top: calc(100% + 6px); right: 12px; z-index: 30; width: min(400px, calc(100% - 24px)); box-sizing: border-box; padding: 14px; gap: 8px; color: var(--text); }
-  h2 { margin: 0; font-size: 15px; }
   .row { display: flex; gap: 6px; }
   .row .input { flex: 1; min-width: 0; }
   .sm { height: 32px; padding: 0 12px; font-size: 13px; }
