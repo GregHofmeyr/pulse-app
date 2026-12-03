@@ -63,14 +63,14 @@ describe('Settings: Chat', () => {
     localStorage.clear()
     cmp = mount(Settings, { target: document.body, props: { onClose: () => {}, section: 'chat' } })
     flushSync()
-    const opts = () => [...document.querySelectorAll<HTMLButtonElement>('[role=radiogroup][aria-label="Show link previews"] [role=radio]')]
-    expect(opts().map((o) => o.textContent)).toEqual(['On', 'Off'])
-    expect(opts()[0].getAttribute('aria-checked')).toBe('true')
-    opts()[1].click()
+    // a switch row now, like the rest of Settings
+    const sw = () => document.querySelector<HTMLButtonElement>('button.switch[aria-label="Show link previews"]')!
+    expect(sw().getAttribute('aria-pressed')).toBe('true')
+    sw().click()
     flushSync()
     expect(previews.show).toBe(false)
     expect(localStorage.getItem('pulse.linkPreviews')).toBe('off')
-    expect(opts()[1].getAttribute('aria-checked')).toBe('true')
+    expect(sw().getAttribute('aria-pressed')).toBe('false')
     setShowPreviews(true)
   })
 })
