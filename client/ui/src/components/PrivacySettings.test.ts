@@ -128,7 +128,8 @@ describe('PrivacySettings', () => {
     flushSync()
     expect(rows()).toEqual([])
     // (Game activity's "Hide what I'm playing from" list, #436, has its own)
-    expect([...document.querySelectorAll('.empty')].find((e) => !e.closest('[data-hidden-games]'))!.textContent).toContain("You don't appear offline to anyone")
+    expect([...document.querySelectorAll('.empty')].find((e) => !e.closest('[data-hidden-games]'))!.textContent).toBe('Nobody yet.')
+    expect(document.querySelector('[aria-label="About appearing offline"]')!.getAttribute('data-tip')).toContain('Appear offline to them')
   })
 
   describe('Add person (#188)', () => {

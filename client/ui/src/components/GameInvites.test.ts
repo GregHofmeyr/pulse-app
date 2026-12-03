@@ -143,10 +143,11 @@ describe('Settings › Privacy › Game activity', () => {
     expect(dialog.textContent).not.toContain('kim')
   })
 
-  it('empty: says how to add someone', () => {
+  it('empty: says so; its (i) says how to add someone', () => {
     show()
     expect(rows()).toEqual([])
-    expect(document.querySelector('[data-hidden-games] .empty')!.textContent).toContain("Hide what I'm playing")
+    expect(document.querySelector('[data-hidden-games] .empty')!.textContent).toBe('Nobody yet.')
+    expect(document.querySelector('[data-hidden-games] .info-tip')!.getAttribute('data-tip')).toContain("Hide what I'm playing")
   })
 })
 

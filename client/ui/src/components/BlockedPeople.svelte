@@ -6,6 +6,7 @@
   import { onMount, tick } from 'svelte'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
+  import InfoTip from './InfoTip.svelte'
   import PeoplePicker from './PeoplePicker.svelte'
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
@@ -83,8 +84,7 @@
 </script>
 
 <div class="settings-field">
-  <h3 class="settings-section-title">Blocked people</h3>
-  <p class="hint" data-tip="Their DMs, calls, invites, pings and sounds don't reach you, and you can't hear them in voice. They see you offline with an empty profile. Right-click someone to change how they show in servers you share.">Nothing from them reaches you. They're never told.</p>
+  <h3 class="settings-section-title">Blocked people<InfoTip label="About blocking" tip="Nothing from them reaches you, voice included, and they see you offline with an empty profile. They're never told. Right-click someone anywhere to block them, or their row here to change how they show." /></h3>
   <button type="button" class="btn btn-secondary add" onclick={() => (picking = true)}><Icon name="plus" size={14} /> Add person</button>
   {#if blocked.length}
     <ul class="settings-list" data-blocked-list>
@@ -100,7 +100,7 @@
       {/each}
     </ul>
   {:else}
-    <p class="empty">You haven't blocked anyone. Add someone here, or right-click them anywhere and pick Block….</p>
+    <p class="empty">Nobody yet.</p>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </div>

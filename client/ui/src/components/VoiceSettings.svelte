@@ -4,6 +4,7 @@
   import Select from './Select.svelte'
   import Segmented from './Segmented.svelte'
   import SoundSettings from './SoundSettings.svelte'
+  import InfoTip from './InfoTip.svelte'
   import VolumeMixer from './VolumeMixer.svelte'
   import { voice, voiceApi } from '../lib/voice.svelte'
   import { api } from '../lib/tauri'
@@ -124,8 +125,8 @@
 
   // `mic`: it changes your mic's sound (Your mic), else what you hear (What you hear)
   const toggles: { key: 'voice_clarity_eq' | 'auto_gain' | 'even_out_voices'; label: string; help: string; mic: boolean }[] = [
-    { key: 'voice_clarity_eq', label: 'Voice clarity EQ', help: 'Cuts boominess from your mic and adds a little clarity to your voice.', mic: true },
-    { key: 'auto_gain', label: 'Automatic gain control', help: 'Evens out your volume. Leave off if you use input gain.', mic: true },
+    { key: 'voice_clarity_eq', label: 'Voice clarity EQ', help: 'Cuts boominess from your mic and adds a little clarity.', mic: true },
+    { key: 'auto_gain', label: 'Automatic gain control', help: 'Evens out your volume. Leave it off if you use input gain.', mic: true },
     { key: 'even_out_voices', label: 'Even out voice volumes', help: "Brings quiet and loud people closer to the same volume. Each person's own volume still applies on top.", mic: false },
   ]
   // what Auto decided for the output open now (#172)
@@ -169,7 +170,7 @@
       options={[{ value: null, label: 'System default' }, ...outputs.filter((d) => d.name !== 'default').map((d) => ({ value: d.name, label: d.name }))]} />
   </div>
 </div>
-{#if noSoundServer}<p class="hint">No sound server found, so pick your mic and headphones in your system sound settings. Pulse follows the system default.</p>{/if}
+{#if noSoundServer}<p class="hint">No sound server found: pick devices in your system sound settings.</p>{/if}
 
 <div class="two">
   <label>INPUT GAIN <strong>{(cfg.input_gain_pct / 100).toFixed(1)}×</strong>
@@ -199,7 +200,7 @@
 <div class="settings-field"><span class="settings-label">NOISE SUPPRESSION</span>
   <Segmented label="Noise suppression" options={levels} value={cfg.noise_suppression} onchange={pickLevel} />
   {#if cfg.noise_suppression === 'light'}
-    <small data-ns-light>A gentle cleanup for mics that already clean up their own sound, like SteelSeries Sonar or NVIDIA Broadcast.</small>
+    <small data-ns-light data-tip="Like SteelSeries Sonar or NVIDIA Broadcast.">For mics that already clean up their own sound.</small>
   {/if}
   {#if cfg.noise_suppression === 'strong_low_delay'}
     <small>Less delay, uses more CPU and memory.</small>
@@ -216,9 +217,8 @@
   {#if voice.ns.note}<p class="warn" role="status">{voice.ns.note}</p>{/if}
 </div>
 
-<div class="settings-field"><span class="settings-label">ECHO CANCELLATION</span>
+<div class="settings-field"><span class="settings-label">ECHO CANCELLATION<InfoTip inline label="About echo cancellation" tip="Stops your speakers leaking into your mic. Auto keeps it on for every output, headsets included. Choose Off if headphones make your voice choppy." /></span>
   <Segmented label="Echo cancellation" options={echoModes} value={cfg.echo_mode} onchange={(v) => { cfg.echo_mode = v; apply() }} />
-  <small data-tip="Stops your speakers leaking back into your mic. Auto keeps it on for every output, headsets included.">Choose Off if headphones make your voice choppy.</small>
   {#if echoLine}<small data-echo-decision role="status">{echoLine}</small>{/if}
 </div>
 
@@ -231,39 +231,37 @@
 <h3 class="settings-section-title">Mic check</h3>
 <div class="check">
   <button class="btn btn-lg btn-primary" onclick={toggleTest} disabled={inCall && !testing}>{testing ? 'Stop' : "Let's check"}</button>
-  <small data-mic-test-hint>{testing ? 'You should hear yourself after a moment. Headphones recommended.' : inCall ? 'Leave the call to test your mic.' : 'Hear your mic the way others will.'}</small>
+  {#if testing || inCall}<small data-mic-test-hint>{testing ? 'You should hear yourself shortly. Use headphones.' : 'Leave the call to test your mic.'}</small>{/if}
 </div>
 <div class="row as-others">
   <div>
-    <strong>Hear yourself as others do</strong>
-    <small data-tip="The voice codec, then their volume levelling and limiter.">Plays your mic back as a friend's Pulse hears it.</small>
-    {#if cfg.mic_test_as_others_hear}<small data-as-others-delay>Adds about 25 ms of delay, as the codec does in a call.</small>{/if}
+    <strong>Hear yourself as others do<InfoTip inline label="About hearing yourself as others do" tip="Plays your mic back through the voice codec and levelling a friend's Pulse uses. Adds about 25 ms of delay." /></strong>
   </div>
   <button class="switch" aria-label="Hear yourself as others do" aria-pressed={cfg.mic_test_as_others_hear} class:on={cfg.mic_test_as_others_hear}
     onclick={() => { cfg.mic_test_as_others_hear = !cfg.mic_test_as_others_hear; apply() }}><span></span></button>
 </div>
 <div class="sample">
   <button class="btn btn-secondary" onclick={() => void recordSample()} disabled={recording || (!inCall && !testing)}>{recording ? 'Recording…' : 'Record a mic sample'}</button>
-  <small data-mic-sample-hint>{recording ? 'Speak normally for 15 seconds.' : inCall || testing ? 'Saves 15 seconds of your mic, before and after processing, for a bug report.' : 'Join a call or start “Let\'s check” first.'}</small>
+  <small data-mic-sample-hint>{recording ? 'Speak normally for 15 seconds.' : inCall || testing ? '15 seconds of your mic, for a bug report.' : 'Join a call or start “Let\'s check” first.'}</small>
 </div>
 {#if sample}
   <div class="sample" data-mic-sample-saved role="status">
-    <small>Saved {sample.seconds.toFixed(0)} s to <code>{sample.folder}</code> (mic-sample-raw.wav and mic-sample-sent.wav). Attach both to your bug report.</small>
+    <small data-tip="mic-sample-raw.wav and mic-sample-sent.wav: your mic before and after processing.">Saved to <code>{sample.folder}</code>. Attach both files to your bug report.</small>
     <button class="btn btn-secondary" onclick={() => sample && void api.revealPath(sample.raw).catch(() => {})}>Show in folder</button>
   </div>
 {/if}
 {#if voice.micClipping && (testing || inCall)}
-  <p class="warn" data-mic-clipping role="status">Your mic is clipping. Turn its input level down in {linux ? 'your system sound settings' : 'Windows'} or your mic's app.</p>
+  <p class="warn" data-mic-clipping role="status">Your mic is clipping. Turn it down in {linux ? 'your system sound settings' : 'Windows'} or your mic's app.</p>
 {/if}
 {#if testing && silentFor > 3000}
-  <p class="warn" role="status">No sound from your mic. Check it isn't muted, or pick a different input in your system sound settings. Some Bluetooth headsets need a different headset codec.</p>
+  <p class="warn" role="status" data-tip="Some Bluetooth headsets need a different headset codec.">No sound from your mic. Check it isn't muted, or pick another input.</p>
 {/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 </div>
 
 {#snippet toggle(t: (typeof toggles)[number])}
   <div class="row">
-    <div><strong>{t.label}</strong><small>{t.help}</small></div>
+    <div><strong>{t.label}<InfoTip inline label="About {t.label}" tip={t.help} /></strong></div>
     <button class="switch" aria-label={t.label} aria-pressed={cfg[t.key]} class:on={cfg[t.key]}
       onclick={() => { cfg[t.key] = !cfg[t.key]; apply() }}><span></span></button>
   </div>
@@ -275,7 +273,7 @@
   {#each toggles.filter((t) => !t.mic) as t (t.key)}{@render toggle(t)}{/each}
   <!-- this device only, and never sent to the core (#651) -->
   <div class="row">
-    <div><strong>Show everyone's rings as Classic</strong><small data-tip="Lighter on slower PCs, and calmer if motion distracts you.">Every speaking ring as the plain ring.</small></div>
+    <div><strong>Show everyone's rings as Classic<InfoTip inline label="About Classic rings" tip="Every speaking ring as the plain ring: lighter on slower PCs, and calmer if motion distracts you." /></strong></div>
     <button class="switch" aria-label="Show everyone's rings as Classic" aria-pressed={ringPrefs.classic} class:on={ringPrefs.classic}
       onclick={() => setClassicRings(!ringPrefs.classic)}><span></span></button>
   </div>

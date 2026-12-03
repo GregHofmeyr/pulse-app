@@ -188,7 +188,7 @@ describe('VoiceSettings echo cancellation (#76)', () => {
     const radios = () => [...document.querySelectorAll<HTMLButtonElement>('[role=radiogroup][aria-label="Echo cancellation"] [role=radio]')]
     expect(radios().map((r) => r.textContent)).toEqual(['Auto', 'On', 'Off'])
     expect(radios().map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
-    // the detail is the helper line's tooltip
+    // the detail is the label's (i)
     expect(document.querySelector('[data-tip*="Auto keeps it on for every output, headsets included"]')).not.toBeNull()
     // no on/off switch for it any more
     expect(document.querySelector('button.switch[aria-label="Echo cancellation"]')).toBeNull()
@@ -249,7 +249,7 @@ describe('VoiceSettings even out voice volumes (#355)', () => {
     flushSync()
     const sw = () => document.querySelector<HTMLButtonElement>('button.switch[aria-label="Even out voice volumes"]')!
     expect(sw().getAttribute('aria-pressed')).toBe('true')
-    expect(document.body.textContent).toContain("Each person's own volume still applies on top")
+    expect(document.querySelector('[aria-label="About Even out voice volumes"]')!.getAttribute('data-tip')).toContain("Each person's own volume still applies on top")
     sw().click()
     flushSync()
     await Promise.resolve()
@@ -430,7 +430,7 @@ describe('VoiceSettings mic test during a call', () => {
     try {
       flushSync()
       expect(button().disabled).toBe(false)
-      expect(hint()).toBe('Hear your mic the way others will.')
+      expect(hint(), 'nothing to say before a test').toBeUndefined()
       button().click()
       await flushMicrotasks(3)
       expect(invoke.mock.calls.some(([cmd]) => cmd === 'start_mic_test')).toBe(true)
@@ -465,7 +465,7 @@ describe('VoiceSettings input too hot (#591)', () => {
       expect(warn()).toBeNull()
       voice.micClipping = true
       flushSync()
-      expect(warn()?.textContent).toMatch(/^Your mic is clipping\. Turn its input level down in .+ or your mic's app\.$/)
+      expect(warn()?.textContent).toMatch(/^Your mic is clipping\. Turn it down in .+ or your mic's app\.$/)
       expect(warn()?.getAttribute('role')).toBe('status')
       voice.micClipping = false
       flushSync()
@@ -558,18 +558,17 @@ describe('VoiceSettings mic test: hear yourself as others do (#659)', () => {
     voice.joining = null
   })
   const sw = () => document.querySelector<HTMLButtonElement>('button.switch[aria-label="Hear yourself as others do"]')!
-  const note = () => document.querySelector('[data-as-others-delay]')
+  const note = () => document.querySelector('[aria-label="About hearing yourself as others do"]')
 
-  it('off by default; turning it on saves it and notes the added delay', async () => {
+  it('off by default; turning it on saves it; its (i) notes the added delay', async () => {
     const c = mount(VoiceSettings, { target: document.body })
     try {
       flushSync()
       expect(sw().getAttribute('aria-pressed')).toBe('false')
-      expect(note()).toBeNull()
+      expect(note()!.getAttribute('data-tip')).toMatch(/delay/)
       sw().click()
       await flushMicrotasks(3)
       expect(sw().getAttribute('aria-pressed')).toBe('true')
-      expect(note()?.textContent).toMatch(/delay/)
       expect(localStorage.getItem('pulse.audio')).toContain('"mic_test_as_others_hear":true')
     } finally {
       unmount(c)
@@ -649,7 +648,7 @@ describe('VoiceSettings record a mic sample (#583)', () => {
       await flushMicrotasks()
       const saved = document.querySelector('[data-mic-sample-saved]')!
       expect(saved.textContent).toContain('/logs')
-      expect(saved.textContent).toContain('mic-sample-sent.wav')
+      expect(saved.querySelector('[data-tip]')!.getAttribute('data-tip')).toContain('mic-sample-sent.wav')
       saved.querySelector('button')!.click()
       await flushMicrotasks()
       expect(invoke).toHaveBeenCalledWith('reveal_path', { path: '/logs/mic-sample-raw.wav' })
@@ -699,8 +698,7 @@ describe("VoiceSettings: show everyone's rings as Classic (#651)", () => {
     // after the audio toggles, in the same list
     const rows = [...document.querySelectorAll('.toggles .row')]
     expect(rows.at(-1)!.contains(sw())).toBe(true)
-    expect(rows.at(-1)!.textContent).toContain('Every speaking ring as the plain ring.')
-    expect(rows.at(-1)!.querySelector('[data-tip]')!.getAttribute('data-tip')).toBe('Lighter on slower PCs, and calmer if motion distracts you.')
+    expect(rows.at(-1)!.querySelector('[data-tip]')!.getAttribute('data-tip')).toBe('Every speaking ring as the plain ring: lighter on slower PCs, and calmer if motion distracts you.')
     sw().click()
     flushSync()
     await Promise.resolve()

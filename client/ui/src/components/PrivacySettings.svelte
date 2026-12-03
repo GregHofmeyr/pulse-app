@@ -14,7 +14,15 @@
   import type { MusicPlayer } from '../lib/protocol/MusicPlayer'
   import GameActivitySettings from './GameActivitySettings.svelte'
   import BlockedPeople from './BlockedPeople.svelte'
+  import InfoTip from './InfoTip.svelte'
   const uid = $props.id()
+  // each switch's detail: its (i), and its description for screen readers
+  const TIP = {
+    read: "Lets Pulse see what Spotify (and the players below) on this computer is playing. Off, Pulse doesn't look at all.",
+    show: '"Listening to" on your profile, for everyone who can see you online. Off, it only updates a Jam you share to the stage.',
+    players: 'YouTube Music, Apple Music, Tidal, Deezer and foobar2000 apps, besides Spotify.',
+    browsers: "Music sites in Chrome, Edge, Brave, Firefox, Vivaldi or Opera, only when it's clearly a song. Videos never show.",
+  }
   // "Spotify is playing …", "A browser is playing …" (an older core sends no player: Spotify)
   const readingName = (p: MusicPlayer | undefined) => {
     const n = playerName(p ?? 'spotify')
@@ -64,36 +72,35 @@
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={activityPrefs.read} aria-describedby="{uid}-read-help"
         onchange={(e) => setReadMedia(e.currentTarget.checked)} />
-      <span>Read media activity</span>
+      <span>Read media activity<InfoTip inline label="About reading media activity" tip={TIP.read} /></span>
     </label>
-    <small id="{uid}-read-help" data-tip="What the Spotify app (and the players below) on this computer is playing. Off, Pulse doesn't look at all.">Lets Pulse see what's playing on this computer.</small>
+    <small class="sr-only" id="{uid}-read-help">{TIP.read}</small>
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={activityPrefs.show} disabled={!activityPrefs.read} aria-describedby="{uid}-show-help"
         onchange={(e) => setShowActivity(e.currentTarget.checked)} />
-      <span>Show my activity</span>
+      <span>Show my activity<InfoTip inline label="About showing your activity" tip={TIP.show} /></span>
     </label>
-    <small id="{uid}-show-help" data-tip="Everyone who can see you online sees it. Off, it only updates a Jam you share to the stage.">"Listening to" on your profile.</small>
+    <small class="sr-only" id="{uid}-show-help">{TIP.show}</small>
     <!-- other players (#322): each group on until turned off, only while reading -->
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={activityPrefs.players} disabled={!activityPrefs.read} aria-describedby="{uid}-players-help"
         onchange={(e) => setSharePlayers(e.currentTarget.checked)} />
-      <span>Share music from other players</span>
+      <span>Share music from other players<InfoTip inline label="About other players" tip={TIP.players} /></span>
     </label>
-    <small id="{uid}-players-help">YouTube Music, Apple Music, Tidal, Deezer and foobar2000 apps, besides Spotify.</small>
+    <small class="sr-only" id="{uid}-players-help">{TIP.players}</small>
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={activityPrefs.browsers} disabled={!activityPrefs.read} aria-describedby="{uid}-browsers-help"
         onchange={(e) => setShareBrowsers(e.currentTarget.checked)} />
-      <span>Share music from a browser</span>
+      <span>Share music from a browser<InfoTip inline label="About browser music" tip={TIP.browsers} /></span>
     </label>
-    <small id="{uid}-browsers-help" data-tip="YouTube Music and other music sites in Chrome, Edge, Brave, Firefox, Vivaldi or Opera, only when it's clearly a song (it has an artist and an album).">Music sites in your browser. Videos never show.</small>
+    <small class="sr-only" id="{uid}-browsers-help">{TIP.browsers}</small>
     {#if activityPrefs.read}
       <p class="reading" aria-live="polite">{mediaActivity.playing ? `${readingName(mediaActivity.playing.player)} is playing ${songLine(mediaActivity.playing)}` : 'Nothing playing right now.'}</p>
     {/if}
   </div>
   <GameActivitySettings />
   <div class="settings-field">
-    <h3 class="settings-section-title">Appear offline to</h3>
-    <p class="hint" data-tip="Whatever your status, with your last seen frozen at when you hid.">They see you offline. They're never told.</p>
+    <h3 class="settings-section-title">Appear offline to<InfoTip label="About appearing offline" tip="They see you offline, with your last seen frozen at when you hid. They're never told. You can also right-click someone and pick “Appear offline to them”." /></h3>
     <button type="button" class="btn btn-secondary add" onclick={() => (picking = true)}><Icon name="plus" size={14} /> Add person</button>
     {#if hidden.length}
       <ul class="hidden-list settings-list">
@@ -108,7 +115,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="empty">You don't appear offline to anyone. Add someone here, or right-click them and pick "Appear offline to them".</p>
+      <p class="empty">Nobody yet.</p>
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </div>

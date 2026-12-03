@@ -161,9 +161,10 @@ describe('Settings → Notifications', () => {
     expect(dialog.textContent).not.toContain('kim')
   })
 
-  it('empty: says how to add someone', () => {
+  it('empty: says so; its (i) says how to add someone', () => {
     show()
     expect(rows()).toEqual([])
-    expect([...document.querySelectorAll('.empty')].map((e) => e.textContent).join(' ')).toContain('Do Not Disturb for them')
+    expect([...document.querySelectorAll('.empty')].map((e) => e.textContent)).toEqual(['Nobody yet.', 'Nobody yet.'])
+    expect(document.querySelector('[aria-label="About Do Not Disturb for people"]')!.getAttribute('data-tip')).toContain('Do Not Disturb for them')
   })
 })

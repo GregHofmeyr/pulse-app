@@ -9,11 +9,18 @@
   import { api, errorText } from '../lib/tauri'
   import { displayName } from '../lib/selectors'
   import Icon from './Icon.svelte'
+  import InfoTip from './InfoTip.svelte'
   import PeoplePicker from './PeoplePicker.svelte'
   import { activePersonDnd, personDndUntilLabel } from '../lib/personDnd'
   import { setPersonDnd } from '../lib/personDnd.svelte'
   import type { PersonDnd } from '../lib/protocol/PersonDnd'
   const uid = $props.id()
+  // each switch's detail: its (i), and its description for screen readers
+  const TIP = {
+    on: "DMs, groups and mentions show a system notification while Pulse isn't in focus. Click one to open the conversation.",
+    text: 'Off, they say who and where, but only "New message" or "Mentioned you".',
+    remind: "When a reminder is due: the message sound, and a notification while Pulse isn't in focus. Off, it's only in your inbox.",
+  }
 
   // Per-person Do Not Disturb (#310): the people whose messages don't alert you, by the name you see them by, in the
   // order you added them, each with where (everywhere or only in DMs), how long, and Remove. + Add person opens the
@@ -68,25 +75,25 @@
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={notifyPrefs.enabled} aria-describedby="{uid}-on-help"
         onchange={(e) => setNotificationsEnabled(e.currentTarget.checked)} />
-      <span>Desktop notifications</span>
+      <span>Desktop notifications<InfoTip inline label="About desktop notifications" tip={TIP.on} /></span>
     </label>
-    <small id="{uid}-on-help" data-tip="A message that would ding (a DM, a group, a mention) also shows a system notification. Click it to open the conversation.">For DMs, groups and mentions while Pulse isn't in focus.</small>
+    <small class="sr-only" id="{uid}-on-help">{TIP.on}</small>
   </div>
   <div class="settings-field">
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={notifyPrefs.showText} disabled={!notifyPrefs.enabled} aria-describedby="{uid}-text-help"
         onchange={(e) => setNotificationText(e.currentTarget.checked)} />
-      <span>Show message text</span>
+      <span>Show message text<InfoTip inline label="About message text" tip={TIP.text} /></span>
     </label>
-    <small id="{uid}-text-help" data-tip={'Off, they say who and where, but only "New message" or "Mentioned you".'}>Off: just who and where.</small>
+    <small class="sr-only" id="{uid}-text-help">{TIP.text}</small>
   </div>
   <div class="settings-field">
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={reminderPrefs.alerts} aria-describedby="{uid}-remind-help"
         onchange={(e) => setReminderAlerts(e.currentTarget.checked)} />
-      <span>Reminder alerts</span>
+      <span>Reminder alerts<InfoTip inline label="About reminder alerts" tip={TIP.remind} /></span>
     </label>
-    <small id="{uid}-remind-help" data-tip="When a message reminder comes due: the message sound, and a desktop notification while Pulse isn't in focus.">Sound and notification when a reminder is due. Off: inbox only.</small>
+    <small class="sr-only" id="{uid}-remind-help">{TIP.remind}</small>
   </div>
   </div>
 
@@ -109,8 +116,7 @@
   </div>
 
   <div class="settings-field">
-    <h3 class="settings-section-title">Go-live notifications</h3>
-    <small data-tip="When one of these people goes live anywhere you can see, you get a notification and the live toast. Do Not Disturb holds them back.">A ping when they go live.</small>
+    <h3 class="settings-section-title">Go-live notifications<InfoTip label="About go-live notifications" tip="A notification when one of these people goes live (Do Not Disturb holds it back). Right-click someone and pick “Notify me when they go live”." /></h3>
     {#if following.length}
       <ul class="follow-list settings-list">
         {#each following as p (p.id)}
@@ -124,14 +130,13 @@
         {/each}
       </ul>
     {:else}
-      <p class="empty">Nobody yet. Right-click someone and pick "Notify me when they go live".</p>
+      <p class="empty">Nobody yet.</p>
     {/if}
     {#if followError}<p class="error" role="alert">{followError}</p>{/if}
   </div>
 
   <div class="settings-field">
-    <h3 class="settings-section-title">Do Not Disturb for people</h3>
-    <small data-tip="Their messages make no sound and no desktop notification, mentions included. Their calls don't ring, and their going live doesn't notify you. Their messages still arrive and count as unread.">No sounds, rings or notifications from them. They're never told.</small>
+    <h3 class="settings-section-title">Do Not Disturb for people<InfoTip label="About Do Not Disturb for people" tip="No sounds, rings or notifications from them; their messages still arrive as unread. They're never told. You can also right-click someone and pick “Do Not Disturb for them”." /></h3>
     <button type="button" class="btn btn-secondary add" onclick={() => (pickingQuiet = true)}><Icon name="plus" size={14} /> Add person</button>
     {#if quiet.length}
       <ul class="quiet-list settings-list">
@@ -148,7 +153,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="empty">Nobody. Add someone here, or right-click them and pick "Do Not Disturb for them".</p>
+      <p class="empty">Nobody yet.</p>
     {/if}
     {#if quietError}<p class="error" role="alert">{quietError}</p>{/if}
   </div>

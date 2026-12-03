@@ -131,7 +131,8 @@ describe('Settings › Privacy › Blocked people', () => {
 
   it('+ Add person blocks whoever is picked, with a line', async () => {
     open()
-    expect(document.querySelector('.empty')!.textContent).toContain("haven't blocked anyone")
+    expect(document.querySelector('.empty')!.textContent).toBe('Nobody yet.')
+    expect(document.querySelector('[aria-label="About blocking"]')!.getAttribute('data-tip')).toContain('Right-click someone anywhere to block them')
     ;[...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Add person'))!.click()
     flushSync()
     const picker = document.querySelector('[role=dialog]')!

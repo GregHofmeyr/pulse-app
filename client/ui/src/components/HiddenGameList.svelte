@@ -7,6 +7,7 @@
   import PersonZone from './PersonZone.svelte'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
+  import InfoTip from './InfoTip.svelte'
   import PeoplePicker from './PeoplePicker.svelte'
   import { app } from '../lib/store.svelte'
   import { errorText } from '../lib/tauri'
@@ -40,8 +41,7 @@
 </script>
 
 <div class="hidden-games" data-hidden-games>
-  <h4 class="games-title">Hide what I'm playing from</h4>
-  <p class="hint" data-tip="Hides what you're playing right now, and your Join. Your achievement and Deadlock match posts skip servers they're in.">They see you online with no game. They're never told.</p>
+  <h4 class="games-title">Hide what I'm playing from<InfoTip inline label="About hiding what you're playing" tip="They see you online with no game and no Join, and your achievement and match posts skip servers they're in. They're never told. You can also right-click someone and pick “Hide what I'm playing”." /></h4>
   <button type="button" class="btn btn-secondary add" onclick={() => (picking = true)}><Icon name="plus" size={14} /> Add person</button>
   {#if hidden.length}
     <ul class="settings-list">
@@ -56,7 +56,7 @@
       {/each}
     </ul>
   {:else}
-    <p class="empty">Nobody. Add someone here, or right-click them and pick "Hide what I'm playing".</p>
+    <p class="empty">Nobody yet.</p>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </div>

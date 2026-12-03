@@ -113,7 +113,7 @@ describe('Steam account (#379)', () => {
 
   it('not linked: Link Steam account opens the browser sign-in; the share switch waits for a link', async () => {
     await withStatus({ linking_available: true, achievements_available: true, link: null })
-    expect(steamRows().textContent).toContain("Pulse never sees your Steam password")
+    expect(steamRows().querySelector('[data-tip*="Pulse never sees your Steam password"]')).not.toBeNull()
     expect(sw('steam').disabled).toBe(true)
     button('Link Steam account')!.click()
     await settle(3)

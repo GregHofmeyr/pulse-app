@@ -62,12 +62,13 @@ describe('go-live notifications in Settings', () => {
     expect(rows().map((r) => r.querySelector('.who')!.textContent?.trim())).toEqual(['Kimmy'])
   })
 
-  it('empty: says how to add someone', () => {
+  it('empty: says so; its (i) says how to add someone', () => {
     app.state = { ...app.state, liveNotify: [] }
     cmp = mount(NotificationSettings, { target: document.body })
     flushSync()
     expect(rows()).toEqual([])
-    expect(document.querySelector('.empty')!.textContent).toContain('Notify me when they go live')
+    expect(document.querySelector('.empty')!.textContent).toBe('Nobody yet.')
+    expect(document.querySelector('[aria-label="About go-live notifications"]')!.getAttribute('data-tip')).toContain('Notify me when they go live')
   })
 
   it('a refused Remove shows why', async () => {
