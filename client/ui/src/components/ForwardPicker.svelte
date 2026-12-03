@@ -101,8 +101,8 @@
   <textarea class="input input-sm comment" rows="2" placeholder="Add a comment (optional)" aria-label="Comment" bind:value={comment} onkeydown={commentKey}></textarea>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <div class="foot">
-    <button type="button" class="btn btn-quiet" onclick={close}>Cancel</button>
-    <button type="button" class="btn btn-primary" disabled={!chosen || busy} onclick={() => void go()}>{chosen ? `Forward to ${targetLabel(chosen)}` : 'Forward'}</button>
+    <button type="button" class="btn btn-sm btn-quiet" onclick={close}>Cancel</button>
+    <button type="button" class="btn btn-sm btn-primary" disabled={!chosen || busy} onclick={() => void go()}>{chosen ? `Forward to ${targetLabel(chosen)}` : 'Forward'}</button>
   </div>
 </div>
 
@@ -123,5 +123,5 @@
   .none { margin: 6px 8px; color: var(--text-3); font-size: 13px; }
   .error { margin: 0; color: var(--danger-text); font-size: 12px; }
   .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-  .foot .btn { height: 30px; padding: 0 12px; font-size: 13px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .foot .btn { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

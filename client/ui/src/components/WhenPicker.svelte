@@ -87,8 +87,8 @@
   <small class="hint" aria-live="polite">{hint}</small>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <div class="foot">
-    <button type="button" class="btn btn-quiet" onclick={onClose}>Cancel</button>
-    <button type="button" class="btn btn-primary" disabled={!ready} onclick={() => void go()}>{confirm}</button>
+    <button type="button" class="btn btn-sm btn-quiet" onclick={onClose}>Cancel</button>
+    <button type="button" class="btn btn-sm btn-primary" disabled={!ready} onclick={() => void go()}>{confirm}</button>
   </div>
 </div>
 
@@ -101,5 +101,4 @@
   .hint { color: var(--text-3); font-size: 12px; }
   .error { margin: 0; color: var(--danger-text); font-size: 12px; }
   .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-  .foot .btn { height: 30px; padding: 0 12px; font-size: 13px; }
 </style>

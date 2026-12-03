@@ -118,9 +118,9 @@
         {/each}
       </ol>
       <div class="actions">
-        <button type="button" class="btn" onclick={rarest}>Rarest five</button>
-        <button type="button" class="btn" onclick={() => (editing = false)}>Cancel</button>
-        <button type="button" class="btn btn-primary" disabled={saving} onclick={save}>Save</button>
+        <button type="button" class="btn btn-sm" onclick={rarest}>Rarest five</button>
+        <button type="button" class="btn btn-sm" onclick={() => (editing = false)}>Cancel</button>
+        <button type="button" class="btn btn-sm btn-primary" disabled={saving} onclick={save}>Save</button>
       </div>
       {#if saveError}<p class="err" role="alert">{saveError}</p>{/if}
     {:else}
@@ -209,6 +209,5 @@
   .mini:hover:not(:disabled) { background: var(--panel-top); color: var(--card-text); }
   .mini:disabled { opacity: .3; cursor: default; }
   .actions { display: flex; gap: 6px; }
-  .actions .btn { height: 28px; padding: 0 12px; font-size: 12px; }
   .err { margin: 0; font-size: 12px; color: var(--danger-text); }
 </style>

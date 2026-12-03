@@ -615,7 +615,7 @@
     <!-- a folder can't go as it is: zip it, and the zip joins the queued files (#57) -->
     <div class="folder" role="status">
       <span>{folderNote}</span>
-      <button type="button" class="btn btn-quiet" disabled={!!zipping} onclick={() => void zipFolders()}>{zipping ? `Zipping ${zipping}…` : zipLabel}</button>
+      <button type="button" class="btn btn-sm btn-quiet" disabled={!!zipping} onclick={() => void zipFolders()}>{zipping ? `Zipping ${zipping}…` : zipLabel}</button>
       <button type="button" class="icon-btn icon-btn-xs" aria-label="Dismiss" onclick={() => (folderOffers = [])}><Icon name="x" size={14} /></button>
     </div>
   {/if}
@@ -624,7 +624,7 @@
     <div class="temp" role="group" aria-label="Big files expire in">
       <span>Big files expire in</span>
       {#each TEMP_DAYS as d (d)}
-        <button type="button" class="btn btn-quiet" aria-pressed={tempDays === d} onclick={() => (tempDays = d)}>{d === 1 ? '1 day' : `${d} days`}</button>
+        <button type="button" class="btn btn-sm btn-quiet" aria-pressed={tempDays === d} onclick={() => (tempDays = d)}>{d === 1 ? '1 day' : `${d} days`}</button>
       {/each}
     </div>
   {/if}
@@ -698,10 +698,8 @@
   .wrap :global(.composer-input) { min-height: 48px; max-height: 200px; padding: 14px 48px 14px 14px; }
   /* a dropped folder's offer to zip it (#57) */
   .folder { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; font-size: 12px; color: var(--text-3); }
-  .folder .btn { height: 24px; padding: 0 8px; font-size: 12px; }
   /* how long big files last (#57): a quiet segmented choice under the chips */
   .temp { display: flex; align-items: center; gap: 6px; padding: 8px 12px 0; font-size: 12px; color: var(--text-3); }
-  .temp .btn { height: 24px; padding: 0 8px; font-size: 12px; }
   .temp .btn[aria-pressed='true'] { background: var(--bg-4); color: var(--text); }
   /* the + menu's button (#461): on the left, as attach was */
   .plus-btn { left: 8px; right: auto; }

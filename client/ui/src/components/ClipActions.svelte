@@ -175,8 +175,8 @@
   {#if asking}
     <div class="ask menu-surface pop-in" role="alertdialog" aria-label="Delete clip" use:clickOutside={() => { if (!busy) asking = false }}>
       <p>Delete this clip? Its replies go too.</p>
-      <button bind:this={keep} type="button" class="btn btn-secondary keep" disabled={busy} onclick={() => (asking = false)}>Cancel</button>
-      <button type="button" class="btn btn-danger go" disabled={busy} onclick={() => void remove()}>Delete</button>
+      <button bind:this={keep} type="button" class="btn btn-sm btn-secondary keep" disabled={busy} onclick={() => (asking = false)}>Cancel</button>
+      <button type="button" class="btn btn-sm btn-danger go" disabled={busy} onclick={() => void remove()}>Delete</button>
       {#if error}<p class="err" role="alert">{error}</p>{/if}
     </div>
   {/if}

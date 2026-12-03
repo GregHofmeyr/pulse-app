@@ -180,7 +180,7 @@
           <Avatar id={p.id} name={p.name} size={30} presence={presenceOf(app.state, p.id, clock.nowIso)} hovered={() => hovered === p.id} />
           <span class="nm name-room"><Name userId={p.id} serverId={null} text={p.name} interactive={false} /></span>
           {#if st && typeof st === 'object'}<span class="why" data-tip={st.error}><Icon name="alert" size={14} /></span>{/if}
-          <button type="button" class="btn invite" class:btn-secondary={st !== 'sent'} class:sent={st === 'sent'} disabled={st === 'sending' || st === 'sent'}
+          <button type="button" class="btn btn-sm invite" class:btn-secondary={st !== 'sent'} class:sent={st === 'sent'} disabled={st === 'sending' || st === 'sent'}
             onclick={() => void invite(p.id)}>{st === 'sent' ? 'Sent' : 'Invite'}</button>
         </li>
       {:else}
@@ -229,7 +229,6 @@
   .person:hover { background: var(--bg-3); --ring: var(--bg-3); }
   .nm { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .why { color: var(--danger-text); display: inline-grid; }
-  .invite { height: 28px; }
   .invite.sent, .invite.sent:disabled { opacity: 1; color: var(--ok-text); }
   .empty { padding: 8px; font-size: 13px; color: var(--text-3); }
   .link { position: relative; display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }

@@ -176,14 +176,14 @@
       {#if spSub}<p class="sub" data-tip={spSub}>{spSub}</p>{/if}
       <div class="actions">
         {#if canPlay && origin.origin && !active}
-          <button class="btn btn-quiet sp-play" onclick={() => play(key)}><Icon name="play" size={14} />Play</button>
+          <button class="btn btn-sm btn-quiet sp-play" onclick={() => play(key)}><Icon name="play" size={14} />Play</button>
         {/if}
-        <a class="btn {sp.jam ? 'btn-primary' : 'btn-secondary'} sp-open" href={safeHref(embed.url)} target="_blank" rel="noopener noreferrer">{sp.action}</a>
+        <a class="btn btn-sm {sp.jam ? 'btn-primary' : 'btn-secondary'} sp-open" href={safeHref(embed.url)} target="_blank" rel="noopener noreferrer">{sp.action}</a>
         {#if canShare}
           {#if onStage}
-            <span class="btn btn-quiet sp-share on-stage" aria-disabled="true">On the stage</span>
+            <span class="btn btn-sm btn-quiet sp-share on-stage" aria-disabled="true">On the stage</span>
           {:else}
-            <button class="btn btn-quiet sp-share" disabled={sharing} data-tip="Show it on the stage for everyone in the call" onclick={() => void shareToStage()}>Share to stage</button>
+            <button class="btn btn-sm btn-quiet sp-share" disabled={sharing} data-tip="Show it on the stage for everyone in the call" onclick={() => void shareToStage()}>Share to stage</button>
           {/if}
         {/if}
       </div>
@@ -210,13 +210,13 @@
       {#if canWatch}
         <div class="actions">
           {#if partyPlaying}
-            <span class="btn btn-quiet on-stage" aria-disabled="true">In the watch party</span>
+            <span class="btn btn-sm btn-quiet on-stage" aria-disabled="true">In the watch party</span>
           {:else if !party || partyControl}
-            <button class="btn btn-primary watch-start" disabled={starting} data-tip={party ? 'Play it in the watch party now' : `Watch it together with everyone in ${callCh?.name ?? 'the call'}`}
+            <button class="btn btn-sm btn-primary watch-start" disabled={starting} data-tip={party ? 'Play it in the watch party now' : `Watch it together with everyone in ${callCh?.name ?? 'the call'}`}
               onclick={() => void watchTogether('start')}><Icon name="film" size={14} />{party ? 'Play in watch party' : 'Start watch party'}</button>
           {/if}
           {#if partyQueue}
-            <button class="btn btn-quiet watch-queue" disabled={starting} onclick={() => void watchTogether('queue')}>Add to queue</button>
+            <button class="btn btn-sm btn-quiet watch-queue" disabled={starting} onclick={() => void watchTogether('queue')}>Add to queue</button>
           {/if}
         </div>
       {/if}
@@ -305,7 +305,7 @@
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
   }
   .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .actions .btn { height: 28px; padding: 0 10px; font-size: 12px; text-decoration: none; }
+  .actions .btn { text-decoration: none; }
   .sp-play :global(svg) { fill: currentColor; }
   .on-stage { cursor: default; color: var(--text-3); }
   /* Spotify's rules: 4px corners, never cropped (contain), nothing on top */
