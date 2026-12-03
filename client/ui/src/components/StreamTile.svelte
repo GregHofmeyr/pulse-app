@@ -106,7 +106,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
   <div class="tile idle" class:blocked={!!reason} data-stream={streamer} bind:this={tile} tabindex={windows ? -1 : 0} onclick={clicked} oncontextmenu={contextMenu} onkeydown={menuKey}>
     <div class="backdrop" style:background={avatarColor(streamer)}></div>
-    <span class="live-tag">LIVE</span>
+    <span class="live-tag live-badge">LIVE</span>
     {#if viewers > 0 || ghosts}<span class="viewers">{#if viewers > 0}<Icon name="eye" size={14} label="Viewers" /> {viewers}{/if}{#if ghosts}<span data-tip="Ghost viewers">{ghosts}</span>{/if}</span>{/if}
     <Avatar id={streamer} {name} size={height === undefined ? 64 : tileScale(height).avatar} />
     <div class="who">{name}</div>
@@ -133,7 +133,8 @@
   .idle.blocked { cursor: default; }
   .backdrop { position: absolute; inset: 0; opacity: .22; }
   .idle > :global(*:not(.backdrop)) { position: relative; }
-  .live-tag { position: absolute; top: 10px; left: 12px; height: 18px; padding: 0 7px; border-radius: 4px; background: var(--danger); color: var(--on-danger); font-size: 11px; font-weight: 800; letter-spacing: .06em; line-height: 18px; }
+  /* the shared LIVE mark (app.css .live-badge), in the corner */
+  .live-tag { position: absolute; top: 10px; left: 12px; }
   .viewers { position: absolute; top: 10px; right: 12px; display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); }
   .who { font-weight: 600; }
   .reason { margin: 0; font-size: 12px; color: var(--text-2); text-align: center; padding: 0 12px; }

@@ -855,7 +855,7 @@
     </span>
     <nav aria-label="Servers" use:railDrag={{ onDrop: (id, i) => moved(moveServerTo(id, i)), disabled: servers.length < 2 }}>
       <button class="tab" class:active={activeServerId === null} aria-label={callAt === 'home' ? "Home (you're in a call here)" : undefined} onclick={() => { activeServerId = null; activeChannelId = null }}>
-        {#if callAt === 'home'}<span class="call-here call-home"><Icon name="home" size={16} />{@render callBadge()}</span>{:else}<Icon name="home" size={16} />{/if} Home{#if home > 0}<span class="pill">{home > 99 ? '99+' : home}</span>{/if}
+        {#if callAt === 'home'}<span class="call-here call-home"><Icon name="home" size={16} />{@render callBadge()}</span>{:else}<Icon name="home" size={16} />{/if} Home{#if home > 0}<span class="count-pill">{home > 99 ? '99+' : home}</span>{/if}
       </button>
       <span class="sep"></span>
       {#each servers as s (s.id)}
@@ -867,7 +867,7 @@
           <span class="chip" class:call-here={callAt === s.id} class:pic={!!s.icon_hash} style:background={s.icon_hash ? undefined : avatarColor(s.id)}>{#if s.icon_hash}<ServerChip id={s.id} name={s.name} iconHash={s.icon_hash} still={s.icon_still} size={22} radius="var(--radius-xs)" />{:else}{initial(s.name)}{/if}{#if callAt === s.id}{@render callBadge()}{/if}{#if myStatusIn(app.state, s.id)}{@const st = myStatusIn(app.state, s.id)}<span class="own-status s-{st}" role="img" aria-label="Your status here: {STATUS_LABEL[st ?? 'online']}" data-tip="Your status here: {STATUS_LABEL[st ?? 'online']}"></span>{/if}</span>{s.name}
           <!-- the badge already says it for your own call's server -->
           {#if talking > 0 && callAt !== s.id}<span class="invc" aria-label="{talking} in voice" data-tip="{talking} in voice"><Icon name="speaker" size={14} /></span>{/if}
-          {#if badge.mentions > 0}<span class="pill">{badge.mentions}</span>{:else if badge.dot}<span class="dot" aria-label="new messages"></span>{/if}
+          {#if badge.mentions > 0}<span class="count-pill">{badge.mentions}</span>{:else if badge.dot}<span class="dot" aria-label="new messages"></span>{/if}
         </button>
       {/each}
       <button class="add" aria-label="Create a server" onclick={() => (creating = true)}><Icon name="plus" size={16} /></button>
@@ -892,7 +892,7 @@
     <!-- #306: the inbox, your mentions and replies everywhere; its count of unread ones -->
     <span class="inbox-anchor">
       <button bind:this={inboxButton} class="win inbox" data-menu-toggle aria-haspopup="dialog" aria-expanded={inbox.open}
-        aria-label={inboxBadge() > 0 ? `Inbox, ${inboxBadge()} unread` : 'Inbox'} data-tip="Inbox" onclick={toggleInbox}><Icon name="inbox" size={16} />{#if inboxBadge() > 0}<span class="pill" aria-hidden="true">{badgeText(inboxBadge())}</span>{/if}</button>
+        aria-label={inboxBadge() > 0 ? `Inbox, ${inboxBadge()} unread` : 'Inbox'} data-tip="Inbox" onclick={toggleInbox}><Icon name="inbox" size={16} />{#if inboxBadge() > 0}<span class="count-pill" aria-hidden="true">{badgeText(inboxBadge())}</span>{/if}</button>
       {#if inbox.open}<InboxPopover onClose={closeInboxPopover} />{/if}
     </span>
     <!-- #207: what's new; a dot until this release's notes are opened once on this device -->
@@ -1110,8 +1110,8 @@
   .inbox-anchor { position: relative; display: flex; }
   .win.inbox { position: relative; }
   .win.inbox[aria-expanded="true"] { background: var(--bg-2); color: var(--text); }
-  /* the Home tab's count, tucked onto the icon's corner */
-  .win.inbox .pill { position: absolute; top: 1px; right: 0; min-width: 14px; height: 14px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-size: 9px; font-weight: 700; box-sizing: border-box; text-align: center; line-height: normal; text-box: trim-both cap alphabetic; padding: calc((14px - 1cap) / 2) 3px; pointer-events: none; }
+  /* the inbox's count (the shared .count-pill), tucked onto the icon's corner */
+  .win.inbox .count-pill { position: absolute; top: 0; right: -2px; pointer-events: none; }
   .win.notes:hover { --ring: var(--bg-2); }
   .win.notes .new-dot { top: 3px; right: 6px; width: 8px; height: 8px; }
   /* Restart to update (#82): the same quiet title bar button, with words; dimmed (no hover) while in a call */
@@ -1169,7 +1169,7 @@
   .content { position: relative; flex: 1; min-width: 0; background: var(--bg-2); display: flex; flex-direction: column; }
   .empty { margin: auto; color: var(--text-3); }
   .error { color: var(--danger-text); }
-  .tab .pill { margin-left: 4px; min-width: 16px; height: 16px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 700; display: inline-block; box-sizing: border-box; text-align: center; line-height: normal; text-box: trim-both cap alphabetic; padding: calc((16px - 1cap) / 2) 4px; }
+  .tab .count-pill { margin-left: 4px; }
   .tab .invc { color: var(--accent-text); display: grid; margin-left: -2px; }
   .tab .dot { margin-left: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); display: inline-block; }
   /* the shared .toast look, under the channel header (it covered the search box there), centred by margins, not a

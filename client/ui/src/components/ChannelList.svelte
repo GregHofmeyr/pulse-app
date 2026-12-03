@@ -592,7 +592,7 @@
     oncontextmenu={(e) => { e.preventDefault(); openChanMenu(c, e, e.currentTarget) }} onkeydown={(e) => rowKey(e, c)}>
     <span class="ico"><Icon name={icon} size={17} /></span><span class="grow">{c.name}</span>
     {#if muted}<span class="mic"><Icon name="bellOff" size={14} /></span>{/if}
-    {#if read?.mentions}<span class="pill">{read.mentions}</span>{/if}
+    {#if read?.mentions}<span class="count-pill">{read.mentions}</span>{/if}
   </button>
   {/if}
 {/snippet}
@@ -627,7 +627,7 @@
       onpointerenter={() => (chatHover = c.id)} onpointerleave={() => { if (chatHover === c.id) chatHover = null }}
       onclick={() => onOpenChat(c.id)}>
       <Icon name="message" size={14} />
-      {#if badge.mentions}<span class="pill chat-pill">{badge.mentions}</span>{:else if badge.unread}<span class="chat-dot"></span>{/if}
+      {#if badge.mentions}<span class="count-pill chat-pill">{badge.mentions}</span>{:else if badge.unread}<span class="chat-dot"></span>{/if}
     </button>
   {/if}
   {/if}
@@ -813,5 +813,4 @@
   .row.unread { color: var(--text); font-weight: 600; }
   .row.muted { opacity: .5; }
   .mic { color: var(--text-3); display: grid; }
-  .pill { min-width: 16px; height: 16px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 700; display: inline-block; box-sizing: border-box; text-align: center; line-height: normal; text-box: trim-both cap alphabetic; padding: calc((16px - 1cap) / 2) 4px; }
 </style>

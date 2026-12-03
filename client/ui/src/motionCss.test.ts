@@ -65,11 +65,6 @@ describe('motion', () => {
     'components/QotyCard.svelte': /^qoty-/,
     'components/QotyVoting.svelte': /^(qoty-|transform .35s steps)/,
     'components/BadgeToast.svelte': /^confetti-burst/,
-    // the joining spinners, and their slower turn under reduced motion
-    'components/ChannelList.svelte': /^(spin |2\.4s$)/,
-    'components/UserTile.svelte': /^(spin |2\.4s$)/,
-    // the upload spinner on a picture in the profile editor (#727), the same
-    'components/profileEditor/ImageMenu.svelte': /^(spin |2\.4s$)/,
     // the update download whose size isn't known (#82): a bar that slides at its own speed, like a spinner
     'routes/Updating.svelte': /^slide /,
     // a download whose size isn't known (#205): its ring's arc turns at a spinner's speed (still under reduced motion)
@@ -84,8 +79,9 @@ describe('motion', () => {
     'components/ServerInviteCard.svelte': /^(pack-|transform \d|opacity \d|clip-path \d)/,
     // the speaking rings (#651): each style's own loop, its level smoothing and its fade, timed in the ring design (§4)
     'components/SpeakingRing.svelte': /^(ring-|opacity \.\d+s|scale \.1s linear$)/,
-    // reduced motion: everything finishes at once
-    'app.css': /^\.01ms !important$/,
+    // reduced motion: everything finishes at once; the shared spinner (joining, a picture uploading) its own turn, slower
+    // under reduced motion
+    'app.css': /^(\.01ms !important$|spinner-turn |2\.4s$)/,
   }
   it('every transition and animation takes a motion token (--dur-fast, --dur, --dur-slow, --dur-exit), not a raw duration', () => {
     const offenders: string[] = []
@@ -195,10 +191,10 @@ describe('radii', () => {
     expect(offenders).toEqual([])
   })
 
-  it('components write a single 6/8/10/12/16px radius as its token', () => {
+  it('components write a single 6/8/10/12/14/16px radius as its token', () => {
     const offenders: string[] = []
     for (const f of files) {
-      for (const d of decls(cssOf(f), /^border-radius$/)) if (/^(6|8|10|12|16)px$/.test(d.value)) offenders.push(`${rel(f)}: ${d.value}`)
+      for (const d of decls(cssOf(f), /^border-radius$/)) if (/^(6|8|10|12|14|16)px$/.test(d.value)) offenders.push(`${rel(f)}: ${d.value}`)
     }
     expect(offenders).toEqual([])
   })
@@ -208,10 +204,14 @@ describe('count pills', () => {
   // A digit centred by its line box sits off-centre by however the font and engine pad the line (it sat low on
   // WebKitGTK): every red count pill trims its text to the digit's own height and centres that instead.
   it('every red count pill centres its digits by their cap height', () => {
-    const pills = files.flatMap((f) =>
-      [...cssOf(f).matchAll(/([^{}]*\.pill)\s*\{([^}]*)\}/g)].filter((m) => /var\(--danger\)/.test(m[2])).map((m) => ({ f: rel(f), body: m[2] })),
+    const pills = ALL.flatMap((f) =>
+      [...cssOf(f).matchAll(/([^{}]*\.(?:count-)?pill)\s*\{([^}]*)\}/g)].filter((m) => /var\(--danger\)/.test(m[2])).map((m) => ({ f: rel(f), body: m[2] })),
     )
-    expect(pills.length).toBeGreaterThanOrEqual(3)
+    expect(pills.map((p) => p.f)).toContain('app.css')
     expect(pills.filter((p) => !/text-box:\s*trim-both cap alphabetic/.test(p.body)).map((p) => p.f)).toEqual([])
+  })
+  it('the count pill is the shared .count-pill: no component draws its own copy', () => {
+    const copies = files.filter((f) => [...cssOf(f).matchAll(/\{([^}]*)\}/g)].some((m) => /var\(--danger\)/.test(m[1]) && /trim-both cap/.test(m[1]))).map(rel)
+    expect(copies).toEqual([])
   })
 })

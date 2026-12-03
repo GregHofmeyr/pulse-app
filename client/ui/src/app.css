@@ -1033,6 +1033,11 @@ input.switch:disabled { cursor: default; }
 .spinner-lg { width: 24px; height: 24px; border-width: 3px; }
 @keyframes spinner-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+/* the red unread count (a channel's mentions, a tab's, the inbox's): its digits centred by their cap height, not the
+   line box (they sat low on WebKitGTK) */
+.count-pill { min-width: 16px; height: 16px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 700; display: inline-block; box-sizing: border-box; text-align: center; line-height: normal; text-box: trim-both cap alphabetic; padding: calc((16px - 1cap) / 2) 4px; }
+/* the LIVE mark (a streamer's row, a stream tile's corner); the sidebar's is a button that opens the stream's popover */
+.live-badge { display: inline-block; flex-shrink: 0; height: 16px; padding: 0 6px; border: 0; border-radius: 4px; background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 800; letter-spacing: .06em; line-height: 16px; }
 .video-label { padding: 1px 6px; border-radius: var(--radius-xs); background: var(--video-chrome-strong); color: var(--on-video); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 /* a dialog's X: class="icon-btn round modal-close" */
 .modal-close { background: var(--bg-3); color: var(--text-2); }

@@ -174,7 +174,7 @@
     {#if c.channel.id === voice.channelId}<span class="in-call mine" role="img" aria-label="You're in this call" data-tip="You're in this call"><Icon name="speaker" size={14} /></span>
     {:else if app.state.calls[c.channel.id]}<span class="in-call" role="img" aria-label="In call" data-tip="In call"><Icon name="phone" size={14} /></span>{/if}
     {#if c.muted}<span class="mute"><Icon name="bellOff" size={14} /></span>{/if}
-    {#if badge > 0}<span class="pill">{badge > 99 ? '99+' : badge}</span>{/if}
+    {#if badge > 0}<span class="count-pill">{badge > 99 ? '99+' : badge}</span>{/if}
   </button>
 {/snippet}
 
@@ -210,7 +210,7 @@
           onclick={() => void toggle(cat.id, !cat.collapsed)} oncontextmenu={(e) => openCatMenu(e, cat)} onkeydown={(e) => catKey(e, cat)}>
           <span class="caret" class:shut={cat.collapsed}><Icon name="chevron" size={11} /></span>{cat.name}
         </button>
-        {#if cat.collapsed && total > 0}<span class="pill">{total > 99 ? '99+' : total}</span>{/if}
+        {#if cat.collapsed && total > 0}<span class="count-pill">{total > 99 ? '99+' : total}</span>{/if}
       </div>
     {/if}
     {#if !cat.collapsed}
@@ -279,7 +279,6 @@
   .row:hover { --call-gap: var(--bg-2); }
   .row.active { --call-gap: var(--bg-3); }
   /* the unread pill of the channel list and server tabs (#173) */
-  .pill { min-width: 16px; height: 16px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 700; display: inline-block; box-sizing: border-box; text-align: center; line-height: normal; text-box: trim-both cap alphabetic; padding: calc((16px - 1cap) / 2) 4px; }
   /* the headings: Pinned, your categories (#305), and the rest; as the channel list's */
   .label { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--text-3); text-transform: uppercase; }
   .label.renaming { padding-left: 2px; padding-right: 2px; }

@@ -33,10 +33,10 @@
 </script>
 
 {#if live && marker}
-  <span class="live" role="img" aria-label={marker} data-tip={marker}>LIVE</span>
+  <span class="live live-badge" role="img" aria-label={marker} data-tip={marker}>LIVE</span>
 {:else if live}
   <span class="wrap" role="presentation" onmouseenter={hoverOpen} onmouseleave={hoverClose}>
-    <button bind:this={anchor} type="button" class="live" aria-haspopup="dialog" aria-expanded={open} onclick={toggle}>LIVE</button>
+    <button bind:this={anchor} type="button" class="live live-badge" aria-haspopup="dialog" aria-expanded={open} onclick={toggle}>LIVE</button>
     {#if open && anchor}
       <LivePopover {channelId} {userId} {anchor} onClose={() => (open = false)} />
     {/if}
@@ -45,6 +45,6 @@
 
 <style>
   .wrap { display: inline-flex; }
-  .live { height: 16px; padding: 0 6px; border: 0; border-radius: 4px; background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 800; letter-spacing: .06em; line-height: 16px; cursor: pointer; }
-  span.live { display: inline-block; flex-shrink: 0; cursor: inherit; }
+  /* the look is app.css .live-badge; the marker isn't a button */
+  span.live { cursor: inherit; }
 </style>

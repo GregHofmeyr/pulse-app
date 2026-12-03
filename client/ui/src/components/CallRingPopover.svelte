@@ -51,7 +51,7 @@
 <style>
   /* top centre, over the content; only the cards take clicks */
   .stack { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 45; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-  .ring { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-width: 300px; background: var(--surface-menu); border: 1px solid var(--line-menu); border-radius: 14px; box-shadow: var(--shadow-2); }
+  .ring { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-width: 300px; background: var(--surface-menu); border: 1px solid var(--line-menu); border-radius: var(--radius); box-shadow: var(--shadow-2); }
   .av { border-radius: 50%; box-shadow: 0 0 0 2px var(--ring), 0 0 0 4px var(--ok); display: grid; }
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .text strong { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

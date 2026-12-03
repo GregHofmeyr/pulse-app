@@ -99,7 +99,7 @@
 {/if}
 
 <style>
-  .card { margin: 0 20px 8px; padding: 12px; border-radius: 14px; background: var(--bg-1); border: 1px solid var(--bg-3); display: flex; flex-direction: column; gap: 8px; max-width: 420px; align-self: center; width: calc(100% - 40px); }
+  .card { margin: 0 20px 8px; padding: 12px; border-radius: var(--radius); background: var(--bg-1); border: 1px solid var(--bg-3); display: flex; flex-direction: column; gap: 8px; max-width: 420px; align-self: center; width: calc(100% - 40px); }
   .row { display: flex; align-items: center; gap: 10px; }
   .spacer { flex: 1; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }

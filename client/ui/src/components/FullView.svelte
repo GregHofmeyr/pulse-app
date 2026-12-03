@@ -230,7 +230,7 @@
           <button type="button" id={STRIP_TOGGLE_ID} class="tool chat" aria-pressed={voiceChat.open} aria-controls={STRIP_ID} aria-label="Chat{badge?.label ?? ''}"
             data-tip={voiceChat.open ? 'Hide chat' : 'Show chat'} onclick={() => toggleVoiceChat(true)}>
             <Icon name="message" size={18} />
-            {#if badge?.mentions}<span class="pill chat-pill">{badge.mentions}</span>{:else if badge?.unread}<span class="chat-dot"></span>{/if}
+            {#if badge?.mentions}<span class="count-pill chat-pill">{badge.mentions}</span>{:else if badge?.unread}<span class="chat-dot"></span>{/if}
           </button>
           <button type="button" class="tool" aria-label={screen ? 'Exit full screen' : 'Full screen'} data-tip={screen ? 'Exit full screen' : 'Full screen'}
             onclick={() => setScreen(!screen)}><Icon name="fullscreen" size={18} /></button>
@@ -300,7 +300,6 @@
   .chat { position: relative; --ring: var(--bg-1); }
   .chat:hover { --ring: var(--bg-3); }
   .chat-dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--ring); }
-  .pill { min-width: 16px; height: 16px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 700; display: inline-block; box-sizing: border-box; text-align: center; line-height: normal; text-box: trim-both cap alphabetic; padding: calc((16px - 1cap) / 2) 4px; }
   .chat-pill { position: absolute; top: -2px; right: -4px; box-shadow: 0 0 0 2px var(--ring); }
   .back { flex-shrink: 0; white-space: nowrap; padding-left: 8px; gap: 4px; }
   /* rows of 42px (the quality select's height): 52px in all on one row, as before, with the corner toggles centred on the first */

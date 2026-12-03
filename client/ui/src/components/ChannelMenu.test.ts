@@ -101,7 +101,7 @@ describe('a text channel', () => {
   it('mark_as_read_clears_mentions_in_quote_and_clip_replies', async () => {
     // nothing unread in the main list: only mentions in replies (#111)
     render({ read_states: [{ channel_id: 'Q1', last_read_message_id: 'Q9', unread: 0, mentions: 2 }] })
-    expect(row('quotes').querySelector('.pill')?.textContent).toBe('2')
+    expect(row('quotes').querySelector('.count-pill')?.textContent).toBe('2')
     rightClick('quotes')
     expect(item('Mark as read')!.disabled).toBe(false)
     item('Mark as read')!.click()
@@ -113,7 +113,7 @@ describe('a text channel', () => {
       app.state = applyEvent(app.state, { t: 'ThreadSeen', d: { user_id: me, channel_id: 'Q1', root_id: root, last_seen_id: last, mentions_cleared: cleared, mentions: 0 } }, Date.now())
     }
     flushSync()
-    expect(row('quotes').querySelector('.pill')).toBeNull()
+    expect(row('quotes').querySelector('.count-pill')).toBeNull()
     expect(app.state.threadSeen).toMatchObject({ Q5: 'R7', C3: 'R8' })
   })
 

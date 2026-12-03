@@ -166,14 +166,14 @@
     <span class="lead"><Icon name="plus" size={16} /></span>
     {#if shot}
       <span class="shot">{#if shot.preview}<img src={shot.preview} alt="" />{/if}{shot.name}
-        <button type="button" class="icon-btn icon-btn-sm" aria-label="Remove screenshot" onclick={() => { void api.unstageAttachment(shot!.id).catch(() => {}); shot = null }}><Icon name="x" size={12} /></button>
+        <button type="button" class="icon-btn icon-btn-sm" aria-label="Remove screenshot" onclick={() => { void api.unstageAttachment(shot!.id).catch(() => {}); shot = null }}><Icon name="x" size={16} /></button>
       </span>
     {/if}
     <input bind:this={input} class="input quick-input" type="text" aria-label="Quick add a build" placeholder="Paste a link or image, or type a title"
       maxlength={BUILD_LIMITS.linkChars} bind:value onpaste={onPaste} onkeydown={key} />
     <button type="button" class="btn btn-primary" disabled={staging || (!value.trim() && !shot)} onclick={() => void save()}>Save</button>
     <button type="button" class="btn btn-quiet details" onclick={details}>Add details</button>
-    <button type="button" class="icon-btn icon-btn-sm" aria-label="Close quick add" onclick={close}><Icon name="x" size={14} /></button>
+    <button type="button" class="icon-btn icon-btn-sm" aria-label="Close quick add" onclick={close}><Icon name="x" size={16} /></button>
   </div>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <!-- one live region, always there, so a screen reader hears "Saving…" and then "Saved" -->

@@ -258,7 +258,7 @@
          with the message box focused (#202) -->
     <button type="button" id={CHAT_TOGGLE_ID} class="icon-btn chat" aria-pressed={chatShown} aria-controls={fullStreamer || ownFull ? STRIP_ID : PANEL_ID.right} aria-label="Chat{badge?.label ?? ''}" data-tip={chatShown ? 'Hide chat' : 'Show chat'} onclick={() => toggleVoiceChat(true)}>
       <Icon name="message" size={18} />
-      {#if badge?.mentions}<span class="pill chat-pill">{badge.mentions}</span>{:else if badge?.unread}<span class="chat-dot"></span>{/if}
+      {#if badge?.mentions}<span class="count-pill chat-pill">{badge.mentions}</span>{:else if badge?.unread}<span class="chat-dot"></span>{/if}
     </button>
     {#if shareBoxOpen && inCall}<StageShareBox {channelId} onClose={() => (shareBoxOpen = false)} />{/if}
   </div>
@@ -377,7 +377,6 @@
   .chat { position: relative; --ring: var(--bg-2); }
   .chat:hover { --ring: var(--bg-3); }
   .chat-dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--ring); }
-  .pill { min-width: 16px; height: 16px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 700; display: inline-block; box-sizing: border-box; text-align: center; line-height: normal; text-box: trim-both cap alphabetic; padding: calc((16px - 1cap) / 2) 4px; }
   .chat-pill { position: absolute; top: -2px; right: -4px; box-shadow: 0 0 0 2px var(--ring); }
   /* the stage (#222): stageLayout places each slot (its 20px padding and 14px gap are the grid's were); a crowd too
      big for it scrolls */
@@ -396,7 +395,7 @@
   .bar-wrap { height: 84px; flex-shrink: 0; display: grid; place-items: center; padding: 0 8px; container-type: inline-size; }
   .controls { box-sizing: border-box; min-width: 0; max-width: 100%; padding: 8px; background: var(--bg-inset); border-radius: var(--radius-xl); display: flex; gap: 8px; }
   .controls > button { flex: 0 1 auto; min-width: 28px; }
-  .ctl { width: 48px; height: 48px; border: 0; border-radius: 14px; background: var(--bg-3); color: var(--text); display: grid; place-items: center; }
+  .ctl { width: 48px; height: 48px; border: 0; border-radius: var(--radius); background: var(--bg-3); color: var(--text); display: grid; place-items: center; }
   .ctl:hover { background: var(--bg-4); }
   .ctl.open { background: var(--bg-4); }
   /* the quiet one: it only brings your own hidden stream tile back (#603) */
@@ -405,8 +404,8 @@
   .ctl.on { background: var(--danger); color: var(--on-danger); }
   /* server muted / deafened (#140): filled, with a ring, whatever your own toggle says */
   .ctl.server { background: var(--danger); color: var(--on-danger); box-shadow: 0 0 0 2px var(--ring), 0 0 0 4px var(--danger); }
-  .leave { width: 64px; height: 48px; border: 0; border-radius: 14px; background: var(--danger); color: var(--on-danger); display: grid; place-items: center; }
-  .golive { height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 600; display: grid; place-items: center; white-space: nowrap; overflow: hidden; }
+  .leave { width: 64px; height: 48px; border: 0; border-radius: var(--radius); background: var(--danger); color: var(--on-danger); display: grid; place-items: center; }
+  .golive { height: 48px; padding: 0 16px; border: 0; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 600; display: grid; place-items: center; white-space: nowrap; overflow: hidden; }
   .golive :global(svg) { display: none; }
   @container (max-width: 400px) {
     .golive { width: 48px; padding: 0; }
