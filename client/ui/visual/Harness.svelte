@@ -48,6 +48,7 @@
   import { voice } from '../src/lib/voice.svelte'
   import VoicePanel from '../src/components/VoicePanel.svelte'
   import Shell from '../src/routes/Shell.svelte'
+  import GalleryD from './GalleryD.svelte'
   import { apply as applyLevels } from '../src/lib/ringLevels.svelte'
   import { profileEditor, ProfileEditorState, type EditorSection } from '../src/lib/profileEditor.svelte'
   import { app } from '../src/lib/store.svelte'
@@ -253,6 +254,8 @@
     <main class="call-stage" style:width="{stageW}px"><VoicePanel channelId="V1" serverId="S1" onMessage={noop} onVoiceSettings={noop} /></main>
     <aside class="call-chat" style:width="{chatW}px"><TextChannel channelId="V1" serverId="S1" panel={{ onClose: noop, shown: true }} /></aside>
   </div>
+{:else if view === 'gallery-d'}
+  <GalleryD />
 {:else if view === 'invite'}
   <div class="pad"><ServerInviteCard code={q.get('pack') === 'open' ? 'OPEN' : 'SEALED'} /></div>
 {:else if (view === 'full' || view === 'full-server') && fullOpen}
