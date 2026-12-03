@@ -1106,6 +1106,22 @@ textarea.input { height: auto; padding: 8px 10px; line-height: 1.4; }
 .toggle-chip:hover:not(:disabled) { background: var(--bg-3); color: var(--text); }
 .toggle-chip[aria-pressed='true'], .toggle-chip[aria-checked='true'] { background: var(--accent-soft); border-color: var(--focus-ring); color: var(--text); }
 
+/* Consistency pass C: one look per kind of choice.
+   - a setting's short value: Segmented.svelte, a bordered row with the pick filled in the accent;
+   - a filter, one or several: `.toggle-chip`, just above;
+   - tabs that switch what a panel shows: `.tab-track`, a quiet inset track with the chosen tab lifted out of it
+     (Segmented's `track` look, the right panel's tabs, the leaderboard's periods). Its buttons carry aria-selected
+     (role=tab) or aria-checked (role=radio);
+   - a choice drawn as a card (a name with a preview, a tick or a size): `.choice-card`, picked in the chip's soft
+     accent (`.selected`, or a checked radio inside). */
+.tab-track { display: flex; gap: 2px; padding: 3px; box-sizing: border-box; border-radius: var(--radius-md); background: var(--bg-inset); }
+.tab-track > button { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.tab-track > button:hover { background: var(--bg-2); color: var(--text); }
+.tab-track > button[aria-selected='true'], .tab-track > button[aria-checked='true'] { background: var(--bg-3); color: var(--text); box-shadow: var(--shadow-1); }
+/* --choice-card-bg: a card on a bg-2 surface (a modal) sets bg-3, one step up */
+.choice-card { min-width: 0; display: flex; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--choice-card-bg, var(--bg-2)); color: var(--text); }
+.choice-card.selected, .choice-card:has(input:checked) { background: var(--accent-soft); border-color: var(--focus-ring); }
+
 /* A toast or notice: a menu-surface card with the popup shadow. Each stack keeps its own place on screen and its own
    z-index; a dismiss button is `icon-btn icon-btn-xs`. */
 .toast { display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 16px); overflow-wrap: anywhere; padding: 8px 10px 8px 14px; background: var(--surface-menu); border: 1px solid var(--line-menu); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); color: var(--text); font-size: 13px; }

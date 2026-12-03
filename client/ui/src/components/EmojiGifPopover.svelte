@@ -65,7 +65,7 @@
 {#snippet tabRow()}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="tab-row" onkeydown={tabKeys}>
-    <Segmented label="Emoji or GIFs" options={TABS} value={tab} onchange={setTab} size="sm" fill />
+    <Segmented label="Emoji or GIFs" options={TABS} value={tab} onchange={setTab} size="sm" fill track />
   </div>
 {/snippet}
 

@@ -270,7 +270,7 @@
   <div class="side">
     {#if serverId}
       <div class="sec">
-        <Segmented label="Wheels" options={[{ value: 'server', label: 'Server' }, { value: 'mine', label: 'Just me' }]} value={scope} onchange={pickScope} />
+        <Segmented label="Wheels" options={[{ value: 'server', label: 'Server' }, { value: 'mine', label: 'Just me' }]} value={scope} onchange={pickScope} track />
       </div>
     {/if}
     <div class="sec">

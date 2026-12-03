@@ -295,7 +295,7 @@
     <button type="button" class="icon-btn icon-btn-sm" aria-label="Close leaderboard" onclick={onClose}><Icon name="x" size={16} /></button>
   </header>
 
-  <div class="tabs" role="tablist" aria-label="Count quotes posted">
+  <div class="tabs tab-track" role="tablist" aria-label="Count quotes posted">
     {#each PERIODS as p, i (p.value)}
       <button type="button" role="tab" id="{uid}-tab-{p.value}" aria-selected={period === p.value} aria-controls="{uid}-panel"
         tabindex={period === p.value ? 0 : -1} bind:this={tabEls[i]} onclick={() => pick(p.value)} onkeydown={(e) => tabKey(e, i)}>{p.label}</button>
@@ -420,12 +420,10 @@
   .trophy { width: 28px; height: 28px; border-radius: var(--radius-sm); display: grid; place-items: center; background: var(--quote-green-soft); color: var(--quote-green-text); }
   h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
 
-  /* the period tabs: one track, the chosen tab lifted out of it */
-  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: 0 18px 6px; padding: 3px; border-radius: var(--radius-md); background: var(--bg-inset); }
-  .tabs button { height: 30px; padding: 0 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; }
-  .tabs button:hover { color: var(--text); }
-  .tabs button[aria-selected='true'] { background: var(--bg-3); color: var(--text); box-shadow: var(--shadow-1); }
-  .tabs button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+  /* the period tabs: app.css's .tab-track (the view-switching tabs' look), four even columns */
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 18px 6px; }
+  .tabs button { padding: 0 6px; }
+  .tabs button:focus-visible { outline-offset: 1px; }
 
   .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 10px 18px; }
   section { padding: 12px 0 4px; }

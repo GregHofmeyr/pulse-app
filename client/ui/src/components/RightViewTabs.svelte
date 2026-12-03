@@ -33,7 +33,7 @@
   }
 </script>
 
-<div bind:this={list} class="right-tabs" class:compact role="tablist" aria-label="Right panel">
+<div bind:this={list} class="right-tabs tab-track" class:compact role="tablist" aria-label="Right panel">
   {#each views as v, i (v.id)}
     {@const on = v.id === current}
     <button type="button" class="tab" role="tab" id="right-tab-{v.id}" aria-selected={on} aria-controls={panelId} tabindex={on ? 0 : -1}
@@ -46,11 +46,10 @@
 </div>
 
 <style>
-  /* contain: inline-size, so the tabs' labels never widen the column: the row takes the width the view sets */
-  .right-tabs { flex-shrink: 0; display: flex; flex-wrap: nowrap; gap: 2px; padding: 4px; box-sizing: border-box; overflow: hidden; contain: inline-size; align-self: stretch; background: var(--bg-1); border-radius: var(--radius); }
-  .tab { flex: 1 1 0; min-width: 0; height: 28px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-  .tab:hover { color: var(--text); background: var(--bg-2); }
-  .tab[aria-selected='true'] { color: var(--text); background: var(--bg-3); }
+  /* the look is app.css's .tab-track (the view-switching tabs'); here only the row's layout.
+     contain: inline-size, so the tabs' labels never widen the column: the row takes the width the view sets */
+  .right-tabs { flex-shrink: 0; flex-wrap: nowrap; overflow: hidden; contain: inline-size; align-self: stretch; }
+  .tab { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; }
   .tab :global(svg) { flex-shrink: 0; }
   .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .compact .tab { padding: 0; position: relative; }

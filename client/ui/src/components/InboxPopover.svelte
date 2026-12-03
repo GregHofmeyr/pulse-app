@@ -117,7 +117,7 @@
     <h2>Inbox{#if badge > 0}<span class="count" aria-label="{badge} unread">{badgeText(badge)}</span>{/if}</h2>
     <button type="button" class="btn btn-quiet sm" disabled={badge === 0} onclick={() => void markAllRead()}>Mark all read</button>
   </div>
-  <div class="tabs"><Segmented label="Show" size="sm" options={TABS} value={inbox.tab} onchange={setTab} /></div>
+  <div class="tabs"><Segmented label="Show" size="sm" options={TABS} value={inbox.tab} onchange={setTab} track /></div>
   <!-- custom filters (#307): the All and Mentions tabs only -->
   {#if itemTab}<InboxFilters />{/if}
   <div class="list" onscroll={scrolled}>
