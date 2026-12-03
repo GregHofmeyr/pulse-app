@@ -17,6 +17,7 @@
   import { onMount, untrack } from 'svelte'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
+  import InfoTip from './InfoTip.svelte'
   import Loading from './Loading.svelte'
   import Name from './Name.svelte'
   import PersonMenu from './PersonMenu.svelte'
@@ -385,7 +386,7 @@
             {/each}
           </ol>
         {:else}
-          <p class="none">No winners yet. Start a Quote of the Year vote from the channel header.</p>
+          <p class="none">No winners yet. <InfoTip inline label="How to pick a winner" tip="Start a Quote of the Year vote from the channel header." /></p>
         {/if}
       </section>
     {/if}

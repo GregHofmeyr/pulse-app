@@ -6,6 +6,7 @@
   import { tick, untrack } from 'svelte'
   import GamePicker from './GamePicker.svelte'
   import Icon from './Icon.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { attachmentLink } from '../lib/attachmentLinks'
   import { modal } from '../lib/actions'
   import { BUILD_LIMITS, buildShots } from '../lib/builds'
@@ -217,7 +218,7 @@
       <input class="input" type="url" aria-label="Build link" placeholder="A video or a build planner (optional)" maxlength={BUILD_LIMITS.linkChars} bind:value={link} disabled={busy} />
     </label>
     <div class="field">
-      <span class="label">Screenshots <span class="hint">Paste, drop or pick; drag to reorder</span></span>
+      <span class="label">Screenshots <InfoTip inline label="About screenshots" tip="Paste, drop or pick them. Drag to reorder." /></span>
       <ul class="shots">
         {#each shots as s, i (s.key)}
           <li draggable="true" class:dragging={dragging === i} ondragstart={(e) => { dragging = i; e.dataTransfer?.setData('text/plain', s.key) }}
@@ -242,7 +243,7 @@
       <textarea class="input" aria-label="Notes" rows="5" placeholder="Modules, gear, how to play it (markdown works)" maxlength={BUILD_LIMITS.notesChars} bind:value={notes} disabled={busy}></textarea>
     </label>
     {#if offerSorted}
-      <label class="sorted"><input type="checkbox" name="sorted" bind:checked={sorted} disabled={busy} /> Mark as sorted <span class="hint">(no longer a quick drop)</span></label>
+      <label class="sorted" data-tip="No longer a quick drop"><input type="checkbox" name="sorted" bind:checked={sorted} disabled={busy} /> Mark as sorted</label>
     {/if}
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <div class="foot">
@@ -257,7 +258,7 @@
   .modal { width: min(560px, 100%); }
   .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .field { display: flex; flex-direction: column; gap: 4px; }
-  .label { display: flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 700; color: var(--text-2); }
+  .label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--text-2); }
   .counter { margin-left: auto; font-weight: 400; color: var(--text-3); font-variant-numeric: tabular-nums; }
   .counter.over { color: var(--danger-text); }
   .hint { font-weight: 400; color: var(--text-3); }

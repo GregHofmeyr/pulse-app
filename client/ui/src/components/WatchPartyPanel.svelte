@@ -326,8 +326,7 @@
     {:else if refused}
       <div class="note">
         {provider} won’t play inside Pulse on this device.
-        <button type="button" class="btn btn-secondary sm" onclick={openInWindow}>Open in a window</button>
-        <small>It moves on with the party there, but play, pause and seeking are yours.</small>
+        <button type="button" class="btn btn-secondary sm" onclick={openInWindow} data-tip="It keeps up with the party there, but play, pause and seeking are yours.">Open in a window</button>
       </div>
     {:else}
       <div class="player" bind:this={wrap}>
@@ -344,7 +343,7 @@
       </div>
       {#if silent}
         <div class="note">
-          Twitch isn’t answering inside Pulse on this device, so it may not stay in sync.
+          Twitch isn’t answering here, so it may drift out of sync.
           <button type="button" class="btn btn-secondary sm" onclick={openInWindow}>Open in a window</button>
         </div>
       {/if}
@@ -402,7 +401,6 @@
   .everyone[aria-pressed='true'] { color: var(--accent-text); background: var(--accent-soft); }
   .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .note { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
-  .note small { color: var(--text-3); }
   /* 16:9, as wide as the panel allows without taking more than half the window's height */
   .player { position: relative; width: min(100%, calc(50vh * 16 / 9)); aspect-ratio: 16 / 9; margin: 0 auto; border-radius: var(--radius-xs); overflow: hidden; background: var(--bg-inset); }
   .player iframe { display: block; width: 100%; height: 100%; border: 0; }

@@ -188,10 +188,10 @@
   <div class="settings">
     <div class="toggles">
       <label class="toggle"><input type="checkbox" role="switch" class="switch" bind:checked={multi} /><span>Multiple choice</span></label>
-      <label class="toggle"><input type="checkbox" role="switch" class="switch" bind:checked={anonymous} aria-describedby="{uid}-anon" /><span>Anonymous</span></label>
+      <label class="toggle" data-tip="Nobody sees who voted for what, you included."><input type="checkbox" role="switch" class="switch" bind:checked={anonymous}
+        aria-describedby={anonymous && guessable ? `${uid}-anon` : undefined} /><span>Anonymous</span></label>
     </div>
-    <small class="help" id="{uid}-anon">{anonymous ? 'Nobody sees who voted for what, you included.' : 'Everyone sees who voted for what.'}
-      {#if anonymous && guessable}<span class="warn" data-anon-warning>In a chat this small, people can still work out a vote from the counts changing.</span>{/if}</small>
+    {#if anonymous && guessable}<small class="help warn" id="{uid}-anon" data-anon-warning>In a chat this small, people can work out a vote from the counts.</small>{/if}
     <div class="menu-label">Ends in</div>
     <Segmented label="Ends in" options={POLL_ENDS.map((o) => ({ value: o.value, label: o.label }))} value={ends} onchange={(v) => (ends = v)} />
   </div>
@@ -217,7 +217,7 @@
   .toggles { display: flex; flex-wrap: wrap; gap: 8px 20px; }
   .toggle { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
   .help { color: var(--text-3); font-size: 11px; }
-  .help .warn { color: var(--warn-text); }
+  .help.warn { color: var(--warn-text); }
   .options { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .options li { display: flex; align-items: center; gap: 6px; }
   .options .input { flex: 1; min-width: 0; }

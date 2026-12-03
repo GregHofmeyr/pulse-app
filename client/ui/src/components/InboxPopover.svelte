@@ -9,6 +9,7 @@
   // those still to come (Done or Cancel). Scheduled (#299) lists every chat's scheduled messages. Saved (#315) lists your
   // saved messages, with a search.
   import { clickOutside } from '../lib/actions'
+  import InfoTip from './InfoTip.svelte'
   import { relativeTime } from '../lib/conversations'
   import { badgeText, highlightParts, isItemTab, oneLine, placeLabel, whereLabel, type InboxView } from '../lib/inbox'
   import Icon from './Icon.svelte'
@@ -139,9 +140,9 @@
     {/each}
     {#if reminderError}<p class="error" role="alert">{reminderError}</p>{/if}
     {#if inbox.tab === 'reminders'}
-      {#if !reminders.list.length}<p class="none">No reminders. Right-click a message (or its More) and pick Remind me.</p>{/if}
+      {#if !reminders.list.length}<p class="none">No reminders. <InfoTip inline label="How to set a reminder" tip="Right-click a message (or its More) and pick Remind me." /></p>{/if}
     {:else if inbox.tab === 'scheduled'}
-      <ScheduledList items={scheduled.list} showWhere empty="Nothing scheduled. Use the clock beside the message box to send a message later." />
+      <ScheduledList items={scheduled.list} showWhere empty="Nothing scheduled." emptyTip="Use the clock beside the message box to send a message later." />
     {:else if inbox.tab === 'saved'}
       <SavedList />
     {:else if inbox.tab === 'threads'}
@@ -163,7 +164,7 @@
         {:else if !threads.loaded}
           <Loading />
         {:else}
-          <p class="none">No new replies in threads you started or replied in.</p>
+          <p class="none">No new thread replies. <InfoTip inline label="About threads" tip="New replies in threads you started or replied in show here." /></p>
         {/if}
       {/each}
     {:else if list?.items.length}
@@ -182,7 +183,8 @@
         </button>
       {/each}
     {:else if list && !list.loading && !list.error && !shownReminders.length}
-      <p class="none">{inbox.filter !== null && activeFilter() ? 'Nothing matches this filter in the last 30 days.' : inbox.tab === 'mentions' ? 'No mentions in the last 30 days.' : 'Nothing for you in the last 30 days. Mentions and replies to you land here.'}</p>
+      <p class="none">{inbox.filter !== null && activeFilter() ? 'Nothing matches this filter.' : inbox.tab === 'mentions' ? 'No mentions lately.' : 'Nothing for you lately.'}
+        <InfoTip inline label="About the inbox" tip="Mentions and replies to you from the last 30 days land here." /></p>
     {/if}
     {#if itemTab && list?.error}
       <p class="error" role="alert">{list.error} <button type="button" class="link" onclick={() => void loadMore(itemTab)}>Try again</button></p>

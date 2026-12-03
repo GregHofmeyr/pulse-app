@@ -133,7 +133,7 @@ describe('Report a bug / Suggest an idea (#218)', () => {
       expect(box()).not.toBeNull()
       expect(box()!.checked).toBe(false)
       expect(dialog().textContent).toContain('Attach my mic sample')
-      expect(dialog().textContent).toContain('Your voice')
+      expect(dialog().querySelector<HTMLElement>('.sample')?.dataset.tip).toContain('your voice')
       type('x')
       await send()
       expect(invoke).toHaveBeenCalledWith('submit_report', expect.not.objectContaining({ micSample: expect.anything() }))

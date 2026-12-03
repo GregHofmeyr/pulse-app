@@ -216,7 +216,7 @@ describe('a text channel', () => {
     flushSync()
     const dialog = document.querySelector<HTMLElement>('[role=dialog]')!
     expect(dialog.getAttribute('aria-label')).toBe('Delete #old-stuff')
-    expect(dialog.textContent).toContain('Delete #old-stuff? It moves to Recently deleted for 7 days, where the server owner or you can restore it.')
+    expect(dialog.textContent).toContain('Delete #old-stuff? You can restore it for 7 days.')
     expect(dialog.textContent).not.toContain("can't be undone")
     ;[...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!.click()
     flushSync()
@@ -239,7 +239,7 @@ describe('a text channel', () => {
     rightClick('quotes')
     item('Delete channel…')!.click()
     flushSync()
-    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Delete #quotes? It moves to Recently deleted')
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Delete #quotes? You can restore it')
     ;[...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((b) => b.textContent === 'Delete channel')!.click()
     await settle(4)
     expect(document.querySelector('[role=dialog] [role=alert]')).not.toBeNull()
@@ -452,7 +452,7 @@ describe('a voice channel', () => {
     rightClick('Lounge')
     item('Delete channel…')!.click()
     flushSync()
-    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Delete Lounge? Anyone in it is disconnected. It moves to Recently deleted for 7 days')
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Delete Lounge? Anyone in it is disconnected. You can restore it for 7 days')
   })
 })
 
@@ -472,7 +472,7 @@ describe('a voice channel’s settings (#75)', () => {
     expect(menu()).toBeNull()
     expect(dialog()?.textContent).toContain('Lounge')
     expect(trigger().textContent?.trim()).toBe('Default (64 kbps)')
-    expect(dialog()?.querySelector('[aria-label="About bitrate"]')?.getAttribute('data-tip')).toBe('Higher keeps more detail in voices, but uses more data for everyone in the call.')
+    expect(dialog()?.querySelector<HTMLElement>('.info-tip')?.dataset.tip).toBe('Higher keeps more detail in voices, but uses more data for everyone in the call.')
   })
 
   it('offers_default_and_the_presets_and_a_pick_saves_it', async () => {

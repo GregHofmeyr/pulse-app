@@ -42,7 +42,7 @@
   <div class="backdrop modal-backdrop" role="presentation" data-backdrop onclick={onClose}></div>
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Tidy up sounds" tabindex="-1" use:modal={onClose}>
     <h1 class="modal-title">Tidy up</h1>
-    <p>The least-played sounds here. Delete any you don't need to make room.</p>
+    <p>Least played first. Delete some to make room.</p>
     {#if shown === null}
       <Loading />
     {:else}

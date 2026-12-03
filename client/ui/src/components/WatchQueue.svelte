@@ -6,6 +6,7 @@
   import PersonZone from './PersonZone.svelte'
   import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { clickOutside, portal } from '../lib/actions'
   import { isMediaHash, mediaUrl } from '../lib/emoji'
   import { placeMenu } from '../lib/menuPlace'
@@ -145,7 +146,8 @@
     if (opener && e.target instanceof Node && opener.contains(e.target)) return
     onClose()
   }}>
-  <div class="head">Queue{party.queue.length ? ` · ${party.queue.length}` : ''}</div>
+  <div class="head">Queue{party.queue.length ? ` · ${party.queue.length}` : ''}
+    <InfoTip inline label="About the queue" tip="Paste a link, or drop one on the watch party. Right-click a video for more, drag to reorder." /></div>
   {#if party.queue.length}
     <ol class="rows" aria-label="Up next">
       {#each party.queue as item, i (i + item.video_id)}
@@ -169,9 +171,8 @@
         </li>
       {/each}
     </ol>
-    <p class="tip">Right-click a video for more. Drag to reorder.</p>
   {:else}
-    <p class="empty">Nothing queued. Paste a YouTube or Twitch link, or drop one on the watch party.</p>
+    <p class="empty">Nothing queued.</p>
   {/if}
   <form class="add" onsubmit={add}>
     <input bind:this={input} class="input input-sm" type="url" placeholder="Paste a YouTube or Twitch link" aria-label="Link to add" bind:value={link}
@@ -220,7 +221,7 @@
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .t { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .by { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tip, .empty { margin: 0; font-size: 12px; color: var(--text-3); }
+  .empty { margin: 0; font-size: 12px; color: var(--text-3); }
   .add { display: flex; gap: 6px; }
   .add input { flex: 1; min-width: 0; }
   .sm { height: 28px; padding: 0 10px; font-size: 12px; white-space: nowrap; }

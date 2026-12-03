@@ -84,7 +84,7 @@
         <input class="input" type="number" aria-label="Year" min="1970" max="9999" bind:value={year} disabled={busy} />
       </label>
     {:else}
-      <p class="hint">Votes and added quotes are kept. Pick how long it runs this time.</p>
+      <p class="hint">Votes and added quotes are kept.</p>
     {/if}
     <div class="field">
       <span class="lbl">How long</span>

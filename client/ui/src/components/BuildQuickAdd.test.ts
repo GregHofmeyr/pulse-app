@@ -113,7 +113,7 @@ describe('BuildQuickAdd', () => {
     const field = bar.querySelector<HTMLInputElement>('input.quick-input')!
     expect(field.classList.contains('input')).toBe(true)
     expect(field.getAttribute('aria-label')).toBe('Quick add a build')
-    expect(field.placeholder).toBe('Paste a link or an image, or type a title, then press Enter')
+    expect(field.placeholder).toBe('Paste a link or image, or type a title')
     expect(document.activeElement).toBe(field)
     // the + reads as the accent, the field's mark
     expect(bar.querySelector('.row > .lead')).not.toBeNull()

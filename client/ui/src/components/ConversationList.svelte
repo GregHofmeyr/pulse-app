@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import InfoTip from './InfoTip.svelte'
   import Avatar from './Avatar.svelte'
   import GroupIcon from './GroupIcon.svelte'
   import Name from './Name.svelte'
@@ -214,7 +215,7 @@
     {/if}
     {#if !cat.collapsed}
       {#each sec.items as c (c.channel.id)}{@render row(c)}{/each}
-      {#if !sec.items.length}<p class="none">Drag a conversation here, or right-click it to move it.</p>{/if}
+      {#if !sec.items.length}<p class="none">Nothing here yet. <InfoTip inline label="How to fill a category" tip="Drag a conversation here, or right-click it to move it." /></p>{/if}
     {:else}
       <!-- folded: only the one you're in stays in sight -->
       {#each sec.items.filter((c) => c.channel.id === activeId) as c (c.channel.id)}{@render row(c)}{/each}
@@ -229,7 +230,7 @@
     {#each sections.rest as c (c.channel.id)}{@render row(c)}{/each}
   </div>
   {#if !list.length}
-    <p class="empty">No conversations yet. Say hi to someone from Your people.</p>
+    <p class="empty">No conversations yet. <InfoTip inline label="How to start one" tip="Say hi to someone from Your people." /></p>
   {/if}
 </div>
 

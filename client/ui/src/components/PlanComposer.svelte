@@ -34,7 +34,6 @@
     prefill?: string | null
     onClose: () => void
   } = $props()
-  const uid = $props.id()
 
   const SIZE = { width: 420, height: 470 }
   const style = untrack(() => popoverStyle(anchor.getBoundingClientRect(), SIZE, { width: window.innerWidth, height: window.innerHeight }))
@@ -110,14 +109,12 @@
   <div class="body">
     <div class="row">
       <div class="field"><span class="menu-label" aria-hidden="true">Day</span><DateField bind:value={date} label="Day" min={toDay(new Date())} /></div>
-      <label class="field"><span class="menu-label">Time</span><input class="input input-sm" type="time" bind:value={time} aria-label="Time" /></label>
-      <label class="field"><span class="menu-label">Ends</span><input class="input input-sm" type="time" bind:value={ends} aria-label="Ends (optional)" /></label>
+      <label class="field" data-tip="In your time zone. Everyone sees it in theirs."><span class="menu-label">Time</span><input class="input input-sm" type="time" bind:value={time} aria-label="Time" /></label>
+      <label class="field" data-tip="Optional"><span class="menu-label">Ends</span><input class="input input-sm" type="time" bind:value={ends} aria-label="Ends (optional)" /></label>
     </div>
-    <small class="help">In your own time; everyone sees it in theirs. The end is optional.</small>
-    <label class="field"><span class="menu-label">Place</span>
-      <input class="input input-sm" bind:value={place} maxlength={PLAN_LIMITS.placeChars} placeholder="Optional: a town or venue" aria-label="Place" aria-describedby="{uid}-place" />
+    <label class="field" data-tip="A town or city gets a weather forecast once the day is within two weeks."><span class="menu-label">Place</span>
+      <input class="input input-sm" bind:value={place} maxlength={PLAN_LIMITS.placeChars} placeholder="Optional: a town or venue" aria-label="Place" />
     </label>
-    <small class="help" id="{uid}-place">A town or city gets a forecast once the day is within two weeks.</small>
     <label class="field grow"><span class="menu-label">Note</span>
       <textarea class="input input-sm note" bind:value={note} maxlength={PLAN_LIMITS.noteChars} placeholder="Optional" aria-label="Note"></textarea>
     </label>
@@ -140,7 +137,6 @@
   .field .menu-label { padding: 0 2px; }
   .grow { flex: 1; min-height: 90px; }
   .note { flex: 1; resize: none; min-height: 72px; font: inherit; }
-  .help { color: var(--text-3); font-size: 11px; margin-bottom: 4px; }
   .foot { display: flex; align-items: center; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
   .error { flex: 1; margin: 0; color: var(--danger-text); font-size: 12px; }
   .post { margin-left: auto; }

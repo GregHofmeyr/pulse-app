@@ -350,7 +350,7 @@ describe('BuildsChannel: gallery and list', () => {
     pages = [[]]
     await show()
     expect(document.querySelector('.empty')?.textContent).toContain('No builds yet')
-    expect(document.querySelector('.empty')?.textContent).toContain('+ Add build')
+    expect(document.querySelector<HTMLElement>('.empty .info-tip')?.dataset.tip).toContain('+ Add build')
   })
 
   it('the empty state sits in the same place in gallery and list (no jump on switching)', async () => {

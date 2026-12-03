@@ -136,7 +136,7 @@
     <div class="backdrop modal-backdrop" role="presentation" data-backdrop onclick={cancel}></div>
     <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Archive {countText}" tabindex="-1" use:modal={cancel}>
       <h1 class="modal-title">Archive {countText}?</h1>
-      <p>They're hidden from the list but stay searchable, and each can be restored.</p>
+      <p>They stay searchable and can be restored.</p>
       <ul>
         {#each preview.builds.slice(0, SHOWN) as b (b.message_id)}<li>{b.title}</li>{/each}
       </ul>

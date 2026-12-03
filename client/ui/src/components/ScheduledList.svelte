@@ -3,6 +3,7 @@
   // go for a failed one. Edit opens the text and time in place (Save, or Escape to leave it); Send now posts it at
   // once; Delete drops it. A failed one given a new time waits again.
   import DateField from './DateField.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { toDay } from '../lib/calendar'
   import { fieldsToIso, isoToFields } from '../lib/plan'
   import { whenLabel, whenReady } from '../lib/schedule'
@@ -11,12 +12,14 @@
   import { errorText } from '../lib/tauri'
   import type { ScheduledMessage } from '../lib/protocol/ScheduledMessage'
 
-  let { items, showWhere = false, empty }: {
+  let { items, showWhere = false, empty, emptyTip }: {
     items: readonly ScheduledMessage[]
     /** Name each one's chat (the list of all of them). */
     showWhere?: boolean
     /** What an empty list says. */
     empty: string
+    /** How to add one, on an (i) beside the empty line. */
+    emptyTip?: string
   } = $props()
 
   const nowMs = $derived(Date.parse(clock.nowIso))
@@ -101,7 +104,7 @@
     {/each}
   </ul>
 {:else}
-  <p class="none">{empty}</p>
+  <p class="none">{empty}{#if emptyTip} <InfoTip inline label="How to schedule a message" tip={emptyTip} />{/if}</p>
 {/if}
 
 <style>
