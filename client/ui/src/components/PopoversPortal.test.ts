@@ -42,7 +42,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0))
 const key = (el: Element, k: string, init: KeyboardEventInit = {}) =>
   el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }))
 const focusables = (el: HTMLElement) =>
-  [...el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+  [...el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((e) => e.tabIndex >= 0) // as lib/actions: a Segmented's unpicked options are -1
 
 function showComposer() {
   cmp = mount(Composer, {

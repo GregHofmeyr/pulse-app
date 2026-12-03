@@ -53,12 +53,10 @@
   }
   const TABS: { value: PickerTab; label: string }[] = [{ value: 'emoji', label: 'Emoji' }, { value: 'gifs', label: 'GIFs' }]
 
+  // Segmented switches the tab and moves the focus on its arrows; here they only stop, so the picker's own arrows
+  // (which move in its grid) don't see them too
   function tabKeys(e: KeyboardEvent) {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-    e.preventDefault()
-    e.stopPropagation() // the picker's own arrows move in its grid
-    setTab(tab === 'emoji' ? 'gifs' : 'emoji')
-    void Promise.resolve().then(() => document.querySelector<HTMLElement>('.emoji-popover .tabs [aria-checked="true"]')?.focus())
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation()
   }
 </script>
 

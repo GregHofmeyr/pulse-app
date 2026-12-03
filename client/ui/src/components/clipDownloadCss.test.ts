@@ -15,10 +15,10 @@ describe('the clip download icon', () => {
     const base = rule(own, /\.clip-dl\.[\w-]+/)
     expect(base).toMatch(/position: ?absolute/)
     expect(base).toMatch(/top: ?8px/)
-    expect(base).toMatch(/width: ?28px/)
-    expect(base).toMatch(/height: ?28px/)
-    expect(base).toMatch(/border-radius: ?var\(--radius-sm\)/)
-    expect(base).toMatch(/background: ?rgba\(0, ?0, ?0, ?\.6\)/)
+    // its size, corner and dark glass are the shared overlay icon button's, the same classes as the full-screen button
+    const look = 'icon-btn icon-btn-sm icon-btn-overlay'
+    expect(readFileSync(resolve(__dirname, 'ClipDownload.svelte'), 'utf8')).toContain(`class="clip-dl ${look}"`)
+    expect(readFileSync(resolve(__dirname, 'ClipCard.svelte'), 'utf8')).toContain(`class="fs ${look}"`)
     expect(base).toMatch(/opacity: ?0/)
     expect(rule(own, /\.clip-dl\.[\w-]+:focus-visible/)).toMatch(/opacity: ?1/)
   })
