@@ -69,11 +69,11 @@
 </div>
 {#if moreOpen}
   <!-- outside the bar (which clips), under its right end -->
-  <div class="select-more" role="menu" aria-label="More actions" tabindex="-1" bind:this={menuEl} onkeydown={menuKey} use:clickOutside={(e) => closeMore(e.type === 'keydown')}>
+  <div class="select-more menu-surface" role="menu" aria-label="More actions" tabindex="-1" bind:this={menuEl} onkeydown={menuKey} use:clickOutside={(e) => closeMore(e.type === 'keydown')}>
     {#each actions as a (a.key)}
-      <button type="button" role="menuitem" class="item" class:danger={a.danger} disabled={busy || a.disabled} onclick={() => pickMore(a.run)}><Icon name={a.icon} size={14} /><span class="item-label">{a.label}</span></button>
+      <button type="button" role="menuitem" class="menu-item" class:danger={a.danger} disabled={busy || a.disabled} onclick={() => pickMore(a.run)}><Icon name={a.icon} size={14} /><span class="item-label">{a.label}</span></button>
     {/each}
-    <button type="button" role="menuitem" class="item" disabled={busy || count === 0} onclick={() => pickMore(onClear)}><span class="item-label">Clear</span></button>
+    <button type="button" role="menuitem" class="menu-item" disabled={busy || count === 0} onclick={() => pickMore(onClear)}><span class="item-label">Clear</span></button>
   </div>
 {/if}
 
@@ -104,11 +104,9 @@
     .act { display: none; }
   }
   /* More's menu: under the bar's right end (the header's wrapper is its box), never wider than the view */
-  .select-more { position: absolute; top: 100%; right: 8px; z-index: 4; display: flex; flex-direction: column; min-width: 160px; max-width: calc(100% - 16px); padding: 4px; box-sizing: border-box; background: var(--bg-2); border: 1px solid var(--bg-3); border-radius: var(--radius-sm); box-shadow: var(--shadow-2); }
-  .item { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-  .item:hover:not(:disabled), .item:focus-visible { background: var(--bg-3); }
-  .item:disabled { color: var(--text-3); cursor: default; }
-  .item.danger:not(:disabled) { color: var(--danger-text); }
-  .item :global(svg) { flex-shrink: 0; }
+  .select-more { position: absolute; top: 100%; right: 8px; z-index: 4; min-width: 160px; max-width: calc(100% - 16px); box-sizing: border-box; }
+  .menu-item { min-width: 0; }
+  .menu-item:disabled { color: var(--text-3); cursor: default; }
+  .menu-item :global(svg) { flex-shrink: 0; }
   .item-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
