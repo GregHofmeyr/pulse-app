@@ -186,7 +186,8 @@ describe('the inbox (#306)', () => {
     pages.all = { items: [], unread: 0 }
     ready(0)
     await show()
-    expect(document.querySelector('.none')?.textContent).toContain('Mentions and replies to you land here')
+    expect(document.querySelector('.none')?.textContent).toContain('Nothing for you lately.')
+    expect(document.querySelector<HTMLElement>('.none .info-tip')?.dataset.tip).toContain('Mentions and replies to you')
   })
 })
 

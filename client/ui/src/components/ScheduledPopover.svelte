@@ -29,7 +29,7 @@
 
 <div use:portal bind:this={el} class="sched-pop menu-surface pop-in" role="dialog" aria-label="Scheduled messages" tabindex="-1" style={pos} use:clickOutside={onClose} onkeydown={key}>
   <h2>Scheduled</h2>
-  <div class="list"><ScheduledList {items} empty="Nothing scheduled here. Use the clock beside the message box to send one later." /></div>
+  <div class="list"><ScheduledList {items} empty="Nothing scheduled here." emptyTip="Use the clock beside the message box to send one later." /></div>
 </div>
 
 <style>

@@ -4,6 +4,7 @@
   // or Escape to leave it); Remove drops it. One whose message is deleted or out of your reach says so, with your note,
   // and nothing of the message.
   import PersonZone from './PersonZone.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { relativeTime } from '../lib/conversations'
   import { placeLabel } from '../lib/inbox'
   import { closeInbox } from '../lib/inbox.svelte'
@@ -111,7 +112,7 @@
 {:else if bookmarks.list.length}
   <p class="none">Nothing saved matches that.</p>
 {:else}
-  <p class="none">Nothing saved yet. Right-click a message (or its More) and pick Save message.</p>
+  <p class="none">Nothing saved yet. <InfoTip inline label="How to save a message" tip="Right-click a message (or its More) and pick Save message." /></p>
 {/if}
 
 <style>
