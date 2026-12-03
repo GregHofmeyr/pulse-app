@@ -24,6 +24,36 @@ export type PatchNotes = {
 }
 
 export const patchNotes: PatchNotes = {
+  id: '0.2.26',
+  version: '0.2.26',
+  date: '3 December 2026',
+  new: [
+    'Forward a build to a chat: it shows as a card that opens the build\'s page',
+    'Skill Issue badge: edit the same quote three times in two minutes. We see you',
+    'If voice can\'t fix itself, a "Can\'t hear someone? Rejoin" button shows up',
+  ],
+  fixes: [
+    'A new build shows up in the builds list straight away, even while you\'re searching',
+    'In the forward picker the build\'s title is no longer hidden behind the search bar',
+    'Animated profile pictures and banners on cards play on hover on Linux',
+    'The launch animation is quicker, and still plays if you click away',
+  ],
+  qol: [
+    'Much less text everywhere: explanations moved into small ⓘ tips you can hover',
+    'Every on/off setting looks the same: name on the left, switch on the right',
+    'Buttons, tabs, titles, labels and error messages look the same across the app',
+    'Tabs that switch a panel share one look; picked options share another',
+    'Go Live\'s resolution and frame rate are quick pill buttons, and the arrow keys work in every row of pills',
+    'Dialogs close one way: Cancel, or the X when there\'s no Cancel',
+    'Video controls are easier to read over bright streams and clips',
+    'One loading spinner, one unread count and one LIVE badge everywhere',
+    'The volume mixer opens with only Calls expanded',
+  ],
+  message: 'Less reading, more Pulse ✨\nThanks for testing, keep the reports coming 💜',
+}
+
+/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
+export const previousPatchNotes: PatchNotes | null = {
   id: '0.2.25',
   version: '0.2.25',
   date: '1 December 2026',
@@ -39,34 +69,4 @@ export const patchNotes: PatchNotes = {
     'F1, Sports and the Podium Prophet and Squad Win badges are gone, to keep Pulse focused',
   ],
   message: 'Smoother on Linux 🐧\nAnd a tidier Pulse',
-}
-
-/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
-export const previousPatchNotes: PatchNotes | null = {
-  id: '0.2.24',
-  version: '0.2.24',
-  date: '1 December 2026',
-  new: [
-    'A "you sound quiet" hint in voice, with a one-click button to turn on auto gain',
-    'An "echo detected" hint when your mic is picking up your speakers',
-    'Bug reports can include your mic sample from Voice settings (only if you tick it), so we can hear what went wrong',
-    'Put your pinned DMs in your own order: drag them, or Move up / Move down in their menu',
-    'Squad Win badge: win Deadlock matches alongside people from your servers. A slow burn all the way to Mythical',
-    'Right-click a person anywhere for their menu, including in who reacted to a message',
-    'Builds: sort the list, forward comments, and play in the pop-out. A build\'s author can remove comments on it',
-  ],
-  fixes: [
-    'Voice heals itself: if someone\'s audio stalls, Pulse quietly reconnects you',
-    'Deafening stops downloading everyone\'s audio, streams you\'re watching included',
-    'Unwatching and quickly rewatching a stream plays its sound again',
-    'Going live uses less CPU',
-    'Menus and pop-ups are no longer cut off at the edge of a panel',
-    'A screen that hits an error can no longer freeze the window',
-  ],
-  qol: [
-    'Long settings pages and menus are split into sections, with shorter help text',
-    'The Settings list is grouped, and the Sounds and Ringtone pickers are more compact',
-    'Keyboard focus no longer gets stuck on hidden controls',
-  ],
-  message: 'Voice that looks after itself 🎧\nPlus a pile of polish',
 }
