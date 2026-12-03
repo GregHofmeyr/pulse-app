@@ -3,9 +3,14 @@
   //   c=video: the controls and labels over video (stream tiles, your live tile, the mini-preview, clips, a link's
   //            player, full view), over a bright picture: the worst case for white on dark glass. `dark` for a black one.
   //   c=lists: a server's invites, a few of them (Server settings' list shows none: the harness core has none)
+  //   c=pills: the red counts in the Shell (tabs, inbox, a DM's row) and, with `side`, a server's channel list (mentions
+  //            and a LIVE badge)
   //   c=busy:  the joining spinner on a stage tile, and a picture uploading in the profile editor (the big spinner);
   //            `tiles` for the tiles alone (the editor covers them)
   import ServerInvites from '../src/components/ServerInvites.svelte'
+  import Shell from '../src/routes/Shell.svelte'
+  import ChannelList from '../src/components/ChannelList.svelte'
+  import { inbox } from '../src/lib/inbox.svelte'
   import ClipCard from '../src/components/ClipCard.svelte'
   import ClipPlayer from '../src/components/ClipPlayer.svelte'
   import FullView from '../src/components/FullView.svelte'
@@ -56,6 +61,21 @@
     const list = [inv('aB3dE9xk', me.id, 'valid'), inv('Qw7rT2pp', 'U3', 'valid', { for_user: 'U2' }), inv('Zz1yX0ww', 'U4', 'expired'), inv('Mm5nB6vv', 'U2', 'revoked')]
     core.invoke = (cmd, args, o) => (cmd === 'list_server_invites' ? Promise.resolve(list) : inner(cmd, args, o))
   }
+  // c=pills: the red counts (Home's and a server's tab, the inbox's on the title bar, a DM's row, a channel's mentions)
+  // and the sidebar's LIVE badge, in the Shell (`side` for the server's channel list alone)
+  if (c === 'pills') {
+    const ch = (id: string, kind: string, name: string | null, server: string | null, position = 0) => ({ id, server_id: server, kind, name, position })
+    const read = (id: string, unread: number, mentions: number) => ({ channel_id: id, last_read_message_id: null, unread, mentions })
+    app.state = {
+      ...app.state,
+      channels: { T1: ch('T1', 'text', 'general', 'S1'), T2: ch('T2', 'text', 'clips-and-memes', 'S1', 1), V1: ch('V1', 'voice', 'Lounge', 'S1', 2), D1: ch('D1', 'dm', null, null), D2: ch('D2', 'dm', null, null) },
+      reads: { T1: read('T1', 4, 2), T2: read('T2', 120, 12), D1: read('D1', 3, 0), D2: read('D2', 140, 0) },
+      dmMembers: { D1: [me.id, twin.id], D2: [me.id, 'U2'] },
+      voice: { V1: ['U2', 'U3'].map((u) => ({ user_id: u, flags: { muted: false, deafened: false } })) },
+      streams: { V1: { U2: info('U2', 'live') } },
+    } as never
+    inbox.unread = 7
+  }
   const st = new ProfileEditorState(profile)
   if (c === 'busy') {
     st.uploading.avatar = true
@@ -79,6 +99,10 @@
     <div class="full"><FullView channelId="V1" streamer="U3" serverId="S1" onMessage={noop} onVoiceSettings={noop} /></div>
     <div class="mini" style:--area-top="0px" style:--area-right="0px" style:--area-bottom="0px" style:--area-left="0px"><MiniPreview channelId="V1" streamer="U2" /></div>
   </div>
+{:else if c === 'pills' && q.has('side')}
+  <aside class="side"><ChannelList serverId="S1" activeChannelId="T1" voiceChannelId={null} speaking={new Set()} onSelect={noop} onJoinVoice={noop} onMessage={noop} onVoiceSettings={noop} /></aside>
+{:else if c === 'pills'}
+  <Shell user={me as never} onLogout={noop} />
 {:else if c === 'lists'}
   <div class="lists"><ServerInvites server={{ ...servers[0], owner_id: me.id } as never} /></div>
 {:else if c === 'busy'}
@@ -102,6 +126,7 @@
   .cell.wide { aspect-ratio: auto; }
   .full { grid-column: 1 / -1; position: relative; height: 420px; display: flex; flex-direction: column; }
   .mini { position: relative; height: 200px; }
+  .side { width: 260px; height: 100vh; overflow: auto; background: var(--bg-1); }
   .lists { width: 720px; padding: 32px; background: var(--bg-1); }
   .busy { display: flex; gap: 12px; padding: 12px; }
   .busy .tile { position: relative; width: 260px; height: 160px; background: var(--bg-2); border-radius: var(--radius-lg); }
