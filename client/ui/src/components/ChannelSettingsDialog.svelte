@@ -3,6 +3,7 @@
   // model, as for renaming). For now its audio bitrate: everyone publishing in the channel sends at it, and a call in
   // progress switches at once. A pick saves straight away, like Settings; everyone hears ChannelUpdated.
   import { untrack } from 'svelte'
+  import InfoTip from './InfoTip.svelte'
   import { modal } from '../lib/actions'
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
@@ -44,10 +45,9 @@
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Channel settings" tabindex="-1" use:modal={onClose}>
     <h1 class="modal-title">Channel settings</h1>
     <p class="name">{live.name}</p>
-    <div class="settings-field"><span class="settings-label">BITRATE</span>
+    <div class="settings-field"><span class="settings-label">BITRATE<InfoTip inline label="About bitrate" tip="Higher keeps more detail in voices, but uses more data for everyone in the call." /></span>
       <Select label="Bitrate" bind:value options={bitrateChoices} onchange={save} />
     </div>
-    <p class="hint">Higher keeps more detail in voices, but uses more data for everyone in the call.</p>
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-primary" onclick={onClose}>Done</button>
@@ -61,8 +61,6 @@
   .modal { width: min(400px, 100%); overflow: visible; }
   p { margin: 0; overflow-wrap: anywhere; }
   .name { margin-top: -8px; font-size: 14px; color: var(--text-2); }
-  /* as in Voice & Audio */
-  .hint { margin: -4px 0 0; font-size: 12px; color: var(--text-3); }
   .err { font-size: 13px; color: var(--danger-text); }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 </style>

@@ -472,7 +472,7 @@ describe('a voice channel’s settings (#75)', () => {
     expect(menu()).toBeNull()
     expect(dialog()?.textContent).toContain('Lounge')
     expect(trigger().textContent?.trim()).toBe('Default (64 kbps)')
-    expect(dialog()?.textContent).toContain('Higher keeps more detail in voices, but uses more data for everyone in the call.')
+    expect(dialog()?.querySelector('[aria-label="About bitrate"]')?.getAttribute('data-tip')).toBe('Higher keeps more detail in voices, but uses more data for everyone in the call.')
   })
 
   it('offers_default_and_the_presets_and_a_pick_saves_it', async () => {

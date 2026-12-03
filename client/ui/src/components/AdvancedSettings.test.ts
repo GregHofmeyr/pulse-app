@@ -30,7 +30,7 @@ describe('AdvancedSettings: sign out other devices', () => {
     expect(document.body.textContent).toContain('Sessions')
     click('Sign out all other devices')
     expect(calls('logout_others')).toHaveLength(0)
-    expect(document.body.textContent).toMatch(/sure/i)
+    expect(document.body.textContent).toMatch(/Sign out every other device\?/)
   })
 
   it('cancel leaves every device signed in', () => {
@@ -94,7 +94,7 @@ describe('AdvancedSettings: send crash reports automatically', () => {
     show()
     await nextTask(); flushSync()
     expect(box().checked).toBe(true)
-    expect(document.body.textContent).toMatch(/asked/i) // the hint says what off means
+    expect(document.querySelector('[aria-label="About crash reports"]')!.getAttribute('data-tip')).toMatch(/asked/i) // its (i) says what off means
   })
 
   it('shows off when it was turned off', async () => {

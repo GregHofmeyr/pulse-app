@@ -73,7 +73,7 @@
           placeholder={twoFactorOn ? '6-digit code or recovery code' : 'only if two-factor is on'} />
       </label>
     {/if}
-    <p class="q">Every other device signed in to this account goes back to the login screen. This one stays signed in.</p>
+    <p class="q">Your other devices will be signed out.</p>
     <div class="actions">
       <button class="btn btn-primary" disabled={busy}>Change</button>
       <button type="button" class="btn btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>

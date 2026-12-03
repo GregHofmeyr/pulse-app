@@ -1,5 +1,6 @@
 <script lang="ts">
   import { diagUi, setDiagOverlay } from '../lib/stream/diag.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/tauri'
   import TwoFactorSettings from './TwoFactorSettings.svelte'
@@ -55,25 +56,23 @@
   <div class="settings-field">
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={diagUi.on} onchange={(e) => setDiagOverlay(e.currentTarget.checked)} />
-      <span>Stream diagnostics</span>
+      <span>Stream diagnostics<InfoTip inline label="About stream diagnostics" tip="Live numbers on streams you share or watch. They're always written to the log for bug reports." /></span>
     </label>
-    <p class="hint">Shows live numbers on streams you share or watch. They are always written to the log for bug reports.</p>
   </div>
 
   <div class="settings-field">
     <label class="row">
       <input type="checkbox" role="switch" class="switch" checked={autoSend ?? false} disabled={autoSend === null}
         onchange={(e) => setAutoSend(e.currentTarget.checked)} />
-      <span>Send crash reports automatically</span>
+      <span>Send crash reports automatically<InfoTip inline label="About crash reports" tip="After a crash, a report with the app log goes to the server when you next sign in. Off, it's saved on this computer and you're asked first." /></span>
     </label>
-    <p class="hint">If Pulse crashes or closes unexpectedly, a report with the app log goes to the server the next time you sign in. Off: it is saved on this computer and you're asked whether to send it.</p>
     {#if reportError}<p class="err" role="alert">{reportError}</p>{/if}
   </div>
 
   <div>
     <h3 class="settings-section-title">Sessions</h3>
     {#if confirming}
-      <p class="q">Are you sure? Every other device signed in to this account goes back to the login screen. This one stays signed in.</p>
+      <p class="q">Sign out every other device? This one stays signed in.</p>
       <div class="actions">
         <button class="btn btn-secondary btn-danger-text" disabled={busy} onclick={signOutOthers}>Sign out</button>
         <button class="btn btn-secondary" disabled={busy} onclick={() => (confirming = false)}>Cancel</button>
@@ -94,7 +93,6 @@
   /* the pane's 20px gap plus this: the 28px between sections it had */
   .row { display: flex; align-items: center; gap: 10px; font-weight: 600; }
   /* under the switch's label, not the switch (44px wide, then the row's 10px gap) */
-  .hint { margin: -2px 0 0 54px; font-size: 12px; color: var(--text-3); }
   .q { margin: 0 0 10px; font-size: 13px; color: var(--text-2); }
   .actions { display: flex; gap: 8px; }
   .ok { margin: 10px 0 0; font-size: 13px; color: var(--text-2); }
