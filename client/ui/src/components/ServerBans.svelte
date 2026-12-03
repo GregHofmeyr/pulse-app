@@ -2,6 +2,7 @@
   // Server settings → Bans (#80), the owner's: who's banned, newest first, with when. A banned person can't join again,
   // even by invite. Unban is on their right-click menu (ContextMenu / Shift+F10 from the keyboard). Asked when the pane opens and again on BansChanged (a ban or unban on any of the owner's devices).
   import { untrack } from 'svelte'
+  import InfoTip from './InfoTip.svelte'
   import Avatar from './Avatar.svelte'
   import Name from './Name.svelte'
   import PersonMenu from './PersonMenu.svelte'
@@ -50,9 +51,8 @@
 </script>
 
 <section class="settings-pane" data-server-bans>
-  <h2>Bans</h2>
+  <h2>Bans<InfoTip label="About bans" tip="They can't join again until you unban them. Right-click a member to ban them, or someone here to unban." /></h2>
   {#if rows.length}
-    <p class="hint">They can't join again until you unban them. Right-click someone to.</p>
     <ul class="list" aria-label="Banned from {server.name}">
       {#each rows as b (b.id)}
         <li><div class="row hover-row" role="presentation" data-banned={b.id} onpointerenter={() => (hovered = b.id)} onpointerleave={() => { if (hovered === b.id) hovered = null }}
@@ -66,14 +66,13 @@
       {/each}
     </ul>
   {:else if bans}
-    <p class="empty">Nobody's banned. Right-click a member to ban them.</p>
+    <p class="empty">Nobody's banned.</p>
   {/if}
   {#if error}<p class="err" role="alert">{error}</p>{/if}
 </section>
 <PersonMenu {menu} onUnban={unban} onClose={() => (menu = null)} />
 
 <style>
-  .hint { margin: -12px 0 0; color: var(--text-3); font-size: 12px; }
   .list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
   .row { min-height: 48px; padding: 6px 10px; border-radius: var(--radius-md); display: flex; align-items: center; gap: 12px; }
   .row:hover { background: var(--bg-2); --ring: var(--bg-2); }

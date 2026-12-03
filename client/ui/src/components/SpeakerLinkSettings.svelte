@@ -2,6 +2,7 @@
   // Server settings → Quote speakers: plain names linked to members (spec §3.4). Anyone can undo a
   // link or point it at someone else; lines keep their original name either way.
   import PersonZone from './PersonZone.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import { suggest } from '../lib/mentions'
@@ -50,11 +51,10 @@
 </script>
 
 <section class="settings-pane">
-  <h2>Quote speakers</h2>
-  <p class="hint">Names in quotes that belong to a member. Undoing a link puts the plain name back on its lines.</p>
+  <h2>Quote speakers<InfoTip label="About quote speakers" tip="Names in quotes that belong to a member: link one from a quote line's menu. Undo puts the plain name back on its lines." /></h2>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if links.length === 0}
-    <p class="empty">No names are linked yet. Link one from a quote line's menu.</p>
+    <p class="empty">No names are linked yet.</p>
   {:else}
     <ul class="settings-list">
       {#each links as l (l.name_key)}
@@ -88,7 +88,6 @@
 
 <style>
   /* close under the title, as a subtitle */
-  .hint { margin: -12px 0 0; color: var(--text-3); font-size: 12px; }
   .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
   /* the list is the shared .settings-list (app.css) */

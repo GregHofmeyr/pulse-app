@@ -3,6 +3,7 @@
   // server's text channels, or none (the default: nothing posts), and switches post-match cards, the weekly rank
   // movers and patch notes (all on); everyone else sees the choice.
   import Select from './Select.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import type { Server } from '../lib/protocol/Server'
@@ -50,9 +51,10 @@
   const nameOf = (id: string | null) => (id ? (app.state.channels[id]?.name ?? 'a channel') : null)
 </script>
 
+<!-- a page like its siblings: the title, its detail in the (i) -->
+<section class="settings-pane">
+<h2>Deadlock<InfoTip label="About the Deadlock channel" tip="Members who linked Steam get Deadlock cards in this channel, from deadlock-api.com. Each member chooses what of theirs is shared." /></h2>
 <div class="settings-field">
-  <h3 class="settings-section-title">Deadlock channel</h3>
-  <p class="hint">Members who linked Steam get Deadlock cards here, from deadlock-api.com. Each member chooses what of theirs is shared.</p>
   {#if owner}
     <label class="pick">Channel
       <Select size="sm" label="Deadlock channel" disabled={!current || saving} value={current?.channel_id ?? ''}
@@ -63,9 +65,8 @@
         <label class="row">
           <input type="checkbox" role="switch" class="switch" data-kind={k.key} checked={current[k.key]} disabled={saving}
             onchange={(e) => void save({ [k.key]: e.currentTarget.checked })} />
-          <span>{k.label}</span>
+          <span>{k.label}<InfoTip inline label="About {k.label}" tip={k.help} /></span>
         </label>
-        <small class="sub">{k.help}</small>
       {/each}
     {/if}
   {:else if current}
@@ -73,13 +74,13 @@
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </div>
+</section>
 
 <style>
   p { margin: 0; color: var(--text-2); font-size: 13px; }
   .pick, .row { display: flex; align-items: center; gap: 8px; font-weight: 600; }
   /* the dropdown (#455): wide enough for a channel name, never past the pane */
   .pick :global(.select) { flex: 1; min-width: 180px; max-width: 320px; }
-  .sub { margin-left: 24px; color: var(--text-3); }
   .now { color: var(--text); }
   .error { color: var(--danger-text); }
 </style>

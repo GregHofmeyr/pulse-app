@@ -23,11 +23,7 @@
 <section class="settings-pane">
   <h2>Transfer ownership</h2>
   <div class="danger">
-    <p>
-      Hand <strong>{server.name}</strong> to someone else in it. They become its owner, with everything only the owner
-      can do (removing people, archiving channels, deleting the server), and you become a member like anyone else, free
-      to leave. Only they can hand it back.
-    </p>
+    <p data-tip="They can remove people, archive channels and delete the server. You become a member like anyone else, free to leave.">Only the new owner of <strong>{server.name}</strong> can hand it back.</p>
     {#if options.length}
       <Select bind:value={picked} label="New owner" options={[{ value: null, label: 'Choose someone' }, ...options]} />
       <div class="actions">
@@ -35,7 +31,7 @@
           onclick={() => { if (chosen) ui.serverAction = { kind: 'transfer', serverId: server.id, userId: chosen } }}>Transfer ownership</button>
       </div>
     {:else}
-      <p>There's nobody else in it to hand it to yet.</p>
+      <p>Nobody else is in it yet.</p>
     {/if}
   </div>
 </section>

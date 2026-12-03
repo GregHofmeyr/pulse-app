@@ -28,15 +28,9 @@
   <h2>Leave server</h2>
   <div class="danger">
     {#if owner}
-      <p>
-        You own <strong>{server.name}</strong>, so you can't leave it: hand it to someone else first (Transfer
-        ownership), then leave. Or delete it (Delete server).
-      </p>
+      <p>You own <strong>{server.name}</strong>, so you can't leave it: transfer ownership or delete it first.</p>
     {:else}
-      <p>
-        Leaving <strong>{server.name}</strong> disconnects you from its voice channels, and its unread counts and
-        mentions go from your inbox. Your messages stay. It leaves your server list, and you'll need an invite to come back.
-      </p>
+      <p data-tip="You leave its voice channels, and its unreads go from your inbox. Your messages stay.">You'll need an invite to come back to <strong>{server.name}</strong>.</p>
       {#if error}<p class="err" role="alert">{error}</p>{/if}
       <div class="actions">
         <button type="button" class="btn btn-danger" disabled={busy} onclick={go}>Leave server</button>

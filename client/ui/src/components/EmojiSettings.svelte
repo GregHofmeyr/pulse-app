@@ -1,5 +1,6 @@
 <script lang="ts">
   import PersonZone from './PersonZone.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import { defaultName, isValidEmojiName, mediaUrl } from '../lib/emoji'
@@ -115,10 +116,9 @@
 
 <section class="settings-pane">
   <header>
-    <h2>Emoji</h2>
+    <h2>Emoji<InfoTip label="About emoji" tip="Anyone in the server can add, rename and delete emoji. PNG, JPEG, GIF or WebP, up to 2 MB." /></h2>
     <span class="count" aria-label="Emoji used">{emoji.length} / {MAX}</span>
   </header>
-  <p class="hint">Anyone in the server can add, rename and delete emoji. PNG, JPEG, GIF or WebP, up to 2 MB.</p>
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -186,8 +186,6 @@
   header { display: flex; align-items: baseline; gap: 12px; }
   h2 { margin: 0; font-size: 20px; font-weight: 600; }
   .count { color: var(--text-3); font-size: 13px; }
-  /* close under the title, as a subtitle */
-  .hint { margin: -12px 0 0; color: var(--text-3); font-size: 12px; }
   .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
   .file { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; align-self: flex-start; border-radius: var(--radius-sm); background: var(--bg-3); font-weight: 600; font-size: 13px; cursor: pointer; }

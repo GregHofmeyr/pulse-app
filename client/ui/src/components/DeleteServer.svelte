@@ -31,11 +31,7 @@
 <section class="settings-pane">
   <h2>Delete server</h2>
   <form class="danger" onsubmit={go}>
-    <p>
-      Deleting <strong>{server.name}</strong> takes it away from everyone at once: its channels, messages, voice,
-      clips, soundboard and emoji. Anyone in its voice channels is disconnected. It stays in your Recently deleted
-      (Settings) for 7 days, where you can restore it with everything in it; after that it's gone for good.
-    </p>
+    <p data-tip="Its channels, messages, voice, clips, soundboard and emoji all go, and anyone in voice is disconnected. Restore it from Settings, Recently deleted.">It goes for everyone at once; you can restore it for 7 days.</p>
     <label>
       <span>Type <strong>{server.name}</strong> to confirm</span>
       <input class="input" type="text" bind:value={typed} autocomplete="off" spellcheck="false" aria-label="Server name" disabled={busy} />

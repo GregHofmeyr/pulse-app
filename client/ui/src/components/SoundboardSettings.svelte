@@ -3,6 +3,7 @@
   // it is. Preview plays it only for you; Edit and Add sound use the soundboard's own dialog; Remove asks first.
   // Anyone in the server may do all of this (as in the soundboard itself).
   import PersonZone from './PersonZone.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { app } from '../lib/store.svelte'
   import { displayName } from '../lib/selectors'
   import { isNotFound, previewPercents } from '../lib/soundboard'
@@ -56,10 +57,9 @@
 
 <section class="settings-pane">
   <header>
-    <h2>Soundboard</h2>
+    <h2>Soundboard<InfoTip label="About the soundboard" tip="Anyone in the server can add, edit and remove sounds. Sounds are up to 6 seconds." /></h2>
     <span class="count" aria-label="Sounds">{sounds.length}</span>
   </header>
-  <p class="hint">Anyone in the server can add, edit and remove sounds. Sounds are up to 6 seconds.</p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <button type="button" class="btn btn-secondary add" onclick={() => (dialog = { kind: 'add', serverId: server.id })}>Add sound</button>
 

@@ -148,7 +148,7 @@ describe('RecentlyDeleted', () => {
     button('Delete #old-stuff now')!.click()
     flushSync()
     expect(invoke).not.toHaveBeenCalledWith('purge_channel', expect.anything())
-    expect(document.body.textContent).toContain("Delete #old-stuff for good? Everything in it goes, and it can't be undone.")
+    expect(document.body.textContent).toContain("Delete #old-stuff for good? It can't be undone.")
     text('Cancel')!.click()
     flushSync()
     expect(invoke).not.toHaveBeenCalledWith('purge_channel', expect.anything())

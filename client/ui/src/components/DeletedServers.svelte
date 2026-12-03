@@ -3,6 +3,7 @@
   // server's deleted channels are in its Server settings (#112). Only you, their owner, see them; Restore brings
   // one back for everyone. Once its 7 days are up it's being deleted for good and can't be restored.
   import { untrack } from 'svelte'
+  import InfoTip from './InfoTip.svelte'
   import { app, clock } from '../lib/store.svelte'
   import { windowFocus } from '../lib/windowFocus.svelte'
   import { api, errorText } from '../lib/tauri'
@@ -63,8 +64,7 @@
 </script>
 
 <section class="settings-pane">
-  <h2>Recently deleted</h2>
-  <p class="hint">Servers you delete stay here for 7 days, with everything in them, then go for good. Only you can restore them.</p>
+  <h2>Recently deleted<InfoTip label="About recently deleted" tip="Servers you delete stay here for 7 days, with everything in them, then go for good. Only you can restore them." /></h2>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if !items}
     {#if !error}<Loading />{/if}
@@ -88,7 +88,6 @@
 </section>
 
 <style>
-  .hint { margin: -12px 0 0; color: var(--text-3); font-size: 12px; }
   .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
   /* the list is the shared .settings-list (app.css) */

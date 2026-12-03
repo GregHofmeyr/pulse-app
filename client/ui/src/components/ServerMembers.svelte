@@ -5,6 +5,7 @@
   // the member list's, so the owner finds Remove from server, Ban and Make owner there. (Who is kept out is under Bans:
   // servers are invite-only, #80.)
   import Avatar from './Avatar.svelte'
+  import InfoTip from './InfoTip.svelte'
   import Name from './Name.svelte'
   import PersonMenu from './PersonMenu.svelte'
   import { app } from '../lib/store.svelte'
@@ -31,8 +32,10 @@
 </script>
 
 <section class="settings-pane">
-  <h2>Members</h2>
-  <p class="hint">{members.length} {members.length === 1 ? 'person' : 'people'}. Right-click someone for what you can do.</p>
+  <header>
+    <h2>Members<InfoTip label="About members" tip="Right-click someone for what you can do." /></h2>
+    <span class="count" aria-label="Members">{members.length}</span>
+  </header>
   <ul class="list" aria-label="Members of {server.name}">
     {#each members as m (m.id)}
       <li><div class="row hover-row" role="presentation" data-user={m.id} onpointerenter={() => (hovered = m.id)} onpointerleave={() => { if (hovered === m.id) hovered = null }}
@@ -50,7 +53,9 @@
 <PersonMenu {menu} onClose={() => (menu = null)} />
 
 <style>
-  .hint { margin: -12px 0 0; color: var(--text-3); font-size: 12px; }
+  header { display: flex; align-items: baseline; gap: 12px; }
+  h2 { margin: 0; font-size: 20px; font-weight: 600; }
+  .count { color: var(--text-3); font-size: 13px; }
   .list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
   .row { min-height: 48px; padding: 6px 10px; border-radius: var(--radius-md); display: flex; align-items: center; gap: 12px; }
   .row:hover { background: var(--bg-2); --ring: var(--bg-2); }

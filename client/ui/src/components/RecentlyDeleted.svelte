@@ -3,6 +3,7 @@
   // server owner and whoever deleted one may restore it (back in its place, with its history); the
   // owner may delete one for good now. The server says who may do what (`can_restore`, `can_purge`).
   import PersonZone from './PersonZone.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { app, clock } from '../lib/store.svelte'
   import { displayName } from '../lib/selectors'
   import { api, errorText } from '../lib/tauri'
@@ -76,8 +77,7 @@
 </script>
 
 <section class="settings-pane">
-  <h2>Recently deleted</h2>
-  <p class="hint">Deleted channels stay here for 7 days, with everything in them, then go for good. The server owner, or whoever deleted one, can restore it.</p>
+  <h2>Recently deleted<InfoTip label="About recently deleted" tip="Deleted channels stay here for 7 days, with everything in them, then go for good. The owner, or whoever deleted one, can restore it." /></h2>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if note}<p class="note" role="status">{note}</p>{/if}
   {#if !items}
@@ -94,7 +94,7 @@
             <small class:held={!!d.held}>{d.held ?? left(d)}</small>
           </div>
           {#if confirming === d.channel.id}
-            <span class="q">Delete {label(d.channel)} for good? Everything in it goes, and it can't be undone.</span>
+            <span class="q">Delete {label(d.channel)} for good? It can't be undone.</span>
             <button class="btn btn-secondary btn-danger-text" disabled={busy} onclick={() => act(d, api.purgeChannel)}>Delete for good</button>
             <button class="btn btn-secondary" disabled={busy} onclick={() => { confirming = null; error = '' }}>Cancel</button>
           {:else}
@@ -112,7 +112,6 @@
 </section>
 
 <style>
-  .hint { margin: -12px 0 0; color: var(--text-3); font-size: 12px; }
   .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty, .note { margin: 0; color: var(--text-3); }
   .note { font-size: 13px; }

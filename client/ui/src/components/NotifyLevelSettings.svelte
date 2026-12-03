@@ -3,6 +3,7 @@
   // right-click menu (#195) with yours ticked, as a radio group like Sound settings' (roving focus, arrows pick).
   // Yours only: nobody else's changes. A channel's own level (its right-click menu or the bell) wins over this one.
   import Icon from './Icon.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import { serverLevel } from '../lib/conversations'
@@ -18,6 +19,7 @@
     nothing: 'No sound or notification for its messages. Unread counts still show.',
   }
   const uid = $props.id()
+  const HELP = 'Just for you. A channel set to its own level (right-click it, or its bell) keeps that one.'
   const level = $derived(serverLevel(app.state, server.id))
   let error = $state('')
   let rows = $state<HTMLElement[]>([])
@@ -45,22 +47,22 @@
 </script>
 
 <section class="settings-pane">
-  <h2>Notifications</h2>
+  <h2>Notifications<InfoTip label="About server notifications" tip={HELP} /></h2>
   <div class="settings-field">
     <div class="levels" role="radiogroup" aria-label="Notifications for {server.name}" aria-describedby="{uid}-help">
       {#each NOTIFY_LEVELS as l, i (l.level)}
         <div class="level" class:selected={level === l.level}>
           <div class="pick" role="radio" aria-checked={level === l.level} tabindex={level === l.level ? 0 : -1}
-            aria-label={l.label} aria-describedby="{uid}-{l.level}" bind:this={rows[i]}
+            aria-label={l.label} aria-describedby="{uid}-{l.level}" data-tip={BLURB[l.level]} bind:this={rows[i]}
             onclick={() => choose(l.level)} onkeydown={(e) => onKey(e, i)}>
             <strong>{l.label}</strong>
-            <small id="{uid}-{l.level}">{BLURB[l.level]}</small>
+            <small class="sr-only" id="{uid}-{l.level}">{BLURB[l.level]}</small>
           </div>
           {#if level === l.level}<Icon name="check" size={16} />{/if}
         </div>
       {/each}
     </div>
-    <small id="{uid}-help">Just for you. A channel set to its own level (right-click it, or its bell) keeps that one.</small>
+    <small class="sr-only" id="{uid}-help">{HELP}</small>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </div>
 </section>

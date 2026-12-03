@@ -4,6 +4,7 @@
   // member their own (the server decides). Asked when the pane opens and again on InvitesChanged (made, used, revoked
   // anywhere). "+ Invite people" opens the Invite dialog.
   import PersonZone from './PersonZone.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { untrack } from 'svelte'
   import Name from './Name.svelte'
   import Icon from './Icon.svelte'
@@ -48,8 +49,7 @@
 </script>
 
 <section class="settings-pane" data-server-invites>
-  <h2>Invites</h2>
-  <p class="hint">{owner ? 'Every invite to this server.' : 'The invites you made.'}</p>
+  <h2>Invites<InfoTip label="About invites" tip={owner ? 'Every invite to this server.' : 'The invites you made.'} /></h2>
   {#if member}
     <button type="button" class="btn btn-secondary add" onclick={() => (ui.inviteTo = server.id)}><Icon name="plus" size={16} /> Invite people</button>
   {/if}
@@ -76,7 +76,6 @@
 </section>
 
 <style>
-  .hint { margin: -12px 0 0; color: var(--text-3); font-size: 12px; }
   .add { align-self: flex-start; }
   .list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
   .row { min-height: 44px; padding: 6px 10px; border-radius: var(--radius-md); display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px 96px 80px; align-items: center; gap: 12px; font-size: 13px; }

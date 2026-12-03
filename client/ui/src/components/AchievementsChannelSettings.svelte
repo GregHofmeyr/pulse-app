@@ -2,6 +2,7 @@
   // Server settings › Achievements (#379): where members' Steam achievement cards go. The owner picks one of the
   // server's text channels, or none (the default: no cards); everyone else sees the choice.
   import Select from './Select.svelte'
+  import InfoTip from './InfoTip.svelte'
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import type { Server } from '../lib/protocol/Server'
@@ -45,9 +46,10 @@
   const nameOf = (id: string | null) => (id ? (app.state.channels[id]?.name ?? 'a channel') : null)
 </script>
 
+<!-- a page like its siblings: the title, its detail in the (i) -->
+<section class="settings-pane">
+<h2>Achievements<InfoTip label="About the achievements channel" tip="When a member who linked Steam unlocks achievements, or finishes a game 100 %, a card goes to this channel. Each member chooses whether to share theirs." /></h2>
 <div class="settings-field">
-  <h3 class="settings-section-title">Achievements channel</h3>
-  <p class="hint">When a member who linked Steam unlocks achievements while playing, or finishes a game 100 %, a card goes here. Each member chooses whether to share theirs.</p>
   {#if owner}
     <label class="pick">Channel
       <Select size="sm" label="Achievements channel" disabled={!loaded || saving} value={current ?? ''}
@@ -58,6 +60,7 @@
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </div>
+</section>
 
 <style>
   p { margin: 0; color: var(--text-2); font-size: 13px; }

@@ -3,6 +3,7 @@
   // wheels (your own Settings). New wheel, then per wheel Edit (rename, its options with the popover's own editor)
   // and Delete (asks first). Spinning happens in a chat, from the wheel button by the message box.
   import { flushSync, onMount } from 'svelte'
+  import InfoTip from './InfoTip.svelte'
   import Icon from './Icon.svelte'
   import Wheel from './Wheel.svelte'
   import WheelEditor from './WheelEditor.svelte'
@@ -133,13 +134,9 @@
 
 <section class="settings-pane" bind:this={pane}>
   <header>
-    <h2>Wheels</h2>
+    <h2>Wheels<InfoTip label="About wheels" tip={server ? 'Anyone in the server can make, edit and delete its wheels, and spin them in its chats.' : 'Only you see these. Spin them in any chat with the wheel button by the message box.'} /></h2>
     <span class="count" aria-label="Wheels">{list.length}</span>
   </header>
-  <p class="hint">
-    {#if server}Anyone in the server can make, edit and delete its wheels, and spin them in its chats.
-    {:else}Only you see these. Spin them in any chat with the wheel button by the message box.{/if}
-  </p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if adding}
     <form class="new" onsubmit={create}>
@@ -206,7 +203,6 @@
   header { display: flex; align-items: baseline; gap: 12px; }
   h2 { margin: 0; font-size: 20px; font-weight: 600; }
   .count { color: var(--text-3); font-size: 13px; }
-  .hint { margin: -12px 0 0; color: var(--text-3); font-size: 12px; }
   .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .empty { margin: 0; color: var(--text-3); }
   .add { align-self: flex-start; }

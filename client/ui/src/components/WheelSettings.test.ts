@@ -53,14 +53,14 @@ describe('WheelSettings', () => {
     expect(document.querySelector('h2')!.textContent).toBe('Wheels')
     expect(names()).toEqual(['Games'])
     expect(document.querySelector('.wheel-list small')!.textContent).toBe('2 options')
-    expect(document.querySelector('.hint')!.textContent).toContain('Anyone in the server')
+    expect(document.querySelector('[aria-label="About wheels"]')!.getAttribute('data-tip')).toContain('Anyone in the server')
   })
 
   it('Just me: your own wheels', async () => {
     await show({ server: null })
     expect(invoke).toHaveBeenCalledWith('list_my_wheels', undefined)
     expect(names()).toEqual(['Tank'])
-    expect(document.querySelector('.hint')!.textContent).toContain('Only you see these')
+    expect(document.querySelector('[aria-label="About wheels"]')!.getAttribute('data-tip')).toContain('Only you see these')
   })
 
   it('+ New wheel names one and opens it for options', async () => {
