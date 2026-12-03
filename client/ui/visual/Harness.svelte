@@ -58,6 +58,7 @@
   import { NAME_EFFECTS } from '../src/lib/nameEffects'
   import { RING_STYLES } from '../src/lib/speakingRing'
   import { me, people, profile, servers, twin } from './fixtures'
+  import GalleryA from './GalleryA.svelte'
 
   const q = new URLSearchParams(location.search)
   const view = q.get('view') ?? 'looks'
@@ -255,6 +256,7 @@
   </div>
 {:else if view === 'invite'}
   <div class="pad"><ServerInviteCard code={q.get('pack') === 'open' ? 'OPEN' : 'SEALED'} /></div>
+{:else if view === 'gallery-a'}<GalleryA />
 {:else if (view === 'full' || view === 'full-server') && fullOpen}
   <FullProfile userId={me.id} serverId={view === 'full-server' ? 'S1' : null} onClose={() => {}} />
 {/if}
