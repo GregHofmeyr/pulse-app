@@ -150,8 +150,9 @@ pub async fn meta(app: &AppHandle, server: &str, ui: Option<diag::ReportUi>) -> 
         .map(|c| &c[..c.len().min(7)])
         .unwrap_or("dev");
     let voice = app.state::<VoiceManager>();
+    let log_dir = app.state::<LogDir>().0.clone();
     // #605: gathered side by side (the CPU sample takes a quarter second; the device list can be slow)
-    let (view, system, defaults, route) = tokio::join!(
+    let (view, system, defaults, route, mic_sample) = tokio::join!(
         voice.report_view(),
         system::gather(),
         tokio::time::timeout(
@@ -162,6 +163,8 @@ pub async fn meta(app: &AppHandle, server: &str, ui: Option<diag::ReportUi>) -> 
             let r = crate::netwatch::Route::now();
             (r, crate::netwatch::path::now(&r))
         }),
+        // a mic sample saved this session, with its context file (a small read)
+        tokio::task::spawn_blocking(move || crate::voice::micsample::RECORDER.report_meta(&log_dir)),
     );
     let (default_input, default_output) = match defaults {
         Ok(Ok(d)) => d,
@@ -183,7 +186,7 @@ pub async fn meta(app: &AppHandle, server: &str, ui: Option<diag::ReportUi>) -> 
         "gateway": format!("{:?}", app.state::<Core>().conn()),
         "voice": app.state::<VoiceManager>().diagnostics().await,
         // a mic sample saved this session (#583): the WAVs stay in the log folder, ask for them
-        "mic_sample": crate::voice::micsample::RECORDER.report_meta(),
+        "mic_sample": mic_sample.ok().flatten(),
         "voice_settings": diag::voice_report(&view),
         "audio_devices": devices,
         "streams": ui.as_ref().and_then(|u| u.stream.clone()),

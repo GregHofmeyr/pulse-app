@@ -2020,14 +2020,25 @@ pub struct MicSampleSaved {
 #[tauri::command]
 pub async fn record_mic_sample(
     core: State<'_, Core>,
+    voice: State<'_, VoiceManager>,
+    mic: State<'_, crate::voice::mictest::MicTest>,
     log_dir: State<'_, crate::reports::LogDir>,
 ) -> Result<MicSampleSaved, String> {
     use crate::voice::devices::INTERNAL_RATE;
-    use crate::voice::micsample::{self, RECORDER, SAMPLES, SECONDS};
+    use crate::voice::micsample::{self, RECORDER, RecordedIn, SAMPLES, SECONDS};
     use std::time::{Duration, Instant};
+    // Who feeds the recorder, and with what (the sample's context): a live call, else the mic test.
+    let recorder_view = async || {
+        let v = voice.report_view().await;
+        if v.state == "in_call" {
+            return Some((RecordedIn::Call, v));
+        }
+        mic.report_view().map(|v| (RecordedIn::MicTest, v))
+    };
     if !RECORDER.start(SAMPLES) {
         return Err("A mic sample is already being recorded.".into());
     }
+    let at_start = recorder_view().await;
     let started = Instant::now();
     let deadline = Duration::from_secs(SECONDS as u64 + 5);
     let (mut last, mut last_change) = (0, started);
@@ -2058,13 +2069,20 @@ pub async fn record_mic_sample(
         micsample::peak_dbfs(&takes.raw),
         micsample::peak_dbfs(&takes.sent),
     );
-    let (raw, sent) = tauri::async_runtime::spawn_blocking(move || micsample::save(&dir, &takes))
+    // as it was when the recording ended (a settings change restarts the mic test, whose new run carries on
+    // recording), else as it began
+    let ctx = recorder_view()
         .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| {
-            tracing::warn!("voice: couldn't save the mic sample: {e}");
-            format!("Couldn't save the mic sample: {e}")
-        })?;
+        .or(at_start)
+        .map(|(at, view)| micsample::SampleContext::new(at, &view, &takes));
+    let (raw, sent) =
+        tauri::async_runtime::spawn_blocking(move || micsample::save(&dir, &takes, ctx.as_ref()))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| {
+                tracing::warn!("voice: couldn't save the mic sample: {e}");
+                format!("Couldn't save the mic sample: {e}")
+            })?;
     RECORDER.saved_at(crate::reports::unix_now());
     tracing::info!(
         seconds = format!("{seconds:.1}"),

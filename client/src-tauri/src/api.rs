@@ -4430,6 +4430,7 @@ mod tests {
                 raw: take.clone(),
                 sent: take,
             },
+            None,
         )
         .unwrap();
         let mut req = pulse_protocol::rest::CreateReportRequest {
