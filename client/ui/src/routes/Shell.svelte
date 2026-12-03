@@ -22,8 +22,7 @@
   import CustomStatusDialog from '../components/CustomStatusDialog.svelte'
   import ServerMenu from '../components/ServerMenu.svelte'
   import BlockDialog from '../components/BlockDialog.svelte'
-  import ServerChip from '../components/ServerChip.svelte'
-  import { STATUS_LABEL, myStatusIn } from '../lib/serverStatus'
+  import ServerSwitcher from '../components/ServerSwitcher.svelte'
   import ServerNameEdit from '../components/ServerNameEdit.svelte'
   import ServerSettings from '../components/ServerSettings.svelte'
   import InviteDialog from '../components/InviteDialog.svelte'
@@ -74,10 +73,9 @@
   import GroupIconCrop from '../components/GroupIconCrop.svelte'
   import { badgeStore, logoClick } from '../lib/badges.svelte'
   import { applyEvent, dropClipJob, setClipJob, setShownChannel, trimHistory } from '../lib/state'
-  import { chatBadge, conversationName, homeBadge, inVoice, isNotes, notesId, serverBadge, watchOpen, type OpenWatch } from '../lib/conversations'
+  import { chatBadge, conversationName, homeBadge, isNotes, notesId, watchOpen, type OpenWatch } from '../lib/conversations'
   import { baseName, displayName, isMember, liveIn } from '../lib/selectors'
   import { CONN_PILL_DELAY_MS, isRefusal } from '../lib/conn'
-  import { avatarColor, initial } from '../lib/avatar'
   import Avatar from '../components/Avatar.svelte'
   import Name from '../components/Name.svelte'
   import { keybindsApi, pageActionFor } from '../lib/keybinds'
@@ -104,7 +102,6 @@
   import { badgeText } from '../lib/inbox'
   import { orderedServers } from '../lib/serverOrder'
   import { moveServerTo, stepServer } from '../lib/serverOrder.svelte'
-  import { railDrag } from '../lib/railDrag'
 
   let { user, onLogout }: { user: User; onLogout: () => void } = $props()
   // rings in the voice list: who's talking, plus whose soundboard sound is playing (render only: never voice.speaking)
@@ -423,14 +420,9 @@
     }
   }
 
-  // in your own order (#185): drag a tab, Alt+Left / Alt+Right on it, or Move left / right in its menu
+  // in your own order (#185): drag one in the server list (#629), Alt+Up / Alt+Down on it, or Move up / down in its menu
   const servers = $derived(orderedServers(app.state.servers, app.state.serverOrder))
   const moved = (p: Promise<string | null>) => void p.then((msg) => msg && say(msg))
-  function tabKeys(e: KeyboardEvent, id: string) {
-    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
-    e.preventDefault()
-    moved(stepServer(id, e.key === 'ArrowLeft' ? -1 : 1))
-  }
   const activeServer = $derived(servers.find((s) => s.id === activeServerId) ?? null)
   const member = $derived(activeServerId ? isMember(app.state, activeServerId) : false)
   const activeChannel = $derived(activeChannelId ? app.state.channels[activeChannelId] : null)
@@ -853,24 +845,13 @@
     <span class="logo" aria-hidden="true" onclick={() => logoClick()}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></svg>
     </span>
-    <nav aria-label="Servers" use:railDrag={{ onDrop: (id, i) => moved(moveServerTo(id, i)), disabled: servers.length < 2 }}>
+    <nav aria-label="Servers">
       <button class="tab" class:active={activeServerId === null} aria-label={callAt === 'home' ? "Home (you're in a call here)" : undefined} onclick={() => { activeServerId = null; activeChannelId = null }}>
         {#if callAt === 'home'}<span class="call-here call-home"><Icon name="home" size={16} />{@render callBadge()}</span>{:else}<Icon name="home" size={16} />{/if} Home{#if home > 0}<span class="pill">{home > 99 ? '99+' : home}</span>{/if}
       </button>
-      <span class="sep"></span>
-      {#each servers as s (s.id)}
-        {@const badge = serverBadge(app.state, s.id, nowIso)}
-        {@const talking = inVoice(app.state, s.id)}
-        <button class="tab" data-server={s.id} class:active={activeServerId === s.id} aria-label={callAt === s.id ? `${s.name} (you're in a call here)` : undefined} onclick={() => selectServer(s.id)}
-          onkeydown={(e) => tabKeys(e, s.id)} oncontextmenu={(e) => { e.preventDefault(); serverMenu = { id: s.id, x: e.clientX, y: e.clientY, opener: e.currentTarget } }}>
-          <!-- its icon (#55) when it has one, else its initial on its colour -->
-          <span class="chip" class:call-here={callAt === s.id} class:pic={!!s.icon_hash} style:background={s.icon_hash ? undefined : avatarColor(s.id)}>{#if s.icon_hash}<ServerChip id={s.id} name={s.name} iconHash={s.icon_hash} still={s.icon_still} size={22} radius="var(--radius-xs)" />{:else}{initial(s.name)}{/if}{#if callAt === s.id}{@render callBadge()}{/if}{#if myStatusIn(app.state, s.id)}{@const st = myStatusIn(app.state, s.id)}<span class="own-status s-{st}" role="img" aria-label="Your status here: {STATUS_LABEL[st ?? 'online']}" data-tip="Your status here: {STATUS_LABEL[st ?? 'online']}"></span>{/if}</span>{s.name}
-          <!-- the badge already says it for your own call's server -->
-          {#if talking > 0 && callAt !== s.id}<span class="invc" aria-label="{talking} in voice" data-tip="{talking} in voice"><Icon name="speaker" size={14} /></span>{/if}
-          {#if badge.mentions > 0}<span class="pill">{badge.mentions}</span>{:else if badge.dot}<span class="dot" aria-label="new messages"></span>{/if}
-        </button>
-      {/each}
-      <button class="add" aria-label="Create a server" onclick={() => (creating = true)}><Icon name="plus" size={16} /></button>
+      <!-- your servers (#629): a Servers button that opens them as a list, and the current one as a label -->
+      <ServerSwitcher {servers} activeId={activeServerId} {callAt} {nowIso} menuOpen={!!serverMenu} onSelect={selectServer} onCreate={() => (creating = true)}
+        onMenu={(id, x, y, opener) => (serverMenu = { id, x, y, opener })} onMove={(id, i) => moved(moveServerTo(id, i))} onStep={(id, dir) => moved(stepServer(id, dir))} />
     </nav>
     <div class="grow" data-tauri-drag-region></div>
     {#if connDown && connShown}
@@ -1061,8 +1042,8 @@
   {#if srv}
     {#key m}
       <ServerMenu serverId={m.id} name={srv.name} x={m.x} y={m.y} opener={m.opener} onClose={() => (serverMenu = null)}
-        onMoveLeft={at > 0 ? () => moved(stepServer(m.id, -1)) : undefined}
-        onMoveRight={at >= 0 && at < servers.length - 1 ? () => moved(stepServer(m.id, 1)) : undefined}
+        onMoveUp={at > 0 ? () => moved(stepServer(m.id, -1)) : undefined}
+        onMoveDown={at >= 0 && at < servers.length - 1 ? () => moved(stepServer(m.id, 1)) : undefined}
         onSettings={() => (serverSettingsId = m.id)} onError={(msg) => say(msg)}
         onRename={() => { if (activeServerId !== m.id) selectServer(m.id); renamingServerId = m.id }}
         onCreateCategory={() => { if (activeServerId !== m.id) selectServer(m.id); requestCreateCategory(m.id) }} />
@@ -1080,25 +1061,13 @@
   .tab:hover { --call-gap: var(--bg-2); }
   .tab.active { --call-gap: var(--bg-3); }
   .logo { width: 30px; height: 30px; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); display: grid; place-items: center; margin-right: 8px; }
-  nav { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+  /* Home, then the server switcher (#629): no overflow clip, the switcher's list hangs below; its label gives way */
+  nav { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  nav > .tab { flex-shrink: 0; }
   .tab { height: 36px; padding: 0 12px 0 10px; border-radius: var(--radius-md); border: 1px solid transparent; background: transparent; color: var(--text-2); display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; white-space: nowrap; }
   .tab:hover { background: var(--bg-2); }
   /* background and colour only: a bolder weight would widen the tab and nudge the ones after it */
   .tab.active { background: var(--bg-3); border-color: var(--bg-4); color: var(--text); }
-  /* dragging a server tab (#185, lib/railDrag.ts): transforms only; the others slide aside, the lifted one follows the
-     pointer */
-  nav :global([data-server]) { transition: transform var(--dur) var(--ease); }
-  nav:global(.dragging) { user-select: none; touch-action: none; }
-  nav:global(.dragging) :global(*) { cursor: grabbing; }
-  nav :global([data-server].lifted) { position: relative; z-index: 2; background: var(--bg-2); box-shadow: var(--shadow-1); transition: none; }
-  nav:global(.settling) :global([data-server]) { transition: none !important; }
-  /* a dot on its corner: your own status in that server (#154) */
-  .own-status { position: absolute; right: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg-0); }
-  .own-status.s-online { background: var(--ok); }
-  .own-status.s-dnd { background: var(--danger); }
-  .own-status.s-invisible { background: var(--presence-off); }
-  .chip { position: relative; width: 22px; height: 22px; border-radius: var(--radius-xs); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
-  .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
   .grow { flex: 1; align-self: stretch; }
   .conn { font-size: 12px; font-weight: 600; color: var(--warn-text); padding: 4px 10px; border-radius: var(--radius-lg); background: var(--warn-soft); margin-right: 6px; }
   .win { width: 32px; height: 28px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); display: grid; place-items: center; }
@@ -1143,8 +1112,6 @@
   .me { padding: 10px 10px 10px 12px; background: var(--bg-inset); display: flex; align-items: center; gap: 10px; }
   .who { flex: 1; display: flex; flex-direction: column; font-size: 13px; font-weight: 600; }
   .who small { font-size: 12px; font-weight: 400; color: var(--text-3); }
-  .add { width: 36px; height: 36px; flex-shrink: 0; border: 1px dashed var(--bg-4); border-radius: var(--radius-md); background: transparent; color: var(--text-3); display: grid; place-items: center; }
-  .add:hover { color: var(--text); border-color: var(--text-3); }
   .me { position: relative; }
   .me-avatar { position: relative; flex-shrink: 0; display: flex; border-radius: 50%; }
   /* unseen badges (#49): a small dot until you open your trophy case */
@@ -1170,8 +1137,6 @@
   .empty { margin: auto; color: var(--text-3); }
   .error { color: var(--danger-text); }
   .tab .pill { margin-left: 4px; min-width: 16px; height: 16px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 700; display: inline-block; box-sizing: border-box; text-align: center; line-height: normal; text-box: trim-both cap alphabetic; padding: calc((16px - 1cap) / 2) 4px; }
-  .tab .invc { color: var(--accent-text); display: grid; margin-left: -2px; }
-  .tab .dot { margin-left: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); display: inline-block; }
   /* the shared .toast look, under the channel header (it covered the search box there), centred by margins, not a
      transform (WebKitGTK blurs transformed text) */
   .notice { position: fixed; top: 112px; left: 0; right: 0; z-index: 40; width: max-content; max-width: min(520px, 80vw); margin: 0 auto; }
