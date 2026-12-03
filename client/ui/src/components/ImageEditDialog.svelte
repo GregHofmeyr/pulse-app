@@ -232,10 +232,8 @@
         </div>
       </div>
       {#if mode === 'crop'}
-        <div class="row" role="radiogroup" aria-label="Crop ratio">
-          {#each RATIOS as r (r.label)}
-            <button type="button" role="radio" class="ratio" class:on={ratio === r.value} aria-checked={ratio === r.value} onclick={() => pickRatio(r.value)}>{r.label}</button>
-          {/each}
+        <div class="row">
+          <Segmented label="Crop ratio" size="sm" options={[...RATIOS]} value={ratio} onchange={pickRatio} />
         </div>
       {:else}
         <div class="row">
@@ -287,9 +285,6 @@
   .tools, .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .row { justify-content: flex-start; gap: 6px; }
   .turns { display: flex; gap: 4px; }
-  .ratio { padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: transparent; color: var(--text-2); font-size: 12px; font-weight: 600; }
-  .ratio:not(.on):hover { background: var(--bg-3); color: var(--text); }
-  .ratio.on { background: var(--accent); border-color: var(--focus-ring); color: var(--on-accent); }
   .pens { display: flex; gap: 6px; margin-right: 6px; }
   .pen { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid var(--line-strong); }
   .pen.on { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
