@@ -64,6 +64,8 @@
       },
     },
   } as never
+  // the invite dialog lists people you know who aren't in the server yet: only you are in S1 here
+  if (c === 'invitedialog') app.state = { ...app.state, members: { ...app.state.members, S1: [{ user: me, nickname: null }] } } as never
   if (c === 'ring' || c === 'band') calls.rings = [{ call_id: 'C1', channel_id: 'D1', caller_id: 'U2', expires_at: iso(now + 600_000) }]
 
   // what the core answers here (the harness's own mock answers null)
