@@ -166,16 +166,24 @@ pub async fn meta(app: &AppHandle, server: &str, ui: Option<diag::ReportUi>) -> 
         // a mic sample saved this session, with its context file (a small read)
         tokio::task::spawn_blocking(move || crate::voice::micsample::RECORDER.report_meta(&log_dir)),
     );
-    let (default_input, default_output) = match defaults {
+    let defaults = match defaults {
         Ok(Ok(d)) => d,
         _ => (None, None),
     };
-    let devices = diag::AudioDevices {
-        input: view.input.clone().map(diag::InputFormat::from),
-        output: view.output.clone(),
-        default_input,
-        default_output,
-    };
+    let mut devices =
+        diag::audio_devices(&view, defaults, ui.as_ref().and_then(|u| u.audio.as_ref()));
+    // Windows: the input endpoint's own level (absent elsewhere, and when it can't be read in time)
+    let in_use = devices.input_in_use();
+    devices.input_volume = tokio::time::timeout(
+        DEVICE_LIST_WAIT,
+        tokio::task::spawn_blocking(move || {
+            crate::voice::endpointvol::input_volume(in_use.as_deref())
+        }),
+    )
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .flatten();
     let (route, path) = route.unwrap_or_default();
     let network = diag::network(route, path, voice.rejoins());
     let mut meta = serde_json::json!({
