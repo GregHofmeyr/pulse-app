@@ -2,8 +2,10 @@
   // Consistency pass D (view=gallery-d): the surfaces it touches that the other views don't show, over fixtures.
   //   c=video: the controls and labels over video (stream tiles, your live tile, the mini-preview, clips, a link's
   //            player, full view), over a bright picture: the worst case for white on dark glass. `dark` for a black one.
+  //   c=lists: a server's invites, a few of them (Server settings' list shows none: the harness core has none)
   //   c=busy:  the joining spinner on a stage tile, and a picture uploading in the profile editor (the big spinner);
   //            `tiles` for the tiles alone (the editor covers them)
+  import ServerInvites from '../src/components/ServerInvites.svelte'
   import ClipCard from '../src/components/ClipCard.svelte'
   import ClipPlayer from '../src/components/ClipPlayer.svelte'
   import FullView from '../src/components/FullView.svelte'
@@ -18,7 +20,7 @@
   import { app } from '../src/lib/store.svelte'
   import { stream } from '../src/lib/stream/stream.svelte'
   import { voice } from '../src/lib/voice.svelte'
-  import { me, people, profile, twin } from './fixtures'
+  import { me, people, profile, servers, twin } from './fixtures'
 
   const q = new URLSearchParams(location.search)
   const c = q.get('c') ?? 'video'
@@ -46,6 +48,14 @@
   const embed = { url: 'https://www.youtube.com/watch?v=abc', provider: 'youtube', kind: 'player', provider_id: 'abc', title: 'A test video', description: null, site_name: 'YouTube', author: 'sam', thumb: { hash: HASH, width: 1280, height: 720 }, start: null, vertical: false } as never
   const job = { id: 'J1', channel_id: 'C1', stage: 'uploading', progress: 0.4, error: null, caption: 'uploading one', game_id: null, kept_ms: 41_000, thumb_path: null, message_id: null } as never
 
+  // c=lists: a server's invites (the harness core answers null; this one answers the invite list)
+  if (c === 'lists') {
+    const core = (window as never as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown, o?: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__
+    const inner = core.invoke.bind(core)
+    const inv = (code: string, by: string, state: string, extra = {}) => ({ code, server_id: 'S1', created_by: by, created_at: '2026-11-30T10:00:00Z', uses: 2, max_uses: 10, expires_at: '2026-12-20T10:00:00Z', state, ...extra })
+    const list = [inv('aB3dE9xk', me.id, 'valid'), inv('Qw7rT2pp', 'U3', 'valid', { for_user: 'U2' }), inv('Zz1yX0ww', 'U4', 'expired'), inv('Mm5nB6vv', 'U2', 'revoked')]
+    core.invoke = (cmd, args, o) => (cmd === 'list_server_invites' ? Promise.resolve(list) : inner(cmd, args, o))
+  }
   const st = new ProfileEditorState(profile)
   if (c === 'busy') {
     st.uploading.avatar = true
@@ -69,6 +79,8 @@
     <div class="full"><FullView channelId="V1" streamer="U3" serverId="S1" onMessage={noop} onVoiceSettings={noop} /></div>
     <div class="mini" style:--area-top="0px" style:--area-right="0px" style:--area-bottom="0px" style:--area-left="0px"><MiniPreview channelId="V1" streamer="U2" /></div>
   </div>
+{:else if c === 'lists'}
+  <div class="lists"><ServerInvites server={{ ...servers[0], owner_id: me.id } as never} /></div>
 {:else if c === 'busy'}
   <div class="busy">
     <div class="tile"><UserTile entry={{ userId: twin.id, name: twin.display_name ?? '', muted: false, deafened: false, pending: true }} serverId="S1" height={160} onMenu={noop} /></div>
@@ -90,6 +102,7 @@
   .cell.wide { aspect-ratio: auto; }
   .full { grid-column: 1 / -1; position: relative; height: 420px; display: flex; flex-direction: column; }
   .mini { position: relative; height: 200px; }
+  .lists { width: 720px; padding: 32px; background: var(--bg-1); }
   .busy { display: flex; gap: 12px; padding: 12px; }
   .busy .tile { position: relative; width: 260px; height: 160px; background: var(--bg-2); border-radius: var(--radius-lg); }
 </style>
