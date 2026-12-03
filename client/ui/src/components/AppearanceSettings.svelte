@@ -105,17 +105,16 @@
   </div>
 
   <div class="settings-field">
-    <label class="row">
+    <label class="switch-row">
+      <span>Show name styles</span>
       <input type="checkbox" role="switch" class="switch" checked={appearance.showNameStyles} aria-describedby="{uid}-help"
         onchange={(e) => setShowNameStyles(e.currentTarget.checked)} />
-      <span>Show name styles</span>
     </label>
     <small id="{uid}-help">Show everyone's chosen name fonts and colours. Off shows plain names (role colours still show).</small>
   </div>
 </section>
 
 <style>
-  .row { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 
   /* Theme cards: a small live slice of each theme (its own data-theme, so its own tokens). */
   .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }

@@ -72,26 +72,22 @@
   <div class="settings-group">
   <h3 class="settings-section-title">Desktop</h3>
   <div class="settings-field">
-    <label class="row">
+    <label class="switch-row">
+      <span>Desktop notifications<InfoTip inline label="About desktop notifications" tip={TIP.on} /></span>
       <input type="checkbox" role="switch" class="switch" checked={notifyPrefs.enabled} aria-describedby="{uid}-on-help"
         onchange={(e) => setNotificationsEnabled(e.currentTarget.checked)} />
-      <span>Desktop notifications<InfoTip inline label="About desktop notifications" tip={TIP.on} /></span>
     </label>
     <small class="sr-only" id="{uid}-on-help">{TIP.on}</small>
-  </div>
-  <div class="settings-field">
-    <label class="row">
+    <label class="switch-row">
+      <span>Show message text<InfoTip inline label="About message text" tip={TIP.text} /></span>
       <input type="checkbox" role="switch" class="switch" checked={notifyPrefs.showText} disabled={!notifyPrefs.enabled} aria-describedby="{uid}-text-help"
         onchange={(e) => setNotificationText(e.currentTarget.checked)} />
-      <span>Show message text<InfoTip inline label="About message text" tip={TIP.text} /></span>
     </label>
     <small class="sr-only" id="{uid}-text-help">{TIP.text}</small>
-  </div>
-  <div class="settings-field">
-    <label class="row">
+    <label class="switch-row">
+      <span>Reminder alerts<InfoTip inline label="About reminder alerts" tip={TIP.remind} /></span>
       <input type="checkbox" role="switch" class="switch" checked={reminderPrefs.alerts} aria-describedby="{uid}-remind-help"
         onchange={(e) => setReminderAlerts(e.currentTarget.checked)} />
-      <span>Reminder alerts<InfoTip inline label="About reminder alerts" tip={TIP.remind} /></span>
     </label>
     <small class="sr-only" id="{uid}-remind-help">{TIP.remind}</small>
   </div>
@@ -100,16 +96,16 @@
   <!-- in-app toasts (#166): their own prefs, apart from desktop notifications -->
   <div class="settings-field">
     <h3 class="settings-section-title">In-app toasts</h3>
-    <label class="row">
-      <input type="checkbox" role="switch" class="switch" checked={toastPrefs.enabled} onchange={(e) => setToastPref('enabled', e.currentTarget.checked)} />
+    <label class="switch-row">
       <span>Show in-app toasts</span>
+      <input type="checkbox" role="switch" class="switch" checked={toastPrefs.enabled} onchange={(e) => setToastPref('enabled', e.currentTarget.checked)} />
     </label>
     <div class="kinds">
       {#each TOAST_KINDS as k (k.kind)}
-        <label class="row">
+        <label class="switch-row sub">
+          <span>{k.label}</span>
           <input type="checkbox" role="switch" class="switch" checked={toastPrefs[k.kind]} disabled={!toastPrefs.enabled}
             onchange={(e) => setToastPref(k.kind, e.currentTarget.checked)} />
-          <span>{k.label}</span>
         </label>
       {/each}
     </div>
@@ -165,10 +161,8 @@
 {/if}
 
 <style>
-  .row { display: flex; align-items: center; gap: 10px; font-weight: 600; }
-  /* under the master switch, indented to its label */
-  .kinds { display: flex; flex-direction: column; gap: 10px; margin-left: 54px; }
-  .kinds .row { font-weight: 500; }
+  /* under the master switch: sub rows (app.css .switch-row.sub) */
+  .kinds { display: flex; flex-direction: column; }
   .empty { margin: 0; color: var(--text-3); font-size: 13px; }
   /* the list is the shared .settings-list (app.css) */
   .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }

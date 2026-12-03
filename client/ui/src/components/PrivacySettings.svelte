@@ -69,29 +69,29 @@
   <!-- "Listening to" (#275): both off until turned on; reading off means Pulse runs nothing for it -->
   <div class="settings-field">
     <h3 class="settings-section-title">Activity</h3>
-    <label class="row">
+    <label class="switch-row">
+      <span>Read media activity<InfoTip inline label="About reading media activity" tip={TIP.read} /></span>
       <input type="checkbox" role="switch" class="switch" checked={activityPrefs.read} aria-describedby="{uid}-read-help"
         onchange={(e) => setReadMedia(e.currentTarget.checked)} />
-      <span>Read media activity<InfoTip inline label="About reading media activity" tip={TIP.read} /></span>
     </label>
     <small class="sr-only" id="{uid}-read-help">{TIP.read}</small>
-    <label class="row">
+    <label class="switch-row">
+      <span>Show my activity<InfoTip inline label="About showing your activity" tip={TIP.show} /></span>
       <input type="checkbox" role="switch" class="switch" checked={activityPrefs.show} disabled={!activityPrefs.read} aria-describedby="{uid}-show-help"
         onchange={(e) => setShowActivity(e.currentTarget.checked)} />
-      <span>Show my activity<InfoTip inline label="About showing your activity" tip={TIP.show} /></span>
     </label>
     <small class="sr-only" id="{uid}-show-help">{TIP.show}</small>
     <!-- other players (#322): each group on until turned off, only while reading -->
-    <label class="row">
+    <label class="switch-row">
+      <span>Share music from other players<InfoTip inline label="About other players" tip={TIP.players} /></span>
       <input type="checkbox" role="switch" class="switch" checked={activityPrefs.players} disabled={!activityPrefs.read} aria-describedby="{uid}-players-help"
         onchange={(e) => setSharePlayers(e.currentTarget.checked)} />
-      <span>Share music from other players<InfoTip inline label="About other players" tip={TIP.players} /></span>
     </label>
     <small class="sr-only" id="{uid}-players-help">{TIP.players}</small>
-    <label class="row">
+    <label class="switch-row">
+      <span>Share music from a browser<InfoTip inline label="About browser music" tip={TIP.browsers} /></span>
       <input type="checkbox" role="switch" class="switch" checked={activityPrefs.browsers} disabled={!activityPrefs.read} aria-describedby="{uid}-browsers-help"
         onchange={(e) => setShareBrowsers(e.currentTarget.checked)} />
-      <span>Share music from a browser<InfoTip inline label="About browser music" tip={TIP.browsers} /></span>
     </label>
     <small class="sr-only" id="{uid}-browsers-help">{TIP.browsers}</small>
     {#if activityPrefs.read}
@@ -131,7 +131,6 @@
   p { margin: 0; color: var(--text-2); font-size: 13px; }
   /* the list is the shared .settings-list (app.css) */
   .add { align-self: flex-start; }
-  .row { display: flex; align-items: center; gap: 10px; font-weight: 600; }
   .reading { color: var(--text-3); }
   .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .error { margin: 0; color: var(--danger-text); font-size: 13px; }

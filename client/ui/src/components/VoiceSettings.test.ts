@@ -696,7 +696,7 @@ describe("VoiceSettings: show everyone's rings as Classic (#651)", () => {
     const sw = () => document.querySelector<HTMLButtonElement>(`button.switch[aria-label="Show everyone's rings as Classic"]`)!
     expect(sw().getAttribute('aria-pressed')).toBe('false')
     // after the audio toggles, in the same list
-    const rows = [...document.querySelectorAll('.toggles .row')]
+    const rows = [...document.querySelectorAll('.toggles .switch-row')]
     expect(rows.at(-1)!.contains(sw())).toBe(true)
     expect(rows.at(-1)!.querySelector('[data-tip]')!.getAttribute('data-tip')).toBe('Every speaking ring as the plain ring: lighter on slower PCs, and calmer if motion distracts you.')
     sw().click()

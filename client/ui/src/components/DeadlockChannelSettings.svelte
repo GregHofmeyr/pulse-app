@@ -62,10 +62,10 @@
     </label>
     {#if current?.channel_id}
       {#each kinds as k (k.key)}
-        <label class="row">
+        <label class="switch-row">
+          <span>{k.label}<InfoTip inline label="About {k.label}" tip={k.help} /></span>
           <input type="checkbox" role="switch" class="switch" data-kind={k.key} checked={current[k.key]} disabled={saving}
             onchange={(e) => void save({ [k.key]: e.currentTarget.checked })} />
-          <span>{k.label}<InfoTip inline label="About {k.label}" tip={k.help} /></span>
         </label>
       {/each}
     {/if}
@@ -78,7 +78,7 @@
 
 <style>
   p { margin: 0; color: var(--text-2); font-size: 13px; }
-  .pick, .row { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .pick { display: flex; align-items: center; gap: 8px; font-weight: 600; }
   /* the dropdown (#455): wide enough for a channel name, never past the pane */
   .pick :global(.select) { flex: 1; min-width: 180px; max-width: 320px; }
   .now { color: var(--text); }

@@ -54,17 +54,17 @@
 <section class="settings-pane">
   <h2>Advanced</h2>
   <div class="settings-field">
-    <label class="row">
-      <input type="checkbox" role="switch" class="switch" checked={diagUi.on} onchange={(e) => setDiagOverlay(e.currentTarget.checked)} />
+    <label class="switch-row">
       <span>Stream diagnostics<InfoTip inline label="About stream diagnostics" tip="Live numbers on streams you share or watch. They're always written to the log for bug reports." /></span>
+      <input type="checkbox" role="switch" class="switch" checked={diagUi.on} onchange={(e) => setDiagOverlay(e.currentTarget.checked)} />
     </label>
   </div>
 
   <div class="settings-field">
-    <label class="row">
+    <label class="switch-row">
+      <span>Send crash reports automatically<InfoTip inline label="About crash reports" tip="After a crash, a report with the app log goes to the server when you next sign in. Off, it's saved on this computer and you're asked first." /></span>
       <input type="checkbox" role="switch" class="switch" checked={autoSend ?? false} disabled={autoSend === null}
         onchange={(e) => setAutoSend(e.currentTarget.checked)} />
-      <span>Send crash reports automatically<InfoTip inline label="About crash reports" tip="After a crash, a report with the app log goes to the server when you next sign in. Off, it's saved on this computer and you're asked first." /></span>
     </label>
     {#if reportError}<p class="err" role="alert">{reportError}</p>{/if}
   </div>
@@ -90,12 +90,8 @@
 </section>
 
 <style>
-  /* the pane's 20px gap plus this: the 28px between sections it had */
-  .row { display: flex; align-items: center; gap: 10px; font-weight: 600; }
-  /* under the switch's label, not the switch (44px wide, then the row's 10px gap) */
   .q { margin: 0 0 10px; font-size: 13px; color: var(--text-2); }
   .actions { display: flex; gap: 8px; }
   .ok { margin: 10px 0 0; font-size: 13px; color: var(--text-2); }
   .err { margin: 2px 0 0; font-size: 13px; color: var(--danger-text); }
-  .settings-field .err { margin: 0 0 0 54px; }
 </style>

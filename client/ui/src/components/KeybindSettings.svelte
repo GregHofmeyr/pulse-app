@@ -124,7 +124,7 @@
 <section class="settings-pane">
   <h2>Keybinds</h2>
   {#if binds}
-    <div class="row master">
+    <div class="switch-row">
       <div>
         <strong>Global keybinds{#if linux}<InfoTip inline label="About global keybinds" tip="Saved for Windows. On Linux your desktop runs the commands below; Pulse never watches the keyboard or mouse." />{:else}<InfoTip inline label="About global keybinds" tip="Pulse watches the keyboard and mouse only to match these binds; nothing is recorded or sent. Off removes the hooks entirely. Binds work in every app, except while one running as administrator is focused." />{/if}</strong>
       </div>
@@ -174,7 +174,6 @@
   .key { min-width: 160px; height: 36px; padding: 0 14px; border-radius: var(--radius-md); border: 1px solid var(--bg-4); background: var(--bg-2); color: var(--text); font-weight: 600; letter-spacing: .02em; }
   .key.recording { border-color: var(--focus-ring); color: var(--accent-text); }
   .key:disabled { opacity: .4; }
-  .master > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .clear:disabled { opacity: .3; }
   .error { margin: 0; color: var(--danger-text); font-size: 13px; }
   .warn { margin: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--warn-soft); color: var(--warn-text); font-size: 13px; }

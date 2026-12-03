@@ -36,10 +36,10 @@
 {#if windows}
   <div class="settings-field clip-drop">
     <h3 class="settings-section-title">Clip drop</h3>
-    <label class="row">
+    <label class="switch-row">
+      <span>Offer new recordings as clips<InfoTip inline label="About clip drop" tip={TIP} /></span>
       <input type="checkbox" role="switch" class="switch" data-switch="clip-drop" checked={clipDropPrefs.on} aria-describedby="{uid}-help"
         onchange={(e) => setClipDropOn(e.currentTarget.checked)} />
-      <span>Offer new recordings as clips<InfoTip inline label="About clip drop" tip={TIP} /></span>
     </label>
     <small class="sr-only" id="{uid}-help">{TIP}</small>
     {#if clipDropPrefs.on}
@@ -71,7 +71,6 @@
 
 <style>
   p { margin: 0; color: var(--text-2); font-size: 13px; }
-  .row { display: flex; align-items: center; gap: 10px; font-weight: 600; }
   .folders { display: flex; flex-direction: column; gap: 6px; margin-left: 24px; }
   .title { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
   .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }

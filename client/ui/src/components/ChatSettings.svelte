@@ -58,7 +58,7 @@
 </section>
 
 {#snippet toggle(label: string, tip: string, on: boolean, flip: () => void)}
-  <div class="row">
+  <div class="switch-row">
     <div><strong>{label}<InfoTip inline label="About {label}" {tip} /></strong></div>
     <button class="switch" aria-label={label} aria-pressed={on} class:on onclick={flip}><span></span></button>
   </div>
@@ -66,9 +66,5 @@
 
 <style>
   .err { color: var(--danger-text); }
-  /* the same switch rows as Voice & Audio's */
   .toggles { display: flex; flex-direction: column; }
-  .row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
-  .row > div { flex: 1; min-width: 0; }
-  .row strong { overflow-wrap: anywhere; }
 </style>

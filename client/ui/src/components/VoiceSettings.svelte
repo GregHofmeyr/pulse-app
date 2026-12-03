@@ -260,7 +260,7 @@
 </div>
 
 {#snippet toggle(t: (typeof toggles)[number])}
-  <div class="row">
+  <div class="switch-row">
     <div><strong>{t.label}<InfoTip inline label="About {t.label}" tip={t.help} /></strong></div>
     <button class="switch" aria-label={t.label} aria-pressed={cfg[t.key]} class:on={cfg[t.key]}
       onclick={() => { cfg[t.key] = !cfg[t.key]; apply() }}><span></span></button>
@@ -272,7 +272,7 @@
 <div class="toggles">
   {#each toggles.filter((t) => !t.mic) as t (t.key)}{@render toggle(t)}{/each}
   <!-- this device only, and never sent to the core (#651) -->
-  <div class="row">
+  <div class="switch-row">
     <div><strong>Show everyone's rings as Classic<InfoTip inline label="About Classic rings" tip="Every speaking ring as the plain ring: lighter on slower PCs, and calmer if motion distracts you." /></strong></div>
     <button class="switch" aria-label="Show everyone's rings as Classic" aria-pressed={ringPrefs.classic} class:on={ringPrefs.classic}
       onclick={() => setClassicRings(!ringPrefs.classic)}><span></span></button>

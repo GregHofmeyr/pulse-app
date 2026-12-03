@@ -76,17 +76,17 @@
 
 <div class="settings-field game-activity">
   <h3 class="settings-section-title">Game activity</h3>
-  <label class="row">
+  <label class="switch-row">
+    <span>Game activity<InfoTip inline label="About game activity" tip={TIP.enabled} /></span>
     <input type="checkbox" role="switch" class="switch" data-switch="enabled" checked={gamePrefs.enabled} aria-describedby="{uid}-on-help"
       onchange={(e) => setGameSwitch('enabled', e.currentTarget.checked)} />
-    <span>Game activity<InfoTip inline label="About game activity" tip={TIP.enabled} /></span>
   </label>
   <small class="sr-only" id="{uid}-on-help">{TIP.enabled}</small>
   {#each finer as f (f.key)}
-    <label class="row sub">
+    <label class="switch-row sub">
+      <span>{f.label}<InfoTip inline label="About {f.label}" tip={f.help} /></span>
       <input type="checkbox" role="switch" class="switch" data-switch={f.key} checked={gamePrefs[f.key]} disabled={!gamePrefs.enabled} aria-describedby="{uid}-{f.key}-help"
         onchange={(e) => setGameSwitch(f.key, e.currentTarget.checked)} />
-      <span>{f.label}<InfoTip inline label="About {f.label}" tip={f.help} /></span>
     </label>
     <small class="sr-only" id="{uid}-{f.key}-help">{f.help}</small>
   {/each}
@@ -102,35 +102,35 @@
       {:else}
         <button type="button" class="btn btn-secondary add" data-tip="Opens Steam's sign-in in your browser. Pulse never sees your Steam password." disabled={!steam.status.linking_available || steam.busy} onclick={() => void linkSteam()}>Link Steam account</button>
       {/if}
-      <label class="row sub">
+      <label class="switch-row sub">
+        <span>Share Steam achievements<InfoTip inline label="About sharing Steam achievements" tip={TIP.steam} /></span>
         <input type="checkbox" role="switch" class="switch" data-switch="steam" checked={!!steamLink?.share_achievements} aria-describedby="{uid}-steam-help"
           disabled={steamOff}
           onchange={(e) => void setSteamShare(e.currentTarget.checked)} />
-        <span>Share Steam achievements<InfoTip inline label="About sharing Steam achievements" tip={TIP.steam} /></span>
       </label>
       <small class="sr-only" id="{uid}-steam-help">{TIP.steam}</small>
       {#if steamHint}<p class="note sub" role="status">{steamHint}</p>{/if}
       {#if steamRate}<p class="seen sub">{steamRate}</p>{/if}
-      <label class="row sub">
+      <label class="switch-row sub">
+        <span>Share Steam hours<InfoTip inline label="About sharing Steam hours" tip={TIP.hours} /></span>
         <input type="checkbox" role="switch" class="switch" data-switch="steam-hours" checked={shareHours} aria-describedby="{uid}-steam-hours-help"
           disabled={steamOff} onchange={(e) => void setSteamHours(e.currentTarget.checked)} />
-        <span>Share Steam hours<InfoTip inline label="About sharing Steam hours" tip={TIP.hours} /></span>
       </label>
       <small class="sr-only" id="{uid}-steam-hours-help">{TIP.hours}</small>
       {#if steamHours}<p class="seen sub" data-steam-hours>{steamHours}</p>{/if}
-      <label class="row sub">
+      <label class="switch-row sub">
+        <span>Let friends join your game<InfoTip inline label="About letting friends join" tip={TIP.join} /></span>
         <input type="checkbox" role="switch" class="switch" data-switch="steam-join" checked={shareJoin} aria-describedby="{uid}-steam-join-help"
           disabled={steamOff} onchange={(e) => void setSteamJoin(e.currentTarget.checked)} />
-        <span>Let friends join your game<InfoTip inline label="About letting friends join" tip={TIP.join} /></span>
       </label>
       <small class="sr-only" id="{uid}-steam-join-help">{TIP.join}</small>
       <div class="deadlock" data-deadlock>
         <h4 class="games-title">Deadlock<InfoTip inline label="About Deadlock stats" tip="Read from deadlock-api.com (unofficial) with your linked Steam account, never from your PC." /></h4>
         {#each deadlockSwitches as d (d.key)}
-          <label class="row sub">
+          <label class="switch-row sub">
+            <span>{d.label}<InfoTip inline label="About {d.label}" tip={d.tip} /></span>
             <input type="checkbox" role="switch" class="switch" data-switch="deadlock-{d.key}" checked={!!steamLink && steamLink[d.field] !== false}
               aria-describedby="{uid}-deadlock-{d.key}-help" disabled={deadlockOff} onchange={(e) => void setDeadlockSwitch(d.key, e.currentTarget.checked)} />
-            <span>{d.label}<InfoTip inline label="About {d.label}" tip={d.tip} /></span>
           </label>
           <small class="sr-only" id="{uid}-deadlock-{d.key}-help">{d.tip}</small>
         {/each}
@@ -173,8 +173,8 @@
 
 <style>
   p { margin: 0; color: var(--text-2); font-size: 13px; }
-  .row { display: flex; align-items: center; gap: 10px; font-weight: 600; }
-  .sub { margin-left: 24px; }
+  /* under the master switch, as far in as its sub rows (app.css .switch-row.sub) */
+  .sub:not(.switch-row) { margin-left: 20px; }
   .steam, .deadlock { display: flex; flex-direction: column; gap: 6px; }
   .note { color: var(--warn-text); }
   .seen { color: var(--text-3); }
