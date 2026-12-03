@@ -1018,6 +1018,15 @@ input.switch:disabled { cursor: default; }
    .icon-btn (any size, .round for a circle). */
 .icon-btn.icon-btn-overlay { background: var(--video-chrome); color: var(--on-video); }
 .icon-btn.icon-btn-overlay:hover:not(:disabled) { background: var(--video-chrome-strong); color: var(--on-video); }
+/* Consistency pass D: everything else over video, frames and thumbnails takes the same two darknesses. Resting
+   controls and full-cover notices (Reconnecting…) are --video-chrome; a hover, a control bar and a text label (a
+   duration, a name tag) are --video-chrome-strong, so small white text still reads over a bright frame. Text and
+   outlines are --on-video, quieter text --island-text-2, an outline --island-line. */
+/* a text button over video: class="btn btn-overlay" (the icon-only one is .icon-btn-overlay) */
+.btn.btn-overlay { background: var(--video-chrome); color: var(--on-video); }
+.btn.btn-overlay:hover:not(:disabled) { background: var(--video-chrome-strong); color: var(--on-video); }
+/* a label over video: a clip's length, a streamer's name tag */
+.video-label { padding: 1px 6px; border-radius: var(--radius-xs); background: var(--video-chrome-strong); color: var(--on-video); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 /* a dialog's X: class="icon-btn round modal-close" */
 .modal-close { background: var(--bg-3); color: var(--text-2); }
 .modal-close:hover:not(:disabled) { background: var(--bg-4); color: var(--text); }

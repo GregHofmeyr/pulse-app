@@ -91,8 +91,8 @@
           <img src={mediaUrl(clip.thumb_hash)} alt="" loading="lazy" decoding="async" />
           <span class="play" aria-hidden="true"><Icon name="play" size={22} /></span>
         </button>
-        <span class="duration">{formatDuration(clip.duration_ms)}</span>
-        <button type="button" class="fs" aria-label="Play full screen" onclick={() => void playFullscreen()}><Icon name="fullscreen" size={16} /></button>
+        <span class="duration video-label">{formatDuration(clip.duration_ms)}</span>
+        <button type="button" class="fs icon-btn icon-btn-sm icon-btn-overlay" aria-label="Play full screen" onclick={() => void playFullscreen()}><Icon name="fullscreen" size={16} /></button>
         <ClipDownload onclick={download} key={clipKey(message.id)} onError={inlineError.show} beside />
         {#if isNew}<span class="badge-new">new</span>{/if}
       {/if}
@@ -126,10 +126,11 @@
   .media :global(.clip) { border-radius: 0; }
   .thumb { position: absolute; inset: 0; padding: 0; border: 0; background: #000; cursor: pointer; display: block; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .play { position: absolute; inset: 0; margin: auto; width: 46px; height: 46px; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; display: grid; place-items: center; opacity: .85; transition: opacity var(--dur) var(--ease), background-color var(--dur) var(--ease); }
-  .thumb:hover .play, .thumb:focus-visible .play { opacity: 1; background: rgba(0, 0, 0, .75); }
-  .duration { position: absolute; right: 8px; bottom: 8px; padding: 1px 6px; border-radius: var(--radius-xs); background: rgba(0, 0, 0, .75); color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
-  .fs { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border: 0; border-radius: var(--radius-sm); background: rgba(0, 0, 0, .6); color: #fff; display: grid; place-items: center; opacity: 0; }
+  /* the overlay button's look (app.css .icon-btn-overlay), darker while the thumbnail is hovered */
+  .play { position: absolute; inset: 0; margin: auto; width: 46px; height: 46px; border-radius: 50%; background: var(--video-chrome); color: var(--on-video); display: grid; place-items: center; transition: background-color var(--dur) var(--ease); }
+  .thumb:hover .play, .thumb:focus-visible .play { background: var(--video-chrome-strong); }
+  .duration { position: absolute; right: 8px; bottom: 8px; }
+  .fs { position: absolute; right: 8px; top: 8px; opacity: 0; }
   .card:hover .fs, .fs:focus-visible, .card:hover :global(.clip-dl) { opacity: 1; }
   .badge-new { position: absolute; left: 8px; top: 8px; padding: 1px 7px; border-radius: var(--radius-sm); background: var(--danger); color: var(--on-danger); font-size: 10px; font-weight: 700; text-transform: uppercase; pointer-events: none; }
   .info { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }

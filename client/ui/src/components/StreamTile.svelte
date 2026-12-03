@@ -86,7 +86,7 @@
   <div class="tile watching" data-stream={streamer} bind:this={tile} tabindex="-1" oncontextmenu={contextMenu} onkeydown={menuKey}>
     <div class="host" role="button" tabindex="0" aria-label="Open {name}'s stream in full view" onclick={(e) => { if (e.detail <= 1) onFull({ channelId, streamer }) }} onkeydown={hostKey} {@attach hostVideo(channelId, streamer)}></div>
     {#if info?.status === 'reconnecting'}<div class="overlay" role="status">Reconnecting…</div>{/if}
-    <div class="name-tag">{name}</div>
+    <div class="name-tag video-label">{name}</div>
     <div class="toolbar">
       <label class="vol">
         <Icon name="speaker" size={14} label="Stream volume" />
@@ -98,8 +98,8 @@
           onchange={() => streamApi.setQuality(channelId, streamer, quality === 'saver' ? 'saver' : 'auto')} />
       </div>
       <span class="spacer"></span>
-      <button type="button" class="tb" onclick={() => onFull({ channelId, streamer })}>Full view</button>
-      <button type="button" class="tb stop" onclick={() => void streamApi.unwatch(channelId, streamer)}>Stop watching</button>
+      <button type="button" class="tb btn btn-overlay" onclick={() => onFull({ channelId, streamer })}>Full view</button>
+      <button type="button" class="tb btn btn-danger stop" onclick={() => void streamApi.unwatch(channelId, streamer)}>Stop watching</button>
     </div>
   </div>
 {:else}
@@ -140,17 +140,17 @@
   .watching { background: #000; }
   .host { position: absolute; inset: 0; cursor: default; }
   .host :global(video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-  .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .5); color: #fff; font-size: 16px; font-weight: 600; pointer-events: none; }
-  .name-tag { position: absolute; left: 10px; bottom: 8px; padding: 2px 8px; border-radius: var(--radius-xs); background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; font-weight: 600; pointer-events: none; transition: opacity var(--dur-fast) var(--ease); }
-  .toolbar { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 10px; display: flex; align-items: center; gap: 10px; background: linear-gradient(transparent, rgba(0, 0, 0, .75)); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+  .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: var(--video-chrome); color: var(--on-video); font-size: 16px; font-weight: 600; pointer-events: none; }
+  .name-tag { position: absolute; left: 10px; bottom: 8px; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; transition: opacity var(--dur-fast) var(--ease); }
+  .toolbar { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 10px; display: flex; align-items: center; gap: 10px; background: linear-gradient(transparent, var(--video-chrome-strong)); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
   .watching:hover .toolbar, .watching:focus-within .toolbar { opacity: 1; }
   .watching:hover .name-tag, .watching:focus-within .name-tag { opacity: 0; }
   .spacer { flex: 1; }
-  .vol { display: flex; align-items: center; gap: 6px; color: #fff; font-size: 12px; }
+  .vol { display: flex; align-items: center; gap: 6px; color: var(--on-video); font-size: 12px; }
   .vol input { width: 90px; accent-color: var(--accent); }
   .pct { min-width: 38px; }
   .quality { width: 120px; }
   .quality :global(.trigger) { height: 30px; font-size: 12px; }
-  .tb { height: 30px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: rgba(255, 255, 255, .16); color: #fff; font-size: 12px; font-weight: 600; }
-  .tb.stop { background: var(--danger); }
+  /* the select's height (30px); a narrow tile wraps the words rather than spill */
+  .tb { height: 30px; font-size: 12px; white-space: normal; line-height: 1.1; }
 </style>
