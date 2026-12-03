@@ -36,7 +36,7 @@
   <div class="backdrop modal-backdrop" role="presentation" data-backdrop onclick={cancel}></div>
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Block {name}" tabindex="-1" use:modal={cancel} data-block-dialog>
     <h1 class="modal-title">Block {name}</h1>
-    <p>Their DMs, calls and pings won't reach you. They aren't told.</p>
+    <p>Their DMs, calls and pings won't reach you, and they'll see you offline. They aren't told.</p>
     <fieldset>
       <legend>Their messages in servers you share</legend>
       <label class="choice" data-tip="Their messages collapse into one line you can open.">
@@ -51,7 +51,7 @@
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
-      <button type="button" class="btn btn-lg btn-danger" disabled={busy} onclick={go} data-tip="Invites and sounds don't reach you either, and you won't hear them in voice. They see you offline, with an empty profile.">Block</button>
+      <button type="button" class="btn btn-lg btn-danger" disabled={busy} onclick={go} data-tip="Invites and sounds don't reach you either, and you won't hear them in voice. Your profile looks empty to them.">Block</button>
     </div>
   </div>
 </div>
