@@ -110,8 +110,16 @@ impl DelayLine {
     }
 }
 
+/// A running test: its devices, tasks, and what a mic sample's context reads (the settings it started with).
+struct Running {
+    io: AudioIo,
+    tasks: Vec<JoinHandle<()>>,
+    cfg: AudioConfig,
+    shared: Arc<Shared>,
+}
+
 pub struct MicTest {
-    running: Mutex<Option<(AudioIo, Vec<JoinHandle<()>>)>>,
+    running: Mutex<Option<Running>>,
     /// Audio waiting to be played (after the deliberate delay): any of it is extra delay.
     queue: Arc<QueueGauge>,
 }
@@ -138,6 +146,7 @@ impl MicTest {
         ))));
         let (raw_tx, _processor) = super::processor::spawn(shared.clone());
         let io = AudioIo::start(cfg, shared.clone(), raw_tx);
+        let for_view = shared.clone();
         // a test needs both sides (a call joins without one, #351)
         let gaps = io.gaps();
         if let Some(e) = gaps
@@ -187,8 +196,31 @@ impl MicTest {
                 }
             }
         });
-        *self.running.lock().unwrap() = Some((io, vec![levels]));
+        *self.running.lock().unwrap() = Some(Running {
+            io,
+            tasks: vec![levels],
+            cfg: cfg.clone(),
+            shared: for_view,
+        });
         Ok(())
+    }
+
+    /// What the running test records with, as a call reports itself (state `mic_test`): the settings it started
+    /// with (Settings restarts the test on a change), the devices it opened, what its processing runs. `None` when
+    /// no test runs.
+    pub fn report_view(&self) -> Option<super::ReportView> {
+        let g = self.running.lock().unwrap();
+        let r = g.as_ref()?;
+        let (input, output) = r.io.formats();
+        Some(super::ReportView {
+            state: "mic_test",
+            cfg: Some(r.cfg.clone()),
+            ns: r.shared.ns_status(),
+            echo: Some(r.shared.echo_status()),
+            input,
+            output,
+            ..Default::default()
+        })
     }
 
     /// Audio queued for playback right now, in ms (on top of the deliberate delay).
@@ -197,7 +229,7 @@ impl MicTest {
     }
 
     pub fn stop(&self) {
-        if let Some((io, tasks)) = self.running.lock().unwrap().take() {
+        if let Some(Running { io, tasks, .. }) = self.running.lock().unwrap().take() {
             tracing::info!(
                 worst_queue_ms = self.queue.take_worst(),
                 "mic test: stopped"

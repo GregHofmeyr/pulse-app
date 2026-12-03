@@ -5,10 +5,16 @@
 //! The mic processor taps every block, in a call and in the mic test alike (both run the same processor). Its side
 //! never blocks or allocates: the buffers are allocated when a recording starts, the processor only `try_lock`s them
 //! (the other taker is the command, at start and finish) and writes within their capacity.
+//!
+//! Beside the pair goes `mic-sample.json` ([`SampleContext`]): which device was recorded, with which settings, in the
+//! mic test or a call, and each tap's levels. A report from the mic test otherwise had none of that (no call, so no
+//! settings and no opened device), and the default device it did name wasn't the one recorded.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+
+use serde::{Deserialize, Serialize};
 
 use super::devices::INTERNAL_RATE;
 
@@ -16,6 +22,8 @@ pub const SECONDS: usize = 15;
 pub const SAMPLES: usize = SECONDS * INTERNAL_RATE as usize;
 pub const RAW_FILE: &str = "mic-sample-raw.wav";
 pub const SENT_FILE: &str = "mic-sample-sent.wav";
+/// The pair's [`SampleContext`], written and replaced with it.
+pub const CONTEXT_FILE: &str = "mic-sample.json";
 
 /// The two taps, sample-aligned (each block lands in both at once).
 pub struct Takes {
@@ -112,10 +120,15 @@ impl Recorder {
         *self.last.lock().unwrap_or_else(|e| e.into_inner()) = Some(unix);
     }
 
-    /// For the bug report: which files were saved and when (`None`: no sample this session).
-    pub fn report_meta(&self) -> Option<serde_json::Value> {
+    /// For the bug report: which files were saved and when (`None`: no sample this session), and the pair's
+    /// [`SampleContext`] from `dir` when it's there and reads (blocking: a small file read).
+    pub fn report_meta(&self, dir: &Path) -> Option<serde_json::Value> {
         let at = (*self.last.lock().unwrap_or_else(|e| e.into_inner()))?;
-        Some(serde_json::json!({ "files": [RAW_FILE, SENT_FILE], "saved_unix": at }))
+        let mut m = serde_json::json!({ "files": [RAW_FILE, SENT_FILE], "saved_unix": at });
+        if let Some(c) = read_context(dir).and_then(|c| serde_json::to_value(c).ok()) {
+            m["context"] = c;
+        }
+        Some(m)
     }
 }
 
@@ -151,6 +164,95 @@ pub fn wav_bytes(samples: &[i16], rate: u32) -> Vec<u8> {
 pub fn peak_dbfs(samples: &[i16]) -> f64 {
     let peak = samples.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
     super::miclevels::dbfs(peak as f32 / 32768.0)
+}
+
+/// Blocks quieter than this don't count toward a take's RMS: pauses between words would drag it down.
+const SILENT_DBFS: f64 = -60.0;
+/// 10 ms at 48 kHz, the processor's own block.
+const LEVEL_BLOCK: usize = INTERNAL_RATE as usize / 100;
+
+fn tenth(v: f64) -> f64 {
+    (v * 10.0).round() / 10.0
+}
+
+/// A take's levels: is the voice quiet at the device already (raw), or does our chain take it down (sent)?
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TapLevels {
+    pub peak_dbfs: f64,
+    /// Over the 10 ms blocks above -60 dBFS (`None`: all of it was quieter).
+    pub rms_dbfs: Option<f64>,
+}
+
+pub fn levels(samples: &[i16]) -> TapLevels {
+    let (mut sum, mut n) = (0f64, 0usize);
+    for block in samples.chunks(LEVEL_BLOCK) {
+        let sq: f64 = block
+            .iter()
+            .map(|v| (f64::from(*v) / 32768.0).powi(2))
+            .sum();
+        let rms = (sq / block.len() as f64).sqrt();
+        if super::miclevels::dbfs(rms as f32) > SILENT_DBFS {
+            sum += sq;
+            n += block.len();
+        }
+    }
+    TapLevels {
+        peak_dbfs: tenth(peak_dbfs(samples)),
+        rms_dbfs: (n > 0).then(|| tenth(super::miclevels::dbfs((sum / n as f64).sqrt() as f32))),
+    }
+}
+
+/// Where a sample was recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordedIn {
+    MicTest,
+    Call,
+}
+
+/// What a saved pair was recorded from and with (`mic-sample.json`). Device names only, never a path.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SampleContext {
+    pub recorded_in: RecordedIn,
+    /// The input device actually opened (`None`: it couldn't be read at the time).
+    pub input: Option<String>,
+    /// What already processes that device before Pulse (#588), if known.
+    pub processed_by: Option<String>,
+    /// [`crate::reports::diag::VoiceSettings`] as it was, kept as JSON: the report shows it as is, so it reads
+    /// back whatever version of the shape wrote it.
+    pub settings: Option<serde_json::Value>,
+    pub raw: TapLevels,
+    pub sent: TapLevels,
+}
+
+impl SampleContext {
+    /// From what the recording processor's owner (the call, or the mic test) says about itself, and the takes.
+    pub fn new(recorded_in: RecordedIn, view: &super::ReportView, takes: &Takes) -> Self {
+        let input = view.input.as_ref().map(|f| f.device.clone());
+        Self {
+            recorded_in,
+            processed_by: input
+                .as_deref()
+                .and_then(super::virtualmic::processed_by)
+                .map(str::to_owned),
+            input,
+            settings: crate::reports::diag::voice_report(view)
+                .settings
+                .and_then(|s| serde_json::to_value(s).ok()),
+            raw: levels(&takes.raw),
+            sent: levels(&takes.sent),
+        }
+    }
+}
+
+/// The pair's context, if its file is there and reads; anything else is left out of the report (never an error).
+pub fn read_context(dir: &Path) -> Option<SampleContext> {
+    let b = std::fs::read(dir.join(CONTEXT_FILE)).ok()?;
+    serde_json::from_slice(&b)
+        .inspect_err(
+            |e| tracing::debug!(error = %e, "voice: mic sample context unreadable; left out"),
+        )
+        .ok()
 }
 
 /// The rate a sample travels at in a bug report (#584): half the size, and still all of speech up to 12 kHz,
@@ -227,7 +329,8 @@ pub fn for_report(dir: &Path) -> std::io::Result<pulse_protocol::rest::ReportMic
 }
 
 /// "Save report" with the sample ticked: copy the pair beside the saved `.txt`, as `<its name>-mic-raw.wav` and
-/// `-mic-sent.wav`. Returns the copies.
+/// `-mic-sent.wav`, and its context as `-mic.json` when there is one (a failed copy of that is only logged). Returns
+/// the copies.
 pub fn copy_beside(dir: &Path, txt: &Path) -> std::io::Result<Vec<PathBuf>> {
     let stem = txt
         .file_stem()
@@ -240,14 +343,39 @@ pub fn copy_beside(dir: &Path, txt: &Path) -> std::io::Result<Vec<PathBuf>> {
         std::fs::copy(dir.join(name), &dest)?;
         out.push(dest);
     }
+    let ctx = dir.join(CONTEXT_FILE);
+    if ctx.exists() {
+        let dest = to.join(format!("{stem}-mic.json"));
+        match std::fs::copy(&ctx, &dest) {
+            Ok(_) => out.push(dest),
+            Err(e) => tracing::debug!(error = %e, "voice: couldn't copy the mic sample context"),
+        }
+    }
     Ok(out)
 }
 
-/// Write both takes into `dir` (replacing the last pair). Returns (raw, sent) paths.
-pub fn save(dir: &Path, takes: &Takes) -> std::io::Result<(PathBuf, PathBuf)> {
+/// Write both takes into `dir` (replacing the last pair), and `ctx` beside them. Without a context (or if it can't
+/// be written) the last pair's is removed rather than left describing another recording. Returns (raw, sent) paths.
+pub fn save(
+    dir: &Path,
+    takes: &Takes,
+    ctx: Option<&SampleContext>,
+) -> std::io::Result<(PathBuf, PathBuf)> {
     std::fs::create_dir_all(dir)?;
     crate::reports::write_atomic(dir, RAW_FILE, &wav_bytes(&takes.raw, INTERNAL_RATE))?;
     crate::reports::write_atomic(dir, SENT_FILE, &wav_bytes(&takes.sent, INTERNAL_RATE))?;
+    let written = ctx.is_some_and(|c| {
+        serde_json::to_vec_pretty(c)
+            .map_err(std::io::Error::other)
+            .and_then(|b| crate::reports::write_atomic(dir, CONTEXT_FILE, &b))
+            .inspect_err(
+                |e| tracing::warn!(error = %e, "voice: couldn't save the mic sample context"),
+            )
+            .is_ok()
+    });
+    if !written {
+        let _ = std::fs::remove_file(dir.join(CONTEXT_FILE));
+    }
     Ok((dir.join(RAW_FILE), dir.join(SENT_FILE)))
 }
 
@@ -367,7 +495,7 @@ mod tests {
             raw: tone(440.0, INTERNAL_RATE as usize),
             sent: tone(440.0, INTERNAL_RATE as usize),
         };
-        save(dir.path(), &takes).unwrap();
+        save(dir.path(), &takes, None).unwrap();
         assert!(saved(dir.path()).is_some());
         let s = for_report(dir.path()).unwrap();
         for b64 in [&s.raw, &s.sent] {
@@ -391,6 +519,7 @@ mod tests {
                 raw: vec![1; 48],
                 sent: vec![2; 48],
             },
+            None,
         )
         .unwrap();
         let txt = downloads.path().join("pulse-report-20261130-120000.txt");
@@ -416,10 +545,146 @@ mod tests {
             raw: vec![1; 480],
             sent: vec![2; 480],
         };
-        let (raw, sent) = save(dir.path(), &takes).unwrap();
-        save(dir.path(), &takes).unwrap();
+        let (raw, sent) = save(dir.path(), &takes, None).unwrap();
+        save(dir.path(), &takes, None).unwrap();
         assert_eq!(std::fs::read(&raw).unwrap().len(), 44 + 960);
         assert_eq!(std::fs::read(&sent).unwrap()[44..46], [2, 0]);
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
+
+    fn mic_test_view() -> crate::voice::ReportView {
+        use crate::voice::devices::{AudioConfig, OpenedFormat};
+        crate::voice::ReportView {
+            state: "mic_test",
+            cfg: Some(AudioConfig {
+                input: Some("Microphone (SteelSeries Sonar - Microphone)".into()),
+                input_gain_pct: 80,
+                auto_gain: false,
+                ..AudioConfig::default()
+            }),
+            input: Some(OpenedFormat {
+                device: "Microphone (SteelSeries Sonar - Microphone)".into(),
+                rate: 48_000,
+                channels: 2,
+                sample_format: "f32".into(),
+            }),
+            ..Default::default()
+        }
+    }
+
+    /// Half a second of a tone at half scale, then half a second of silence.
+    fn spoken() -> Takes {
+        let mut raw = tone(440.0, INTERNAL_RATE as usize / 2);
+        raw.extend(std::iter::repeat_n(0, INTERNAL_RATE as usize / 2));
+        let sent = raw.iter().map(|v| v / 4).collect();
+        Takes { raw, sent }
+    }
+
+    #[test]
+    fn levels_skip_the_silence() {
+        let l = levels(&spoken().raw);
+        assert_eq!(l.peak_dbfs, -6.0);
+        // a sine at half scale is -9 dBFS RMS; the silent half doesn't drag it down
+        assert_eq!(l.rms_dbfs, Some(-9.0));
+        let quiet = levels(&[0; 4800]);
+        assert_eq!(quiet.rms_dbfs, None);
+        assert_eq!(quiet.peak_dbfs, -96.0);
+    }
+
+    #[test]
+    fn the_context_says_what_was_recorded_and_how() {
+        let c = SampleContext::new(RecordedIn::MicTest, &mic_test_view(), &spoken());
+        let v = serde_json::to_value(&c).unwrap();
+        assert_eq!(v["recorded_in"], "mic_test");
+        assert_eq!(v["input"], "Microphone (SteelSeries Sonar - Microphone)");
+        assert_eq!(v["processed_by"], "SteelSeries Sonar");
+        assert_eq!(v["settings"]["gain_pct"], 80);
+        assert_eq!(v["settings"]["auto_gain"], false);
+        assert_eq!(v["settings"]["noise_suppression"], "strong");
+        assert_eq!(v["settings"]["gate"]["auto"], true);
+        assert_eq!(
+            v["raw"],
+            serde_json::json!({ "peak_dbfs": -6.0, "rms_dbfs": -9.0 })
+        );
+        assert_eq!(v["sent"]["peak_dbfs"], -18.1);
+        assert_eq!(
+            SampleContext::new(
+                RecordedIn::Call,
+                &crate::voice::ReportView::default(),
+                &spoken()
+            )
+            .settings,
+            None,
+            "nothing known: no settings, not made-up ones"
+        );
+    }
+
+    #[test]
+    fn the_context_is_saved_with_its_pair_and_goes_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = SampleContext::new(RecordedIn::Call, &mic_test_view(), &spoken());
+        save(dir.path(), &spoken(), Some(&ctx)).unwrap();
+        assert_eq!(read_context(dir.path()), Some(ctx));
+        let text = std::fs::read_to_string(dir.path().join(CONTEXT_FILE)).unwrap();
+        assert!(
+            !text.contains(&dir.path().display().to_string()),
+            "no paths"
+        );
+        // a later recording without one doesn't keep the old one
+        save(dir.path(), &spoken(), None).unwrap();
+        assert_eq!(read_context(dir.path()), None);
+        assert!(!dir.path().join(CONTEXT_FILE).exists());
+    }
+
+    #[test]
+    fn the_report_has_the_context_when_it_reads() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = Recorder::new();
+        assert_eq!(r.report_meta(dir.path()), None, "no sample this session");
+        r.saved_at(1_700_000_000);
+        save(dir.path(), &spoken(), None).unwrap();
+        assert_eq!(
+            r.report_meta(dir.path()).unwrap(),
+            serde_json::json!({ "files": [RAW_FILE, SENT_FILE], "saved_unix": 1_700_000_000u64 })
+        );
+        let ctx = SampleContext::new(RecordedIn::MicTest, &mic_test_view(), &spoken());
+        save(dir.path(), &spoken(), Some(&ctx)).unwrap();
+        let m = r.report_meta(dir.path()).unwrap();
+        assert_eq!(m["context"]["recorded_in"], "mic_test");
+        assert_eq!(m["context"]["settings"]["gain_pct"], 80);
+        assert_eq!(m["context"]["raw"]["rms_dbfs"], -9.0);
+    }
+
+    #[test]
+    fn a_bad_context_is_left_out() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = Recorder::new();
+        r.saved_at(1);
+        save(dir.path(), &spoken(), None).unwrap();
+        for bad in ["{not json", r#"{"recorded_in":"somewhere"}"#, ""] {
+            std::fs::write(dir.path().join(CONTEXT_FILE), bad).unwrap();
+            assert_eq!(read_context(dir.path()), None, "{bad}");
+            let m = r.report_meta(dir.path()).unwrap();
+            assert!(m.get("context").is_none(), "{m}");
+            assert_eq!(m["saved_unix"], 1);
+        }
+    }
+
+    #[test]
+    fn saving_a_report_copies_the_context_too() {
+        let logs = tempfile::tempdir().unwrap();
+        let downloads = tempfile::tempdir().unwrap();
+        let ctx = SampleContext::new(RecordedIn::MicTest, &mic_test_view(), &spoken());
+        save(logs.path(), &spoken(), Some(&ctx)).unwrap();
+        let txt = downloads.path().join("pulse-report-20261203-090000.txt");
+        let copies = copy_beside(logs.path(), &txt).unwrap();
+        assert_eq!(copies.len(), 3);
+        assert_eq!(
+            copies[2].file_name().unwrap(),
+            "pulse-report-20261203-090000-mic.json"
+        );
+        let back: SampleContext =
+            serde_json::from_slice(&std::fs::read(&copies[2]).unwrap()).unwrap();
+        assert_eq!(back, ctx);
     }
 }
