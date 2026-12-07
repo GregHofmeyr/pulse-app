@@ -13,6 +13,7 @@ import type { ActionContext } from '../lib/quickActions'
 import { MESSAGE_DELAY_MS } from '../lib/quickMessages'
 import type { SearchHit } from '../lib/protocol/SearchHit'
 import type { Message } from '../lib/protocol/Message'
+import type { InboxItem } from '../lib/protocol/InboxItem'
 import { nextTask, settleTimers } from '../lib/testSettle'
 
 type Messages = { label: string; serverId: string | null; search: (q: string) => Promise<SearchHit[]>; open: (hit: SearchHit) => void }
@@ -599,5 +600,86 @@ describe("a person's menu in the switcher (#335)", () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  describe('recent: (#835)', () => {
+    type Recent = { inbox: () => Promise<InboxItem[]>; openItem: (i: InboxItem) => void; open: (h: SearchHit) => void }
+    const msg = (id: string, channel: string, author: string, content: string): Message => ({
+      id, channel_id: channel, author_id: author, kind: 'normal', content, reply_to_id: null, created_at: '2026-12-07T10:00:00Z', edited_at: null,
+      deleted: false, mentions: [], reactions: [], thread_root_id: null, quote: null, qoty_card: null, embeds: [], clip: null,
+    }) as Message
+    const heads = () => [...document.querySelectorAll('.head')].map((h) => h.textContent)
+    let recent: Recent
+    const openWith = (r: Recent) => {
+      recent = r
+      document.body.innerHTML = '<button id="before">before</button>'
+      cmp = mount(QuickSwitcher, { target: document.body, props: { context: () => ctx, recents: [], here: null, recent: r, onGo, onClose } })
+      flushSync()
+    }
+    const settle = async () => {
+      await nextTask()
+      flushSync()
+    }
+    beforeEach(() => {
+      app.state = { ...app.state, messages: { c1: [msg('01A', 'c1', 'U2', 'raid tonight?'), msg('01C', 'c1', 'U2', 'bring snacks')], c2: [msg('01B', 'c2', 'U2', 'setup done')] } }
+    })
+
+    it('lists your inbox, then the newest messages, newest first', async () => {
+      const mention = { message: msg('01D', 'd1', 'U2', 'hey @alex'), kind: 'mention', replied_to: null, read: true } as InboxItem
+      openWith({ inbox: vi.fn(async () => [mention]), openItem: vi.fn(), open: vi.fn() })
+      type('recent:')
+      expect(names()).toEqual([]) // nothing until the inbox answers, so rows never jump
+      await settle()
+      expect(recent.inbox).toHaveBeenCalledTimes(1)
+      expect(heads()).toEqual(['Mentions & replies', 'Recent messages'])
+      expect(names()).toEqual(['hey @alex', 'bring snacks', 'setup done', 'raid tonight?'])
+    })
+
+    it('narrows by the words after it, marking them, and hides places and actions', async () => {
+      openWith({ inbox: vi.fn(async () => []), openItem: vi.fn(), open: vi.fn() })
+      type('recent: raid')
+      await settle()
+      expect(heads()).toEqual(['Recent messages'])
+      expect(names()).toEqual(['raid tonight?'])
+      expect(options()[0].querySelector('mark')!.textContent).toBe('raid')
+      type('recent: setup') // a "setup" channel exists, but only messages are listed
+      expect(names()).toEqual(['setup done'])
+      expect(recent.inbox).toHaveBeenCalledTimes(1) // fetched once
+    })
+
+    it('Enter opens an inbox item through the inbox, any other message where it lives', async () => {
+      const mention = { message: msg('01D', 'd1', 'U2', 'hey'), kind: 'mention', replied_to: null, read: false } as InboxItem
+      openWith({ inbox: vi.fn(async () => [mention]), openItem: vi.fn(), open: vi.fn() })
+      type('recent:')
+      await settle()
+      press('Enter')
+      await settle()
+      expect(recent.openItem).toHaveBeenCalledWith(mention)
+      expect(onClose).toHaveBeenCalled()
+      openWith({ inbox: vi.fn(async () => []), openItem: vi.fn(), open: vi.fn() })
+      type('recent: snacks')
+      await settle()
+      press('Enter')
+      await settle()
+      expect(recent.open).toHaveBeenCalledWith(expect.objectContaining({ message: expect.objectContaining({ id: '01C' }) }))
+    })
+
+    it('still lists messages when the inbox fails, and says so', async () => {
+      openWith({ inbox: vi.fn(async () => { throw new Error('down') }), openItem: vi.fn(), open: vi.fn() })
+      type('recent:')
+      await settle()
+      expect(names().length).toBe(3)
+      expect(document.querySelector('.note')!.textContent).toBe("Couldn't load your mentions and replies")
+    })
+
+    it('says when nothing is recent', async () => {
+      app.state = { ...app.state, messages: {} }
+      openWith({ inbox: vi.fn(async () => []), openItem: vi.fn(), open: vi.fn() })
+      type('recent:')
+      await settle()
+      expect(document.querySelector('.empty')!.textContent).toBe('No recent messages yet')
+      type('recent: zzz')
+      expect(document.querySelector('.empty')!.textContent).toBe('No recent messages match')
+    })
   })
 })

@@ -3,7 +3,8 @@
   import Segmented from './Segmented.svelte'
   import { modal } from '../lib/actions'
   import { api } from '../lib/tauri'
-  import { pageUi, reportUi, saveFlow, submitFlow, type ReportState } from '../lib/report'
+  import { audioUi, pageUi, reportUi, saveFlow, submitFlow, type ReportState } from '../lib/report'
+  import { loadAudioConfig } from '../lib/voiceui'
   import { liveMediaTrack, stream } from '../lib/stream/stream.svelte'
 
   /** `saveOnly`: not signed in (login screen) — the report can only be saved to a file. */
@@ -43,8 +44,8 @@
     } catch {
       surface = undefined
     }
-    // #607: and the page's memory
-    return { ...reportUi(stream.live, stream.watching, surface), page: pageUi() }
+    // #607: and the page's memory; and the devices Settings selects (out of a call no device is open to report)
+    return { ...reportUi(stream.live, stream.watching, surface), page: pageUi(), audio: audioUi(loadAudioConfig()) }
   }
 
   async function send(e: SubmitEvent) {

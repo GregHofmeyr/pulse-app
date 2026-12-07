@@ -9,6 +9,15 @@ export type ReportUi = {
   }
   /** #607: the page's own memory (absent from an older page). */
   page?: PageUi
+  /** The devices Settings has saved (`null` = system default): out of a call, the report says which mic Pulse uses. */
+  audio?: AudioUi
+}
+
+export type AudioUi = { input: string | null; output: string | null }
+
+/** Only the saved settings' two device choices go with a report (a missing or empty one is the system default). */
+export function audioUi(cfg: { input?: string | null; output?: string | null }): AudioUi {
+  return { input: cfg.input || null, output: cfg.output || null }
 }
 
 /** JS heap in MB where the engine says (WebView2 does, WebKit doesn't), and the DOM's size. */
