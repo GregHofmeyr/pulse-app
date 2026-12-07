@@ -88,12 +88,89 @@ pub fn voice_report(v: &ReportView) -> VoiceReport {
 }
 
 /// The devices a call opened (with their formats) and the system's defaults.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AudioDevices {
     pub input: Option<InputFormat>,
     pub output: Option<OpenedFormat>,
     pub default_input: Option<String>,
     pub default_output: Option<String>,
+    /// Out of a call, the device Settings selects for the side no call has open: the system default isn't always
+    /// the one Pulse uses (a mic test or the next call opens this one). Absent in a call, and when the page didn't
+    /// say (a crash report).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub configured_input: Option<Configured>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub configured_output: Option<Configured>,
+    /// Windows: the system's own level and mute on the input endpoint (a quiet voice can be a mic at 20 % there).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_volume: Option<crate::voice::endpointvol::EndpointVolume>,
+}
+
+/// A device Settings selects: a named one, or none (Pulse then follows the system default), reported in words so
+/// a reader doesn't mistake "none chosen" for "unknown".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Configured {
+    SystemDefault,
+    Device(String),
+}
+
+impl Configured {
+    /// The saved setting (`None` = system default).
+    pub fn from_setting(name: Option<&str>) -> Self {
+        match name {
+            Some(n) if !n.is_empty() => Self::Device(n.to_owned()),
+            _ => Self::SystemDefault,
+        }
+    }
+
+    /// The device to look at: the named one, or `None` for the system default.
+    pub fn device(&self) -> Option<&str> {
+        match self {
+            Self::SystemDefault => None,
+            Self::Device(n) => Some(n),
+        }
+    }
+}
+
+impl Serialize for Configured {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.device().unwrap_or("system default"))
+    }
+}
+
+/// `audio_devices` for a report: what a call opened, the system's defaults, and for a side no call has open the
+/// device Settings selects (`configured`, from the page; `None` from a crash report or an older page).
+pub fn audio_devices(
+    view: &ReportView,
+    defaults: (Option<String>, Option<String>),
+    configured: Option<&AudioUi>,
+) -> AudioDevices {
+    let (default_input, default_output) = defaults;
+    AudioDevices {
+        input: view.input.clone().map(InputFormat::from),
+        output: view.output.clone(),
+        default_input,
+        default_output,
+        configured_input: configured
+            .filter(|_| view.input.is_none())
+            .map(|c| Configured::from_setting(c.input.as_deref())),
+        configured_output: configured
+            .filter(|_| view.output.is_none())
+            .map(|c| Configured::from_setting(c.output.as_deref())),
+        input_volume: None,
+    }
+}
+
+impl AudioDevices {
+    /// The input whose system level is worth reading: the one a call opened, else the one Settings selects (`None`:
+    /// the system default).
+    pub fn input_in_use(&self) -> Option<String> {
+        match (&self.input, &self.configured_input) {
+            (Some(i), _) => Some(i.format.device.clone()),
+            (None, Some(c)) => c.device().map(str::to_owned),
+            (None, None) => None,
+        }
+    }
 }
 
 /// The opened mic, and what already processes it before Pulse (#588: Sonar, NVIDIA Broadcast, ...), if known.
@@ -120,6 +197,17 @@ pub struct ReportUi {
     pub stream: Option<StreamUi>,
     /// #607: the page's own memory (none from an older page).
     pub page: Option<PageUi>,
+    /// The devices Settings has saved (none from an older page).
+    pub audio: Option<AudioUi>,
+}
+
+/// The saved audio settings' device choices (`None` = system default). Only these two: the rest of the settings
+/// are in `voice_settings` when a call or rejoin has them.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AudioUi {
+    pub input: Option<String>,
+    pub output: Option<String>,
 }
 
 /// The page's JS heap (WebView2 says; WebKit doesn't) and DOM size.
@@ -369,6 +457,9 @@ mod tests {
             output: None,
             default_input: Some("Headset Mic".into()),
             default_output: None,
+            configured_input: None,
+            configured_output: None,
+            input_volume: None,
         };
         assert_eq!(
             serde_json::to_value(&d).unwrap(),
@@ -378,6 +469,91 @@ mod tests {
                 "output": null,
                 "default_input": "Headset Mic",
                 "default_output": null,
+            })
+        );
+    }
+
+    /// Out of a call, the device Settings selects is named (or said to be the system default), not just the
+    /// system's default: a mic test records from the selected one.
+    #[test]
+    fn out_of_a_call_the_configured_devices_are_reported() {
+        let view = ReportView {
+            state: "not_in_call",
+            ..Default::default()
+        };
+        let saved = AudioUi {
+            input: Some("Headset Mic (USB)".into()),
+            output: None,
+        };
+        let d = audio_devices(
+            &view,
+            (
+                Some("Microphone (Voicemod)".into()),
+                Some("Speakers".into()),
+            ),
+            Some(&saved),
+        );
+        assert_eq!(
+            serde_json::to_value(&d).unwrap(),
+            serde_json::json!({
+                "input": null,
+                "output": null,
+                "default_input": "Microphone (Voicemod)",
+                "default_output": "Speakers",
+                "configured_input": "Headset Mic (USB)",
+                "configured_output": "system default",
+            })
+        );
+        assert_eq!(d.input_in_use().as_deref(), Some("Headset Mic (USB)"));
+        // an older page (or a crash report) says nothing: nothing is made up
+        let d = audio_devices(&view, (None, None), None);
+        let v = serde_json::to_value(&d).unwrap();
+        assert!(v.get("configured_input").is_none() && v.get("configured_output").is_none());
+        assert_eq!(d.input_in_use(), None);
+    }
+
+    /// In a call the opened device is the truth: the configured one isn't repeated beside it.
+    #[test]
+    fn in_a_call_the_opened_device_wins() {
+        let saved = AudioUi {
+            input: Some("Other Mic".into()),
+            output: Some("".into()),
+        };
+        let d = audio_devices(&in_call(), (None, None), Some(&saved));
+        assert_eq!(d.configured_input, None);
+        // the call opened no output in this view: that side still says what Settings selects
+        assert_eq!(d.configured_output, Some(Configured::SystemDefault));
+        assert_eq!(d.input_in_use().as_deref(), Some("Headset Mic"));
+    }
+
+    #[test]
+    fn the_input_volume_sits_in_audio_devices() {
+        let mut d = audio_devices(&in_call(), (None, None), None);
+        d.input_volume = Some(crate::voice::endpointvol::EndpointVolume {
+            device: "Headset Mic".into(),
+            pct: 20,
+            db: -14.0,
+            muted: true,
+            hardware: None,
+        });
+        let v = serde_json::to_value(&d).unwrap();
+        assert_eq!(
+            v["input_volume"],
+            serde_json::json!({ "device": "Headset Mic", "pct": 20, "db": -14.0, "muted": true })
+        );
+    }
+
+    #[test]
+    fn the_pages_audio_choice_is_typed() {
+        let ui: ReportUi = serde_json::from_value(serde_json::json!({
+            "audio": { "input": "Headset Mic", "output": null, "gain": 150 },
+        }))
+        .unwrap();
+        assert_eq!(
+            ui.audio,
+            Some(AudioUi {
+                input: Some("Headset Mic".into()),
+                output: None
             })
         );
     }
@@ -479,5 +655,64 @@ mod tests {
         let mut small = serde_json::json!({ "warnings": { "warn": 1 } });
         fit(&mut small, META_BUDGET);
         assert_eq!(small["warnings"]["warn"], 1);
+    }
+
+    /// The sample's context and the out-of-call device fields are small: a full report still fits with them, and
+    /// when it doesn't, `audio_devices` (which carries the new device fields) still goes as a whole while the
+    /// sample's context stays.
+    #[test]
+    fn fit_still_fits_with_the_sample_context_and_device_fields() {
+        let mut devices = audio_devices(
+            &ReportView {
+                state: "not_in_call",
+                ..Default::default()
+            },
+            (
+                Some("Microphone (Voicemod)".into()),
+                Some("Speakers (Realtek(R) Audio)".into()),
+            ),
+            Some(&AudioUi {
+                input: Some("Microphone (SteelSeries Sonar - Microphone)".into()),
+                output: None,
+            }),
+        );
+        devices.input_volume = Some(crate::voice::endpointvol::EndpointVolume {
+            device: "Microphone (SteelSeries Sonar - Microphone)".into(),
+            pct: 100,
+            db: 0.0,
+            muted: false,
+            hardware: Some(false),
+        });
+        let mut view = in_call();
+        view.state = "mic_test";
+        let ctx = crate::voice::micsample::SampleContext::new(
+            crate::voice::micsample::RecordedIn::MicTest,
+            &view,
+            &crate::voice::micsample::Takes {
+                raw: vec![1000; 4800],
+                sent: vec![500; 4800],
+            },
+        );
+        let base = serde_json::json!({
+            "app_version": "0.2.26",
+            "mic_sample": { "files": ["a.wav", "b.wav"], "saved_unix": 1, "context": ctx },
+            "voice_settings": voice_report(&view),
+            "audio_devices": devices,
+        });
+        assert!(base.to_string().len() < 2048, "{}", base.to_string().len());
+        let mut meta = base.clone();
+        fit(&mut meta, META_BUDGET);
+        assert_eq!(meta, base, "nothing dropped when it fits");
+
+        let mut big = base.clone();
+        big["voice"] = serde_json::json!("v".repeat(META_BUDGET)); // never dropped: everything droppable goes
+        fit(&mut big, META_BUDGET);
+        assert!(
+            big["audio_devices"]
+                .as_str()
+                .unwrap()
+                .starts_with("dropped")
+        );
+        assert_eq!(big["mic_sample"]["context"]["recorded_in"], "mic_test");
     }
 }

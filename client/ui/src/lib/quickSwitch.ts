@@ -8,6 +8,8 @@ import { matchActions, type QuickAction } from './quickActions'
 import type { Message } from './protocol/Message'
 import type { SearchHit } from './protocol/SearchHit'
 import type { ChannelKind } from './protocol/ChannelKind'
+import type { InboxItem } from './protocol/InboxItem'
+import { isRecentOnly } from './quickRecent'
 
 export type PlaceKind = 'server' | 'text' | 'voice' | 'quotes' | 'clips' | 'builds' | 'dm' | 'group'
 
@@ -215,13 +217,15 @@ export function parseQuery(raw: string): { actions: boolean; text: string } {
 
 // ---- results ----
 
-/** A message hit comes only from the slower Messages sections (lib/quickMessages.ts, #320): `everywhere` for one in
- *  "Messages everywhere" (#331), which says where it is and opens with that section's opener. A build comes from the
+/** A message hit comes from the slower Messages sections (lib/quickMessages.ts, #320): `everywhere` for one in
+ *  "Messages everywhere" (#331), which says where it is and opens with that section's opener. `recent:` (#835,
+ *  lib/quickRecent.ts) lists messages as everywhere hits too; one from your inbox carries its `inbox` item (opening it
+ *  reads it, as the inbox does). A build comes from the
  *  slow Builds section (lib/quickBuilds.ts, #619); `archived` ones are listed last, marked. */
 export type Row =
   | { type: 'place'; place: Place }
   | { type: 'action'; action: QuickAction }
-  | { type: 'message'; hit: SearchHit; everywhere?: boolean }
+  | { type: 'message'; hit: SearchHit; everywhere?: boolean; inbox?: InboxItem }
   | { type: 'build'; message: Message; archived: boolean }
 /** A titled run of results. The switcher draws whatever sections it's given, in order, as one list: the instant ones
  *  come from here, and a slower source (message search, lib/quickMessages.ts) appends its own section once it
@@ -236,10 +240,10 @@ export interface ResultSection {
 export const ACTIONS_UNDER_PLACES = 5
 
 /** What the switcher lists for `raw`: nothing typed, the recents (minus where you are, `here`); `>…`, the actions
- *  only; `builds:…`, nothing instant (builds are a slow section); anything else, the matching places then the matching
+ *  only; `builds:…` and `recent:…`, nothing instant (lib/quickBuilds.ts, lib/quickRecent.ts); anything else, the matching places then the matching
  *  actions. Empty sections are left out. */
 export function buildResults(o: { places: readonly Place[]; actions: readonly QuickAction[]; raw: string; recents: readonly string[]; here: string | null }): ResultSection[] {
-  if (isBuildsOnly(o.raw)) return []
+  if (isBuildsOnly(o.raw) || isRecentOnly(o.raw)) return []
   const q = parseQuery(o.raw)
   const place = (p: Place): Row => ({ type: 'place', place: p })
   const action = (a: QuickAction): Row => ({ type: 'action', action: a })

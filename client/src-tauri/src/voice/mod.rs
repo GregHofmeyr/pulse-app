@@ -8,6 +8,7 @@ pub mod denoise;
 pub mod devices;
 pub mod echo;
 pub mod echohint;
+pub mod endpointvol;
 pub mod gate;
 pub mod heal;
 pub mod latency;

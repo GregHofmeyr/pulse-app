@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageUi, reportUi, saveFlow, submitFlow } from './report'
+import { audioUi, pageUi, reportUi, saveFlow, submitFlow } from './report'
 
 describe('report flow', () => {
   it('sent: thanks with the short id', async () => {
@@ -57,6 +57,13 @@ describe('report flow', () => {
       height: 720, fps: 30, audio: false, sound: null, source: null, reconnecting: false,
     })
     expect(reportUi(null, [], null)).toEqual({ stream: { live: null, watching: 0, watching_ghost: 0 } })
+  })
+
+  it("the saved devices for a report: only the two names, and none chosen is the system default (null)", () => {
+    const cfg = { input: 'Headset Mic', output: null, input_gain_pct: 150 }
+    expect(audioUi(cfg)).toEqual({ input: 'Headset Mic', output: null })
+    expect(audioUi({})).toEqual({ input: null, output: null })
+    expect(audioUi({ input: '', output: 'Speakers' })).toEqual({ input: null, output: 'Speakers' })
   })
 
   it("the page's memory for a report (#607): the JS heap where the engine says, and the DOM's size", () => {
