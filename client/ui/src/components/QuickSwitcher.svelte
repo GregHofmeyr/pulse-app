@@ -28,9 +28,11 @@
   import { buildGameName } from '../lib/builds'
   import { BUILDS_SHOWN, buildsQuery, parseBuildsQuery, sortBuildHits } from '../lib/quickBuilds'
   import type { Message } from '../lib/protocol/Message'
+  import type { InboxItem } from '../lib/protocol/InboxItem'
+  import { isRecentOnly, recentHit, recentInbox, recentMessages, recentWords } from '../lib/quickRecent'
   import type { SearchHit } from '../lib/protocol/SearchHit'
 
-  let { context, recents, here, messages = null, everywhere = null, builds = null, onGo, onClose }: {
+  let { context, recents, here, messages = null, everywhere = null, builds = null, recent = null, onGo, onClose }: {
     /** What the quick actions can see and do, read when the list builds (so Mute turns to Unmute). */
     context: () => ActionContext
     /** Recently visited place keys, newest first. */
@@ -46,6 +48,9 @@
     /** Build search across your servers (#619), or null: `search` asks the search route (text, a game's key), `open`
      *  shows a build's page. */
     builds?: { search: (q: string, game: string | null) => Promise<Message[]>; open: (m: Message) => void } | null
+    /** `recent:` (#835), or null: `inbox` fetches your inbox's newest page (mentions and replies, read or not),
+     *  `openItem` opens one of its items (and reads it, as the inbox does), `open` any other recent message. */
+    recent?: { inbox: () => Promise<InboxItem[]>; openItem: (item: InboxItem) => void; open: (hit: SearchHit) => void } | null
     /** Go to `place`; `join` also joins a voice channel (its row's Join). */
     onGo: (place: Place, join: boolean) => void
     onClose: () => void
@@ -104,15 +109,44 @@
     ...(messages && found.status === 'done' && found.hits.length ? [{ id: 'messages', label: messages.label, rows: found.hits.map((hit) => ({ type: 'message' as const, hit, everywhere: false })) }] : []),
     ...(everywhereHits.length ? [{ id: 'messages-everywhere', label: 'Messages everywhere', rows: everywhereHits.map((hit) => ({ type: 'message' as const, hit, everywhere: true })) }] : []),
   ])
+  // ---- recent (#835): your inbox's newest page, fetched once the first time `recent:` is typed, then the newest
+  // messages this client holds. Both wait for the inbox, so its section never pushes the others down under the pointer.
+  const recentMode = $derived(isRecentOnly(raw))
+  let inboxPage = $state.raw<{ status: 'idle' | 'loading' | 'done' | 'error'; items: InboxItem[] }>({ status: 'idle', items: [] })
+  $effect(() => {
+    if (!recentMode || inboxPage.status !== 'idle') return
+    if (!recent) {
+      inboxPage = { status: 'done', items: [] }
+      return
+    }
+    inboxPage = { status: 'loading', items: [] }
+    recent.inbox().then(
+      (items) => (inboxPage = { status: 'done', items }),
+      () => (inboxPage = { status: 'error', items: [] }),
+    )
+  })
+  const recentSettled = $derived(inboxPage.status === 'done' || inboxPage.status === 'error')
+  const recentRows = $derived.by<ResultSection[]>(() => {
+    if (!recentMode || !recentSettled) return []
+    const words = recentWords(raw)
+    const items = recentInbox(app.state, inboxPage.items, words)
+    const rest = recentMessages(app.state, words, new Set(items.map((i) => i.message.id)))
+    return [
+      { id: 'recent-inbox', label: 'Mentions & replies', rows: items.map((item) => ({ type: 'message' as const, hit: recentHit(item.message, words), everywhere: true, inbox: item })) },
+      { id: 'recent-messages', label: 'Recent messages', rows: rest.map((m) => ({ type: 'message' as const, hit: recentHit(m, words), everywhere: true })) },
+    ].filter((s) => s.rows.length > 0)
+  })
+
   // shown under the instant results while messages are on their way (or failed), in the room their section will take
   // (everywhere's answer held for the first section counts as on its way: the first is then still loading)
   const messageNote = $derived(
-    found.status === 'loading' || foundAll.status === 'loading' ? 'Searching messages…'
+    recentMode ? (inboxPage.status === 'loading' ? 'Loading recent messages…' : inboxPage.status === 'error' ? "Couldn't load your mentions and replies" : '')
+    : found.status === 'loading' || foundAll.status === 'loading' ? 'Searching messages…'
       : foundBuilds.status === 'loading' ? 'Searching builds…'
         : found.status === 'error' || foundAll.status === 'error' ? "Couldn't search messages"
           : foundBuilds.status === 'error' ? "Couldn't search builds" : '')
 
-  const sections = $derived([...instant, ...buildRows, ...messageRows])
+  const sections = $derived([...instant, ...buildRows, ...messageRows, ...recentRows])
   // one list for the keys: each section's rows follow on from the one before
   const flat = $derived(sections.flatMap((s) => s.rows))
   const starts = $derived(sections.reduce<number[]>((acc, _s, i) => [...acc, i === 0 ? 0 : acc[i - 1] + sections[i - 1].rows.length], []))
@@ -158,10 +192,14 @@
     const c = ctx
     const open = row.type === 'message' && row.everywhere ? everywhere?.open : messages?.open
     const openBuild = builds?.open
+    const rec = recent
+    const wasRecent = recentMode
     onClose()
     // after the switcher has gone and handed the focus back: what opens next (Settings, a channel) takes it from there
     await tick()
     if (row.type === 'place') go(row.place, join && row.place.kind === 'voice')
+    else if (row.type === 'message' && row.inbox) rec?.openItem(row.inbox)
+    else if (row.type === 'message' && wasRecent) rec?.open(row.hit)
     else if (row.type === 'message') open?.(row.hit)
     else if (row.type === 'build') openBuild?.(row.message)
     else row.action.run(c)
@@ -344,7 +382,7 @@
       <BuildPeek message={peeked} serverId={serverOf(peeked)} id="qs-peek" docked closeOnEscape={false} onClose={() => (peekId = null)} onOpen={(m) => void openPeeked(m)} />
     {/if}
     {#if flat.length === 0 && !messageNote}
-      <p class="empty">{bareBuilds ? 'Type a game or words to find builds' : typed ? `Nothing matches “${raw.trim()}”` : 'Start with > for actions, builds: for builds.'}</p>
+      <p class="empty">{bareBuilds ? 'Type a game or words to find builds' : recentMode ? (recentWords(raw).length ? 'No recent messages match' : 'No recent messages yet') : typed ? `Nothing matches “${raw.trim()}”` : 'Start with > for actions, builds: for builds, recent: for recent messages.'}</p>
     {/if}
     <p class="sr-only" role="status" aria-live="polite">{count}</p>
     <PersonMenu {menu} onMessage={messagePerson} onViewProfile={(id) => void viewProfile(id)} onPicked={onClose} onClose={() => (menu = null)} />

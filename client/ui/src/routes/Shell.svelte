@@ -100,7 +100,7 @@
   import { isWindows } from '../lib/stream/platform'
   // The inbox (#306)
   import InboxPopover from '../components/InboxPopover.svelte'
-  import { closeInbox, inbox, inboxBadge, openInbox, toggleInbox } from '../lib/inbox.svelte'
+  import { closeInbox, inbox, inboxBadge, openInbox, openItem, toggleInbox } from '../lib/inbox.svelte'
   import { badgeText } from '../lib/inbox'
   import { orderedServers } from '../lib/serverOrder'
   import { moveServerTo, stepServer } from '../lib/serverOrder.svelte'
@@ -801,6 +801,13 @@
       open: openHit,
     }
   })
+  /** Its `recent:` (#835): your inbox's newest page (an item opens as it does from the inbox, and is read), and any
+   *  other recent message opened where it lives. */
+  const quickRecent = {
+    inbox: async () => (await api.inbox(null, false, null)).items,
+    openItem,
+    open: openHit,
+  }
   function quickContext(): ActionContext {
     const s = app.state
     const mine = memberServers(s)
@@ -1019,7 +1026,7 @@
 {#if stream.clash}<StreamClashDialog clash={stream.clash} />{/if}
 {#if qotyStart}<QotyStart serverId={qotyStart} onClose={() => (qotyStart = null)} />{/if}
 {#if reportOpen}<ReportBug onClose={() => (reportOpen = false)} />{/if}
-{#if switcherOpen}<QuickSwitcher context={quickContext} {recents} {here} messages={quickMessages} everywhere={quickEverywhere} builds={quickBuilds} onGo={switcherGo} onClose={() => (switcherOpen = false)} />{/if}
+{#if switcherOpen}<QuickSwitcher context={quickContext} {recents} {here} messages={quickMessages} everywhere={quickEverywhere} builds={quickBuilds} recent={quickRecent} onGo={switcherGo} onClose={() => (switcherOpen = false)} />{/if}
 {#if notesOpen}<PatchNotes notes={patchNotes} previous={previousPatchNotes} onClose={() => (notesOpen = false)} />{/if}
 <!-- Profiles: the quick card (one at a time), and the full profile's place (Task 12 renders it here) -->
 <ProfileCardPopover />
