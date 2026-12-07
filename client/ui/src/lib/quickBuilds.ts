@@ -4,6 +4,7 @@
 import { nameKey } from './quotes'
 import { isBuildsOnly, parseQuery } from './quickSwitch'
 import { hasSearchableWords } from './searchQuery'
+import { isRecentOnly } from './quickRecent'
 import type { Game } from './protocol/Game'
 import type { Message } from './protocol/Message'
 
@@ -22,10 +23,11 @@ function gameFor(words: string, keys: string[]): string | 'many' | null {
   return hits.length === 0 ? null : hits.length === 1 ? hits[0] : 'many'
 }
 
-/** What `raw` searches builds for: null after `>` (actions). After `builds:` the longest run of first words that
+/** What `raw` searches builds for: null after `>` (actions) or `recent:` (#835). After `builds:` the longest run of first words that
  *  names exactly one game (`games`' names, as keys: the same game in two servers is one) filters by it and the rest is
  *  text; a run naming several is searched as text whole. A plain query is text only. */
 export function parseBuildsQuery(raw: string, games: Game[]): BuildsQuery | null {
+  if (isRecentOnly(raw)) return null
   if (!isBuildsOnly(raw)) {
     const q = parseQuery(raw)
     return q.actions ? null : { only: false, gameKey: null, text: q.text }

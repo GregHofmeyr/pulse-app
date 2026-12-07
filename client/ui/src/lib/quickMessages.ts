@@ -3,6 +3,7 @@
 // them. A newer query drops an older one's answer, so a slow reply can never land on the wrong text.
 import { hasSearchableWords } from './searchQuery'
 import { isBuildsOnly, parseQuery } from './quickSwitch'
+import { isRecentOnly } from './quickRecent'
 import type { SearchHit } from './protocol/SearchHit'
 
 /** How long typing has to pause before messages are searched. */
@@ -10,10 +11,10 @@ export const MESSAGE_DELAY_MS = 200
 /** At most this many message hits are listed. */
 export const MESSAGES_SHOWN = 8
 
-/** What to search messages for, or null: not after `>` (actions) or `builds:` (#619), not for a single character, and
+/** What to search messages for, or null: not after `>` (actions) or `builds:` (#619), `recent:` (#835), not for a single character, and
  *  not for text with no letters or digits (the index holds words: the route can only refuse it). */
 export function messageQuery(raw: string): string | null {
-  if (isBuildsOnly(raw)) return null
+  if (isBuildsOnly(raw) || isRecentOnly(raw)) return null
   const q = parseQuery(raw)
   if (q.actions || q.text.length < 2 || !hasSearchableWords(q.text)) return null
   return q.text
