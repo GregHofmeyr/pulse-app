@@ -58,6 +58,8 @@ describe('Report a bug / Suggest an idea (#218)', () => {
         stream: { live: null, watching: 0, watching_ghost: 0 },
         // and the page's memory (#607)
         page: expect.objectContaining({ dom_nodes: expect.any(Number) }),
+        // and the devices Settings selects (nothing saved here: system defaults)
+        audio: { input: null, output: null },
       },
     })
     expect(dialog().textContent).toContain('Thanks! Report #TVWXYZ sent.')
