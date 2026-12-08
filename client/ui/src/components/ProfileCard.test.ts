@@ -893,3 +893,31 @@ describe('ProfileCard editable (#727)', () => {
     expect(el.querySelector('.banner [data-slot=banner]')).not.toBeNull()
   })
 })
+
+// #845 review: closing clears the target before the card's exit starts; the fold still goes back into the opener
+describe('the card folds back into its opener', () => {
+  afterEach(() => {
+    delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate
+  })
+  it('its exit keeps the origin it opened from', async () => {
+    const frames: string[] = []
+    ;(HTMLElement.prototype as unknown as { animate: unknown }).animate = function (k: Keyframe[]) {
+      frames.push(JSON.stringify(k))
+      const a = { cancel() {}, finished: Promise.resolve(), currentTime: 0, playState: 'finished', _f: null as null | (() => void) }
+      Object.defineProperty(a, 'onfinish', { set(f: () => void) { setTimeout(f) }, get() { return null } })
+      return a
+    }
+    cmp = mount(ProfileCardPopover, { target: document.body })
+    profileUi.card = { userId: 'U2', serverId: null, anchor: new DOMRect(300, 200, 40, 40), opener: document.body }
+    flushSync()
+    await vi.waitFor(() => expect(document.querySelector('.pop')).not.toBeNull())
+    frames.length = 0
+    closeCard()
+    flushSync()
+    await new Promise((r) => setTimeout(r, 0))
+    const fold = frames.find((f) => f.includes('transform-origin') || f.includes('transformOrigin'))
+    expect(fold).toBeDefined()
+    expect(fold).not.toMatch(/0px 0px/)
+    await new Promise((r) => setTimeout(r, 10))
+  })
+})

@@ -86,10 +86,18 @@
   let imgEl = $state<HTMLImageElement>()
   let grown = false
   let closing = $state(false)
+  // in sight: inside the window and wholly inside every list it scrolls in (not under a header or the message box)
   const onScreen = (el: HTMLElement | null | undefined) => {
     if (!el?.isConnected) return null
     const r = el.getBoundingClientRect()
-    return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth ? r : null
+    if (!(r.width > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth)) return null
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const o = getComputedStyle(p)
+      if (!/(auto|scroll|hidden)/.test(o.overflowY + o.overflowX)) continue
+      const b = p.getBoundingClientRect()
+      if (r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1) return null
+    }
+    return r
   }
   function arrived() {
     loaded = true
@@ -100,12 +108,14 @@
   async function close() {
     if (closing) return
     closing = true
-    if (imgEl && loaded) await shrinkTo(imgEl, onScreen(source?.(index)))
+    // zoomed or at original size, its own transform would throw the shrink off: it just goes
+    if (imgEl && loaded && zoom === 1 && !original) await shrinkTo(imgEl, onScreen(source?.(index)))
     onClose()
   }
   const setZoom = (z: number) => (zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)))
 
   function key(e: KeyboardEvent) {
+    if (closing) return
     if (e.key === 'ArrowRight' && images.length > 1) go(1)
     else if (e.key === 'ArrowLeft' && images.length > 1) go(-1)
     else if (e.key === '+' || e.key === '=') setZoom(zoom + ZOOM_STEP)
@@ -124,7 +134,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<div class="viewer" class:closing role="dialog" aria-modal="true" aria-label={img.name} tabindex="-1" use:modal={close} onkeydown={key}
+<div class="viewer scrim-in" class:closing role="dialog" aria-modal="true" aria-label={img.name} tabindex="-1" use:modal={close} onkeydown={key}
   onclick={(e) => e.target === e.currentTarget && void close()}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="stage" class:original onwheel={wheel} onclick={(e) => e.target === e.currentTarget && void close()}>
@@ -163,10 +173,10 @@
 <style>
   /* the quote image lightbox's backdrop (QuoteItem .lightbox) */
   .viewer { position: fixed; inset: 0; z-index: 70; background: var(--scrim-strong); display: flex; flex-direction: column; outline: none;
-    animation: scrim-in var(--dur-shared) var(--ease); transition: background-color var(--dur-exit-move) var(--ease-exit); }
+    animation: scrim var(--dur-shared) var(--ease); transition: background-color var(--dur-exit-move) var(--ease-exit); }
   /* #845: the backdrop is the one fade: it dims in while the image grows, and clears while it shrinks back */
-  .viewer.closing { background-color: transparent; }
-  @keyframes scrim-in { from { background-color: transparent; } }
+  .viewer.closing { background-color: transparent; pointer-events: none; }
+  @keyframes scrim { from { background-color: transparent; } }
   .stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; padding: 48px 72px 0; }
   .stage img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; transition: transform var(--dur) var(--ease); }
   /* 1:1: the image at its own size, scrolled when bigger than the window */

@@ -220,3 +220,15 @@ describe('slideEdge delay', () => {
     expect(slideEdge(withAnimate().el, { side: 'bottom', delay: 80 }, IN).delay).toBe(80)
   })
 })
+
+describe('rise grows the row, clipped (#845 review)', () => {
+  it("opens the row's height from 0 with its content clipped, no transform (a transform would count in the list's scroll height)", () => {
+    const { el } = withAnimate()
+    Object.defineProperty(el, 'offsetHeight', { value: 48 })
+    const css = rise(el, {}, IN).css!(0, 1)
+    expect(css).toContain('height: 0px')
+    expect(css).toContain('overflow: hidden')
+    expect(css).not.toContain('transform')
+    expect(rise(el, {}, IN).css!(1, 0)).toContain('height: 48px')
+  })
+})

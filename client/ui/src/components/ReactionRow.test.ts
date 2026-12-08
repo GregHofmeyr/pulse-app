@@ -840,6 +840,28 @@ describe('reaction motion', () => {
     flushSync()
   }
 
+  it('the first reaction on a message slides in; reactions there on first render do not (#845 review)', async () => {
+    const opened: string[] = []
+    ;(HTMLElement.prototype as unknown as { animate: unknown }).animate = function (k: Keyframe[]) {
+      opened.push(JSON.stringify(k))
+      const a = { cancel() {}, finished: Promise.resolve() }
+      Object.defineProperty(a, 'onfinish', { set(f: () => void) { setTimeout(f) }, get() { return null } })
+      return a
+    }
+    showLive(msg({ reactions: [] }))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(opened.filter((k) => k.includes('clip'))).toHaveLength(0)
+    setReactions([{ emoji: '🔥', count: 1, me: false }])
+    await new Promise((r) => setTimeout(r, 0))
+    expect(opened.filter((k) => k.includes('clip')).length).toBeGreaterThan(0)
+    if (cmp) unmount(cmp)
+    cmp = undefined
+    opened.length = 0
+    showLive(msg({ reactions: [{ emoji: '🔥', count: 1, me: false }] }))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(opened.filter((k) => k.includes('clip'))).toHaveLength(0)
+  })
+
   it('first render bumps nothing', () => {
     show(msg({ reactions: [{ emoji: '👍', count: 2, me: true }, { emoji: '🔥', count: 1, me: false }] }))
     flushSync()

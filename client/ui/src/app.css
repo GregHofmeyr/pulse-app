@@ -1116,9 +1116,10 @@ textarea.input { height: auto; padding: 8px 10px; line-height: 1.4; }
    toast arrives while you're in a game). Not one that has finished (.entered, lib/entrances.ts): switched back on, it
    would replay, and focus coming back (a native colour picker's window closing) faded Settings in again. */
 .streaming .pop-in:not(.entered), .streaming .fade-in:not(.entered), .unfocused .pop-in:not(.entered), .unfocused .fade-in:not(.entered),
-.streaming .slide-in:not(.entered), .unfocused .slide-in:not(.entered) { animation: none !important; }
+.streaming .slide-in:not(.entered), .unfocused .slide-in:not(.entered),
+.streaming .grow-in:not(.entered), .unfocused .grow-in:not(.entered), .streaming .scrim-in:not(.entered), .unfocused .scrim-in:not(.entered) { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .pop-in, .fade-in { animation: none !important; }
+  .pop-in, .fade-in, .grow-in, .scrim-in { animation: none !important; }
   /* no movement, but still a fade: it overrides the global .01ms (later, same specificity) */
   .slide-in { animation: fade-in var(--dur) var(--ease) !important; }
 }

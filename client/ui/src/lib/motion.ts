@@ -165,12 +165,14 @@ export function reveal(node: HTMLElement, p: Reveal) {
 export function rise(node: Element, p: { on?: boolean } = {}, o: Dir = {}): TransitionConfig {
   if (p.on === false || !mayMove(node)) return NONE
   const h = (node as HTMLElement).offsetHeight
-  return { ...timing(o), css: (_t, u) => `transform: translateY(${u * 100}%); margin-top: ${-u * h}px;` }
+  // the row's height opens, clipped: with the list held at its bottom, the row's top edge carries its content up
+  // into view. Not a transform: that counts in the list's scroll height, so the list would scroll to it at once.
+  return { ...timing(o), css: (t) => `height: ${t * h}px; overflow: hidden;` }
 }
 
 /** A new chip in a row (a reaction): it opens its own space and slides into it from the left. */
-export function chipIn(node: Element, _p: object = {}, o: Dir = {}): TransitionConfig {
-  if (!mayMove(node)) return NONE
+export function chipIn(node: Element, p: { on?: boolean } = {}, o: Dir = {}): TransitionConfig {
+  if (p.on === false || !mayMove(node)) return NONE
   const w = (node as HTMLElement).offsetWidth
   const parent = node.parentElement
   const gap = (parent && parseFloat(getComputedStyle(parent).columnGap)) || 0

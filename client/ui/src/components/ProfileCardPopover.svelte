@@ -52,6 +52,11 @@
 
   // #845: it grows out of the avatar or name that opened it, and folds back into it (the box starts GLOW_PAD before pos)
   const origin = $derived(target ? originIn(target.anchor, { left: pos.left - GLOW_PAD, top: pos.top - GLOW_PAD }) : { x: 0, y: 0 })
+  // closing clears the target before the exit starts (Svelte reads its params then): it folds into where it came from
+  const fold = { x: 0, y: 0 }
+  $effect.pre(() => {
+    if (target) Object.assign(fold, origin)
+  })
 
   const has = $derived(!!cached)
   /** Opened uncached, and neither loaded nor CARD_HOLD_MS gone yet: in place and focused, but not shown. */
@@ -140,7 +145,7 @@
 <svelte:window onkeydown={onKey} onpointerdowncapture={onDown} onresize={() => target && closeCard()} />
 
 {#if target && user}
-  <div bind:this={pop} class="pop" class:grow-in={!held} class:held out:fromOrigin={origin} style:--card-origin="{origin.x}px {origin.y}px" role="dialog" aria-label="Profile of {displayName(app.state, target.serverId, user.id)}" tabindex="-1" {@attach opened} style:left="{pos.left}px" style:top="{pos.top}px">
+  <div bind:this={pop} class="pop" class:grow-in={!held} class:held out:fromOrigin={fold} style:--card-origin="{origin.x}px {origin.y}px" role="dialog" aria-label="Profile of {displayName(app.state, target.serverId, user.id)}" tabindex="-1" {@attach opened} style:left="{pos.left}px" style:top="{pos.top}px">
     <ProfileCard {user} card={cached?.card ?? PLACEHOLDER} badges={cached?.badges ?? []} showcase={cached?.showcase ?? []} stats={cached?.stats ?? null} serverId={target.serverId}
       loading={!cached && !failed} onViewFull={viewFull} onClose={closeCard} />
     {#if failed && !cached}<p class="err" role="alert">{failed}</p>{/if}

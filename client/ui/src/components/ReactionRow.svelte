@@ -1,5 +1,11 @@
 <script lang="ts">
   import { bumpOnRise, chipIn } from '../lib/motion'
+  // #845: a reaction slides in only when it arrives while the row is on screen, the first one too (it creates the
+  // row, so the intro is global); never the ones there when the message first draws
+  let live = $state(false)
+  $effect(() => {
+    live = true
+  })
   import { untrack } from 'svelte'
   import { isBlocked, isHidden, shownCount } from '../lib/blocks'
   import type { Message } from '../lib/protocol/Message'
@@ -174,7 +180,7 @@
       {@const c = r.emoji.startsWith('custom:') ? customOf(r.emoji) : undefined}
       {@const custom = r.emoji.startsWith('custom:')}
       {@const why = r.me && !archived ? null : blocked(r.emoji)}
-      <span class="wrap" in:chipIn out:chipIn>
+      <span class="wrap" in:chipIn|global={{ on: live }} out:chipIn>
         <button use:bumpOnRise={n}
           class="chip" class:mine={r.me} class:locked={!!why} type="button" aria-pressed={r.me}
           aria-disabled={why ? 'true' : undefined} data-tip-live

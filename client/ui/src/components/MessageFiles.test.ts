@@ -161,6 +161,69 @@ describe('MessageFiles', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  describe('the shrink back (#845 review)', () => {
+    const shrinks: Element[] = []
+    beforeEach(() => {
+      shrinks.length = 0
+      ;(HTMLElement.prototype as unknown as { animate: unknown }).animate = function (this: Element, k: Keyframe[]) {
+        if (k.length === 2 && String(k[1].scale ?? '') !== '1 1' && k[0].scale === '1 1') shrinks.push(this)
+        return { cancel() {}, finished: Promise.resolve() }
+      }
+    })
+    afterEach(() => {
+      delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate
+    })
+    const thumbAt = (r: DOMRect, list?: HTMLElement) => {
+      const t = document.createElement('button')
+      t.getBoundingClientRect = () => r
+      ;(list ?? document.body).append(t)
+      return t
+    }
+    async function openViewer(source: HTMLElement) {
+      const onClose = vi.fn()
+      current = [att('a', '1.webp', 'image')]
+      cmp = mount(ImageViewer, { target: document.body, props: { images: current, messageId: 'M1', start: 0, onClose, source: () => source } })
+      flushSync()
+      await settle()
+      const img = document.querySelector<HTMLImageElement>('[role=dialog] img')!
+      img.getBoundingClientRect = () => new DOMRect(100, 100, 800, 600)
+      img.dispatchEvent(new Event('load'))
+      flushSync()
+      return { img, onClose }
+    }
+    const closeBtn = () => document.querySelector<HTMLButtonElement>('[role=dialog] button[aria-label="Close"]')!
+
+    it('shrinks into a thumbnail in view', async () => {
+      const { img, onClose } = await openViewer(thumbAt(new DOMRect(10, 10, 100, 80)))
+      closeBtn().click()
+      await settle()
+      expect(shrinks).toContain(img)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('zoomed in, it just goes (its zoom would throw the shrink off)', async () => {
+      const { onClose } = await openViewer(thumbAt(new DOMRect(10, 10, 100, 80)))
+      document.querySelector<HTMLElement>('[role=dialog]')!.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }))
+      flushSync()
+      closeBtn().click()
+      await settle()
+      expect(shrinks).toHaveLength(0)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('a thumbnail scrolled out of its list (under the header) gets a plain exit', async () => {
+      const list = document.createElement('div')
+      list.style.overflowY = 'auto'
+      list.getBoundingClientRect = () => new DOMRect(0, 200, 800, 400)
+      document.body.append(list)
+      const { onClose } = await openViewer(thumbAt(new DOMRect(10, 100, 100, 80), list))
+      closeBtn().click()
+      await settle()
+      expect(shrinks).toHaveLength(0)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+  })
+
   // #289: a spoiler shows blurred under a cover until clicked; then it's the file as usual
   it('a spoiler image is blurred until clicked, and only then opens the viewer', async () => {
     show([att('a', 'ending.webp', 'image', { spoiler: true }), att('b', 'cat.webp', 'image')])

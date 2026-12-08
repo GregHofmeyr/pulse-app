@@ -128,6 +128,17 @@ describe('motion', () => {
     expect(off!.style.getPropertyPriority('animation')).toBe('important')
   })
 
+  // #845 review: the profile card's grow and the image viewer's dim are CSS animations too: paused on their first
+  // frame while you're live they'd leave a 10% card and an undimmed viewer, so they're off then (and under reduced motion)
+  it('the card grow and the viewer dim are off, not paused, while live or in the background, and under reduced motion', () => {
+    const css = readFileSync(resolve(__dirname, 'app.css'), 'utf8')
+    for (const c of ['grow-in', 'scrim-in']) {
+      expect(css).toContain(`.streaming .${c}:not(.entered)`)
+      expect(css).toContain(`.unfocused .${c}:not(.entered)`)
+    }
+    expect(css).toMatch(/\.pop-in, \.fade-in, \.grow-in, \.scrim-in \{ animation: none !important; \}/)
+  })
+
   // #845: it slides with lib/motion's slideEdge, which checks "you're live" itself and just shows it then: a CSS
   // animation would be frozen by the .streaming pause, leaving it out of sight
   it('the stream toast, which shows while you are in a game, slides in by script, never a CSS animation', () => {
