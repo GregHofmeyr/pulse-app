@@ -463,9 +463,10 @@ describe('the watch list', () => {
     return { ...mod, room }
   }
 
-  it('watching_a_second_stream_at_the_cap_stops_the_first', async () => {
+  it('watching_a_fifth_stream_at_the_cap_stops_the_first', async () => {
     const { streamApi, stream, room, MAX_WATCHED, videoOf } = await watching()
-    expect(MAX_WATCHED).toBe(1)
+    expect(MAX_WATCHED).toBe(4)
+    for (const s of ['alex', 'sam', 'jo']) await streamApi.watch('c1', s)
     const first = videoOf('c1', 'other')!
     document.body.append(first) // hosted somewhere
     core.calls = []
@@ -476,8 +477,7 @@ describe('the watch list', () => {
     expect(room.unwatch).toHaveBeenCalledWith('other')
     expect(calls('stream_audio_watch')).toContainEqual({ channelId: 'c1', streamer: 'other', on: false })
     expect(calls('stream_unwatch')).toEqual([{ channelId: 'c1', streamer: 'other' }])
-    expect(stream.watching.length).toBe(1)
-    expect(stream.watching[0].streamer).toBe('kim')
+    expect(stream.watching.map((w) => w.streamer)).toEqual(['alex', 'sam', 'jo', 'kim'])
   })
 
   it('a_second_watch_of_the_same_stream_is_a_no_op', async () => {
@@ -620,13 +620,14 @@ describe('the watch list', () => {
     const connecting = deferred<typeof room>()
     fake.connect = () => connecting.p
     const first = streamApi.watch('c1', 'other')
-    const second = streamApi.watch('c1', 'kim') // at the cap while the first is still connecting
+    const more = ['alex', 'sam', 'jo'].map((s) => streamApi.watch('c1', s))
+    const fifth = streamApi.watch('c1', 'kim') // at the cap while the first is still connecting
     connecting.resolve(room)
-    await Promise.all([first, second])
-    expect(room.watch.mock.calls.map(([s]) => s)).toEqual(['kim'])
-    expect(calls('stream_watch')).toEqual([{ channelId: 'c1', streamer: 'kim' }])
+    await Promise.all([first, ...more, fifth])
+    expect(room.watch.mock.calls.map(([s]) => s)).not.toContain('other')
+    expect(calls('stream_watch')).not.toContainEqual({ channelId: 'c1', streamer: 'other' })
     expect(calls('stream_audio_watch').filter((a) => a?.streamer === 'other')).toEqual([{ channelId: 'c1', streamer: 'other', on: false }])
-    expect(stream.watching.map((w) => w.streamer)).toEqual(['kim'])
+    expect(stream.watching.map((w) => w.streamer)).toEqual(['alex', 'sam', 'jo', 'kim'])
   })
 
   it('a_watch_dropped_at_the_cap_while_its_video_comes_up_never_starts', async () => {
@@ -637,14 +638,14 @@ describe('the watch list', () => {
     room.watch.mockImplementationOnce(() => video.p)
     const first = streamApi.watch('c1', 'other')
     await until(() => room.watch.mock.calls.length > 0, 'room.watch')
-    await streamApi.watch('c1', 'kim')
+    for (const s of ['alex', 'sam', 'jo', 'kim']) await streamApi.watch('c1', s)
     room.setLayer.mockClear()
     core.calls = []
     video.resolve(0) // the first's video comes up late
     await first
     expect(room.setLayer).not.toHaveBeenCalled()
     expect(calls('set_stream_volume')).toEqual([])
-    expect(stream.watching.map((w) => w.streamer)).toEqual(['kim'])
+    expect(stream.watching.map((w) => w.streamer)).toEqual(['alex', 'sam', 'jo', 'kim'])
   })
 
   it('a_stale_watch_of_the_same_stream_does_not_clobber_the_new_one', async () => {
@@ -684,8 +685,7 @@ describe('the watch list', () => {
 })
 
 describe('several watches (the list past a cap of one)', () => {
-  // MAX_WATCHED is 1, so two entries are put in place directly: the per-entry paths must not
-  // assume a single watch for the day the cap rises
+  // entries put in place directly: the per-entry paths don't assume a single watch
   const entry = (streamer: string, channelId = 'c1') => ({ channelId, streamer, quality: 'auto' as const, view: 'preview' as const })
 
   it('a_stream_end_ends_only_its_own_entry', async () => {
@@ -1459,5 +1459,102 @@ describe('a stream the server lists for us that we are not sending', () => {
     await going
     await nextTask()
     expect(calls('stream_stop')).toEqual([])
+  })
+})
+
+describe('watching several streams (#62)', () => {
+  const info = (user: string, channel: string, allowGhosts = true) => ({ channel_id: channel, user_id: user, settings: { height: 720, fps: 60, audio: true, allow_ghosts: allowGhosts }, status: 'live', viewers: [], ghosts: 0, started_at: 't' })
+  async function room4() {
+    const mod = await load()
+    const room = fakeRoom()
+    fake.connect = async () => room
+    fake.args = []
+    return { ...mod, room }
+  }
+  const names = (w: { streamer: string }[]) => w.map((x) => x.streamer)
+
+  it('watches_up_to_four_streams_in_one_room', async () => {
+    const { streamApi, stream, room, MAX_WATCHED } = await room4()
+    expect(MAX_WATCHED).toBe(4)
+    for (const s of ['alex', 'sam', 'kim', 'jo']) await streamApi.watch('c1', s)
+    expect(names(stream.watching)).toEqual(['alex', 'sam', 'kim', 'jo'])
+    expect(fake.args.length).toBe(1)
+    expect(room.watch).toHaveBeenCalledTimes(4)
+    expect(room.unwatch).not.toHaveBeenCalled()
+  })
+
+  it('a_fifth_watch_drops_the_oldest_that_is_not_kept', async () => {
+    const { streamApi, stream, room, setWatchKeep } = await room4()
+    setWatchKeep((w) => w.streamer === 'alex')
+    for (const s of ['alex', 'sam', 'kim', 'jo', 'u5']) await streamApi.watch('c1', s)
+    expect(names(stream.watching)).toEqual(['alex', 'kim', 'jo', 'u5'])
+    expect(room.unwatch).toHaveBeenCalledWith('sam')
+    expect(room.unwatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('five_quick_watches_never_pass_four_and_keep_the_kept_one', async () => {
+    const { streamApi, stream, setWatchKeep } = await room4()
+    setWatchKeep((w) => w.streamer === 'alex')
+    await Promise.all(['alex', 'sam', 'kim', 'jo', 'u5'].map((s) => streamApi.watch('c1', s)))
+    expect(stream.watching.length).toBe(4)
+    expect(names(stream.watching)).toContain('alex')
+  })
+
+  it('a_watch_in_another_channel_ends_every_watch_here', async () => {
+    const { streamApi, stream, room, app } = await room4()
+    app.state = { ...app.state, streams: { c2: { u9: info('u9', 'c2') } } as never }
+    for (const s of ['alex', 'sam', 'kim']) await streamApi.watch('c1', s)
+    const room2 = fakeRoom()
+    fake.connect = async () => room2
+    core.calls = []
+    await streamApi.watch('c2', 'u9')
+    expect(names(stream.watching)).toEqual(['u9'])
+    for (const s of ['alex', 'sam', 'kim']) {
+      expect(room.unwatch).toHaveBeenCalledWith(s)
+      expect(calls('stream_audio_watch')).toContainEqual({ channelId: 'c1', streamer: s, on: false })
+    }
+  })
+
+  it('with_two_watched_previews_ask_for_at_most_the_medium_layer', async () => {
+    const resized: ((e: unknown[]) => void)[] = []
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb: (e: unknown[]) => void) {
+        resized.push(cb)
+      }
+      observe() {}
+      disconnect() {}
+    })
+    try {
+      const { streamApi, room } = await room4()
+      await streamApi.watch('c1', 'alex')
+      const alexFit = resized.at(-1)!
+      await streamApi.watch('c1', 'sam')
+      room.setLayer.mockClear()
+      alexFit([{ contentRect: { width: 1920, height: 1080 }, devicePixelContentBoxSize: [{ inlineSize: 1920, blockSize: 1080 }] }])
+      expect(room.setLayer).toHaveBeenLastCalledWith('alex', 'medium')
+      await streamApi.unwatch('c1', 'sam')
+      expect(room.setLayer).toHaveBeenLastCalledWith('alex', 'high')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('toggle_mute_mutes_and_restores_a_stream_volume', async () => {
+    const { streamApi, stream } = await room4()
+    streamApi.setStreamVolume('alex', 140)
+    core.calls = []
+    streamApi.toggleMute('alex')
+    expect(stream.volumes.alex).toBe(0)
+    expect(calls('set_stream_volume').at(-1)).toEqual({ userId: 'alex', pct: 0 })
+    streamApi.toggleMute('alex')
+    expect(stream.volumes.alex).toBe(140)
+  })
+
+  it('leaving_the_call_ends_every_watch', async () => {
+    const { streamApi, stream, voice } = await room4()
+    for (const s of ['alex', 'sam', 'kim']) await streamApi.watch('c1', s)
+    voice.channelId = null
+    await streamApi.onVoiceChanged(null)
+    expect(stream.watching).toEqual([])
   })
 })

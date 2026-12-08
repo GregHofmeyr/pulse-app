@@ -17,7 +17,7 @@ import { loadAudioMuted, loadGoLive, loadStreamVolumes, saveAudioMuted, saveGoLi
 // `livekit-client` (and `./room`) load only when a stream is watched or started: not at boot
 import type { StreamRoom } from './room'
 import { motion } from '../animate.svelte'
-import { admit, followAlert, layerFor, liveEndSound, liveQuiet, toastFor, voiceOnlyStreamer, type Layer, type Quality, type View } from './viewer'
+import { admit, followAlert, layerFor, muteToggle, liveEndSound, liveQuiet, toastFor, voiceOnlyStreamer, type Layer, type Quality, type View } from './viewer'
 import { observeFit } from './fit'
 import { frameOf } from './ownCapture'
 import { removeToast, showToast } from './viewer.svelte'
@@ -53,7 +53,7 @@ export type Watching = { channelId: string; streamer: string; quality: Quality; 
 export type StreamClash = { kind: 'watch' | 'live'; liveIn: string; channelId: string; streamer: string; run: () => unknown }
 
 /** How many streams you can watch at once; at the cap, a new watch stops the oldest first. */
-export const MAX_WATCHED = 1
+export const MAX_WATCHED = 4
 
 export const stream = $state({
   room: null as StreamRoom | null,
@@ -492,10 +492,26 @@ function syncInDiag() {
   inDiag = { key, stop: startDiagnostics('in', () => stream.room?.remoteStats(streamer) ?? Promise.resolve(undefined), 0) }
 }
 
-/** Asks the room for the layer `w`'s view and quality call for. */
+/** Asks the room for the layer `w`'s view and quality call for; with several watched, a preview tops out at medium (#62). */
 function applyLayer(w: Watching) {
-  stream.room?.setLayer(w.streamer, layerFor(w.view, w.quality, fits.get(streamKey(w.channelId, w.streamer))?.layer))
+  const fit = fits.get(streamKey(w.channelId, w.streamer))?.layer
+  stream.room?.setLayer(w.streamer, layerFor(w.view, w.quality, fit, stream.watching.length > 1))
 }
+
+/** The watch count changed (#62): every watch whose video is up re-aims (a tile's medium cap comes or goes). */
+function reaimAll() {
+  for (const w of stream.watching) if (up.has(streamKey(w.channelId, w.streamer))) applyLayer(w)
+}
+
+/** Which watches the cap must not drop (#62: the focused one and the mini-preview's). `viewer.svelte` sets it: it
+ *  imports this module, so it can't be imported here. */
+let watchKeep: (w: Watching) => boolean = () => false
+export function setWatchKeep(f: (w: Watching) => boolean) {
+  watchKeep = f
+}
+
+/** The volume a stream had before its mute button muted it (#62), for this session. */
+const mutedFrom = new Map<string, number>()
 
 /**
  * Stops watching locally; `announce` false when the stream is already gone on the server. Supersedes
@@ -505,6 +521,7 @@ async function endWatch(channelId: string, streamer: string, announce: boolean) 
   const k = streamKey(channelId, streamer)
   if (!findWatch(channelId, streamer)) return
   stream.watching = stream.watching.filter((w) => streamKey(w.channelId, w.streamer) !== k)
+  reaimAll()
   watchGens.get(k)?.cancel()
   watchGens.delete(k)
   up.delete(k)
@@ -606,10 +623,11 @@ async function watch(channelId: string, streamer: string): Promise<void> {
     if (w?.view === 'preview' && up.has(k)) applyLayer(w)
   })
   const entry: Watching = { channelId, streamer, quality: 'auto', view: 'preview', ...(ghost ? { ghost } : {}) }
-  const { list, dropped } = admit<Watching>(stream.watching, entry, MAX_WATCHED)
+  const { list, dropped } = admit<Watching>(stream.watching, entry, MAX_WATCHED, watchKeep)
   // the cap: the oldest watches stop first (their calls in flight back out)
   const ending = dropped.map((d) => endWatch(d.channelId, d.streamer, true))
   stream.watching = list
+  reaimAll()
   await Promise.all(ending)
   if (!current()) return
   try {
@@ -824,6 +842,14 @@ export const streamApi = {
   },
 
   /** Remembered per streamer, and applied now (and each time a watch of them is up). */
+  /** A stream's mute button (#62): to 0, remembering the volume; again, back to it. */
+  toggleMute(streamer: string) {
+    const t = muteToggle(stream.volumes[streamer] ?? 100, mutedFrom.get(streamer))
+    if (t.remembered === undefined) mutedFrom.delete(streamer)
+    else mutedFrom.set(streamer, t.remembered)
+    this.setStreamVolume(streamer, t.volume)
+  },
+
   setStreamVolume(streamer: string, pct: number) {
     const v = clampVolume(pct)
     stream.volumes = { ...stream.volumes, [streamer]: v }
