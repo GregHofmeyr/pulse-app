@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { StreamInfo } from '../protocol/StreamInfo'
 import { emptyState } from '../state'
-import { admit, dropToast, ghostCount, layerFor, liveEndSound, liveQuiet, MAX_TOASTS, pendingWatchReady, pushToast, toastFor, voiceOnlyStreamer, watchDisabledReason, watchMode, type Toast } from './viewer'
+import { admit, barStreams, dropToast, ghostCount, layerFor, liveEndSound, liveQuiet, MAX_TOASTS, miniPick, muteToggle, nextFocus, pendingWatchReady, pushToast, toastFor, voiceOnlyStreamer, watchDisabledReason, watchMode, type Toast, type WatchKey } from './viewer'
 
 describe('toastFor', () => {
   it('only_people_in_that_voice_channel_get_the_toast', () => {
@@ -156,5 +156,45 @@ describe('liveQuiet (#426)', () => {
     // Only in DMs: a server voice channel still alerts, a DM call doesn't
     expect(liveQuiet(s(true, null), 'v1', 'sam', now)).toBe(false)
     expect(liveQuiet(s(true, null), 'dm1', 'sam', now)).toBe(true)
+  })
+})
+
+describe('several watches (#62)', () => {
+  const k = (s: string): WatchKey => ({ channelId: 'c', streamer: s })
+  it('caps a preview at the medium layer once several streams are watched', () => {
+    expect(layerFor('preview', 'auto', 'high', true)).toBe('medium')
+    expect(layerFor('preview', 'auto', 'low', true)).toBe('low')
+    expect(layerFor('preview', 'auto', 'high', false)).toBe('high')
+    expect(layerFor('full', 'auto', 'low', true)).toBe('high')
+    expect(layerFor('full', 'saver', 'low', true)).toBe('low')
+  })
+  it('admit drops the oldest entry that is not kept', () => {
+    expect(admit(['a', 'b', 'c', 'd'], 'e', 4, (t) => t === 'a')).toEqual({ list: ['a', 'c', 'd', 'e'], dropped: ['b'] })
+    expect(admit(['a'], 'b', 4)).toEqual({ list: ['a', 'b'], dropped: [] })
+  })
+  it('focus falls back to the most recently watched other stream', () => {
+    expect(nextFocus([k('alex'), k('sam'), k('kim')], k('kim'))).toEqual(k('sam'))
+    expect(nextFocus([k('alex'), k('sam')], k('alex'))).toEqual(k('sam'))
+    expect(nextFocus([k('alex')], k('alex'))).toBeNull()
+  })
+  it('the mini-preview shows the focused stream, else sticks to its pick, else the newest', () => {
+    const w = [k('alex'), k('sam'), k('kim')]
+    expect(miniPick(w, k('alex'), k('sam'))).toEqual(k('alex'))
+    expect(miniPick(w, null, k('sam'))).toEqual(k('sam'))
+    expect(miniPick(w, null, k('jo'))).toEqual(k('kim'))
+    expect(miniPick([], null, null)).toBeNull()
+  })
+  it('the bar lists the other streams, watched first, in grid order', () => {
+    const watched = (s: string) => s === 'kim' || s === 'alex'
+    expect(barStreams(['alex', 'sam', 'kim', 'jo'], watched, 'alex')).toEqual([
+      { streamer: 'kim', watched: true },
+      { streamer: 'sam', watched: false },
+      { streamer: 'jo', watched: false },
+    ])
+  })
+  it('mute remembers the volume and unmute brings it back', () => {
+    expect(muteToggle(140, undefined)).toEqual({ volume: 0, remembered: 140 })
+    expect(muteToggle(0, 140)).toEqual({ volume: 140, remembered: undefined })
+    expect(muteToggle(0, undefined)).toEqual({ volume: 100, remembered: undefined })
   })
 })

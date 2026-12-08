@@ -90,20 +90,57 @@ export type Layer = 'low' | 'medium' | 'high'
 
 /** Data saver always takes the low layer. Under Auto, full view takes the high one and a preview the one that fits
  *  its size on screen (`fit`, see fit.ts: #582). */
-export function layerFor(view: View, quality: Quality, fit: Layer = 'low'): Layer {
+export function layerFor(view: View, quality: Quality, fit: Layer = 'low', many = false): Layer {
   if (quality === 'saver') return 'low'
-  return view === 'full' ? 'high' : fit
+  if (view === 'full') return 'high'
+  // several streams watched (#62): a tile tops out at medium, so four tiles cost about one full view
+  return many && fit === 'high' ? 'medium' : fit
 }
 
-/** Adds `next` to `list`; past `max`, the oldest entries go first. */
-export function admit<T>(list: T[], next: T, max: number): { list: T[]; dropped: T[] } {
-  const all = [...list, next]
-  const cut = Math.max(0, all.length - max)
-  return { list: all.slice(cut), dropped: all.slice(0, cut) }
+/** Adds `next` to `list`; past `max`, the oldest entries `keep` doesn't hold on to go first (#62: the focused stream
+ *  and the mini-preview's). `next` itself always stays. */
+export function admit<T>(list: T[], next: T, max: number, keep: (t: T) => boolean = () => false): { list: T[]; dropped: T[] } {
+  let over = list.length + 1 - max
+  const dropped: T[] = []
+  const kept = list.filter((t) => {
+    if (over > 0 && !keep(t)) {
+      over--
+      dropped.push(t)
+      return false
+    }
+    return true
+  })
+  return { list: [...kept, next], dropped }
 }
 
 /** One watched stream: the streamer in a voice channel. */
 export type WatchKey = { channelId: string; streamer: string }
+
+const sameWatch = (a: WatchKey | null, b: WatchKey | null) => !!a && !!b && a.channelId === b.channelId && a.streamer === b.streamer
+
+/** #62: where focus goes when `gone` stops: the most recently watched other stream, or none. */
+export function nextFocus(watching: WatchKey[], gone: WatchKey): WatchKey | null {
+  return [...watching].reverse().find((w) => !sameWatch(w, gone)) ?? null
+}
+
+/** #62: the stream the mini-preview shows: the focused one, else the one it showed before (it doesn't hop when
+ *  another starts), else the most recently watched. */
+export function miniPick(watching: WatchKey[], full: WatchKey | null, stuck: WatchKey | null): WatchKey | null {
+  const watched = (k: WatchKey | null) => watching.find((w) => sameWatch(w, k)) ?? null
+  return watched(full) ?? watched(stuck) ?? watching.at(-1) ?? null
+}
+
+/** #62: full view's bar: the live streams other than the focused one, the watched ones first, each group in the
+ *  grid's order. */
+export function barStreams(live: string[], watched: (streamer: string) => boolean, focused: string): { streamer: string; watched: boolean }[] {
+  const others = live.filter((s) => s !== focused).map((streamer) => ({ streamer, watched: watched(streamer) }))
+  return [...others.filter((o) => o.watched), ...others.filter((o) => !o.watched)]
+}
+
+/** #62: a stream's mute button: muting remembers the volume it had, unmuting brings it back (100 % if none). */
+export function muteToggle(volume: number, remembered: number | undefined): { volume: number; remembered: number | undefined } {
+  return volume > 0 ? { volume: 0, remembered: volume } : { volume: remembered ?? 100, remembered: undefined }
+}
 
 /** A Join & watch can start watching: the join landed and is connected in that stream's channel. */
 export function pendingWatchReady(p: WatchKey | null, v: { channelId: string | null; connection: string }): boolean {
