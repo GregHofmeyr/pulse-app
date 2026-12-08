@@ -11,8 +11,9 @@ use livekit::webrtc::audio_source::native::NativeAudioSource;
 use super::backlog::GapFill;
 use super::denoise::{DeepFilter, Denoiser, FRAME, NsLevel, make_fast};
 use super::devices::{INTERNAL_RATE, NsStatus, ProcCfg, Shared, relock};
+use super::dynamics::{Compressor, Rotator, SendLeveller, soft_clip};
 use super::gate::{PREROLL_BLOCKS, VoiceGate};
-use super::limiter::Limiter;
+use super::limiter::{Limiter, MIC_HOLD_S};
 use super::micsample::RECORDER;
 use super::micsilence;
 use super::mutedtalk;
@@ -170,15 +171,22 @@ fn rms(b: &[f32]) -> f32 {
 /// leak out as a blip on unmute). DeepFilterNet looks back df_order + lookahead = 7 hops; 8 covers it.
 const PRIME_BLOCKS: usize = 8;
 
-/// One block's journey after APM: denoise → tone → gain (peak-limited) → gate → mute.
+/// One block's journey after APM: denoise → tone EQ → gain trim → dynamics (rotator, send leveller, compressor,
+/// de-esser, soft clipper; #838, see `dynamics`) → limiter → gate → mute.
 pub struct MicChain {
     level: NsLevel,
     denoiser: Box<dyn Denoiser>,
     gate: VoiceGate,
     /// "Voice clarity EQ" (#590): low-mid trim, presence (the low cut is the APM's, #660). Starts off; `run` sets it from the settings.
     tone: ToneStage,
+    /// The input gain slider: a trim before the send leveller, which sets the sent level (#838).
     gain: f32,
-    /// Keeps the gained-up voice under −1 dBFS without the tanh's distortion (#586).
+    rotator: Rotator,
+    leveller: SendLeveller,
+    compressor: Compressor,
+    /// Always on in the app; tests that measure a frequency response through the chain turn it off.
+    dynamics: bool,
+    /// Keeps the voice under −1 dBFS without the tanh's distortion (#586); the soft clipper before it does most of that.
     limiter: Limiter,
     /// The latest blocks seen while idle, oldest first (at most PRIME_BLOCKS).
     recent: VecDeque<Vec<f32>>,
@@ -193,7 +201,11 @@ impl MicChain {
             gate: VoiceGate::new(auto, threshold),
             tone: ToneStage::new(INTERNAL_RATE, false),
             gain,
-            limiter: Limiter::new(INTERNAL_RATE),
+            rotator: Rotator::new(INTERNAL_RATE),
+            leveller: SendLeveller::new(),
+            compressor: Compressor::new(INTERNAL_RATE),
+            dynamics: true,
+            limiter: Limiter::with_hold(INTERNAL_RATE, MIC_HOLD_S),
             recent: VecDeque::with_capacity(PRIME_BLOCKS),
             idle: false,
         }
@@ -237,6 +249,17 @@ impl MicChain {
     pub fn configure(&mut self, auto: bool, threshold: f32, gain: f32) {
         self.gate.configure(auto, threshold);
         self.gain = gain;
+    }
+
+    /// Bypass the dynamics (tests measuring a frequency response: a level-dependent stage would skew it).
+    #[cfg(test)]
+    pub fn set_dynamics(&mut self, on: bool) {
+        self.dynamics = on;
+    }
+
+    /// The send leveller's gain now (dB), for diagnostics.
+    pub fn send_gain_db(&self) -> f32 {
+        self.leveller.gain_db()
     }
 
     /// The tone stage (#590) on or off.
@@ -290,10 +313,22 @@ impl MicChain {
         // shaped before the gain (#590); rumble is already gone, the APM's high-pass took it (#660)
         self.tone.process(block);
         let newest = self.denoiser.decision_level().unwrap_or(in_level) * self.gain;
-        let (mut ns_peak, mut limited, mut min_gain) = (0.0f32, 0u32, 1.0f32);
+        let mut ns_peak = 0.0f32;
         for v in block.iter_mut() {
             ns_peak = ns_peak.max(v.abs());
-            *v = self.limiter.process(*v * self.gain);
+            *v *= self.gain;
+        }
+        // the dynamics (#838): the leveller learns only while the mic is open (a muted voice tells it nothing)
+        if self.dynamics {
+            self.rotator.process(block);
+            self.leveller.process(block, mic_open);
+            self.compressor.process(block);
+            self.tone.deess(block);
+        }
+        let (mut limited, mut min_gain) = (0u32, 1.0f32);
+        for v in block.iter_mut() {
+            let x = if self.dynamics { soft_clip(*v) } else { *v };
+            *v = self.limiter.process(x);
             // the gain the limiter applied to this sample: below 1 = it turned the voice down
             let g = self.limiter.gain();
             limited += u32::from(g < 1.0);
@@ -1224,6 +1259,15 @@ fn run(shared: Arc<Shared>, rx: &mut RawRx) {
 
 #[cfg(test)]
 mod tests {
+    /// The chain without its dynamics (#838): these tests check the plumbing (gate, denoiser, meter, mute) with exact
+    /// levels and onset timings, which a level-dependent stage would blur. The dynamics have their own tests in
+    /// `dynamics`, and the chain with them on is checked at the end of this module.
+    fn plain(level: NsLevel, auto: bool, threshold: f32, gain: f32) -> MicChain {
+        let mut c = MicChain::new(level, auto, threshold, gain);
+        c.set_dynamics(false);
+        c
+    }
+
     use super::*;
     use crate::voice::denoise::{Denoiser, FRAME, NsLevel};
     use std::cell::RefCell;
@@ -1269,7 +1313,7 @@ mod tests {
     /// R4: each block reports the denoiser's input and output energy, and whether the gate judged it.
     #[test]
     fn block_out_reports_denoiser_energy_and_whether_the_gate_judged() {
-        let mut c = MicChain::new(NsLevel::Off, false, 0.0, 1.0);
+        let mut c = plain(NsLevel::Off, false, 0.0, 1.0);
         c.set_denoiser(NsLevel::Standard, Box::new(Halve));
         let mut b = vec![0.2f32; FRAME];
         let out = c.process(&mut b, true, Instant::now());
@@ -1284,7 +1328,7 @@ mod tests {
     /// #583: each block reports its peak after the denoiser and how much the limiter turned it down.
     #[test]
     fn block_out_reports_the_denoised_peak_and_limiter_engagement() {
-        let mut c = MicChain::new(NsLevel::Off, false, 0.0, 4.0);
+        let mut c = plain(NsLevel::Off, false, 0.0, 4.0);
         c.set_denoiser(NsLevel::Standard, Box::new(Halve));
         // after Halve 0.05, ×4 = 0.2: under the ceiling, the limiter stays at unity
         let out = c.process(&mut vec![0.1f32; FRAME], true, Instant::now());
@@ -1423,7 +1467,7 @@ mod tests {
 
     #[test]
     fn loud_input_with_max_gain_stays_in_range() {
-        let mut c = MicChain::new(NsLevel::Off, false, 0.0, 4.0);
+        let mut c = plain(NsLevel::Off, false, 0.0, 4.0);
         c.set_denoiser(NsLevel::Standard, Box::new(Loud));
         let t0 = Instant::now();
         for k in 0..10 {
@@ -1438,7 +1482,7 @@ mod tests {
 
     #[test]
     fn mute_silences_immediately_including_preroll() {
-        let mut c = MicChain::new(NsLevel::Off, false, 0.0, 1.0); // gate always open
+        let mut c = plain(NsLevel::Off, false, 0.0, 1.0); // gate always open
         let t0 = Instant::now();
         for k in 0..5 {
             let mut b = vec![0.5f32; FRAME];
@@ -1487,7 +1531,7 @@ mod tests {
     #[test]
     fn idle_skips_the_denoiser_and_sends_silence() {
         let (d, seen, _) = spy(false);
-        let mut c = MicChain::new(NsLevel::Off, false, 0.0, 1.0);
+        let mut c = plain(NsLevel::Off, false, 0.0, 1.0);
         c.set_denoiser(NsLevel::Standard, d);
         for k in 0..20 {
             let mut b = vec![0.5f32; FRAME];
@@ -1509,7 +1553,7 @@ mod tests {
     #[test]
     fn waking_replays_the_last_80ms_once_before_the_live_block() {
         let (d, seen, _) = spy(false);
-        let mut c = MicChain::new(NsLevel::Off, false, 0.0, 1.0);
+        let mut c = plain(NsLevel::Off, false, 0.0, 1.0);
         c.set_denoiser(NsLevel::Standard, d);
         for k in 0..20 {
             let mut b = vec![k as f32 / 100.0; FRAME];
@@ -1529,7 +1573,7 @@ mod tests {
     #[test]
     fn waking_into_meter_only_replays_once_and_sends_nothing() {
         let (d, seen, _) = spy(false);
-        let mut c = MicChain::new(NsLevel::Off, false, 0.0, 1.0);
+        let mut c = plain(NsLevel::Off, false, 0.0, 1.0);
         c.set_denoiser(NsLevel::Standard, d);
         for k in 0..20 {
             c.idle(&mut vec![k as f32 / 100.0; FRAME]);
@@ -1551,7 +1595,7 @@ mod tests {
     #[test]
     fn unmute_does_not_leak_audio_from_before_the_mute() {
         let (d, _, emitted) = spy(true);
-        let mut c = MicChain::new(NsLevel::Off, false, 0.0, 1.0);
+        let mut c = plain(NsLevel::Off, false, 0.0, 1.0);
         c.set_denoiser(NsLevel::Standard, d);
         let t0 = Instant::now();
         for k in 0..5 {
@@ -1573,7 +1617,7 @@ mod tests {
 
     #[test]
     fn meter_level_is_after_cleaning_and_gain() {
-        let mut c = MicChain::new(NsLevel::Off, false, 0.0, 2.0);
+        let mut c = plain(NsLevel::Off, false, 0.0, 2.0);
         let mut b = vec![0.1f32; FRAME];
         let out = c.process(&mut b, true, Instant::now());
         assert!((out.level - 0.2).abs() < 1e-3, "{}", out.level);
@@ -1635,7 +1679,7 @@ mod tests {
     }
 
     fn onset_lag_with(auto: bool, delay: usize, lead: usize) -> usize {
-        let mut c = MicChain::new(NsLevel::Off, auto, 0.02, 1.0);
+        let mut c = plain(NsLevel::Off, auto, 0.02, 1.0);
         c.set_denoiser(NsLevel::Standard, Box::new(Lagging::new(delay, lead)));
         onset_lag_on(&mut c, Instant::now(), &mut 0)
     }
@@ -1673,7 +1717,7 @@ mod tests {
     /// open the gate, however loud the raw input was.
     #[test]
     fn manual_threshold_judges_the_cleaned_level_the_meter_shows() {
-        let mut c = MicChain::new(NsLevel::Off, false, 0.05, 1.0);
+        let mut c = plain(NsLevel::Off, false, 0.05, 1.0);
         c.set_denoiser(NsLevel::Standard, Box::new(Halve));
         let t0 = Instant::now();
         for k in 0..10 {
@@ -1687,7 +1731,7 @@ mod tests {
     /// engine's onset lag holds after the switch.
     #[test]
     fn switching_engines_mid_stream_settles_to_each_engines_lag() {
-        let mut c = MicChain::new(NsLevel::Off, true, 0.02, 1.0);
+        let mut c = plain(NsLevel::Off, true, 0.02, 1.0);
         let (t0, mut k) = (Instant::now(), 0);
         c.set_denoiser(NsLevel::Standard, Box::new(Lagging::new(1, 1)));
         assert_eq!(onset_lag_on(&mut c, t0, &mut k), 2, "Standard");
@@ -1701,7 +1745,7 @@ mod tests {
     /// comes from the engine's delay; manual keeps the full 20 ms behind it).
     #[test]
     fn switching_auto_and_manual_mid_stream_settles_to_each_modes_lag() {
-        let mut c = MicChain::new(NsLevel::Off, true, 0.02, 1.0);
+        let mut c = plain(NsLevel::Off, true, 0.02, 1.0);
         let (t0, mut k) = (Instant::now(), 0);
         c.set_denoiser(NsLevel::Strong, Box::new(Lagging::new(3, 2)));
         assert_eq!(onset_lag_on(&mut c, t0, &mut k), 3, "auto");
@@ -1715,7 +1759,7 @@ mod tests {
     /// the new engine's onset lag holds after unmuting.
     #[test]
     fn mute_and_unmute_after_an_engine_switch() {
-        let mut c = MicChain::new(NsLevel::Off, true, 0.02, 1.0);
+        let mut c = plain(NsLevel::Off, true, 0.02, 1.0);
         let (t0, mut k) = (Instant::now(), 0);
         c.set_denoiser(NsLevel::Standard, Box::new(Lagging::new(1, 1)));
         assert_eq!(onset_lag_on(&mut c, t0, &mut k), 2, "Standard");
@@ -1739,7 +1783,7 @@ mod tests {
 
     #[test]
     fn block_out_reports_the_level_before_cleaning() {
-        let mut c = MicChain::new(NsLevel::Off, false, 0.0, 2.0);
+        let mut c = plain(NsLevel::Off, false, 0.0, 2.0);
         let mut b = vec![0.1f32; FRAME];
         let out = c.process(&mut b, true, Instant::now());
         assert!((out.in_level - 0.1).abs() < 1e-3 && (out.level - 0.2).abs() < 1e-3);
@@ -2064,7 +2108,7 @@ mod tests {
     #[test]
     fn failed_denoiser_falls_back_to_standard_with_a_note() {
         let sh = shared_with(AudioConfig::default());
-        let mut c = MicChain::new(NsLevel::Off, true, 0.02, 1.0);
+        let mut c = plain(NsLevel::Off, true, 0.02, 1.0);
         c.set_denoiser(NsLevel::Strong, Box::new(Dead));
         assert!(recover_failed(&mut c, &sh));
         assert_eq!(c.level(), NsLevel::Standard);
@@ -2163,7 +2207,7 @@ mod tests {
     }
 
     fn off_chain() -> MicChain {
-        MicChain::new(NsLevel::Off, true, 0.02, 1.0)
+        plain(NsLevel::Off, true, 0.02, 1.0)
     }
 
     #[test]
@@ -2797,5 +2841,103 @@ mod tests {
         assert!(wait_frames(&seen, 5) >= 5, "frames still go out");
         drop(tx);
         h.join().expect("the processor ran on");
+    }
+
+    /// Two tones (300 Hz, 1 kHz) of `amp` each, from sample `from`, at 48 kHz.
+    fn voice_block(amp: f32, from: usize) -> Vec<f32> {
+        use std::f32::consts::TAU;
+        (from..from + FRAME)
+            .map(|i| {
+                let t = i as f32 / 48_000.0;
+                amp * ((TAU * 300.0 * t).sin() + (TAU * 1000.0 * t).sin())
+            })
+            .collect()
+    }
+
+    /// Blocks after a voice-like onset until it leaves at (near) full level, dynamics on or off.
+    fn voice_onset_blocks(dynamics: bool) -> usize {
+        let mut c = MicChain::new(NsLevel::Off, true, 0.02, 1.0);
+        c.set_dynamics(dynamics);
+        let t0 = Instant::now();
+        let mut k = 0usize;
+        let mut step = |amp: f32| {
+            let mut b = voice_block(amp, k * FRAME);
+            c.process(&mut b, true, t0 + Duration::from_millis(k as u64 * 10));
+            k += 1;
+            rms(&b)
+        };
+        for _ in 0..100 {
+            step(0.0005);
+        }
+        (0..20)
+            .position(|_| step(0.05) > 0.04)
+            .expect("the onset never got through")
+    }
+
+    /// #838: the dynamics add no onset delay a voice would notice: the rotator only shifts the phase of the low
+    /// harmonics (a few ms of group delay there), and the leveller and compressor only ever raise a quiet onset.
+    #[test]
+    fn the_dynamics_do_not_delay_a_voice_onset() {
+        assert!(voice_onset_blocks(true) <= voice_onset_blocks(false));
+    }
+
+    /// #838: a quiet voice is raised by the send leveller and never leaves over the limiter's ceiling.
+    #[test]
+    fn a_quiet_voice_is_raised_and_never_passes_the_ceiling() {
+        let mut c = MicChain::new(NsLevel::Off, true, 0.02, 1.0);
+        let t0 = Instant::now();
+        let mut most = 0.0f32;
+        for k in 0..1500 {
+            // 250 ms syllables, 100 ms pauses, 15 s
+            let amp = if k % 35 < 25 { 0.01 } else { 0.0 };
+            let mut b = voice_block(amp, k * FRAME);
+            c.process(&mut b, true, t0 + Duration::from_millis(k as u64 * 10));
+            most = most.max(b.iter().fold(0.0f32, |m, v| m.max(v.abs())));
+        }
+        assert!(c.send_gain_db() > 10.0, "{}", c.send_gain_db());
+        assert!(most <= super::super::limiter::CEILING, "{most}");
+        // a shout after that: still under the ceiling
+        let mut b = voice_block(0.45, 0);
+        c.process(&mut b, true, t0 + Duration::from_secs(16));
+        assert!(b.iter().all(|v| v.abs() <= super::super::limiter::CEILING));
+    }
+
+    /// #838: while the mic is closed (muted), the leveller learns nothing, so it doesn't wind up on a muted voice.
+    #[test]
+    fn a_closed_mic_teaches_the_send_leveller_nothing() {
+        let mut c = MicChain::new(NsLevel::Off, true, 0.02, 1.0);
+        let t0 = Instant::now();
+        for k in 0..500 {
+            let mut b = voice_block(0.005, k * FRAME);
+            c.process(&mut b, false, t0 + Duration::from_millis(k as u64 * 10));
+        }
+        assert_eq!(c.send_gain_db(), 0.0);
+    }
+
+    /// Puts a real mic sample through the chain, to compare with the voice lab (#838). Input and output are raw f32
+    /// little-endian mono at 48 kHz. `MIC_GATE_OPEN=1` holds the gate open (the lab gates afterwards). `MIC_IN=… MIC_OUT=… cargo test --lib voice::processor::tests::lab_compare -- --ignored`
+    #[test]
+    #[ignore = "needs MIC_IN and MIC_OUT"]
+    fn lab_compare() {
+        let read = std::fs::read(std::env::var("MIC_IN").expect("MIC_IN")).expect("read");
+        let x: Vec<f32> = read
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
+            .collect();
+        let open = std::env::var("MIC_GATE_OPEN").is_ok();
+        let mut c = MicChain::new(NsLevel::Off, !open, if open { 0.0 } else { 0.02 }, 1.0);
+        c.set_tone(true);
+        let t0 = Instant::now();
+        let mut out = Vec::with_capacity(x.len() * 4);
+        for (k, b) in x.chunks(FRAME).enumerate() {
+            let mut b = b.to_vec();
+            b.resize(FRAME, 0.0);
+            c.process(&mut b, true, t0 + Duration::from_millis(k as u64 * 10));
+            out.extend(b.iter().flat_map(|v| v.to_le_bytes()));
+        }
+        std::fs::write(std::env::var("MIC_OUT").expect("MIC_OUT"), out).expect("write");
+        eprintln!("send leveller gain {:.1} dB", c.send_gain_db());
     }
 }

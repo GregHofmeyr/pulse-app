@@ -10,29 +10,30 @@
 //! its own 2nd-order high-pass (80 Hz, then 65 Hz). Stacked on the APM's, it was redundant below 58 Hz and cost a
 //! deep voice's fundamental (~85–110 Hz) another 1.1–1.4 dB, so it's gone.
 //!
-//! - **Low-mid cut, −2 dB at 220 Hz (peaking, Q 1.2).** The "boom" of a deep voice, or a mic close up (proximity
-//!   effect), piles up around 150–300 Hz. A bell there, not a low shelf, leaves the fundamental under it and the
-//!   warmth above it mostly alone. The stage is −0.3 dB at 90 Hz, −0.5 dB at 110 Hz, −1.1 dB at 150 Hz, −2.0 dB at
-//!   220 Hz and −0.3 dB at 500 Hz. It was Q 1.0, which took 0.6 dB at 110 Hz; Q 1.2 keeps a deep voice's
-//!   fundamental under 0.5 dB. −2 dB is about the smallest broad cut that's audible: enough to take the
-//!   muddiness off without making a light voice thin.
-//! - **Presence lift, +1.5 dB at 3.5 kHz (peaking, Q 0.8).** Consonants live here; a little more makes speech easier
-//!   to follow through Opus and over game audio. Kept at +1.5 dB (not more) because there is no de-esser: more lift
-//!   would sharpen "s" sounds too.
+//! - **Low shelf, −4 dB below 140 Hz (shelf slope 1).** The "boom" of a deep voice or a close mic (proximity effect)
+//!   carries energy the ear barely hears at headset levels but that fills the gain and the limiter. Taking it down
+//!   lets the voice be sent louder for the same peaks: in the voice lab it was worth 1.6–2.8 LU heard (#838). The
+//!   stage is −4.0 dB at 40 Hz, −3.4 dB at 90 Hz, −2.9 dB at 110 Hz, −1.7 dB at 150 Hz, −0.6 dB at 220 Hz and flat
+//!   from 300 Hz. It replaces a −2 dB bell at 220 Hz that left the fundamental alone; the lab chain with the shelf
+//!   was the one picked by ear, and the send leveller after it brings the overall level back.
+//! - **Presence lift, +2 dB at 2.7 kHz (peaking, Q 0.9).** Consonants live here; a little more makes speech easier to
+//!   follow through Opus and over game audio. +2 dB rather than the lab's +4: with the de-esser it keeps "s" sounds
+//!   clean even on a close mic.
 //!
-//! No de-esser: a safe one is a split-band compressor (sidechain detection, attack/release, threshold tuned per
-//! voice); a fixed cut would dull every voice and a badly tuned dynamic one lisps. Left for a follow-up.
+//! **De-esser** ([`DeEsser`], #600): with the stage on, it also runs later in the chain, after the compressor (an "s"
+//! the compressor has brought up is caught too). `MicChain` calls [`ToneStage::deess`] there.
 //!
-//! Off, the block passes through untouched. No allocation: two biquads' state. Denormal-safe: the state is
-//! zeroed once it has decayed below 1e-20 (checked once per block). Cost: 10 multiply-adds per sample.
+//! Off, the block passes through untouched, and so does the de-esser. No allocation: two biquads' state plus the
+//! de-esser's. Denormal-safe: the state is zeroed once it has decayed below 1e-20 (checked once per block).
 
+use super::dynamics::DeEsser;
 use super::leveller::Biquad;
 
-pub const LOW_MID_HZ: f64 = 220.0;
-pub const LOW_MID_DB: f64 = -2.0;
-pub const LOW_MID_Q: f64 = 1.2;
-pub const PRESENCE_HZ: f64 = 3_500.0;
-pub const PRESENCE_DB: f64 = 1.5;
+pub const SHELF_HZ: f64 = 140.0;
+pub const SHELF_DB: f64 = -4.0;
+pub const PRESENCE_HZ: f64 = 2_700.0;
+pub const PRESENCE_DB: f64 = 2.0;
+pub const PRESENCE_Q: f64 = 0.9;
 
 /// (b0, b1, b2, a1, a2) normalised by a0: what `Biquad::run` takes.
 type Coeffs = [f64; 5];
@@ -58,10 +59,32 @@ fn peaking(rate: f64, f0: f64, q: f64, db: f64) -> Coeffs {
     )
 }
 
+/// RBJ Audio EQ Cookbook low shelf, shelf slope 1.
+fn low_shelf(rate: f64, f0: f64, db: f64) -> Coeffs {
+    let a = 10f64.powf(db / 40.0);
+    let w = std::f64::consts::TAU * f0 / rate;
+    let (cos, sin) = (w.cos(), w.sin());
+    let alpha = sin / 2.0 * 2f64.sqrt(); // S = 1
+    let sq = 2.0 * a.sqrt() * alpha;
+    normalise(
+        [
+            a * ((a + 1.0) - (a - 1.0) * cos + sq),
+            2.0 * a * ((a - 1.0) - (a + 1.0) * cos),
+            a * ((a + 1.0) - (a - 1.0) * cos - sq),
+        ],
+        [
+            (a + 1.0) + (a - 1.0) * cos + sq,
+            -2.0 * ((a - 1.0) + (a + 1.0) * cos),
+            (a + 1.0) + (a - 1.0) * cos - sq,
+        ],
+    )
+}
+
 pub struct ToneStage {
     on: bool,
     coeffs: [Coeffs; 2],
     state: [Biquad; 2],
+    deesser: DeEsser,
 }
 
 impl ToneStage {
@@ -70,10 +93,11 @@ impl ToneStage {
         Self {
             on,
             coeffs: [
-                peaking(rate, LOW_MID_HZ, LOW_MID_Q, LOW_MID_DB),
-                peaking(rate, PRESENCE_HZ, 0.8, PRESENCE_DB),
+                low_shelf(rate, SHELF_HZ, SHELF_DB),
+                peaking(rate, PRESENCE_HZ, PRESENCE_Q, PRESENCE_DB),
             ],
             state: [Biquad::default(); 2],
+            deesser: DeEsser::new(rate as u32),
         }
     }
 
@@ -81,6 +105,7 @@ impl ToneStage {
     pub fn set_on(&mut self, on: bool) {
         if on && !self.on {
             self.state = [Biquad::default(); 2];
+            self.deesser = DeEsser::new(super::devices::INTERNAL_RATE);
         }
         self.on = on;
     }
@@ -99,6 +124,18 @@ impl ToneStage {
         for s in &mut self.state {
             s.flush_tiny();
         }
+    }
+
+    /// The de-esser, later in the chain (after the compressor); nothing when the stage is off.
+    pub fn deess(&mut self, block: &mut [f32]) {
+        if self.on {
+            self.deesser.process(block);
+        }
+    }
+
+    /// The de-esser's cut on the high band now (dB), for diagnostics.
+    pub fn deess_cut_db(&self) -> f32 {
+        self.deesser.cut_db()
     }
 }
 
@@ -135,33 +172,30 @@ mod tests {
 
     #[test]
     fn it_leaves_the_low_cut_to_the_apm() {
-        // no high-pass of its own (#660): below the bell it is within 0.2 dB of flat
-        assert_near(20.0, 0.0, 0.2);
-        assert_near(40.0, -0.1, 0.2);
+        // no high-pass of its own (#660): the shelf flattens out at −4 dB, it doesn't keep falling
+        assert_near(20.0, -4.0, 0.1);
+        assert_near(40.0, -3.97, 0.1);
     }
 
     #[test]
-    fn a_deep_voice_fundamental_keeps_its_level() {
-        // −1.1 / −1.4 dB with the old 65 Hz high-pass and the Q 1.0 bell; the bell alone, at Q 1.2, takes ≤ 0.5 dB at 110 Hz
-        assert!(gain_db(110.0) >= -0.5, "110 Hz: {:.2} dB", gain_db(110.0));
-        assert_near(110.0, -0.47, 0.1);
-        assert_near(90.0, -0.29, 0.1);
-        assert_near(150.0, -1.06, 0.1);
-    }
-
-    #[test]
-    fn the_low_mid_cut_is_about_2_db() {
-        assert_near(220.0, -2.0, 0.3);
+    fn the_low_shelf_takes_the_boom_down_4_db() {
+        // the lab's numbers (scipy, the same RBJ shelf) to within 0.1 dB
+        assert_near(90.0, -3.4, 0.1);
+        assert_near(110.0, -2.88, 0.1);
+        assert_near(150.0, -1.72, 0.1);
+        assert_near(220.0, -0.56, 0.1);
     }
 
     #[test]
     fn the_midrange_is_left_alone() {
-        assert_near(1_000.0, 0.0, 0.3);
+        assert_near(500.0, 0.06, 0.1);
+        assert_near(1_000.0, 0.36, 0.1);
     }
 
     #[test]
-    fn presence_is_lifted_about_1_5_db() {
-        assert_near(3_500.0, 1.5, 0.2);
+    fn presence_is_lifted_2_db_at_2_7_khz() {
+        assert_near(2_700.0, 2.0, 0.1);
+        assert_near(3_500.0, 1.62, 0.1);
     }
 
     #[test]
@@ -288,6 +322,7 @@ mod measured_low_cut {
             through_apm(y, false, APM_HIGH_PASS);
             let mut chain = MicChain::new(NsLevel::Off, false, 0.0, 1.0);
             chain.set_tone(eq);
+            chain.set_dynamics(false);
             let t0 = Instant::now();
             for block in y.chunks_mut(FRAME) {
                 chain.process(block, true, t0);
@@ -351,17 +386,16 @@ mod measured_low_cut {
         assert!(bypass.abs() < 0.01, "{bypass}");
     }
 
-    /// A deep voice's fundamental through everything that filters it. Apart from the clarity EQ's own 220 Hz bell,
-    /// the chain is within 0.6 dB of flat at 90–150 Hz. It was −1.6 dB everywhere there while `tone.rs` had its own
-    /// 65 Hz high-pass.
+    /// A deep voice's fundamental through everything that filters it. Apart from the clarity EQ's own low shelf, the
+    /// chain is within 0.6 dB of flat at 90–150 Hz: the APM's high-pass adds nothing that matters there.
     #[test]
     fn the_whole_chain_keeps_a_deep_voice_fundamental() {
-        for (hz, want) in [(90.0, -0.45), (110.0, -0.97), (150.0, -1.29)] {
+        for (hz, want) in [(90.0, -3.56), (110.0, -3.38), (150.0, -1.95)] {
             let chain = whole_chain(hz, true);
             let bell = gain_db(hz, |y| super::ToneStage::new(RATE as u32, true).process(y));
             assert!(
                 (chain - bell).abs() <= 0.6,
-                "{hz} Hz: chain {chain:.2} dB, the bell {bell:.2} dB: {:.2} dB more than the bell",
+                "{hz} Hz: chain {chain:.2} dB, the EQ {bell:.2} dB: {:.2} dB more than the EQ",
                 chain - bell
             );
             assert!(

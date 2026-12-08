@@ -43,6 +43,9 @@ pub struct AudioConfig {
     /// Gate on detected speech above the room's noise floor (else on `sensitivity`).
     #[serde(default = "default_true")]
     pub auto_sensitivity: bool,
+    /// Automatic gain control (WebRTC AGC2). On by default since #838; the UI switched it on once for configs saved
+    /// before that (`auto_gain_v2` in `voiceui.ts`).
+    #[serde(default = "default_true")]
     pub auto_gain: bool,
     /// "Even out voice volumes" (#355 (3)): level each remote voice towards one loudness.
     #[serde(default = "default_true")]
@@ -70,7 +73,7 @@ impl Default for AudioConfig {
             echo_mode: EchoMode::Auto,
             noise_suppression: NsLevel::default(),
             auto_sensitivity: true,
-            auto_gain: false,
+            auto_gain: true,
             even_out_voices: true,
             voice_clarity_eq: true,
             mic_test_as_others_hear: false,
@@ -1892,7 +1895,11 @@ mod tests {
     /// canceller as it was.
     #[test]
     fn deafened_capture_skips_the_echo_canceller() {
-        let s = Shared::new(&AudioConfig::default(), Default::default(), 200);
+        let off = AudioConfig {
+            auto_gain: false,
+            ..AudioConfig::default()
+        };
+        let s = Shared::new(&off, Default::default(), 200);
         play(&s, 50);
         assert!(s.echo_ref.queued() > 0);
         s.discard_echo_reference();

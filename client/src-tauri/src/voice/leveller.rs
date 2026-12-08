@@ -27,24 +27,26 @@ use super::mixer::soft_limit;
 
 /// Where voices are steered to: about a well set-up mic, so most people barely move and only the
 /// outliers do.
-pub const TARGET_LUFS: f32 = -20.0;
+/// Was −20 (soft next to streaming speech at about −18); −16 was picked by ear with the new mic chain (#838). The
+/// leveller settles about 1.5 LU under it, so voices are heard at about −17.5.
+pub const TARGET_LUFS: f32 = -16.0;
 /// Most a quiet voice is raised.
 pub const MAX_BOOST_DB: f32 = 12.0;
 /// Most a loud voice is lowered.
 pub const MAX_CUT_DB: f32 = 12.0;
 
 /// 10 ms at 48 kHz: the measuring block (and how often the gain is re-aimed).
-const BLOCK: usize = 480;
-const BLOCKS_PER_S: f32 = 100.0;
+pub(super) const BLOCK: usize = 480;
+pub(super) const BLOCKS_PER_S: f32 = 100.0;
 /// Below this a block is silence, whatever its noise floor.
-const ABS_GATE_LUFS: f32 = -50.0;
+pub(super) const ABS_GATE_LUFS: f32 = -50.0;
 /// A block this far over the noise floor counts as speech.
-const OVER_FLOOR_DB: f32 = 10.0;
+pub(super) const OVER_FLOOR_DB: f32 = 10.0;
 /// How fast the noise floor creeps up (it drops to a quieter block at once): pauses between words
 /// pull it back down, a steady noise is reached within seconds.
-const FLOOR_RISE_DB_PER_S: f32 = 4.0;
+pub(super) const FLOOR_RISE_DB_PER_S: f32 = 4.0;
 /// The loudness average's window (EBU R128 short-term).
-const LOUDNESS_S: f32 = 3.0;
+pub(super) const LOUDNESS_S: f32 = 3.0;
 /// Speech heard before the gain moves at all (one EBU momentary window).
 const MIN_SPEECH_S: f32 = 0.4;
 /// Time constants of the gain, counted in speech: lowering a too-loud voice is quicker than
@@ -60,14 +62,15 @@ const GUARD_RELEASE_DB_PER_S: f32 = 30.0;
 const FAST_RAMP: usize = 48;
 
 /// BS.1770 K-weighting at 48 kHz: stage 1 high shelf, stage 2 high-pass (RLB). (b0, b1, b2, a1, a2)
-const SHELF: [f64; 5] = [
+pub(super) const SHELF: [f64; 5] = [
     1.535_124_859_586_97,
     -2.691_696_189_406_38,
     1.198_392_810_852_85,
     -1.690_659_293_182_41,
     0.732_480_774_215_85,
 ];
-const HIGH_PASS: [f64; 5] = [1.0, -2.0, 1.0, -1.990_047_454_833_98, 0.990_072_250_366_21];
+pub(super) const HIGH_PASS: [f64; 5] =
+    [1.0, -2.0, 1.0, -1.990_047_454_833_98, 0.990_072_250_366_21];
 
 /// One biquad, direct form I (f64 state: the high-pass's poles sit very close to 1). Also the mic's tone stage
 /// (`tone`, #590).
@@ -108,11 +111,11 @@ impl Biquad {
     }
 }
 
-fn lufs(mean_square: f64) -> f32 {
+pub(super) fn lufs(mean_square: f64) -> f32 {
     (-0.691 + 10.0 * (mean_square + 1e-12).log10()) as f32
 }
 
-fn db_to_gain(db: f32) -> f32 {
+pub(super) fn db_to_gain(db: f32) -> f32 {
     10f32.powf(db / 20.0)
 }
 

@@ -306,6 +306,9 @@ export type AudioConfig = {
   noise_suppression: NsLevel
   auto_sensitivity: boolean
   auto_gain: boolean
+  /** #838: AGC was switched on once for configs saved before it became the default; set from then on, so turning it
+   *  off afterwards sticks. The core ignores it. */
+  auto_gain_v2?: true
   /** #355 (3): level each remote voice towards one loudness (the core's leveller); on by default. */
   even_out_voices: boolean
   /** #590: the mic's tone stage after noise suppression (low-cut, low-mid trim, presence); on by default. */
@@ -315,7 +318,7 @@ export type AudioConfig = {
 }
 export const defaultAudioConfig: AudioConfig = {
   input: null, output: null, input_gain_pct: 100, sensitivity: 0.02, echo_mode: 'auto',
-  noise_suppression: 'strong', auto_sensitivity: true, auto_gain: false, even_out_voices: true,
+  noise_suppression: 'strong', auto_sensitivity: true, auto_gain: true, even_out_voices: true,
   voice_clarity_eq: true, mic_test_as_others_hear: false,
 }
 /** The stored config over the defaults. A key the core doesn't know (the pre-0.2.17 `noise_suppress`/`echo_cancel`
@@ -324,6 +327,11 @@ export function migrateAudioConfig(raw: Record<string, unknown>): AudioConfig {
   const c = { ...defaultAudioConfig, ...raw } as AudioConfig
   // a level this version doesn't know (a newer one's, after a downgrade) would be refused by the core: the default instead
   if (!NS_LEVELS.includes(c.noise_suppression)) c.noise_suppression = defaultAudioConfig.noise_suppression
+  // #838: automatic gain control became the default; switch it on once for a config saved before that
+  if (c.auto_gain_v2 !== true) {
+    c.auto_gain = true
+    c.auto_gain_v2 = true
+  }
   return c
 }
 /** An audio device as the core lists it. `processed_by` (inputs only, #588): a virtual mic that already runs its own
@@ -340,7 +348,14 @@ export function processedMicHint(inputs: AudioDevice[], input: string | null, le
   return `Your mic already cleans up its sound (${dev.processed_by}). Light noise suppression may sound more natural.`
 }
 
-export const loadAudioConfig = () => migrateAudioConfig(load<Record<string, unknown>>('pulse.audio', {}))
+/** The stored config, migrated; a migration that changed something (#838's one-time AGC switch) is saved at once, so
+ *  it happens exactly once even if nothing else is changed. */
+export function loadAudioConfig(): AudioConfig {
+  const raw = load<Record<string, unknown>>('pulse.audio', {})
+  const c = migrateAudioConfig(raw)
+  if (raw.auto_gain_v2 !== true) save('pulse.audio', c)
+  return c
+}
 export const saveAudioConfig = (c: AudioConfig) => save('pulse.audio', c)
 
 export const loadVolumes = () => load<Record<string, number>>('pulse.volumes', {})

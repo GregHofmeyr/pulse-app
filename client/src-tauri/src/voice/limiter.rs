@@ -18,6 +18,9 @@ const RELEASE_S: f32 = 0.100;
 /// The peak is held this long before it starts to release: longer than one period of a deep voice's fundamental
 /// (~67 Hz), so the gain doesn't sag and snap back between every pitch pulse (that ripple would be distortion).
 const HOLD_S: f32 = 0.015;
+/// The mic's hold (#838): 30 ms, so the gain stays put through a deep voice's slowest pitch pulses and the gaps
+/// inside a word after the compressor and the soft clipper have done most of the work.
+pub const MIC_HOLD_S: f32 = 0.030;
 /// Below this the detector's state is zeroed rather than decaying into denormals.
 const TINY: f32 = 1e-9;
 
@@ -35,11 +38,16 @@ pub struct Limiter {
 
 impl Limiter {
     pub fn new(rate: u32) -> Self {
+        Self::with_hold(rate, HOLD_S)
+    }
+
+    /// With a hold of `hold_s` seconds instead of the default 15 ms (the mic's is [`MIC_HOLD_S`]).
+    pub fn with_hold(rate: u32, hold_s: f32) -> Self {
         let per_sample = |secs: f32| (-1.0 / (secs * rate as f32)).exp();
         Self {
             attack: per_sample(ATTACK_S),
             release: per_sample(RELEASE_S),
-            hold: (HOLD_S * rate as f32) as u32,
+            hold: (hold_s * rate as f32) as u32,
             env: 0.0,
             held_for: 0,
             gain: 1.0,

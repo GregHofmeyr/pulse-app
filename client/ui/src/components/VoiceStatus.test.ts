@@ -361,7 +361,7 @@ describe('VoiceStatus panel behaviour', () => {
 
   it('mic_quiet_offers_to_turn_on_auto_gain_and_saves_it', async () => {
     // #783: the button turns the Automatic gain control setting on, saved and applied live as Settings does
-    localStorage.setItem('pulse.audio', JSON.stringify({ input_gain_pct: 150, auto_gain: false }))
+    localStorage.setItem('pulse.audio', JSON.stringify({ input_gain_pct: 150, auto_gain: false, auto_gain_v2: true }))
     connect()
     expect(document.querySelector('.vc-quiet')).toBeNull()
     emit({ kind: 'mic_quiet', quiet: true })
@@ -438,6 +438,7 @@ describe('VoiceStatus panel behaviour', () => {
   })
 
   it('mic_quiet_hint_dismisses_for_the_call', () => {
+    localStorage.setItem('pulse.audio', JSON.stringify({ auto_gain: false, auto_gain_v2: true }))
     connect()
     emit({ kind: 'mic_quiet', quiet: true })
     flushSync()

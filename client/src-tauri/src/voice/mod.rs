@@ -6,6 +6,7 @@ pub mod controls;
 pub(crate) mod deafened;
 pub mod denoise;
 pub mod devices;
+pub mod dynamics;
 pub mod echo;
 pub mod echohint;
 pub mod endpointvol;

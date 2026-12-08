@@ -720,6 +720,7 @@ describe('VoiceSettings and the quiet hint (#783)', () => {
   })
 
   it('auto gain turned on from the call shows here, and the next change here keeps it on', async () => {
+    localStorage.setItem('pulse.audio', JSON.stringify({ auto_gain: false, auto_gain_v2: true }))
     const c = mount(VoiceSettings, { target: document.body })
     try {
       flushSync()

@@ -125,8 +125,8 @@
 
   // `mic`: it changes your mic's sound (Your mic), else what you hear (What you hear)
   const toggles: { key: 'voice_clarity_eq' | 'auto_gain' | 'even_out_voices'; label: string; help: string; mic: boolean }[] = [
-    { key: 'voice_clarity_eq', label: 'Voice clarity EQ', help: 'Cuts boominess from your mic and adds a little clarity.', mic: true },
-    { key: 'auto_gain', label: 'Automatic gain control', help: 'Evens out your volume. Leave it off if you use input gain.', mic: true },
+    { key: 'voice_clarity_eq', label: 'Voice clarity EQ', help: 'Cuts boominess, adds a little clarity and softens harsh "s" sounds.', mic: true },
+    { key: 'auto_gain', label: 'Automatic gain control', help: 'Brings a quiet mic up to a good level by itself.', mic: true },
     { key: 'even_out_voices', label: 'Even out voice volumes', help: "Brings quiet and loud people closer to the same volume. Each person's own volume still applies on top.", mic: false },
   ]
   // what Auto decided for the output open now (#172)
@@ -175,6 +175,7 @@
 <div class="two">
   <label class="settings-label">INPUT GAIN <strong>{(cfg.input_gain_pct / 100).toFixed(1)}×</strong>
     <input type="range" min="50" max="400" step="10" bind:value={cfg.input_gain_pct} onchange={apply} />
+    <span class="hint gain-hint">Pulse sets how loud you're sent. This only trims a very quiet or very loud mic.</span>
   </label>
   <div class="settings-field"><span class="settings-label">INPUT SENSITIVITY</span>
     <!-- the slider sits ON the level meter, so its thumb is the threshold marker -->
@@ -290,6 +291,7 @@
   label strong { color: var(--text); letter-spacing: 0; }
   input[type='range'] { accent-color: var(--accent); }
   .hint { margin: -8px 0 0; font-size: 12px; color: var(--text-3); }
+  .gain-hint { display: block; margin: 6px 0 0; font-weight: 400; text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
   .sens { position: relative; height: 22px; display: flex; align-items: center; }
   .meter { position: absolute; left: 0; right: 0; height: 12px; border-radius: var(--radius-xs); background: var(--line); overflow: hidden; }
   /* scaled, not sized, and not eased: a level event moves it at once without a layout (#173) */

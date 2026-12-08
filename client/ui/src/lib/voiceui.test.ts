@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readdirSync } from 'node:fs'
 import {
-  noMicTip, processedMicHint, type AudioDevice, soundFor, volumeLabel, clampVolume, migrateAudioConfig, defaultAudioConfig, playSound,
+  noMicTip, processedMicHint, type AudioDevice, soundFor, volumeLabel, clampVolume, migrateAudioConfig, defaultAudioConfig, loadAudioConfig, playSound,
   SOUND_NAMES, SOUND_SETS, PREVIEW, PREVIEW_GAP_MS, defaultSoundPrefs,
   normalizeSoundPrefs, loadSoundPrefs, saveSoundPrefs, previewSet, stopPreview,
   playSoundAt, playRingingAt, previewRingtone, RINGTONES,
@@ -137,6 +137,26 @@ describe('processedMicHint (#588)', () => {
 })
 
 describe('migrateAudioConfig', () => {
+  it('switches automatic gain control on once for a config saved before #838, then leaves it alone', () => {
+    expect(defaultAudioConfig.auto_gain).toBe(true)
+    const old = migrateAudioConfig({ auto_gain: false, sensitivity: 0.05 })
+    expect(old.auto_gain).toBe(true)
+    expect(old.auto_gain_v2).toBe(true)
+    // turned off afterwards: it stays off
+    expect(migrateAudioConfig({ ...old, auto_gain: false }).auto_gain).toBe(false)
+  })
+  it('saves the one-time switch at once, so it never happens again', () => {
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) })
+    localStorage.setItem('pulse.audio', JSON.stringify({ auto_gain: false }))
+    expect(loadAudioConfig().auto_gain).toBe(true)
+    const saved = JSON.parse(localStorage.getItem('pulse.audio') ?? '{}')
+    expect(saved).toMatchObject({ auto_gain: true, auto_gain_v2: true })
+    localStorage.setItem('pulse.audio', JSON.stringify({ ...saved, auto_gain: false }))
+    expect(loadAudioConfig().auto_gain).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
   it('voice clarity EQ (#590): on for settings saved before it, kept when turned off', () => {
     expect(defaultAudioConfig.voice_clarity_eq).toBe(true)
     expect(migrateAudioConfig({ sensitivity: 0.05 }).voice_clarity_eq).toBe(true)
@@ -155,7 +175,7 @@ describe('migrateAudioConfig', () => {
   })
   it('#77, #601: every saved level reads back unchanged, Strong (low delay) and Light included; an unknown one gets the default', () => {
     for (const level of ['off', 'standard', 'light', 'strong', 'strong_low_delay'])
-      expect(migrateAudioConfig({ noise_suppression: level, sensitivity: 0.05 })).toEqual({ ...defaultAudioConfig, noise_suppression: level, sensitivity: 0.05 })
+      expect(migrateAudioConfig({ noise_suppression: level, sensitivity: 0.05 })).toEqual({ ...defaultAudioConfig, noise_suppression: level, sensitivity: 0.05, auto_gain_v2: true })
     expect(migrateAudioConfig({ noise_suppression: 'ultra' }).noise_suppression).toBe('strong')
     expect(defaultAudioConfig.noise_suppression).toBe('strong')
   })
