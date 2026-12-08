@@ -5,6 +5,7 @@
   import { modal } from '../lib/actions'
   import { defaultQotyYear } from '../lib/quotes'
   import { api, errorText } from '../lib/tauri'
+  import { rise } from '../lib/motion'
 
   let { serverId, reopen = null, onClose }: {
     serverId: string
@@ -95,7 +96,7 @@
       </div>
       <p class="hint" class:bad={minutes === undefined}>Anything from 5 minutes to 14 days.</p>
     {/if}
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="qoty-btn go" disabled={!ready || busy} onclick={go}>{reopen ? 'Reopen' : 'Start'}</button>

@@ -5,6 +5,7 @@
   import { modal } from '../lib/actions'
   import { api, errorText } from '../lib/tauri'
   import type { Channel } from '../lib/protocol/Channel'
+  import { rise } from '../lib/motion'
 
   let { channel, onClose }: { channel: Channel; onClose: () => void } = $props()
 
@@ -36,7 +37,7 @@
   <div class="modal pop-in" role="dialog" aria-modal="true" aria-label="Delete {label}" tabindex="-1" use:modal={cancel}>
     <h1 class="modal-title">Delete {label}</h1>
     <p>Delete {label}? {kicks}You can restore it for 7 days.</p>
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="btn btn-lg btn-danger" disabled={busy} onclick={go} data-tip="It moves to Recently deleted in Server settings, where you or the owner can restore it.">Delete channel</button>

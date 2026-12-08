@@ -10,6 +10,7 @@
   import Select from './Select.svelte'
   import InfoTip from './InfoTip.svelte'
   import type { Channel } from '../lib/protocol/Channel'
+  import { rise } from '../lib/motion'
 
   let { channel, onClose }: { channel: Channel; onClose: () => void } = $props()
 
@@ -52,7 +53,7 @@
         <InfoTip label="About bitrate" tip="Higher keeps more detail in voices, but uses more data for everyone in the call." />
       </div>
     </div>
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" onclick={onClose}>Done</button>
     </div>

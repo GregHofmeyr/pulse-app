@@ -11,6 +11,7 @@
   import { stream, streamApi } from '../lib/stream/stream.svelte'
   import { app } from '../lib/store.svelte'
   import { CHOICE_LABEL, defaultChoice, soundChoices, UNIDENTIFIED_TIP, type Sound, type SoundChoice, type SoundProbe } from '../lib/stream/sound'
+  import { rise } from '../lib/motion'
 
   let { channelId, picked = $bindable(), onClose }: { channelId: string; picked: Picked; onClose: () => void } = $props()
 
@@ -184,7 +185,7 @@
     </div>
     {#if inServer}<label class="check" data-tip="People in the server who aren't in this call can watch without showing up; you see how many (👻)"><input type="checkbox" bind:checked={allowGhosts} disabled={busy} /> Allow ghost viewers</label>{/if}
 
-    {#if pickError || stream.error}<p class="error-text" role="alert">{pickError || stream.error}</p>{/if}
+    {#if pickError || stream.error}<p class="error-text" in:rise out:rise role="alert">{pickError || stream.error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="btn btn-lg btn-primary" disabled={busy} onclick={() => goLive()}>{busy ? 'Starting…' : stream.error ? 'Retry' : 'Go Live'}</button>

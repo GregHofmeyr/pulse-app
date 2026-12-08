@@ -14,7 +14,7 @@
   import { activePersonDnd, personDndUntilLabel } from '../lib/personDnd'
   import { setPersonDnd } from '../lib/personDnd.svelte'
   import type { PersonDnd } from '../lib/protocol/PersonDnd'
-  import { markMotion, removals } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
   const uid = $props.id()
   // each switch's detail: its (i), and its description for screen readers
   const TIP = {
@@ -134,7 +134,7 @@
     {:else}
       <p class="empty">Nobody yet.</p>
     {/if}
-    {#if followError}<p class="error-text" role="alert">{followError}</p>{/if}
+    {#if followError}<p class="error-text" in:rise out:rise role="alert">{followError}</p>{/if}
   </div>
 
   <div class="settings-field">
@@ -157,7 +157,7 @@
     {:else}
       <p class="empty">Nobody yet.</p>
     {/if}
-    {#if quietError}<p class="error-text" role="alert">{quietError}</p>{/if}
+    {#if quietError}<p class="error-text" in:rise out:rise role="alert">{quietError}</p>{/if}
   </div>
 </section>
 

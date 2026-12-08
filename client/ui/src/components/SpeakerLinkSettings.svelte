@@ -9,6 +9,7 @@
   import { displayName, serverPeople } from '../lib/selectors'
   import type { Server } from '../lib/protocol/Server'
   import type { SpeakerLink } from '../lib/protocol/SpeakerLink'
+  import { rise } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -52,7 +53,7 @@
 
 <section class="settings-pane">
   <h2>Quote speakers<InfoTip label="About quote speakers" tip="Names in quotes that belong to a member: link one from a quote line's menu. Undo puts the plain name back on its lines." /></h2>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   {#if links.length === 0}
     <p class="empty">No names are linked yet.</p>
   {:else}

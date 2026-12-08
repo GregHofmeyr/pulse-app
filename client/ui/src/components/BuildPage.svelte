@@ -27,6 +27,7 @@
   import { app, clock } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import type { Message } from '../lib/protocol/Message'
+  import { rise } from '../lib/motion'
 
   let { message, serverId, onBack }: {
     /** The build (kept current by the caller). */
@@ -131,7 +132,7 @@
             <BuildVideo link={b.link!} messageId={message.id} bind:enlarged canEnlarge={layout === 'wide'} {fill} onError={(t) => (error = t)} />
           {/snippet}
         </BuildView>
-        {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+        {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
       </div>
       <!-- hidden, not removed: what's being typed survives hiding them -->
       <section class="comments" id={commentsId} aria-label="Comments" hidden={!showComments}>

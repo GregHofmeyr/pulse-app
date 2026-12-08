@@ -12,6 +12,7 @@
   import { voice } from '../lib/voice.svelte'
   import type { Listening } from '../lib/protocol/Listening'
   import { safeHref } from '../lib/safeHref'
+  import { rise } from '../lib/motion'
 
   let { listening }: { listening: Listening } = $props()
   const art = $derived(artUrl(listening))
@@ -57,7 +58,7 @@
       <button type="button" class="open" disabled={sharing} data-tip="Show it on the stage for everyone in the call" onclick={() => void share()}>Share to stage</button>
     {/if}
   </div>{/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </section>
 
 <style>

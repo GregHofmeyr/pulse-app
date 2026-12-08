@@ -6,6 +6,7 @@
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import type { Server } from '../lib/protocol/Server'
+  import { rise } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
   const owner = $derived(!!server.owner_id && server.owner_id === app.state.me?.id)
@@ -58,7 +59,7 @@
   {:else if loaded}
     <p class="now">{current ? `Cards go to #${nameOf(current)}.` : 'No channel: no cards are posted.'} Only the server's owner can change it.</p>
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 </section>
 

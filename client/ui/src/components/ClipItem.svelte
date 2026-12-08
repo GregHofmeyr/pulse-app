@@ -21,6 +21,7 @@
   import PersonMenu from './PersonMenu.svelte'
   import { messagePerson } from '../lib/messagePerson'
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
+  import { rise } from '../lib/motion'
 
   let {
     message,
@@ -91,7 +92,7 @@
       <div class="player"><ClipPlayer {message} {compact} onDownload={download} downloadKey={clipKey(message.id)} onDownloadError={inlineError.show} /></div>
       <ReactionRow {message} {meId} {nameOf} onError={inlineError.show} {suggest} alwaysAdd />
       {#if onOpenReplies && !compact}<ClipReplies {message} {onOpenReplies} {unsentReplies} />{/if}
-      {#if inlineError.text}<p class="error-text" role="alert">{inlineError.text}</p>{/if}
+      {#if inlineError.text}<p class="error-text" in:rise out:rise role="alert">{inlineError.text}</p>{/if}
     </div>
   </article>
 {/if}

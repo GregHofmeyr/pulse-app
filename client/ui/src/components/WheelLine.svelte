@@ -26,6 +26,7 @@
   import { windowFocus } from '../lib/windowFocus.svelte'
   import type { Message } from '../lib/protocol/Message'
   import type { WheelSpin } from '../lib/protocol/WheelSpin'
+  import { rise } from '../lib/motion'
 
   let { message, serverId, time }: { message: Message; serverId: string | null; time: string } = $props()
 
@@ -155,7 +156,7 @@
     <div class="txt">
       <p class="top"><span class="sr-only">🎡 </span><span class="swatch" style:background={sliceStyle(spin.winner, n, spin.palette).fill}></span><strong class="won">{winner}</strong></p>
       <p class="sub">{@render who()} spun {label} · {n} options · {time}{#if savedAs} · <span class="saved">Saved as {savedAs}</span>{/if}</p>
-      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     </div>
     <span class="acts icons" class:held={saving || busy}>
       <button type="button" class="icon-btn icon-btn-sm" aria-label="Spin again" data-tip="Spin again" disabled={busy} onclick={() => again(false)}><Icon name="spinAgain" size={16} /></button>

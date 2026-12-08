@@ -7,7 +7,7 @@
   import { displayName } from '../lib/selectors'
   import type { Server } from '../lib/protocol/Server'
   import type { MediaInfo } from '../lib/protocol/MediaInfo'
-  import { markMotion, removals } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -125,7 +125,7 @@
     <span class="count" aria-label="Emoji used">{emoji.length} / {MAX}</span>
   </header>
 
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 
   {#if uploaded}
     <div class="add">

@@ -21,7 +21,7 @@
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
   import PersonMenu from './PersonMenu.svelte'
   import type { Message } from '../lib/protocol/Message'
-  import { markMotion, popOut, removals } from '../lib/motion'
+  import { markMotion, popOut, removals, rise } from '../lib/motion'
 
   let { channelId, serverId, from = null, onJump, onClose }: {
     /** The pins button: it grows out of it and back (#845). */
@@ -110,7 +110,7 @@
 
 <div class="pins-pop menu-surface" in:popOut={{ from: from }} out:popOut={{ from: from }} role="dialog" aria-label={pinsTitle(kind)} use:clickOutside={onClose}>
   <h2 class="popover-title">{pinsTitle(kind)}</h2>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   {#if !pins}
     {#if !error}<Loading />{/if}
   {:else}

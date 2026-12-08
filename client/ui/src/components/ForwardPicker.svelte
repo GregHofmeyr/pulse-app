@@ -11,7 +11,7 @@
   import { app, ui } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import type { Message } from '../lib/protocol/Message'
-  import { popOut } from '../lib/motion'
+  import { popOut, rise } from '../lib/motion'
 
   let { anchor, message, author, onClose }: {
     anchor: HTMLElement
@@ -100,7 +100,7 @@
     {/each}
   </div>
   <textarea class="input input-sm comment" rows="2" placeholder="Add a comment (optional)" aria-label="Comment" bind:value={comment} onkeydown={commentKey}></textarea>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   <div class="foot">
     <button type="button" class="btn btn-sm btn-quiet" onclick={close}>Cancel</button>
     <button type="button" class="btn btn-sm btn-primary" disabled={!chosen || busy} onclick={() => void go()}>{chosen ? `Forward to ${targetLabel(chosen)}` : 'Forward'}</button>

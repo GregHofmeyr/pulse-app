@@ -15,6 +15,7 @@
   import type { Message } from '../lib/protocol/Message'
   import type { Plan } from '../lib/protocol/Plan'
   import type { Rsvp } from '../lib/protocol/Rsvp'
+  import { rise } from '../lib/motion'
 
   let { message, nameOf }: { message: Message; nameOf: (userId: string | null) => string } = $props()
   const uid = $props.id()
@@ -100,7 +101,7 @@
     {#if !cancelled}<button type="button" class="add" onclick={() => void addToCalendar()}><Icon name="calendar" size={14} /> Add to calendar</button>{/if}
     {#if plan.edited_at}<span class="edited">(edited)</span>{/if}
   </p>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 
 <style>

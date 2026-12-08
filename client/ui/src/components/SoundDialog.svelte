@@ -19,6 +19,7 @@
   import { MAX_SPAN_MS, STEP_MS, initialSpan, moveEnd, moveSpan, moveStart, msAt, playFrom, spanLabel, type Span } from '../lib/soundTrim'
   import { errorText, soundboardCmd, type SoundPreview } from '../lib/tauri'
   import { loadAudioConfig } from '../lib/voiceui'
+  import { rise } from '../lib/motion'
 
   type Mode = { kind: 'add'; serverId: string } | { kind: 'edit'; sound: Sound }
   let { mode, onClose }: { mode: Mode; onClose: () => void } = $props()
@@ -260,7 +261,7 @@
           {/if}
         {/if}
         <input class="input" aria-label="Name" placeholder="Name" bind:value={name} disabled={busy} />
-        {#if nameProblem}<p class="error-text" role="alert">{nameProblem}</p>{/if}
+        {#if nameProblem}<p class="error-text" in:rise out:rise role="alert">{nameProblem}</p>{/if}
         <div class="emoji-row">
           <button type="button" class="btn btn-secondary emoji-btn" aria-label="Choose emoji" data-menu-toggle
             bind:this={emojiBtn} disabled={busy} onclick={() => (picking = !picking)}>
@@ -278,7 +279,7 @@
           <span class="settings-label">Boost {boost}%</span>
           <input type="range" min="10" max="200" step="5" aria-label="Boost" bind:value={boost} disabled={busy} />
         </label>
-        {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+        {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
         <div class="actions">
           {#if clip}
             <div class="prev">

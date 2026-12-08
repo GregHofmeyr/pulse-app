@@ -13,6 +13,7 @@
   import { app } from '../lib/store.svelte'
   import { errorText } from '../lib/tauri'
   import type { InboxFilter } from '../lib/protocol/InboxFilter'
+  import { rise } from '../lib/motion'
 
   const uid = $props.id()
   const filters = $derived(app.state.inboxFilters)
@@ -128,7 +129,7 @@
         {/each}
       </ul>
     </div>
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     <div class="actions">
       {#if e.original !== null}<button type="button" class="btn btn-quiet sm danger" disabled={saving} onclick={() => void remove()}>Delete</button>{/if}
       <span class="grow"></span>

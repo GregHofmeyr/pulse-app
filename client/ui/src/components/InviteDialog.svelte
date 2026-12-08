@@ -27,6 +27,7 @@
   import Segmented from './Segmented.svelte'
   import ServerChip from './ServerChip.svelte'
   import ServerBanner from './ServerBanner.svelte'
+  import { rise } from '../lib/motion'
 
   let { serverId, onClose }: { serverId: string; onClose: () => void } = $props()
 
@@ -194,7 +195,7 @@
         <input class="input" readonly value={link || (making ? 'Making a link…' : '')} aria-label="Invite link" oncopy={noteCopied} onfocus={(e) => e.currentTarget.select()} />
         <button type="button" class="btn btn-primary" disabled={!link || making} onclick={() => void copy()}>{#if copiedFlash}<Icon name="check" size={16} /> Copied{:else}<Icon name="copy" size={16} /> Copy{/if}</button>
       </div>
-      {#if linkError}<p class="error-text" role="alert">{linkError}</p>{/if}
+      {#if linkError}<p class="error-text" in:rise out:rise role="alert">{linkError}</p>{/if}
       <div class="opt"><span class="lbl settings-label">Expires</span><Segmented label="Expires" size="sm" options={expiryChoices(owner)} value={expiry} onchange={setExpiry} /></div>
       <div class="opt"><span class="lbl settings-label">Uses</span><Segmented label="Uses" size="sm" options={usesChoices(owner)} value={uses} onchange={setUses} /></div>
       <label class="opt"><span class="lbl settings-label">Button text</span>

@@ -36,6 +36,7 @@
   import { modeFor, setMode } from '../lib/stageShareView.svelte'
   import WatchPartyPanel from './WatchPartyPanel.svelte'
   import { partyIn, watchPrefs } from '../lib/watchParty.svelte'
+  import { rise } from '../lib/motion'
 
   let { channelId, serverId, onMessage, onVoiceSettings }: {
     channelId: string
@@ -263,8 +264,8 @@
     {#if shareBoxOpen && inCall}<StageShareBox {channelId} onClose={() => (shareBoxOpen = false)} />{/if}
   </div>
 
-  {#if voice.error}<p class="error-text" role="alert">{voice.error}</p>{/if}
-  {#if voice.stalled && inHere}<p class="error-text" role="alert">Your audio device stopped responding. Check it's connected, then rejoin.</p>{/if}
+  {#if voice.error}<p class="error-text" in:rise out:rise role="alert">{voice.error}</p>{/if}
+  {#if voice.stalled && inHere}<p class="error-text" in:rise out:rise role="alert">Your audio device stopped responding. Check it's connected, then rejoin.</p>{/if}
 
   {#if fullStreamer}
     <FullView {channelId} streamer={fullStreamer} {serverId} {onMessage} {onVoiceSettings} />
@@ -303,7 +304,7 @@
 
   {#if serverId}<QotyStrip {serverId} />{/if}
 
-  {#if goLiveUi.error && goLiveUi.channelId === channelId}<p class="error-text" role="alert">{goLiveUi.error}</p>{/if}
+  {#if goLiveUi.error && goLiveUi.channelId === channelId}<p class="error-text" in:rise out:rise role="alert">{goLiveUi.error}</p>{/if}
 
   <div class="bar-wrap">
     {#if inHere}

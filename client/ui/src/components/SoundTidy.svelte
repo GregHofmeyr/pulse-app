@@ -8,6 +8,7 @@
   import { app } from '../lib/store.svelte'
   import { errorText, soundboardCmd } from '../lib/tauri'
   import Loading from './Loading.svelte'
+  import { rise } from '../lib/motion'
 
   let { serverId, onClose }: { serverId: string; onClose: () => void } = $props()
 
@@ -59,7 +60,7 @@
         {/each}
       </ul>
     {/if}
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     <div class="actions"><button type="button" class="btn btn-lg btn-secondary" onclick={onClose}>Done</button></div>
   </div>
 </div>

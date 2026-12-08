@@ -14,6 +14,7 @@
   import { errorText } from '../lib/tauri'
   import type { Message } from '../lib/protocol/Message'
   import type { Poll } from '../lib/protocol/Poll'
+  import { rise } from '../lib/motion'
 
   let { message, nameOf }: { message: Message; nameOf: (userId: string | null) => string } = $props()
   const uid = $props.id()
@@ -68,7 +69,7 @@
     {#if over}· <span class="final">Final results</span>
     {:else if !results}· <span>Vote to see results</span>{/if}
   </p>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 
 <style>

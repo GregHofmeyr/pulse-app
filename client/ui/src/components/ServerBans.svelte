@@ -13,7 +13,7 @@
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
   import type { Server } from '../lib/protocol/Server'
   import type { ServerBan } from '../lib/protocol/ServerBan'
-  import { markMotion, removals } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -74,7 +74,7 @@
   {:else if bans}
     <p class="empty">Nobody's banned.</p>
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </section>
 <PersonMenu {menu} onUnban={unban} onClose={() => (menu = null)} />
 

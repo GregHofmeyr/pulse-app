@@ -412,7 +412,7 @@
         {/if}
       </div>
       {#if r.uploading}<p class="note">Uploading…</p>{/if}
-      {#if r.error}<p class="error-text" role="alert">{r.error}</p>{/if}
+      {#if r.error}<p class="error-text" in:rise out:rise role="alert">{r.error}</p>{/if}
     </div>
   {/each}
   {#if confirming.length}
@@ -424,7 +424,7 @@
       <button type="button" onclick={() => (confirming = [])}>Keep editing</button>
     </div>
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   <div class="foot">
     {#if rows.length < MAX_LINES}<button type="button" class="addline" onclick={addLine}>+ line</button>{/if}
     <span class="spacer"></span>

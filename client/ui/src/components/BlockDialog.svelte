@@ -6,6 +6,7 @@
   import { app } from '../lib/store.svelte'
   import { displayName } from '../lib/selectors'
   import type { BlockMode } from '../lib/protocol/BlockMode'
+  import { rise } from '../lib/motion'
 
   let { userId, onClose }: { userId: string; onClose: () => void } = $props()
 
@@ -48,7 +49,7 @@
         <span>Hide completely</span>
       </label>
     </fieldset>
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="btn btn-lg btn-danger" disabled={busy} onclick={go} data-tip="Invites and sounds don't reach you either, and you won't hear them in voice. Your profile looks empty to them.">Block</button>

@@ -6,6 +6,7 @@
   import type { ProfileEditorState } from '../../lib/profileEditor.svelte'
   import { app } from '../../lib/store.svelte'
   import { TYPING_SUGGESTIONS, TYPING_TEXT_MAX, typingTextProblem } from '../../lib/typingLine'
+  import { rise } from '../../lib/motion'
 
   let { state: st }: { state: ProfileEditorState } = $props()
 
@@ -21,7 +22,7 @@
     <input class="input text" type="text" aria-label="Typing text" aria-invalid={!!problem} placeholder="typing…" bind:value={st.draft.typingText}
       data-tip="What shows while you type, in every server and DM. Blank is the plain “is typing…”." />
   </div>
-  {#if problem}<p class="error-text" role="alert">{problem}</p>{/if}
+  {#if problem}<p class="error-text" in:rise out:rise role="alert">{problem}</p>{/if}
   <div class="chips" role="group" aria-label="Suggestions">
     {#each TYPING_SUGGESTIONS as t (t)}
       <button type="button" class="toggle-chip" aria-pressed={text === t} onclick={() => (st.draft.typingText = t)}><span class="chip-text">{t}</span></button>

@@ -18,6 +18,7 @@
   import CustomStatusLine from './CustomStatusLine.svelte'
   import { customStatusOf } from '../lib/customStatus'
   import { api } from '../lib/tauri'
+  import { rise } from '../lib/motion'
 
   let { onOpen, onJoinVoice }: {
     onOpen: (channelId: string) => void
@@ -105,7 +106,7 @@
 
 <div class="board">
   <div class="head">Your people</div>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   {#each [{ label: 'ONLINE', list: online }, { label: 'OFFLINE', list: offline }] as section (section.label)}
     {#if section.list.length}
       <div class="lbl">{section.label} — {section.list.length}</div>

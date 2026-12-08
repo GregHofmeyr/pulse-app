@@ -15,7 +15,7 @@
   import type { Sound } from '../lib/protocol/Sound'
   import SoundDialog from './SoundDialog.svelte'
   import SoundEmoji from './SoundEmoji.svelte'
-  import { markMotion, removals } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -65,7 +65,7 @@
     <h2>Soundboard<InfoTip label="About the soundboard" tip="Anyone in the server can add, edit and remove sounds. Sounds are up to 6 seconds." /></h2>
     <span class="count" aria-label="Sounds">{sounds.length}</span>
   </header>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   <button type="button" class="btn btn-secondary add" onclick={() => (dialog = { kind: 'add', serverId: server.id })}>Add sound</button>
 
   {#if sounds.length === 0}

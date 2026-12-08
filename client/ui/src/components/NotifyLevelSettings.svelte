@@ -10,6 +10,7 @@
   import { NOTIFY_LEVELS, serverLevelToSet } from '../lib/notifyLevels'
   import type { NotifyLevel } from '../lib/protocol/NotifyLevel'
   import type { Server } from '../lib/protocol/Server'
+  import { rise } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -63,7 +64,7 @@
       {/each}
     </div>
     <small class="sr-only" id="{uid}-help">{HELP}</small>
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   </div>
 </section>
 

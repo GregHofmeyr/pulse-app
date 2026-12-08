@@ -8,6 +8,7 @@
   import { api, errorText } from '../lib/tauri'
   import type { Server } from '../lib/protocol/Server'
   import type { DeadlockChannel } from '../lib/protocol/DeadlockChannel'
+  import { rise } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
   const owner = $derived(!!server.owner_id && server.owner_id === app.state.me?.id)
@@ -72,7 +73,7 @@
   {:else if current}
     <p class="now">{current.channel_id ? `Cards go to #${nameOf(current.channel_id)}.` : 'No channel: no cards are posted.'} Only the server's owner can change it.</p>
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 </section>
 

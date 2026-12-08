@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import { Recorder, actions, bindLabel, keybindsApi, type Action, type Keybinds, type Recorded } from '../lib/keybinds'
+  import { rise } from '../lib/motion'
 
   const linux = navigator.userAgent.includes('Linux')
 
@@ -160,7 +161,7 @@
     {#if recording}<small>Press a key, a combination or a mouse button. Esc cancels.</small>{/if}
     {#each problems as p}<p class="warn" role="status">{p}</p>{/each}
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </section>
 
 <style>

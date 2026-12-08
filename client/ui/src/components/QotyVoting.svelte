@@ -186,7 +186,7 @@
         </div>
       {/if}
 
-      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 
       {#if confirming}
         <div class="confirm" role="group" aria-label="End voting" aria-describedby="{uid}-end-q">

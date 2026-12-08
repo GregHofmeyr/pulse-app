@@ -15,6 +15,7 @@
   import { enqueueLink, watchPartyAction } from '../lib/watchParty.svelte'
   import type { WatchParty } from '../lib/protocol/WatchParty'
   import type { WatchPartyAction } from '../lib/protocol/WatchPartyAction'
+  import { rise } from '../lib/motion'
 
   let { party, me, nameOf, opener, onClose, serverId = null }: {
     party: WatchParty
@@ -179,7 +180,7 @@
       autocomplete="off" spellcheck="false" />
     <button type="submit" class="btn btn-primary sm" disabled={adding || !link.trim()}>Add</button>
   </form>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 
 {#if menu && menuItem}

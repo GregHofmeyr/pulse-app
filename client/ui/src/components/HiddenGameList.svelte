@@ -13,6 +13,7 @@
   import { errorText } from '../lib/tauri'
   import { displayName } from '../lib/selectors'
   import { setActivityHidden } from '../lib/gameInvites.svelte'
+  import { rise } from '../lib/motion'
 
   const hidden = $derived(app.state.activityHidden.map((id) => ({ id, name: displayName(app.state, null, id) })))
   const candidates = $derived.by(() => {
@@ -58,7 +59,7 @@
   {:else}
     <p class="empty">Nobody yet.</p>
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 
 {#if picking}

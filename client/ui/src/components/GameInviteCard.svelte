@@ -12,6 +12,7 @@
   import type { GameInvite } from '../lib/protocol/GameInvite'
   import type { Message } from '../lib/protocol/Message'
   import Icon from './Icon.svelte'
+  import { rise } from '../lib/motion'
 
   let { message, nameOf }: { message: Message; nameOf: (userId: string | null) => string } = $props()
 
@@ -54,7 +55,7 @@
     {:else if invite.joinable && !mine}
       <button type="button" class="btn btn-primary join" disabled={joining} onclick={() => void join()}><Icon name="play" size={14} /> Join game</button>
     {/if}
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   </div>
 </section>
 

@@ -20,6 +20,7 @@
   import { api, errorText } from '../lib/tauri'
   import type { StageShare } from '../lib/protocol/StageShare'
   import { safeHref } from '../lib/safeHref'
+  import { rise } from '../lib/motion'
 
   let { share, serverId, inCall, place }: {
     share: StageShare
@@ -240,7 +241,7 @@
           <span class="grow"></span>
           {@render stopBtn()}
         </div>
-        {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+        {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
       </div>
     {:else}
       <button type="button" class="pill" aria-label="{card.title}, on Spotify: open" aria-expanded="false" onclick={() => void grow('pinned', true)}>

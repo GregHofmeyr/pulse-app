@@ -11,7 +11,7 @@
   // remembered per device) leaves no line behind. A Just me wheel spins here, for you alone (#270). Saved wheels
   // save as you edit them; a quick wheel can be kept with Save as wheel. In a DM or group there is no server: Just
   // me wheels only.
-  import { closeBack, popFrom } from '../lib/motion'
+  import { closeBack, popFrom, rise } from '../lib/motion'
   import { onDestroy, onMount, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Segmented from './Segmented.svelte'
@@ -268,7 +268,7 @@
     {#if !current && quick.length && !saving}
       <button type="button" class="btn btn-secondary" onclick={() => (saving = true)}>Save as wheel <Icon name="chevronRight" size={14} /></button>
     {/if}
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   </div>
   <div class="side">
     {#if serverId}

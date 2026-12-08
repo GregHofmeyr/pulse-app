@@ -15,7 +15,7 @@
   import { placeMenu } from '../lib/menuPlace'
   import { isMenuKey, menuPoint } from '../lib/participantMenu'
   import type { BlockMode } from '../lib/protocol/BlockMode'
-  import { markMotion, removals } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
 
   let error = $state('')
   const blocked = $derived(app.state.blocks.map((b) => ({ id: b.user_id, mode: b.mode, name: displayName(app.state, null, b.user_id) })))
@@ -107,7 +107,7 @@
   {:else}
     <p class="empty">Nobody yet.</p>
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 
 {#if menu}

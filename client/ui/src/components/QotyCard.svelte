@@ -24,6 +24,7 @@
   import { app, clock } from '../lib/store.svelte'
   import type { Message } from '../lib/protocol/Message'
   import { deletedWinnerContent } from '../lib/state'
+  import { rise } from '../lib/motion'
 
   let { message, serverId, quote }: {
     message: Message
@@ -111,7 +112,7 @@
           {/each}
         </div>
         <div class="who">{speakers} · <span>Quote of the Year {card.year}</span></div>
-        {#if inlineError.text}<p class="error-text" role="alert">{inlineError.text}</p>{/if}
+        {#if inlineError.text}<p class="error-text" in:rise out:rise role="alert">{inlineError.text}</p>{/if}
       {:else if deleted}
         <div class="q"><p class="gone">This quote was deleted.</p></div>
         <div class="who">{speakers ? `${speakers} · ` : ''}<span>Quote of the Year {card.year}</span></div>

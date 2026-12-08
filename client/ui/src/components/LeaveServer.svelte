@@ -3,6 +3,7 @@
   // says what happens. Its owner can't leave while it's theirs, so they're pointed at Transfer ownership (#418).
   import { api, errorText } from '../lib/tauri'
   import type { Server } from '../lib/protocol/Server'
+  import { rise } from '../lib/motion'
 
   let { server, owner, onLeft }: { server: Server; owner: boolean; onLeft: () => void } = $props()
 
@@ -31,7 +32,7 @@
       <p>You own <strong>{server.name}</strong>, so you can't leave it: transfer ownership or delete it first.</p>
     {:else}
       <p data-tip="You leave its voice channels, and its unreads go from your inbox. Your messages stay.">You'll need an invite to come back to <strong>{server.name}</strong>.</p>
-      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
       <div class="actions">
         <button type="button" class="btn btn-danger" disabled={busy} onclick={go}>Leave server</button>
       </div>

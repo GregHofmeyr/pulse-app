@@ -7,6 +7,7 @@
   import { collapseName, nameKey } from '../lib/quotes'
   import { app } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
+  import { rise } from '../lib/motion'
 
   let { serverId, value, guess = null, onChange, addLabel = (n: string) => `Add '${n}'` }: {
     serverId: string
@@ -153,7 +154,7 @@
       {/each}
     </ul>
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 
 <style>

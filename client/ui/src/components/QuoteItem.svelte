@@ -34,7 +34,7 @@
   import type { Message } from '../lib/protocol/Message'
   import type { QuoteLine } from '../lib/protocol/QuoteLine'
   import { InlineError } from '../lib/inlineError.svelte'
-  import { bumpOnRise, bumpWhen, pillIn } from '../lib/motion'
+  import { bumpOnRise, bumpWhen, pillIn, rise } from '../lib/motion'
 
   let {
     message,
@@ -238,7 +238,7 @@
             <Icon name="reply" size={14} />{unsentReplies === 1 ? 'Unsent reply' : `${unsentReplies} unsent replies`}
           </button>
         {/if}
-        {#if inlineError.text}<p class="error-text" role="alert">{inlineError.text}</p>{/if}
+        {#if inlineError.text}<p class="error-text" in:rise out:rise role="alert">{inlineError.text}</p>{/if}
       </div>
       {#if !message.deleted && !compact}
         <div class="actions" class:open={picking || focusIn}>

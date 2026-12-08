@@ -149,7 +149,7 @@
     </div>
     {#if section !== 'appearance'}
       <footer>
-        {#if st?.error}<p class="error-text" role="alert">{st.error}</p>{/if}
+        {#if st?.error}<p class="error-text" in:rise out:rise role="alert">{st.error}</p>{/if}
         <span class="state">
           {#if st?.dirty}Unsaved changes{:else if justSaved}<span class="ok" in:pillIn role="status">Saved</span>{/if}
         </span>

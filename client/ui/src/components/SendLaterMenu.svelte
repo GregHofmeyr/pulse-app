@@ -8,7 +8,7 @@
   import { sendLaterPicks } from '../lib/schedule'
   import { errorText } from '../lib/tauri'
   import WhenPicker from './WhenPicker.svelte'
-  import { closeBack, popFrom } from '../lib/motion'
+  import { closeBack, popFrom, rise } from '../lib/motion'
 
   let { anchor, blocked = null, count = 0, onPick, onShowScheduled, onClose }: {
     /** The clock button (`data-menu-toggle`, so a press on it toggles instead). */
@@ -77,7 +77,7 @@
       <div class="sep" role="separator"></div>
       <button type="button" class="menu-item" role="menuitem" onclick={() => { leave(); onShowScheduled() }}>Scheduled in this chat ({count})</button>
     {/if}
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   </div>
 {/if}
 

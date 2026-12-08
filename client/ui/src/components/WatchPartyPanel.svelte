@@ -17,6 +17,7 @@
   import { CLIP_S, clockText, correction, DRIFT_S, embedOf, mayControl, maySkip, partyPlayerSrc, partySeconds, sourceLabel, untitled, upNextIn, watching, YT, type PlayerCommand, type PlayerInfo } from '../lib/watchParty'
   import { endWatchParty, enqueueLink, joinWatchParty, leaveWatchParty, watchPartyAction } from '../lib/watchParty.svelte'
   import type { WatchParty } from '../lib/protocol/WatchParty'
+  import { rise } from '../lib/motion'
 
   let { party, serverId, inCall }: {
     party: WatchParty
@@ -318,7 +319,7 @@
     {/if}
   </div>
 
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 
   {#if open}
     {#if !origin.origin}

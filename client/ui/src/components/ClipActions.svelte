@@ -19,7 +19,7 @@
   import { clipKey, downloads, holdSaved } from '../lib/downloads.svelte'
   import type { Message } from '../lib/protocol/Message'
   import type { PinDuration } from '../lib/protocol/PinDuration'
-  import { markMotion, popOut } from '../lib/motion'
+  import { markMotion, popOut, rise } from '../lib/motion'
 
   let { message, serverId, mine, onDownload, onError = () => {} }: {
     message: Message
@@ -179,7 +179,7 @@
       <p>Delete this clip? Its replies go too.</p>
       <button bind:this={keep} type="button" class="btn btn-sm btn-secondary keep" disabled={busy} onclick={() => (asking = false)}>Cancel</button>
       <button type="button" class="btn btn-sm btn-danger go" disabled={busy} onclick={() => void remove()}>Delete</button>
-      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     </div>
   {/if}
 </div>
@@ -195,7 +195,7 @@
       <h1 class="modal-title">Edit clip</h1>
       <textarea class="input" aria-label="Caption" placeholder="Say something about it (optional)" maxlength={MAX_CAPTION} rows="3" bind:value={caption} disabled={busy}></textarea>
       <GamePicker {serverId} value={game} onChange={(id) => (game = id)} />
-      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
       <div class="foot">
         <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancelEdit}>Cancel</button>
         <button type="button" class="btn btn-lg btn-primary" disabled={busy} onclick={() => void save()}>Save</button>

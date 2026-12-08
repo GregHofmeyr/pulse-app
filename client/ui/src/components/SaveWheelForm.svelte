@@ -7,6 +7,7 @@
   import { upsertWheel } from '../lib/wheels.svelte'
   import { WHEEL_LIMITS } from '../lib/wheel'
   import type { Wheel } from '../lib/protocol/Wheel'
+  import { rise } from '../lib/motion'
 
   let { serverId, options, startScope = 'server', onSaved, onCancel }: {
     serverId: string | null
@@ -48,7 +49,7 @@
   {/if}
   <input class="input input-sm" bind:value={name} maxlength={WHEEL_LIMITS.nameChars} placeholder="Name the wheel" aria-label="Wheel name"
     {@attach focusOnShow} onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel() } }} />
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   <div class="btns">
     <button type="button" class="btn btn-secondary" onclick={onCancel}>Cancel</button>
     <button type="submit" class="btn btn-primary" disabled={!name.trim() || saving}>Save</button>

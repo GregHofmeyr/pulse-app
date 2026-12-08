@@ -13,7 +13,7 @@
   // forecast when the day is near) and a note (optional), and Post plan, which waits for a title and a time that
   // isn't over. `/plan Braai at kim's` opens it with the title filled in. Its creator's Edit plan opens the same
   // form, filled from the plan, with Save changes.
-  import { closeBack, popFrom } from '../lib/motion'
+  import { closeBack, popFrom, rise } from '../lib/motion'
   import { onMount, tick, untrack } from 'svelte'
   import DateField from './DateField.svelte'
   import { clickOutside, portal, tabWrap } from '../lib/actions'
@@ -123,7 +123,7 @@
     </label>
   </div>
   <div class="foot">
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     <button type="button" class="btn btn-primary btn-lg post" disabled={!ready} onclick={post}>{editing ? 'Save changes' : 'Post plan'}</button>
   </div>
 </div>

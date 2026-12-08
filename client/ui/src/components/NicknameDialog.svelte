@@ -9,6 +9,7 @@
   import { api, errorText } from '../lib/tauri'
   import { isZalgo, nameProblem } from '../lib/profileDraft'
   import type { RenameTarget } from '../lib/profileCard.svelte'
+  import { rise } from '../lib/motion'
 
   let { target, onClose }: { target: RenameTarget; onClose: () => void } = $props()
 
@@ -64,7 +65,7 @@
     <form onsubmit={(e) => { e.preventDefault(); void save(value) }}>
       <!-- svelte-ignore a11y_autofocus -->
       <input class="input" aria-label="Nickname" aria-invalid={!!problem} bind:value placeholder={without} autofocus disabled={busy} />
-      {#if problem}<p class="error-text" role="alert">{problem}</p>{:else if error}<p class="error-text" role="alert">{error}</p>{:else if isZalgo(value)}<p class="zalgo" role="status">Zalgo? Really?</p>{/if}
+      {#if problem}<p class="error-text" in:rise out:rise role="alert">{problem}</p>{:else if error}<p class="error-text" role="alert">{error}</p>{:else if isZalgo(value)}<p class="zalgo" role="status">Zalgo? Really?</p>{/if}
       <div class="actions">
         {#if current}<button type="button" class="btn btn-lg btn-secondary reset" disabled={busy} onclick={() => save(null)}>{target.kind === 'private' ? 'Clear' : 'Reset'}</button>{/if}
         <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>

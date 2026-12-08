@@ -80,7 +80,7 @@
       <button type="button" class="btn btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
     </div>
   </form>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 {:else}
   <button class="btn btn-secondary" onclick={start}>Change password</button>
   {#if done}<p class="ok" in:rise role="status">Password changed. Other devices were signed out.</p>{/if}

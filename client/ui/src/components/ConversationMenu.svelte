@@ -22,6 +22,7 @@
   import { pickGroupIcon, removeGroupIcon } from '../lib/groupIcon.svelte'
   import { DM_CATEGORY_CHARS, categoryNameOk, categoryNameReserved, placementOf } from '../lib/dmLayout'
   import { moveConversation, moveToNewCategory, pinConversation } from '../lib/dmLayout.svelte'
+  import { rise } from '../lib/motion'
 
   let { channel, muted, show, at = null, anchor = null, onClose, onRename, onLeft, onMoveUp, onMoveDown }: {
     channel: Channel
@@ -220,7 +221,7 @@
       {/if}
     {/if}
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 
 <style>

@@ -80,7 +80,7 @@
         <span style:transform={`scaleX(${progress})`}></span>
       </div>
     {/if}
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   </div>
 {/if}
 

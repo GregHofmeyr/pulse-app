@@ -246,7 +246,7 @@
     {#if offerSorted}
       <label class="sorted" data-tip="No longer a quick drop"><input type="checkbox" name="sorted" bind:checked={sorted} disabled={busy} /> Mark as sorted</label>
     {/if}
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     <div class="foot">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="btn btn-lg btn-primary save" disabled={!canSave} onclick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>

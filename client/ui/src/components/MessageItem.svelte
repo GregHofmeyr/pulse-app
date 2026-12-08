@@ -73,6 +73,7 @@
   import type { Message } from '../lib/protocol/Message'
   import type { Pending } from '../lib/state'
   import { sharePhrase } from '../lib/stageShare'
+  import { rise } from '../lib/motion'
 
   let {
     message,
@@ -467,7 +468,7 @@
         {:else if editing}
           <EmojiBox bind:this={editBox} bind:text={draft} class="edit" label="Edit message" describedby="{uid}-hint" onkeydown={key} mention={editMention} />
           <small class="hint" id="{uid}-hint">Enter to save · Esc to cancel · Shift+Enter for a new line</small>
-          {#if editError}<p class="error-text" role="alert">{editError}</p>{/if}
+          {#if editError}<p class="error-text" in:rise out:rise role="alert">{editError}</p>{/if}
         {:else if message.poll}
           <!-- a poll (#157): the card stands in for its text (which is the poll for clients that don't know polls) -->
           <PollCard {message} {nameOf} />
@@ -505,7 +506,7 @@
         {#each inviteCodes as c (c)}<ServerInviteCard code={c} />{/each}
         {#each embeds as e (e.url)}<LinkEmbed embed={e} messageId={message.id} channelId={message.channel_id} mine={mine && !archived} onError={showError} />{/each}
         {#if !pending}<ReactionRow {message} {meId} {nameOf} onError={showError} />{/if}
-        {#if inlineError.text}<p class="error-text" role="alert">{inlineError.text}</p>{/if}
+        {#if inlineError.text}<p class="error-text" in:rise out:rise role="alert">{inlineError.text}</p>{/if}
       </div>
       {#if !pending && !message.deleted && !editing}
         <div class="actions" class:open={picking || focusIn || !!msgMenu}>

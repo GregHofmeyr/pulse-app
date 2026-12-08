@@ -4,6 +4,7 @@
   // days, where they can restore it whole; everyone else loses it from their rail at once.
   import { api, errorText } from '../lib/tauri'
   import type { Server } from '../lib/protocol/Server'
+  import { rise } from '../lib/motion'
 
   let { server, onDeleted }: { server: Server; onDeleted: () => void } = $props()
 
@@ -36,7 +37,7 @@
       <span>Type <strong>{server.name}</strong> to confirm</span>
       <input class="input" type="text" bind:value={typed} autocomplete="off" spellcheck="false" aria-label="Server name" disabled={busy} />
     </label>
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="submit" class="btn btn-danger" disabled={!matches || busy}>Delete server</button>
     </div>

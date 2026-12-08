@@ -12,7 +12,7 @@
   import { WHEEL_LIMITS } from '../lib/wheel'
   import type { Server } from '../lib/protocol/Server'
   import type { Wheel as SavedWheel } from '../lib/protocol/Wheel'
-  import { markMotion, removals } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
 
   let { server = null }: { server?: Server | null } = $props()
 
@@ -142,7 +142,7 @@
     <h2>Wheels<InfoTip label="About wheels" tip={server ? 'Anyone in the server can make, edit and delete its wheels, and spin them in its chats.' : 'Only you see these. Spin them in any chat with the wheel button by the message box.'} /></h2>
     <span class="count" aria-label="Wheels">{list.length}</span>
   </header>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   {#if adding}
     <form class="new" onsubmit={create}>
       <input class="input input-sm" bind:value={newName} maxlength={WHEEL_LIMITS.nameChars} placeholder="Name the wheel" aria-label="New wheel's name"

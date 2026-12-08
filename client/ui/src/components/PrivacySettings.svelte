@@ -15,7 +15,7 @@
   import GameActivitySettings from './GameActivitySettings.svelte'
   import BlockedPeople from './BlockedPeople.svelte'
   import InfoTip from './InfoTip.svelte'
-  import { markMotion, removals } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
   const uid = $props.id()
   // each switch's detail: its (i), and its description for screen readers
   const TIP = {
@@ -123,7 +123,7 @@
     {:else}
       <p class="empty">Nobody yet.</p>
     {/if}
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   </div>
   <BlockedPeople />
 </section>

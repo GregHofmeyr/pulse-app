@@ -5,6 +5,7 @@
   import { onMount } from 'svelte'
   import { api, errorText, type UpdateInfo } from '../lib/tauri'
   import { installUpdate, restartBlocked, updates } from '../lib/updates.svelte'
+  import { rise } from '../lib/motion'
 
   let info = $state<UpdateInfo | null>(null)
   let checking = $state(false)
@@ -55,11 +56,11 @@
         <button class="btn btn-primary" class:off={blocked} aria-disabled={blocked} disabled={updates.installing}
           data-tip={blocked ? 'Finish your call first' : undefined} onclick={restart}>Restart to update</button>
         {#if blocked}<p class="hint">Finish your call first.</p>{/if}
-        {#if updates.error}<p class="error-text" role="alert">Couldn't update: {updates.error}</p>{/if}
+        {#if updates.error}<p class="error-text" in:rise out:rise role="alert">Couldn't update: {updates.error}</p>{/if}
       {:else}
         <button class="btn btn-secondary" disabled={checking} onclick={check}>{checking ? 'Checking…' : 'Check for updates'}</button>
         {#if result === 'current'}<p class="ok" role="status">You're up to date.</p>{/if}
-        {#if result === 'failed'}<p class="error-text" role="alert">Couldn't check for updates: {error}</p>{/if}
+        {#if result === 'failed'}<p class="error-text" in:rise out:rise role="alert">Couldn't check for updates: {error}</p>{/if}
       {/if}
     {:else if info.packageManager}
       <p class="hint">Updates come from your package manager.</p>

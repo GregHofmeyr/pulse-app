@@ -15,7 +15,7 @@
   // Its creator's Edit poll (#265) opens the same composer filled from the open poll, with Save changes: the question
   // and options change (Multiple choice, Anonymous and the end stay as posted). Removing or rewording an option that
   // has votes clears just those votes, so Save asks first, naming them.
-  import { closeBack, popFrom } from '../lib/motion'
+  import { closeBack, popFrom, rise } from '../lib/motion'
   import { onMount, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Segmented from './Segmented.svelte'
@@ -200,7 +200,7 @@
   </div>
   {/if}
   <div class="foot">
-    {#if error}<p class="error-text" role="alert">{error}</p>
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>
     {:else if confirming}<p class="error-text" role="alert">{clearedLabel(cleared)}</p>{/if}
     <button type="button" class="btn btn-lg post" class:btn-primary={!confirming} class:btn-danger={confirming} disabled={!ready} onclick={post}>
       {editing ? (confirming ? 'Clear votes and save' : 'Save changes') : 'Post poll'}</button>

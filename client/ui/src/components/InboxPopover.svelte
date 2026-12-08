@@ -35,7 +35,7 @@
   import InboxFilters from './InboxFilters.svelte'
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
   import { messagePerson } from '../lib/messagePerson'
-  import { markMotion, popOut, removals } from '../lib/motion'
+  import { markMotion, popOut, removals, rise } from '../lib/motion'
 
   let { from = null, onClose }: {
     /** The Inbox button: it grows out of it and back (#845). */
@@ -148,7 +148,7 @@
         <button type="button" class="btn btn-quiet sm done" onclick={() => void done(r)}>{r.due ? 'Done' : 'Cancel'}</button>
       </div>
     {/each}
-    {#if reminderError}<p class="error-text" role="alert">{reminderError}</p>{/if}
+    {#if reminderError}<p class="error-text" in:rise out:rise role="alert">{reminderError}</p>{/if}
     {#if inbox.tab === 'reminders'}
       {#if !reminders.list.length}<p class="none">No reminders. <InfoTip inline label="How to set a reminder" tip="Right-click a message (or its More) and pick Remind me." /></p>{/if}
     {:else if inbox.tab === 'scheduled'}

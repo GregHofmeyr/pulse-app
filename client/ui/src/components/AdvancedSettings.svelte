@@ -5,6 +5,7 @@
   import { api, errorText } from '../lib/tauri'
   import TwoFactorSettings from './TwoFactorSettings.svelte'
   import ChangePassword from './ChangePassword.svelte'
+  import { rise } from '../lib/motion'
 
   // null until the saved value is known: the box can't be changed before then
   let autoSend = $state<boolean | null>(null)
@@ -66,7 +67,7 @@
       <input type="checkbox" role="switch" class="switch" checked={autoSend ?? false} disabled={autoSend === null}
         onchange={(e) => setAutoSend(e.currentTarget.checked)} />
     </label>
-    {#if reportError}<p class="error-text" role="alert">{reportError}</p>{/if}
+    {#if reportError}<p class="error-text" in:rise out:rise role="alert">{reportError}</p>{/if}
   </div>
 
   <div>
@@ -81,7 +82,7 @@
       <button class="btn btn-secondary btn-danger-text" onclick={() => { confirming = true; result = ''; error = '' }}>Sign out all other devices</button>
     {/if}
     {#if result}<p class="ok" role="status">{result}</p>{/if}
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   </div>
 
   <div><ChangePassword /></div>

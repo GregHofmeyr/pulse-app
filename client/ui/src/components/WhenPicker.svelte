@@ -11,7 +11,7 @@
   import { whenLabel, whenReady } from '../lib/schedule'
   import { clock } from '../lib/store.svelte'
   import { errorText } from '../lib/tauri'
-  import { closeBack, popFrom } from '../lib/motion'
+  import { closeBack, popFrom, rise } from '../lib/motion'
 
   let { anchor, title, confirm, initial = null, portalled = false, onPick, onClose }: {
     anchor: HTMLElement
@@ -88,7 +88,7 @@
     <label class="field"><span class="menu-label">Time</span><input class="input input-sm" type="time" bind:value={time} aria-label="Time" /></label>
   </div>
   <small class="hint" aria-live="polite">{hint}</small>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   <div class="foot">
     <button type="button" class="btn btn-sm btn-quiet" onclick={leave}>Cancel</button>
     <button type="button" class="btn btn-sm btn-primary" disabled={!ready} onclick={() => void go()}>{confirm}</button>

@@ -14,6 +14,7 @@
   import { displayName } from '../lib/selectors'
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
   import PersonMenu from './PersonMenu.svelte'
+  import { rise } from '../lib/motion'
 
   let { channelId, onMessage }: { channelId: string; onMessage?: (userId: string) => void } = $props()
   // by the name you see them by (#47)
@@ -68,7 +69,7 @@
     </div>
   {/each}
   {/each}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </aside>
 <PersonMenu {menu} {onMessage} onRemove={remove} onClose={() => (menu = null)} />
 

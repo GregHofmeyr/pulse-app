@@ -4,6 +4,7 @@
   // Cancel has the focus first.
   import { modal } from '../lib/actions'
   import { errorText } from '../lib/tauri'
+  import { rise } from '../lib/motion'
 
   let { count, skipped = 0, onConfirm, onClose }: {
     count: number
@@ -42,7 +43,7 @@
     <h1 class="modal-title">{title}</h1>
     <p>{one ? 'Delete this build? Its screenshots and comments go too.' : `Delete ${count} builds? Their screenshots and comments go too.`}
       {#if skipped}{skipped === 1 ? '1 selected build isn’t yours and is left as it is.' : `${skipped} selected builds aren’t yours and are left as they are.`}{/if}</p>
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="btn btn-lg btn-danger" disabled={busy} onclick={go}>{one ? 'Delete' : `Delete ${count} builds`}</button>

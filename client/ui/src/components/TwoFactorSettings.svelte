@@ -4,6 +4,7 @@
   import { onMount } from 'svelte'
   import { twoFactor, errorText, type TwoFactorSetup } from '../lib/tauri'
   import type { TwoFactorStatus } from '../lib/protocol/TwoFactorStatus'
+  import { rise } from '../lib/motion'
 
   type View = 'status' | 'password' | 'scan' | 'codes' | 'regen' | 'disable'
 
@@ -199,7 +200,7 @@
     </div>
   </form>
 {/if}
-{#if view !== 'status' && error}<p class="error-text" role="alert">{error}</p>{/if}
+{#if view !== 'status' && error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 
 <style>
   form { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }

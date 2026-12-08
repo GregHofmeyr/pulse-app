@@ -999,7 +999,7 @@
   {#if jumpNotice}<p class="jump-notice" role="status">{jumpNotice}</p>{/if}
   {#if dragging}<div class="drop-zone" aria-hidden="true"><span>Drop files to send them</span></div>{/if}
   <TypingIndicator line={typing} serverId={serverId || null} />
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   {#if isQuotes}
     <!-- the new-quote composer stays mounted (hidden) while one is edited, so its draft survives -->
     {#key channelId}

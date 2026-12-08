@@ -11,7 +11,7 @@
   import type { Server } from '../lib/protocol/Server'
   import type { Channel } from '../lib/protocol/Channel'
   import type { DeletedChannel } from '../lib/protocol/DeletedChannel'
-  import { markMotion, removals } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -84,7 +84,7 @@
 
 <section class="settings-pane">
   <h2>Recently deleted<InfoTip label="About recently deleted" tip="Deleted channels stay here for 7 days, with everything in them, then go for good. The owner, or whoever deleted one, can restore it." /></h2>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   {#if note}<p class="note" role="status">{note}</p>{/if}
   {#if !items}
     {#if !error}<Loading />{/if}

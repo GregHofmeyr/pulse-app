@@ -25,6 +25,7 @@
   import { PACK } from '../lib/packColors'
   import ServerChip from './ServerChip.svelte'
   import ServerBanner from './ServerBanner.svelte'
+  import { rise } from '../lib/motion'
 
   let { code }: { code: string } = $props()
 
@@ -183,7 +184,7 @@
             <button type="button" class="join" class:open-btn={view.button.action === 'open'} disabled={!view.button.action || joining || stage === 'sealed'}
               tabindex={stage === 'sealed' ? -1 : undefined} onclick={() => void act()}>{view.button.label}</button>
           {/if}
-          {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+          {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
           <span class="sweep" aria-hidden="true"></span>
         </div>
       </div>

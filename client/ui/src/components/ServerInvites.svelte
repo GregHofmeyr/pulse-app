@@ -14,6 +14,7 @@
   import { expiresText, usesText } from '../lib/serverInvites'
   import type { Server } from '../lib/protocol/Server'
   import type { ServerInvite } from '../lib/protocol/ServerInvite'
+  import { rise } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -72,7 +73,7 @@
   {:else if invites}
     <p class="empty">No invites yet.</p>
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </section>
 
 <style>

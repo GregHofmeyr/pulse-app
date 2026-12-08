@@ -10,6 +10,7 @@
   import { api } from '../lib/tauri'
   import { downloadModel, listenModel, lowDelayModel, refreshModel } from '../lib/models.svelte'
   import { echoDecision, loadAudioConfig, modelLine, processedMicHint, saveAudioConfig, type AudioConfig, type AudioDevice, type EchoMode, type NsLevel } from '../lib/voiceui'
+  import { rise } from '../lib/motion'
 
   let cfg = $state<AudioConfig>(loadAudioConfig())
   // a change made elsewhere (the call's "turn on auto gain", #783) shows here, and isn't undone by the next save
@@ -257,7 +258,7 @@
 {#if testing && silentFor > 3000}
   <p class="warn" role="status" data-tip="Some Bluetooth headsets need a different headset codec.">No sound from your mic. Check it isn't muted, or pick another input.</p>
 {/if}
-{#if error}<p class="error-text" role="alert">{error}</p>{/if}
+{#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 
 {#snippet toggle(t: (typeof toggles)[number])}

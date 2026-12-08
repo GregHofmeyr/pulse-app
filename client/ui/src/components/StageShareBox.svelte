@@ -4,6 +4,7 @@
   import { clickOutside } from '../lib/actions'
   import { api, errorText } from '../lib/tauri'
   import InfoTip from './InfoTip.svelte'
+  import { rise } from '../lib/motion'
 
   let { channelId, onClose }: { channelId: string; onClose: () => void } = $props()
 
@@ -38,7 +39,7 @@
     <input bind:this={input} class="input input-sm" type="text" aria-label="Spotify link" placeholder="Paste a Spotify link" bind:value={url} maxlength="2000" />
     <button class="btn btn-primary sm" disabled={!url.trim() || busy}>Share</button>
   </form>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 
 <style>

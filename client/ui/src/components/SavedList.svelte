@@ -18,7 +18,7 @@
   import { errorText } from '../lib/tauri'
   import type { MessageBookmark } from '../lib/protocol/MessageBookmark'
   import Avatar from './Avatar.svelte'
-  import { markMotion, removals } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
 
   let query = $state('')
   const nowMs = $derived(Date.parse(clock.nowIso))
@@ -112,7 +112,7 @@
             <button type="button" class="btn btn-quiet sm danger" disabled={!!busy} onclick={() => void run(b.id, () => removeBookmark(b.id))}>Remove</button>
           </div>
         {/if}
-        {#if errors[b.id]}<p class="error-text" role="alert">{errors[b.id]}</p>{/if}
+        {#if errors[b.id]}<p class="error-text" in:rise out:rise role="alert">{errors[b.id]}</p>{/if}
       </li>
     {/each}
   </ul>

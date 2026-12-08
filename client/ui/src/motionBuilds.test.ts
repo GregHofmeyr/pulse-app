@@ -282,3 +282,24 @@ describe('more settings lists: what you restore, unban or remove shrinks away (#
     expect(s).toMatch(/markMotion\(\[`gone:\$\{[^}]+\}`\]\)/)
   })
 })
+
+describe('titlebar chips open their space in the row (#845 overnight)', () => {
+  it('the connection chip, the two notices and Restart to update', () => {
+    const s = readFileSync(resolve(__dirname, 'routes/Shell.svelte'), 'utf8')
+    expect(s).toContain('<span class="conn" in:chipIn out:chipIn role="status"><ConnText /></span>')
+    expect(s.match(/<span class="conn auto-report" in:chipIn out:chipIn role="status">/g)?.length).toBe(2)
+    expect(s).toContain('<button class="win update" in:chipIn out:chipIn')
+  })
+})
+
+describe('inline errors open their height instead of snapping in (#845 overnight)', () => {
+  it('every one-line `{#if …}<p class="error-text">` rises in and out', async () => {
+    const { readdirSync, statSync } = await import('node:fs')
+    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = resolve(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.svelte') ? [p] : [] })
+    const offenders: string[] = []
+    for (const f of [...walk(resolve(__dirname, 'components')), ...walk(resolve(__dirname, 'routes'))]) {
+      for (const m of readFileSync(f, 'utf8').matchAll(/\{#if [^}]*\}<p class="error-text"([^>]*)>/g)) if (!m[1].includes('in:rise out:rise')) offenders.push(`${f}: ${m[0]}`)
+    }
+    expect(offenders).toEqual([])
+  })
+})

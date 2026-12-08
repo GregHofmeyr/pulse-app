@@ -206,7 +206,7 @@
       </div>
     {/each}
   </div>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   <!-- typing isn't sent: it would show in the channel, where the replies aren't -->
   <Composer bind:this={composer} draftKey="thread:{rootId}" {placeholder} replyingTo={replyTo ? nameOf(replyTo.author_id) : null} replyingToId={replyTo?.author_id ?? null}
     onCancelReply={() => (replyTo = null)} onSend={(t) => send(t)} onTyping={() => {}} {mentionables} serverId={serverId || null} onSendGif={sendGif} />

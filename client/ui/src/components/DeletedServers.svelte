@@ -9,7 +9,7 @@
   import { api, errorText } from '../lib/tauri'
   import Loading from './Loading.svelte'
   import type { DeletedServer } from '../lib/protocol/DeletedServer'
-  import { markMotion, removals } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
 
   let items = $state<DeletedServer[] | null>(null)
   let error = $state('')
@@ -71,7 +71,7 @@
 
 <section class="settings-pane">
   <h2>Recently deleted<InfoTip label="About recently deleted" tip="Servers you delete stay here for 7 days, with everything in them, then go for good. Only you can restore them." /></h2>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   {#if !items}
     {#if !error}<Loading />{/if}
   {:else if items.length === 0}

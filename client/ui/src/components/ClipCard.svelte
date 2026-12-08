@@ -23,6 +23,7 @@
   import PersonMenu from './PersonMenu.svelte'
   import { messagePerson } from '../lib/messagePerson'
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
+  import { rise } from '../lib/motion'
 
   let {
     message,
@@ -110,7 +111,7 @@
       <span class="time">{when}{#if message.edited_at} · edited{/if}{#if pin}<span class="pin-mark" data-tip={pinTip(nameOf(pin.pinned_by), pin.expires_at, now)}><Icon name="pin" size={14} /></span>{/if}</span>
       <ReactionRow {message} {meId} {nameOf} onError={inlineError.show} {suggest} alwaysAdd />
       {#if onOpenReplies}<ClipReplies {message} {onOpenReplies} {unsentReplies} />{/if}
-      {#if inlineError.text}<p class="error-text" role="alert">{inlineError.text}</p>{/if}
+      {#if inlineError.text}<p class="error-text" in:rise out:rise role="alert">{inlineError.text}</p>{/if}
     </div>
   </article>
 {/if}

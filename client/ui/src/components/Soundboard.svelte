@@ -14,6 +14,7 @@
   import { loadAudioConfig } from '../lib/voiceui'
   import Icon from './Icon.svelte'
   import SoundEmoji from './SoundEmoji.svelte'
+  import { rise } from '../lib/motion'
 
   let { onClose, onAdd, onEdit, onTidy, servers, memberOf }: {
     onClose: () => void
@@ -141,7 +142,7 @@
       <strong>{soundboard.volume_pct}%</strong>
     </div>
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   <div class="body">
     <nav class="rail" aria-label="Soundboard sections">
       {#each sections as s (s.id)}

@@ -139,7 +139,7 @@
         <p class="hint sub" data-tip="Without it your matches still show, just later.">For your newest matches, add deadlock-api's bot as a Steam friend: invite on <a href={DEADLOCK_BOT_PAGE} target="_blank" rel="noopener noreferrer">deadlock-api.com</a>.</p>
         <p class="note sub" data-bot-warning>{BOT_WARNING}</p>
       </div>
-      {#if steam.error}<p class="error-text" role="alert">{steam.error}</p>{/if}
+      {#if steam.error}<p class="error-text" in:rise out:rise role="alert">{steam.error}</p>{/if}
     </div>
   {/if}
   {#if gamePrefs.enabled && gameActivity.detecting}
@@ -169,7 +169,7 @@
   {:else}
     <button type="button" class="btn btn-secondary add" onclick={() => void pick()}><Icon name="plus" size={14} /> Add a game</button>
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>
 
 <style>

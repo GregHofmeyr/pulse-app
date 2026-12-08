@@ -12,6 +12,7 @@
   } from '../lib/imageEdit'
   import Icon from './Icon.svelte'
   import Segmented from './Segmented.svelte'
+  import { rise } from '../lib/motion'
 
   let { file, onSave, onCancel }: {
     file: StagedFile
@@ -266,7 +267,7 @@
         </div>
       </div>
       {#if crop}<p class="dims">{Math.round(crop.w)} × {Math.round(crop.h)}</p>{/if}
-      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     {/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" onclick={onCancel}>Cancel</button>

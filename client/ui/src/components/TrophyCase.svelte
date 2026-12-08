@@ -11,6 +11,7 @@
   import { formatMemberSince } from '../lib/profileFormat'
   import type { Badge } from '../lib/protocol/Badge'
   import type { BadgeDef } from '../lib/protocol/BadgeDef'
+  import { rise } from '../lib/motion'
 
   // showcaseChosen: the owner saved a showcase of their own (false: it's the rarest-five default).
   let { badges, showcase = [], showcaseChosen = false, mine = false }: { badges: Badge[]; showcase?: string[]; showcaseChosen?: boolean; mine?: boolean } = $props()
@@ -122,7 +123,7 @@
         <button type="button" class="btn btn-sm" onclick={() => (editing = false)}>Cancel</button>
         <button type="button" class="btn btn-sm btn-primary" disabled={saving} onclick={save}>Save</button>
       </div>
-      {#if saveError}<p class="error-text" role="alert">{saveError}</p>{/if}
+      {#if saveError}<p class="error-text" in:rise out:rise role="alert">{saveError}</p>{/if}
     {:else}
       <button type="button" class="btn" onclick={edit}>Edit showcase</button>
     {/if}

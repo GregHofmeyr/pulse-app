@@ -62,7 +62,7 @@
   import { myServerTips, voice, voiceApi } from '../lib/voice.svelte'
   import { soundboard } from '../lib/soundboard.svelte'
   import { findWatch, followLiveFreeze, stream, streamApi } from '../lib/stream/stream.svelte'
-  import { bumpOnRise, pillIn, popOut, reveal, slideEdge } from '../lib/motion'
+  import { bumpOnRise, chipIn, pillIn, popOut, reveal, rise, slideEdge } from '../lib/motion'
   import { miniPick, pendingWatchReady } from '../lib/stream/viewer'
   import { callView, openFull } from '../lib/stream/viewer.svelte'
   import { PANEL_ID, PANEL_TOGGLE_ID, setFullPanels } from '../lib/stream/fullPanels'
@@ -895,20 +895,20 @@
     </nav>
     <div class="grow" data-tauri-drag-region></div>
     {#if connDown && connShown}
-      <span class="conn" role="status"><ConnText /></span>
+      <span class="conn" in:chipIn out:chipIn role="status"><ConnText /></span>
     {/if}
     {#if pickKeys}
-      <span class="conn auto-report" role="status">Pick your mute and deafen keys. <button class="link" onclick={() => openSettings('keybinds')}>Choose</button> <button aria-label="Dismiss" onclick={dismissPickKeys}>×</button></span>
+      <span class="conn auto-report" in:chipIn out:chipIn role="status">Pick your mute and deafen keys. <button class="link" onclick={() => openSettings('keybinds')}>Choose</button> <button aria-label="Dismiss" onclick={dismissPickKeys}>×</button></span>
     {/if}
     <CrashReportPrompt />
     {#if ui.autoReported}
-      <span class="conn auto-report" role="status">Something went wrong in Pulse last time, so we sent Greg a report. <button aria-label="Dismiss" onclick={() => (ui.autoReported = false)}>×</button></span>
+      <span class="conn auto-report" in:chipIn out:chipIn role="status">Something went wrong in Pulse last time, so we sent Greg a report. <button aria-label="Dismiss" onclick={() => (ui.autoReported = false)}>×</button></span>
     {/if}
     <!-- #155: icon only; the app-wide tooltip reads its aria-label -->
     <!-- #82: a newer Pulse is ready; aria-disabled, not disabled, in a call: a disabled button swallows the hover that shows the tooltip.
          #536: in a call it reads "Update ready" (it applies when you restart), and "Restart to update" once the call ends -->
     {#if updates.offer}
-      <button class="win update" class:off={updateBlocked} aria-disabled={updateBlocked} data-tip={updateTip} onclick={restartToUpdate}>{updateBlocked ? 'Update ready' : 'Restart to update'}</button>
+      <button class="win update" in:chipIn out:chipIn class:off={updateBlocked} aria-disabled={updateBlocked} data-tip={updateTip} onclick={restartToUpdate}>{updateBlocked ? 'Update ready' : 'Restart to update'}</button>
     {/if}
     <!-- #306: the inbox, your mentions and replies everywhere; its count of unread ones -->
     <span class="inbox-anchor">
@@ -1054,7 +1054,7 @@
   <div class="modal dialog pop-in" role="dialog" aria-modal="true" aria-label="Create a server" tabindex="-1" use:modal={() => (creating = false)}><form class="dialog-form" onsubmit={createServer}>
     <h2 class="modal-title">Create a server</h2>
     <label>NAME <input class="input" bind:value={newName} maxlength="64" required placeholder="Game Night" /></label>
-    {#if createError}<p class="error-text">{createError}</p>{/if}
+    {#if createError}<p class="error-text" in:rise out:rise>{createError}</p>{/if}
     <div class="dialog-actions">
       <button type="button" class="btn btn-lg btn-secondary" onclick={() => (creating = false)}>Cancel</button>
       <button class="btn btn-lg btn-primary" disabled={!newName.trim()}>Create</button>

@@ -14,6 +14,7 @@
   import { isMember } from '../lib/selectors'
   import type { CropRect } from '../lib/crop'
   import type { Server } from '../lib/protocol/Server'
+  import { rise } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -119,7 +120,7 @@
   {:else}
     <p class="hint">Only people in {server.name} can change its icon, banner and name.</p>
   {/if}
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </section>
 
 {#if cropping}

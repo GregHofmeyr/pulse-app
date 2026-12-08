@@ -6,6 +6,7 @@
   import type { User } from '../lib/protocol/User'
   import ReportBug from '../components/ReportBug.svelte'
   import { inviteLinks, splitInviteLink } from '../lib/inviteLinks.svelte'
+  import { rise } from '../lib/motion'
 
   let { notice = '', onAuthed }: { notice?: string; onAuthed: (u: User) => void } = $props()
 
@@ -118,7 +119,7 @@
         <input class="input" bind:value={code} required placeholder="6-digit code or recovery code" autocomplete="one-time-code"
           inputmode="text" autocapitalize="off" spellcheck="false" />
       </label>
-      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
       <button class="primary btn-primary" disabled={busy}>{busy ? '…' : 'Verify'}</button>
       <button type="button" class="link" disabled={busy} onclick={() => back()}>Back</button>
     {:else}
@@ -133,7 +134,7 @@
           autocomplete={mode === 'login' ? 'current-password' : 'new-password'} />
       </label>
 
-      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
       <button class="primary btn-primary" disabled={busy}>{busy ? '…' : mode === 'login' ? 'Log in' : 'Create account'}</button>
       <button type="button" class="link" onclick={() => { mode = mode === 'login' ? 'register' : 'login'; error = '' }}>
         {mode === 'login' ? 'Got an invite? Create an account' : 'Already have an account? Log in'}

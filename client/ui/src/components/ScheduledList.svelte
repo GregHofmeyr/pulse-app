@@ -11,7 +11,7 @@
   import { clock } from '../lib/store.svelte'
   import { errorText } from '../lib/tauri'
   import type { ScheduledMessage } from '../lib/protocol/ScheduledMessage'
-  import { markMotion, removals } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
 
   let { items, showWhere = false, empty, emptyTip }: {
     items: readonly ScheduledMessage[]
@@ -106,7 +106,7 @@
             <button type="button" class="btn btn-quiet sm danger" disabled={!!busy} onclick={() => void run(s.id, () => deleteScheduled(s.id))}>Delete</button>
           </div>
         {/if}
-        {#if errors[s.id]}<p class="error-text" role="alert">{errors[s.id]}</p>{/if}
+        {#if errors[s.id]}<p class="error-text" in:rise out:rise role="alert">{errors[s.id]}</p>{/if}
       </li>
     {/each}
   </ul>

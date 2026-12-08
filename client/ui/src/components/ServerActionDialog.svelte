@@ -8,6 +8,7 @@
   import { api, errorText } from '../lib/tauri'
   import { app, type ServerAction } from '../lib/store.svelte'
   import { displayName } from '../lib/selectors'
+  import { rise } from '../lib/motion'
 
   let { action, onClose }: { action: ServerAction; onClose: () => void } = $props()
 
@@ -64,7 +65,7 @@
           onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void go() } }} />
       </label>
     {/if}
-    {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+    {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
       <button type="button" class="btn btn-lg btn-danger" disabled={busy || !unlocked} onclick={go} data-tip={detail}>{confirm}</button>

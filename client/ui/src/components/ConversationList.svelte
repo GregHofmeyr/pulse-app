@@ -23,7 +23,7 @@
   import { convDrag, dropPlacement, type DropTarget } from '../lib/dmDrag'
   import { isMenuKey, menuPoint } from '../lib/participantMenu'
   import type { DmCategory } from '../lib/protocol/DmCategory'
-  import { bumpOnRise, pillIn } from '../lib/motion'
+  import { bumpOnRise, pillIn, rise } from '../lib/motion'
 
   let { activeId, onOpen, onNew, onLeft }: {
     activeId: string | null
@@ -187,7 +187,7 @@
       {@render notesPicture()}
       <span class="meta"><span class="name"><span class="name-clip">{NOTES_NAME}</span></span><span class="prev">Just for you</span></span>
     </button>
-    {#if notesError}<p class="error-text" role="alert">{notesError}</p>{/if}
+    {#if notesError}<p class="error-text" in:rise out:rise role="alert">{notesError}</p>{/if}
   {/if}
   {#each sections.notes as c (c.channel.id)}{@render row(c)}{/each}
   {#if sections.pinned.length || lifted}
@@ -223,7 +223,7 @@
     {/if}
     </div>
   {/each}
-  {#if layoutError}<p class="error-text" role="alert">{layoutError}</p>{/if}
+  {#if layoutError}<p class="error-text" in:rise out:rise role="alert">{layoutError}</p>{/if}
   <div class="drop" data-drop="rest">
     {#if (sections.pinned.length || sections.categories.length) && (sections.rest.length || lifted)}
       <div class="label caption-label"><span class="section static">Conversations</span></div>

@@ -13,6 +13,7 @@
   import { api, errorText } from '../lib/tauri'
   import type { BuildBrief } from '../lib/protocol/BuildBrief'
   import type { Game } from '../lib/protocol/Game'
+  import { rise } from '../lib/motion'
 
   let { channelId, games, selected }: {
     channelId: string
@@ -128,7 +129,7 @@
   {/if}
   <button type="button" class="btn btn-secondary go" disabled={busy || none} onclick={ask}>{none ? 'No builds match' : 'Archive matching builds…'}</button>
   <p class="sr-only" role="status">{none ? 'No builds match. Try another game or an earlier day.' : ''}</p>
-  {#if error && !preview}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error && !preview}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </section>
 
 {#if preview}
@@ -141,7 +142,7 @@
         {#each preview.builds.slice(0, SHOWN) as b (b.message_id)}<li>{b.title}</li>{/each}
       </ul>
       {#if count > SHOWN}<p class="more">and {count - SHOWN} more</p>{/if}
-      {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+      {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
       <div class="actions">
         <button type="button" class="btn btn-lg btn-secondary" disabled={busy} onclick={cancel}>Cancel</button>
         <button type="button" class="btn btn-lg btn-primary" disabled={busy} onclick={confirm}>Archive {countText}</button>

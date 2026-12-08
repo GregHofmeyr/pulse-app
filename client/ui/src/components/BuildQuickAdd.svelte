@@ -10,6 +10,7 @@
   import { app } from '../lib/store.svelte'
   import { api, errorText, type StagedFile } from '../lib/tauri'
   import type { Message } from '../lib/protocol/Message'
+  import { rise } from '../lib/motion'
 
   let { channelId, serverId, initial = null, onDetails, onClose }: {
     channelId: string
@@ -175,7 +176,7 @@
     <button type="button" class="btn btn-quiet details" onclick={details}>Add details</button>
     <button type="button" class="icon-btn icon-btn-sm" aria-label="Close quick add" onclick={close}><Icon name="x" size={16} /></button>
   </div>
-  {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+  {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   <!-- one live region, always there, so a screen reader hears "Saving…" and then "Saved" -->
   <div class="status" aria-live="polite">
     {#if last && !saved}
