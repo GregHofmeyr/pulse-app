@@ -11,7 +11,8 @@
   import { tileScale } from '../lib/stagelayout'
   import { voice } from '../lib/voice.svelte'
   import { isWindows } from '../lib/stream/platform'
-  import { findWatch, stream, streamApi } from '../lib/stream/stream.svelte'
+  import { findWatch, MAX_WATCHED, stream, streamApi } from '../lib/stream/stream.svelte'
+  import { watchHooks } from '../lib/stream/watchHooks'
   import { hostVideo } from '../lib/stream/videoHost'
   import { ghostCount, watchDisabledReason } from '../lib/stream/viewer'
   import { joinAndWatch, watchModeFor } from '../lib/stream/viewer.svelte'
@@ -48,6 +49,13 @@
   let tile = $state<HTMLElement>()
   // seeded once: the grid keys tiles by streamer, so these props never change for a tile
   const volume = $derived(stream.volumes[streamer] ?? 100)
+  /** #62: at the cap, Watch says which stream it stops (the oldest that isn't focused or in the mini-preview). */
+  const bumps = $derived.by(() => {
+    if (stream.watching.length < MAX_WATCHED) return null
+    const w = stream.watching.find((x) => x.channelId === channelId && !watchHooks.keep(x))
+    return w ? displayName(app.state, serverId, w.streamer) : null
+  })
+  const capTip = $derived(bumps ? `Stops watching ${bumps}` : undefined)
   let quality = $state<string | null>(untrack(() => findWatch(channelId, streamer)?.quality ?? 'auto'))
 
   // A click anywhere on a not-watching tile watches; the Watch button is the keyboard route into the same click.
@@ -89,7 +97,9 @@
     <div class="name-tag video-label">{name}</div>
     <div class="toolbar">
       <label class="vol">
-        <Icon name="speaker" size={14} label="Stream volume" />
+        <!-- #62: the speaker mutes this stream (and brings its volume back) -->
+        <button type="button" class="mute" aria-label="{volume === 0 ? 'Unmute' : 'Mute'} {name}'s stream" aria-pressed={volume === 0} data-tip={volume === 0 ? 'Unmute' : 'Mute'}
+          onclick={(e) => { e.preventDefault(); streamApi.toggleMute(streamer) }}><Icon name={volume === 0 ? 'volumeOff' : 'speaker'} size={14} /></button>
         <input type="range" min="0" max="200" step="5" value={volume} aria-label="Stream volume" oninput={(e) => streamApi.setStreamVolume(streamer, +e.currentTarget.value)} />
         <span class="pct">{volumeLabel(volume)}</span>
       </label>
@@ -111,10 +121,10 @@
     <Avatar id={streamer} {name} size={height === undefined ? 64 : tileScale(height).avatar} />
     <div class="who">{name}</div>
     {#if windows && mode === 'self'}
-      <button type="button" class="btn btn-lg btn-primary watch" aria-label="Watch {name}'s stream">Watch</button>
+      <button type="button" class="btn btn-lg btn-primary watch" aria-label="Watch {name}'s stream" data-tip={capTip}>Watch</button>
     {:else if windows && mode === 'ghost'}
       <!-- the tile's click watches: from outside the call, as a ghost -->
-      <button type="button" class="btn btn-lg btn-primary watch" aria-label="Watch {name}'s stream as a ghost" data-tip="Watch without joining: you're counted, not named">Watch</button>
+      <button type="button" class="btn btn-lg btn-primary watch" aria-label="Watch {name}'s stream as a ghost" data-tip={capTip ?? "Watch without joining: you're counted, not named"}>Watch</button>
     {:else if windows}
       <!-- joins that voice channel (leaving yours), then opens the stream in full view -->
       <button type="button" class="btn btn-lg btn-primary watch" aria-label="Join and watch {name}'s stream" onclick={() => joinAndWatch(channelId, streamer)}>Join &amp; watch</button>
@@ -149,6 +159,9 @@
   .spacer { flex: 1; }
   .vol { display: flex; align-items: center; gap: 6px; color: var(--on-video); font-size: 12px; }
   .vol input { width: 90px; accent-color: var(--accent); }
+  .mute { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; flex-shrink: 0; }
+  .mute:hover { background: var(--video-chrome); }
+  .mute[aria-pressed='true'] { color: var(--danger, var(--on-video)); }
   .pct { min-width: 38px; }
   .quality { width: 120px; }
   .quality :global(.trigger) { height: 30px; font-size: 12px; }

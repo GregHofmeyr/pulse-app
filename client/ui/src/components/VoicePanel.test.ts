@@ -983,3 +983,52 @@ describe('your own stream in full view (#609)', () => {
     expect(q('[data-own-full]')).toBeNull()
   })
 })
+
+// #62: several streams in the grid
+describe('several streams in the grid (#62)', () => {
+  const people = ['U3', 'U4', 'U5', 'U6'].map((id, i) => ({ ...sam, id, username: ['kim', 'jo', 'lee', 'max'][i], display_name: ['kim', 'jo', 'lee', 'max'][i] }))
+  const live = (id: string) => ({ ...samStream, user_id: id })
+  function fiveLive() {
+    app.state = applyReady(emptyState(), {
+      ...ready,
+      members: [{ server_id: 'S1', members: [me, sam, ...people].map((user) => ({ user, nickname: null })) }],
+      voice: [{ channel_id: 'V1', members: ['U1', 'U2', 'U3', 'U4', 'U5', 'U6'].map((user_id) => ({ user_id, flags })) }],
+      streams: [samStream, ...['U3', 'U4', 'U5', 'U6'].map(live)],
+    })
+    mountPanel()
+  }
+  const inTile = (id: string, label: string) =>
+    [...document.querySelectorAll(`[data-stream="${id}"] button`)].find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement | undefined
+
+  it('a watched tile has a mute button for its stream', async () => {
+    fiveLive()
+    await streamApi.watch('V1', 'U2')
+    flushSync()
+    inTile('U2', "Mute sam's stream")!.click()
+    flushSync()
+    expect(stream.volumes.U2).toBe(0)
+    expect(inTile('U2', "Unmute sam's stream")).toBeDefined()
+  })
+
+  it('two watched streams both play in the grid', async () => {
+    fiveLive()
+    await streamApi.watch('V1', 'U2')
+    await streamApi.watch('V1', 'U3')
+    flushSync()
+    expect(q('[data-stream="U2"].watching video')).not.toBeNull()
+    expect(q('[data-stream="U3"].watching video')).not.toBeNull()
+  })
+
+  it('at four watched, Watch says which stream it stops', async () => {
+    fiveLive()
+    expect(inTile('U6', "Watch max's stream")!.dataset.tip).toBeUndefined()
+    for (const s of ['U2', 'U3', 'U4', 'U5']) await streamApi.watch('V1', s)
+    flushSync()
+    expect(inTile('U6', "Watch max's stream")!.dataset.tip).toBe('Stops watching sam')
+    // the mini-preview's stream is kept, so the next oldest goes
+    callView.mini = { channelId: 'V1', streamer: 'U2' }
+    flushSync()
+    expect(inTile('U6', "Watch max's stream")!.dataset.tip).toBe('Stops watching kim')
+    callView.mini = null
+  })
+})
