@@ -7,7 +7,7 @@
   import { api, errorText } from '../lib/tauri'
   import { clipDropPrefs, setClipDropOn, setClipFolders } from '../lib/clipDropPrefs.svelte'
   import { isWindows } from '../lib/stream/platform'
-  import { rise } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
   const uid = $props.id()
   const TIP = "When NVIDIA or Game Bar saves a recording in a watched folder, Pulse offers to share it; nothing is sent unless you do. This device only."
 
@@ -31,7 +31,10 @@
       error = errorText(e)
     }
   }
-  const removeFolder = (f: string) => setClipFolders(folders.filter((x) => x !== f))
+  const removeFolder = (f: string) => (markMotion([`gone:${f}`]), setClipFolders(folders.filter((x) => x !== f)))
+  // #845: one you remove shrinks away and the rest close its gap
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(folders))
 </script>
 
 {#if windows}
@@ -49,7 +52,7 @@
         {#if folders.length}
           <ul class="settings-list">
             {#each folders as f (f)}
-              <li class="settings-list-item">
+              <li class="settings-list-item" out:removed={{ key: f }} animate:gap>
                 <span class="who"><small class="path" data-tip={f}>{f}</small></span>
                 <button type="button" class="btn btn-secondary" aria-label="Stop watching {f}" onclick={() => removeFolder(f)}>Remove</button>
               </li>

@@ -10,7 +10,7 @@
   import { linkSteam, loadSteam, setDeadlockSwitch, setSteamHours, setSteamJoin, setSteamShare, steam, steamNote, unlinkSteam } from '../lib/steam.svelte'
   import { BOT_WARNING, DEADLOCK_BOT_PAGE } from '../lib/deadlock'
   import { completionLine, hoursText } from '../lib/achievements'
-  import { rise } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
   const uid = $props.id()
   // each switch's detail: its (i), and its description for screen readers
   const TIP = {
@@ -54,6 +54,9 @@
   let picked = $state<string | null>(null)
   let name = $state('')
   let error = $state('')
+  // #845: one you remove shrinks away and the rest close its gap
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(gamePrefs.games.map((g) => g.exe)))
   async function pick() {
     error = ''
     try {
@@ -150,9 +153,9 @@
   {#if gamePrefs.games.length}
     <ul class="settings-list">
       {#each gamePrefs.games as g (g.exe)}
-        <li class="settings-list-item">
+        <li class="settings-list-item" out:removed={{ key: g.exe }} animate:gap>
           <span class="who"><span class="nm">{g.name}</span><small data-tip={g.exe}>{fileName(g.exe)}</small></span>
-          <button type="button" class="btn btn-secondary" aria-label="Remove {g.name}" onclick={() => removeGame(g.exe)}>Remove</button>
+          <button type="button" class="btn btn-secondary" aria-label="Remove {g.name}" onclick={() => { markMotion([`gone:${g.exe}`]); removeGame(g.exe) }}>Remove</button>
         </li>
       {/each}
     </ul>

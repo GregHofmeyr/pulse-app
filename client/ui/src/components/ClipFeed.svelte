@@ -13,7 +13,7 @@
   import { windowFocus } from '../lib/windowFocus.svelte'
   import { motion } from '../lib/animate.svelte'
   import type { Message } from '../lib/protocol/Message'
-  import { removals } from '../lib/motion'
+  import { removals, rise } from '../lib/motion'
 
   let { channelId, filter, layout, onOpenReplies, unsentReplies = {}, pending = [], jumpTo = null, onJumpMissed }: {
     channelId: string
@@ -274,7 +274,7 @@
             onOpenReplies={onOpenReplies ? () => onOpenReplies(m) : undefined} />
         </div>
       {/each}
-      {#each pending as j (j.id)}<div class="pending-row"><PendingClip job={j} /></div>{/each}
+      {#each pending as j (j.id)}<div class="pending-row" in:rise><PendingClip job={j} /></div>{/each}
     </div>
   {:else}
     <div class="grid">

@@ -303,3 +303,30 @@ describe('inline errors open their height instead of snapping in (#845 overnight
     expect(offenders).toEqual([])
   })
 })
+
+describe('round three (#845 overnight)', () => {
+  it('quote lines: a new one opens its height, one you remove shrinks away', () => {
+    const s = src('QuoteComposer')
+    expect(s).toContain('in:rise out:removed={{ key: String(r.key) }}')
+    expect(s).toContain('markMotion([`gone:${key}`])')
+  })
+
+  it('build screenshots pop in and out', () => {
+    expect(src('BuildForm')).toContain('<li draggable="true" in:pillIn out:pillIn')
+  })
+
+  it.each([
+    ['HiddenGameList', 'p.id'],
+    ['GameActivitySettings', 'g.exe'],
+    ['ClipDropSettings', 'f'],
+  ])('%s: what you remove shrinks away', (name, key) => {
+    const s = src(name)
+    expect(s).toContain(`out:removed={{ key: ${key} }} animate:gap`)
+    expect(s).toMatch(/\$effect\.pre\(\(\) => see\(/)
+    expect(s).toContain('markMotion([`gone:${' + key + '}`])')
+  })
+
+  it('a clip being sent opens its row in the list', () => {
+    expect(src('ClipFeed')).toContain('<div class="pending-row" in:rise>')
+  })
+})

@@ -17,7 +17,7 @@
   import type { Message } from '../lib/protocol/Message'
   import type { NewQuoteLine } from '../lib/protocol/NewQuoteLine'
   import Icon from './Icon.svelte'
-  import { rise } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
 
   let {
     channelId,
@@ -113,7 +113,10 @@
     confirming = []
     void focusText(r.key)
   }
+  // #845: a line you remove shrinks away (no gap slide: lines drag to reorder); a new one opens its height
+  const { out: removed } = removals()
   function removeLine(key: number) {
+    markMotion([`gone:${key}`])
     if (rows.length > 1) rows = rows.filter((r) => r.key !== key)
     confirming = []
   }
@@ -375,7 +378,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="qc" bind:this={root} onkeydown={rootKey}>
   {#each rows as r (r.key)}
-    <div class="qline" class:drop={dropKey === r.key} data-key={r.key}>
+    <div class="qline" class:drop={dropKey === r.key} data-key={r.key} in:rise out:removed={{ key: String(r.key) }}>
       <div class="row">
         {#if r.pic}
           <div class="pic">

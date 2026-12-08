@@ -13,7 +13,7 @@
   import { errorText } from '../lib/tauri'
   import { displayName } from '../lib/selectors'
   import { setActivityHidden } from '../lib/gameInvites.svelte'
-  import { rise } from '../lib/motion'
+  import { markMotion, removals, rise } from '../lib/motion'
 
   const hidden = $derived(app.state.activityHidden.map((id) => ({ id, name: displayName(app.state, null, id) })))
   const candidates = $derived.by(() => {
@@ -25,6 +25,9 @@
   })
   let picking = $state(false)
   let error = $state('')
+  // #845: one you remove shrinks away and the rest close its gap
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(hidden.map((p) => p.id)))
   async function run(f: () => Promise<unknown>) {
     error = ''
     try {
@@ -47,11 +50,11 @@
   {#if hidden.length}
     <ul class="settings-list">
       {#each hidden as p (p.id)}
-        <li class="settings-list-item">
+        <li class="settings-list-item" out:removed={{ key: p.id }} animate:gap>
           <PersonZone userId={p.id} serverId={null} row>
           <Avatar id={p.id} name={p.name} size={28} />
           <span class="who">{p.name}</span>
-          <button type="button" class="btn btn-secondary" aria-label="Show {p.name} what you're playing" onclick={() => void run(() => setActivityHidden(p.id, false))}>Remove</button>
+          <button type="button" class="btn btn-secondary" aria-label="Show {p.name} what you're playing" onclick={() => { markMotion([`gone:${p.id}`]); void run(() => setActivityHidden(p.id, false)) }}>Remove</button>
           </PersonZone>
         </li>
       {/each}

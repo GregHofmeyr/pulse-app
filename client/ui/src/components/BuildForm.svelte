@@ -15,7 +15,7 @@
   import type { Attachment } from '../lib/protocol/Attachment'
   import type { BuildGameEdit } from '../lib/protocol/BuildGameEdit'
   import type { Message } from '../lib/protocol/Message'
-  import { rise } from '../lib/motion'
+  import { pillIn, rise } from '../lib/motion'
 
   let { channelId, serverId, build = null, prefill = null, onClose, onSaved = () => {} }: {
     channelId: string
@@ -222,7 +222,7 @@
       <span class="label settings-label">Screenshots <InfoTip inline label="About screenshots" tip="Paste, drop or pick them. Drag to reorder." /></span>
       <ul class="shots">
         {#each shots as s, i (s.key)}
-          <li draggable="true" class:dragging={dragging === i} ondragstart={(e) => { dragging = i; e.dataTransfer?.setData('text/plain', s.key) }}
+          <li draggable="true" in:pillIn out:pillIn class:dragging={dragging === i} ondragstart={(e) => { dragging = i; e.dataTransfer?.setData('text/plain', s.key) }}
             ondragover={(e) => dragOver(e, i)} ondragend={() => (dragging = null)}>
             <span class="pic">{#if shotSrc(s)}<img src={shotSrc(s)} alt="" draggable="false" />{/if}</span>
             <span class="name">{shotName(s)}</span>
