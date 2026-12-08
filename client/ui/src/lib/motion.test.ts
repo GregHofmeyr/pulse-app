@@ -186,3 +186,10 @@ describe('originIn (#845)', () => {
     expect(originIn({ left: 100, top: 200, width: 40, height: 40 }, { left: 150, top: 190 })).toEqual({ x: -30, y: 30 })
   })
 })
+
+describe('slideEdge past its margin', () => {
+  it('a toast starts its own width plus its margin off the edge', () => {
+    expect(slideEdge(withAnimate().el, { side: 'right', past: 18 }, IN).css!(0, 1)).toContain('translateX(calc(100% + 18px))')
+    expect(slideEdge(withAnimate().el, { side: 'left', past: 18 }, IN).css!(0, 1)).toContain('translateX(calc(-100% - 18px))')
+  })
+})

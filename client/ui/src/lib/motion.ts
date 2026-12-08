@@ -95,17 +95,19 @@ const NONE: TransitionConfig = { duration: 0 }
 /** Slides in from its own edge, its full size, and back out the same way. `space`: it also makes (and gives back) its
  *  room gradually, so what's beside it eases over instead of jumping (a negative margin shrinking to 0: the element
  *  keeps its own size, so its content never squeezes). Off for a panel beside a playing stream. */
-export function slideEdge(node: Element, p: { side: 'left' | 'right' | 'bottom'; space?: boolean }, o: Dir = {}): TransitionConfig {
+/** `past`: px beyond its own size, for something that sits off the edge by a margin (a toast), so it starts out of sight. */
+export function slideEdge(node: Element, p: { side: 'left' | 'right' | 'bottom'; space?: boolean; past?: number }, o: Dir = {}): TransitionConfig {
   if (!mayMove(node)) return NONE
   const el = node as HTMLElement
   const size = p.side === 'bottom' ? el.offsetHeight : el.offsetWidth
   const axis = p.side === 'bottom' ? 'Y' : 'X'
   const sign = p.side === 'left' ? -1 : 1
   // the room is given back on the side away from its edge, so its far edge stays against what's beside it
+  const shift = (u: number) => (p.past ? `calc(${sign * u * 100}% ${sign < 0 ? '-' : '+'} ${u * p.past}px)` : `${sign * u * 100}%`)
   const margin = p.side === 'left' ? 'margin-right' : p.side === 'right' ? 'margin-left' : 'margin-top'
   return {
     ...timing(o),
-    css: (t, u) => `transform: translate${axis}(${sign * u * 100}%);${p.space && size ? ` ${margin}: ${-u * size}px;` : ''}`,
+    css: (_t, u) => `transform: translate${axis}(${shift(u)});${p.space && size ? ` ${margin}: ${-u * size}px;` : ''}`,
   }
 }
 

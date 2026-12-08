@@ -2,6 +2,7 @@
   import { flushSync, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import { glideFrom } from '../lib/flip'
+  import { slideEdge } from '../lib/motion'
   import { app } from '../lib/store.svelte'
   import { displayName } from '../lib/selectors'
   import { loadMiniCorner, saveMiniCorner, type Corner } from '../lib/stream/prefs'
@@ -120,7 +121,8 @@
 </script>
 
 <!-- a plain box: dragging is a pointer shortcut; the controls are the open button and the ✕ -->
-<div bind:this={box} class="mini-preview {corner}" class:dragging={!!offset} role="group" aria-label="{name}'s stream"
+<!-- #845: slides in from the side of its corner and back out -->
+<div bind:this={box} class="mini-preview {corner}" in:slideEdge={{ side: corner.endsWith('l') ? 'left' : 'right', past: 16 }} out:slideEdge={{ side: corner.endsWith('l') ? 'left' : 'right', past: 16 }} class:dragging={!!offset} role="group" aria-label="{name}'s stream"
   style:translate={offset ? `${offset.x}px ${offset.y}px` : undefined}
   style:--area-top="{area.top}px" style:--area-left="{area.left}px" style:--area-right="{area.right}px" style:--area-bottom="{area.bottom}px"
   onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={abort} onlostpointercapture={abort}>

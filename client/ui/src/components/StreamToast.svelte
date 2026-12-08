@@ -6,7 +6,7 @@
   import { stream } from '../lib/stream/stream.svelte'
   import Icon from './Icon.svelte'
   import ClipDropToast from './ClipDropToast.svelte'
-  import { exitFade } from '../lib/exit'
+  import { slideEdge } from '../lib/motion'
   import { toastShown } from '../lib/toastPrefs.svelte'
 
   // Neutral one-liners from the stream store ("<name> stopped streaming", watch errors) fade after a few seconds.
@@ -26,7 +26,7 @@
 
 <div class="stack" aria-live="polite">
   {#each toasts.list as t (t.channelId + t.streamer)}
-    <div class="toast fade-in" role="status" out:exitFade>
+    <div class="toast" role="status" in:slideEdge={{ side: 'right', past: 18 }} out:slideEdge={{ side: 'right', past: 18 }}>
       <span><strong>{t.name}</strong> is live{#if t.where} in {t.where}{/if}</span>
       {#if !windows}
         <!-- aria-disabled, not disabled: a disabled button swallows the hover that shows the reason -->
@@ -40,7 +40,7 @@
   {/each}
   <!-- #382: new recordings offered as clips share the stack -->
   <ClipDropToast />
-  {#if message}<div class="toast notice fade-in" role="status" class:err={!!stream.watchError} out:exitFade><span>{message}</span></div>{/if}
+  {#if message}<div class="toast notice" role="status" class:err={!!stream.watchError} in:slideEdge={{ side: 'right', past: 18 }} out:slideEdge={{ side: 'right', past: 18 }}><span>{message}</span></div>{/if}
 </div>
 
 <style>

@@ -5,7 +5,7 @@
   // unless motion is off (lib/animate.svelte.ts: reduced motion, live, or "Animate emoji" on never).
   import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
-  import { exitFade } from '../lib/exit'
+  import { slideEdge } from '../lib/motion'
   import BadgeIcon from './BadgeIcon.svelte'
   import { badgeStore, openOwnCase, rarityLabel, rarityVar } from '../lib/badges.svelte'
   import { motion, shouldCelebrate, watchMotion } from '../lib/animate.svelte'
@@ -48,7 +48,7 @@
 <div class="stack" aria-live="polite">
   {#each badgeStore.toasts as t (t.id)}
     <!-- the item is the stacking context (no background of its own), so the confetti paints under the toast -->
-    <div class="item" style:--ring-color={rarityVar(t.rarity)} out:exitFade>
+    <div class="item" style:--ring-color={rarityVar(t.rarity)} in:slideEdge={{ side: 'left', past: 18 }} out:slideEdge={{ side: 'left', past: 18 }}>
     {#if celebrate(t.id)}
       <span class="confetti" aria-hidden="true">
         {#each PIECES as p, i (i)}<i style:--dx={p.dx} style:--dy={p.dy} style:--spin={p.spin} style:--c={p.color} style:animation-delay={p.delay}></i>{/each}
@@ -56,7 +56,7 @@
     {/if}
     <!-- hovering or focusing a toast holds it (its fade waits until both have left) -->
     <div
-      class="toast fade-in"
+      class="toast"
       role="status"
       onmouseenter={() => badgeStore.hold(t.id, 'hover')}
       onmouseleave={() => badgeStore.release(t.id, 'hover')}

@@ -5,7 +5,7 @@
   // composer. Turning clip drop off clears the toasts. Sits in the stream toasts' stack (StreamToast).
   import { onMount } from 'svelte'
   import Select from './Select.svelte'
-  import { exitFade } from '../lib/exit'
+  import { slideEdge } from '../lib/motion'
   import { clearOffers, clipDrop, clipDropOn, clipsTarget, dismissOffer, dmTargets, sendOfferToDm, shareOffer, startClipDrop } from '../lib/clipDrop.svelte'
   import { app, clock } from '../lib/store.svelte'
   import type { ClipOffer } from '../lib/tauri'
@@ -47,7 +47,7 @@
 </script>
 
 {#each clipDrop.offers as o (o.path)}
-  <div class="toast clip-offer fade-in" role="status" out:exitFade>
+  <div class="toast clip-offer" role="status" in:slideEdge={{ side: 'right', past: 18 }} out:slideEdge={{ side: 'right', past: 18 }}>
     {#if dming[o.path]}
       <span class="line">Send <strong>{o.name}</strong> in a DM?</span>
       <div class="pick"><Select bind:value={pickedDm[o.path]} options={dmOptions} label="Direct message" drop="up" /></div>
