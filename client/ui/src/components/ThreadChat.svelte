@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { rise, shouldRise } from '../lib/motion'
   // The chat about one message (a quote's or clip's replies, a build's comments): its replies, the unsent ones,
   // older pages on scroll up, and the box to write in. The caller shows the message itself above it.
   // Replies live in `app.state.threads[root]`, never in the channel's list.
@@ -186,6 +187,7 @@
       <p class="empty">{emptyText}</p>
     {/if}
     {#each replies as m, i (m.id)}
+      <div class="row" in:rise={{ on: shouldRise(m, meId, Date.now()) }}>
       <MessageItem message={m} serverId={serverId || null} name={nameOf(m.author_id)} {nameOf} grouped={groupedWith(replies, i)}
         replyTo={m.reply_to_id ? (byId.get(m.reply_to_id) ?? (m.reply_to_id === rootId ? root : null)) : null}
         mine={m.author_id === meId} {mentionNames} {meId} authorTag={!!authorTag && m.author_id === authorTag}
@@ -193,12 +195,15 @@
         onEdit={async (c) => { await api.editMessage(m.id, c) }}
         onDelete={() => api.deleteMessage(m.id)} onModerate={moderator ? () => api.deleteMessage(m.id) : undefined}
         onEditClosed={() => composer?.focus()} />
+      </div>
     {/each}
     {#each pending as p (p.nonce)}
+      <div class="row" in:rise>
       <MessageItem message={pendingMessage(p, channelId, meId)} serverId={serverId || null} name={nameOf(meId || null)} {nameOf} grouped={false}
         replyTo={p.reply_to_id ? (byId.get(p.reply_to_id) ?? null) : null} mine
         {mentionNames} {meId} authorTag={!!authorTag && meId === authorTag} pending={p} onReply={() => {}} onEdit={async () => {}} onDelete={async () => {}}
         onRetry={() => retry(p)} onDiscard={() => (app.state = removePending(app.state, channelId, p.nonce))} />
+      </div>
     {/each}
   </div>
   {#if error}<p class="error-text" role="alert">{error}</p>{/if}

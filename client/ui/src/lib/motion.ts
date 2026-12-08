@@ -159,8 +159,8 @@ export function reveal(node: HTMLElement, p: Reveal) {
 }
 
 /** A new row in a list: the list makes room for it while it comes up from below into that room. */
-export function rise(node: Element, _p: object = {}, o: Dir = {}): TransitionConfig {
-  if (!mayMove(node)) return NONE
+export function rise(node: Element, p: { on?: boolean } = {}, o: Dir = {}): TransitionConfig {
+  if (p.on === false || !mayMove(node)) return NONE
   const h = (node as HTMLElement).offsetHeight
   return { ...timing(o), css: (_t, u) => `transform: translateY(${u * 100}%); margin-top: ${-u * h}px;` }
 }
@@ -187,4 +187,10 @@ export function fromOrigin(node: Element, p: { x: number; y: number }, o: Dir = 
 export function isFresh(createdAt: string, now: number, windowMs = 10_000): boolean {
   const t = Date.parse(createdAt)
   return Number.isFinite(t) && now - t < windowMs
+}
+
+/** Whether a message row rises in: it arrived in the last few seconds and isn't yours (your own rose as you sent it,
+ *  in its pending row, which the confirmed one replaces). History, jumps and a channel opening never rise. */
+export function shouldRise(m: { created_at: string; author_id: string | null }, meId: string | null | undefined, now: number): boolean {
+  return m.author_id !== meId && isFresh(m.created_at, now)
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { rise, shouldRise } from '../lib/motion'
   import { flushSync, onMount, tick, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { provideTrimHold } from '../lib/trimHold'
@@ -964,6 +965,8 @@
           onReply={() => openReplies(m)} onOpenReplies={() => openReplies(m)}
           onEdit={() => (editingQuote = m)} onDelete={() => api.deleteMessage(m.id)} />
       {:else}
+      <!-- #845: a message that arrives while you're here rises into place -->
+      <div class="row" in:rise={{ on: shouldRise(m, app.state.me?.id, Date.now()) }}>
       <MessageItem message={m} {serverId} name={nameOf(m.author_id)} {nameOf} grouped={groupedWith(messages, i)}
         replyTo={m.reply_to_id ? (byId.get(m.reply_to_id) ?? null) : null}
         mine={m.author_id === app.state.me?.id}
@@ -971,15 +974,18 @@
         onReply={() => (replyTo = m)}
         onEdit={async (c) => { await api.editMessage(m.id, c) }}
         onDelete={() => api.deleteMessage(m.id)} onEditClosed={() => composer?.focus()} />
+      </div>
       {/if}
       {/if}
     {/each}
     {#each pendingMessages as pm, i (pm.id)}
       {@const p = pending[i]}
+      <div class="row" in:rise>
       <MessageItem message={pm} {serverId} name={nameOf(app.state.me?.id ?? null)} {nameOf} grouped={groupedPending(messages, pendingMessages, i)}
         replyTo={p.reply_to_id ? (byId.get(p.reply_to_id) ?? null) : null} mine
         {mentionNames} meId={app.state.me?.id ?? ''} pending={p} onReply={() => {}} onEdit={async () => {}} onDelete={async () => {}}
         onRetry={() => retry(p.nonce)} onDiscard={() => { discardFiles(p); app.state = removePending(app.state, channelId, p.nonce) }} />
+      </div>
     {/each}
     {#if !detached}
       {#each quiet as q (q.spin.id)}<QuietSpinCard card={q} {serverId} />{/each}

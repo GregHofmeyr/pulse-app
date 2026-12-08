@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { chipIn, reveal, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { chipIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -161,5 +161,22 @@ describe('slideEdge space', () => {
     const { el } = withAnimate()
     Object.defineProperty(el, 'offsetWidth', { value: 200 })
     expect(slideEdge(el, { side: 'left', space: true }, IN).css!(0, 1)).toContain('margin-right: -200px')
+  })
+})
+
+describe('shouldRise (#845)', () => {
+  const now = Date.parse('2026-12-08T15:00:10Z')
+  it("someone else's message that just arrived rises; history doesn't; yours rises once, as you send it", () => {
+    expect(shouldRise({ created_at: '2026-12-08T15:00:08Z', author_id: 'U2' }, 'U1', now)).toBe(true)
+    expect(shouldRise({ created_at: '2026-12-01T10:00:00Z', author_id: 'U2' }, 'U1', now)).toBe(false)
+    // your own confirmed message replaces its pending row, which already rose
+    expect(shouldRise({ created_at: '2026-12-08T15:00:08Z', author_id: 'U1' }, 'U1', now)).toBe(false)
+  })
+})
+
+describe('rise can be switched off', () => {
+  it('on: false is instant', () => {
+    expect(rise(withAnimate().el, { on: false }, IN).duration).toBe(0)
+    expect(rise(withAnimate().el, { on: true }, IN).duration).toBe(DUR_SLIDE)
   })
 })
