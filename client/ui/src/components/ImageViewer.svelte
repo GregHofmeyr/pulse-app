@@ -2,6 +2,7 @@
   // A message's images full size (#57): ←/→ (or the side buttons) for the next and previous, the wheel or +/− to zoom,
   // Open original size for 1:1, Save image. Esc, the X or a click on the backdrop closes it.
   import Icon from './Icon.svelte'
+  import { growFrom, shrinkTo } from '../lib/motion'
   import { modal } from '../lib/actions'
   import type { Attachment } from '../lib/protocol/Attachment'
   import { api, errorText } from '../lib/tauri'
@@ -11,11 +12,15 @@
   import Loading from './Loading.svelte'
   import ProgressRing from './ProgressRing.svelte'
 
-  let { images, messageId, start = 0, onClose, onError }: {
+  let { images, messageId, start = 0, onClose, onError, source, onPage }: {
     images: readonly Attachment[]
     messageId: string
     start?: number
     onClose: () => void
+    /** #845: the thumbnail image `i` is shown as, if it's on screen: the image grows out of it and shrinks back. */
+    source?: (i: number) => HTMLElement | null
+    /** The image on show changed (←/→), so the caller can hide that one's thumbnail instead. */
+    onPage?: (i: number) => void
     onError?: (text: string) => void
   } = $props()
 
@@ -71,7 +76,33 @@
     }
   })
 
-  const go = (step: number) => (index = (index + step + images.length) % images.length)
+  const go = (step: number) => {
+    index = (index + step + images.length) % images.length
+    onPage?.(index)
+  }
+
+  // #845: the first image grows out of the thumbnail you clicked, once it has its bytes; closing (Esc, the X, the
+  // backdrop) shrinks the one on show back into its thumbnail, or just goes if that isn't on screen
+  let imgEl = $state<HTMLImageElement>()
+  let grown = false
+  let closing = $state(false)
+  const onScreen = (el: HTMLElement | null | undefined) => {
+    if (!el?.isConnected) return null
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth ? r : null
+  }
+  function arrived() {
+    loaded = true
+    if (grown || !imgEl) return
+    grown = true
+    growFrom(imgEl, onScreen(source?.(index)))
+  }
+  async function close() {
+    if (closing) return
+    closing = true
+    if (imgEl && loaded) await shrinkTo(imgEl, onScreen(source?.(index)))
+    onClose()
+  }
   const setZoom = (z: number) => (zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)))
 
   function key(e: KeyboardEvent) {
@@ -93,13 +124,13 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<div class="viewer" role="dialog" aria-modal="true" aria-label={img.name} tabindex="-1" use:modal={onClose} onkeydown={key}
-  onclick={(e) => e.target === e.currentTarget && onClose()}>
+<div class="viewer" class:closing role="dialog" aria-modal="true" aria-label={img.name} tabindex="-1" use:modal={close} onkeydown={key}
+  onclick={(e) => e.target === e.currentTarget && void close()}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="stage" class:original onwheel={wheel} onclick={(e) => e.target === e.currentTarget && onClose()}>
+  <div class="stage" class:original onwheel={wheel} onclick={(e) => e.target === e.currentTarget && void close()}>
     {#if src}
       <img {src} alt={img.name} draggable="false" style:transform={original ? null : `scale(${zoom})`} class:pending={!loaded}
-        width={img.width ?? undefined} height={img.height ?? undefined} onload={() => (loaded = true)} onerror={() => (loaded = true)} />
+        width={img.width ?? undefined} height={img.height ?? undefined} bind:this={imgEl} onload={arrived} onerror={() => (loaded = true)} />
     {/if}
     {#if !loaded}<div class="wait"><Loading label="Loading image…" /></div>{/if}
   </div>
@@ -126,12 +157,16 @@
       <button type="button" class="btn btn-quiet" use:holdSaved={fileKey(img.id)} onclick={reveal}><Icon name="folder" size={14} /> Show in folder</button>
     {/if}
   </div>
-  <button type="button" class="close icon-btn round modal-close" aria-label="Close" onclick={onClose}><Icon name="x" size={16} /></button>
+  <button type="button" class="close icon-btn round modal-close" aria-label="Close" onclick={() => void close()}><Icon name="x" size={16} /></button>
 </div>
 
 <style>
   /* the quote image lightbox's backdrop (QuoteItem .lightbox) */
-  .viewer { position: fixed; inset: 0; z-index: 70; background: var(--scrim-strong); display: flex; flex-direction: column; outline: none; }
+  .viewer { position: fixed; inset: 0; z-index: 70; background: var(--scrim-strong); display: flex; flex-direction: column; outline: none;
+    animation: scrim-in var(--dur-shared) var(--ease); transition: background-color var(--dur-exit-move) var(--ease-exit); }
+  /* #845: the backdrop is the one fade: it dims in while the image grows, and clears while it shrinks back */
+  .viewer.closing { background-color: transparent; }
+  @keyframes scrim-in { from { background-color: transparent; } }
   .stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; padding: 48px 72px 0; }
   .stage img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; transition: transform var(--dur) var(--ease); }
   /* 1:1: the image at its own size, scrolled when bigger than the window */

@@ -39,6 +39,14 @@
   const covered = (a: Attachment) => !!a.spoiler && !revealed[a.id]
   // the viewer only ever pages through images you can already see
   const viewable = $derived(images.filter((a) => !covered(a)))
+  // #845: each thumbnail, so the viewer can grow out of it (and shrink back), hidden while the viewer shows it
+  let thumbs = $state<Record<string, HTMLElement>>({})
+  const shown = $derived(viewing === null ? null : (viewable[Math.min(Math.max(viewing, 0), viewable.length - 1)]?.id ?? null))
+  const source = (i: number) => thumbs[viewable[i]?.id] ?? null
+  function thumb(node: HTMLElement, id: string) {
+    thumbs[id] = node
+    return { destroy: () => { if (thumbs[id] === node) delete thumbs[id] } }
+  }
   function openImage(a: Attachment) {
     if (covered(a)) revealed[a.id] = true
     else viewing = viewable.indexOf(a)
@@ -106,7 +114,7 @@
 {#if images.length === 1}
   {@const a = images[0]}
   {@const box = singleBox(a.width, a.height)}
-  <button type="button" class="single" class:covered={covered(a)} style:width="{box.width}px" style:aspect-ratio="{box.width} / {box.height}"
+  <button type="button" class="single" class:covered={covered(a)} use:thumb={a.id} style:visibility={shown === a.id ? 'hidden' : null} style:width="{box.width}px" style:aspect-ratio="{box.width} / {box.height}"
     aria-label={imageLabel(a)} onclick={() => openImage(a)}>
     {#if urls[a.id]}<img src={urls[a.id]} alt={covered(a) ? '' : a.name} draggable="false" decoding="async" onerror={() => failed(a)} />{/if}
     {#if covered(a)}{@render tag()}{/if}
@@ -114,7 +122,7 @@
 {:else if images.length > 1}
   <div class="grid" style:--cols={cols}>
     {#each images as a (a.id)}
-      <button type="button" class="tile" class:covered={covered(a)} aria-label={imageLabel(a)} onclick={() => openImage(a)}>
+      <button type="button" class="tile" class:covered={covered(a)} use:thumb={a.id} style:visibility={shown === a.id ? 'hidden' : null} aria-label={imageLabel(a)} onclick={() => openImage(a)}>
         {#if urls[a.id]}<img src={urls[a.id]} alt={covered(a) ? '' : a.name} draggable="false" decoding="async" loading="lazy" onerror={() => failed(a)} />{/if}
         {#if covered(a)}{@render tag()}{/if}
       </button>
@@ -154,7 +162,7 @@
 {/each}
 {#if once.length}<ViewOnceFiles {message} files={once} {mine} {onError} />{/if}
 {#if viewing !== null && viewable.length}
-  <ImageViewer images={viewable} messageId={message.id} start={Math.min(Math.max(viewing, 0), viewable.length - 1)} onClose={() => (viewing = null)} {onError} />
+  <ImageViewer images={viewable} messageId={message.id} start={Math.min(Math.max(viewing, 0), viewable.length - 1)} onClose={() => (viewing = null)} {onError} {source} onPage={(i) => (viewing = i)} />
 {/if}
 
 {#snippet tag()}

@@ -135,6 +135,32 @@ describe('MessageFiles', () => {
     expect(dialog.getAttribute('aria-label')).toBe('3.webp')
   })
 
+  // #845: the image grows out of its thumbnail, so the thumbnail is hidden while it's open (one image, not two)
+  it('the clicked thumbnail is hidden while the viewer shows it, and back after closing', async () => {
+    show([att('a', '1.webp', 'image'), att('b', '2.webp', 'image')])
+    await settle()
+    const tile = document.querySelector<HTMLButtonElement>('[aria-label="Open 2.webp"]')!
+    tile.click()
+    await settle()
+    expect(tile.style.visibility).toBe('hidden')
+    expect(document.querySelector<HTMLElement>('[aria-label="Open 1.webp"]')!.style.visibility).not.toBe('hidden')
+    document.querySelector<HTMLButtonElement>('[role=dialog] button[aria-label="Close"]')!.click()
+    await settle()
+    expect(document.querySelector('[role=dialog]')).toBeNull()
+    expect(tile.style.visibility).not.toBe('hidden')
+  })
+
+  it('closing after paging to an image with no thumbnail in view still closes (#845)', async () => {
+    const onClose = vi.fn()
+    current = [att('a', '1.webp', 'image'), att('b', '2.webp', 'image')]
+    cmp = mount(ImageViewer, { target: document.body, props: { images: current, messageId: 'M1', start: 0, onClose, source: () => null } })
+    flushSync()
+    document.querySelector<HTMLElement>('[role=dialog]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    document.querySelector<HTMLButtonElement>('[role=dialog] button[aria-label="Close"]')!.click()
+    await settle()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   // #289: a spoiler shows blurred under a cover until clicked; then it's the file as usual
   it('a spoiler image is blurred until clicked, and only then opens the viewer', async () => {
     show([att('a', 'ending.webp', 'image', { spoiler: true }), att('b', 'cat.webp', 'image')])
