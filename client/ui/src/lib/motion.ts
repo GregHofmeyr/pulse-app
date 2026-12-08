@@ -7,6 +7,7 @@
 import type { TransitionConfig } from 'svelte/transition'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
+import { onWebKitGtk } from './engine'
 
 /** app.css --dur-shared: a shared element growing out of its source. */
 export const DUR_SHARED = 280
@@ -218,4 +219,98 @@ export function takeSource(key: string): Box | null {
   const n = notes.get(key)
   notes.delete(key)
   return n && Date.now() - n.at < NOTE_MS ? n.rect : null
+}
+
+// Part 2 (#845): builds, plans, polls and wheels.
+
+// Only what this client just asked for moves in a list (a build it starred, archived or deleted): a filter change or
+// a page loading also adds and drops cards, and those stay still. A mark lasts long enough for the server's event.
+const marks = new Map<string, number>()
+/** Marks `keys` (like `fav:<id>`, `gone:<id>`) as changing because of you, for `ms`. */
+export function markMotion(keys: string[], ms = 3000): void {
+  const until = Date.now() + ms
+  for (const k of keys) marks.set(k, until)
+}
+/** Whether `key` was marked and the mark hasn't run out. */
+export function hasMotion(key: string): boolean {
+  const until = marks.get(key)
+  if (until === undefined) return false
+  if (Date.now() <= until) return true
+  marks.delete(key)
+  return false
+}
+/** Whether anything is marked now (the gap-closing slide of the cards around a marked one). */
+export function anyMotion(): boolean {
+  for (const k of [...marks.keys()]) if (hasMotion(k)) return true
+  return false
+}
+
+const POP_FROM = 0.2
+/** Where `from`'s centre sits in `node`'s own box (the transform origin a popover grows from), or its top centre. */
+function popOrigin(node: Element, from: Element | null | undefined): string {
+  const box = node.getBoundingClientRect()
+  if (!from) return `${Math.round(box.width / 2)}px 0px`
+  const { x, y } = originIn(from.getBoundingClientRect(), box)
+  return `${x}px ${y}px`
+}
+const fadeOnly = () => onWebKitGtk()
+
+/** A menu or popover in its own `{#if}`: grows out of what opened it (`from`) and shrinks back into it, quicker.
+ *  WebKitGTK fades without the scale, as `.pop-in` does there (#103). */
+export function popOut(node: Element, p: { from: Element | null | undefined }, o: Dir = {}): TransitionConfig {
+  if (!mayMove(node)) return NONE
+  const origin = popOrigin(node, p.from)
+  const fade = (t: number) => `opacity: ${Math.min(1, t / 0.4)};`
+  if (fadeOnly()) return { ...timing(o), css: (t) => fade(t) }
+  return { ...timing(o), css: (t) => `transform-origin: ${origin}; transform: scale(${POP_FROM + (1 - POP_FROM) * t}); ${fade(t)}` }
+}
+
+function popFrames(node: Element, from: Element | null | undefined): Keyframe[] {
+  if (fadeOnly()) return [{ opacity: 0 }, { opacity: 1 }]
+  const transformOrigin = popOrigin(node, from)
+  return [
+    { opacity: 0, scale: `${POP_FROM}`, transformOrigin, offset: 0 },
+    { opacity: 1, offset: 0.4 },
+    { opacity: 1, scale: '1', transformOrigin, offset: 1 },
+  ]
+}
+
+/** A popover that lives in a portal (a composer's plan, poll or wheel): grows out of `from` as it mounts. Its close
+ *  runs `popBack` first; Svelte's transitions don't reach it there (#845 part 2). */
+export function popFrom(node: HTMLElement, from: Element | null | undefined): void {
+  if (!mayMove(node)) return
+  node.animate(popFrames(node, from), { duration: DUR_SLIDE, easing: EASE })
+}
+
+/** The popover shrinks back into `from`; resolves when it's there, at once without motion. */
+export function popBack(node: HTMLElement | null | undefined, from: Element | null | undefined): Promise<void> {
+  if (!node || !mayMove(node)) return Promise.resolve()
+  const target = from?.isConnected === false ? null : from
+  const a = node.animate([...popFrames(node, target)].reverse().map((f) => ({ ...f, offset: 1 - ((f.offset as number | undefined) ?? 0) })), { duration: DUR_EXIT_MOVE, easing: EASE_EXIT, fill: 'forwards' })
+  return a.finished.then(() => undefined, () => undefined)
+}
+
+/** A bar laid over a header (builds' selection bar): comes down from the header's top edge like a shutter. */
+export function dropIn(node: Element, _p: unknown = {}, o: Dir = {}): TransitionConfig {
+  if (!mayMove(node)) return NONE
+  return { ...timing(o), css: (_t, u) => `transform: translateY(${-u * 100}%); clip-path: inset(${u * 100}% 0 0 0);` }
+}
+
+/** A card you archived or deleted: shrinks away, quickly, while its neighbours close the gap. */
+export function shrinkAway(node: Element, _p: unknown = {}, o: Dir = {}): TransitionConfig {
+  if (!mayMove(node)) return NONE
+  return { ...timing(o), css: (t) => `transform: scale(${0.8 + 0.2 * t}); opacity: ${t};` }
+}
+
+/** A star: bounces when it turns on here, and as it arrives on a card's new copy (`key` marked: it just moved into
+ *  Favourites because you starred it). */
+export function bumpWhen(node: HTMLElement, p: { on: boolean; key: string }) {
+  let last = p.on
+  if (p.on && hasMotion(p.key)) bounce(node)
+  return {
+    update(q: { on: boolean; key: string }) {
+      if (q.on && !last) bounce(node)
+      last = q.on
+    },
+  }
 }

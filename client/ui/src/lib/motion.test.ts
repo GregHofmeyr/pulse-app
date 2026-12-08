@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -230,5 +230,93 @@ describe('rise grows the row, clipped (#845 review)', () => {
     expect(css).toContain('overflow: hidden')
     expect(css).not.toContain('transform')
     expect(rise(el, {}, IN).css!(1, 0)).toContain('height: 48px')
+  })
+})
+
+describe('part 2 (#845): builds, plans, polls and wheels', () => {
+  const box = (el: HTMLElement, r: { left: number; top: number; width: number; height: number }) =>
+    Object.assign(el, { getBoundingClientRect: () => ({ ...r, right: r.left + r.width, bottom: r.top + r.height, x: r.left, y: r.top, toJSON() {} }) })
+
+  it('marks last a few seconds, then expire', () => {
+    vi.useFakeTimers()
+    try {
+      markMotion(['fav:a', 'fav:b'], 1000)
+      expect(hasMotion('fav:a')).toBe(true)
+      expect(hasMotion('fav:c')).toBe(false)
+      vi.advanceTimersByTime(1001)
+      expect(hasMotion('fav:a')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('popOut grows from the centre of what opened it, and leaves quicker', () => {
+    const { el } = withAnimate()
+    box(el, { left: 100, top: 200, width: 300, height: 400 })
+    const from = box(document.createElement('button'), { left: 380, top: 160, width: 20, height: 20 })
+    const t = popOut(el, { from }, IN)
+    expect(t.duration).toBe(DUR_SLIDE)
+    expect(t.css!(0, 1)).toContain('transform-origin: 290px -30px')
+    expect(t.css!(0, 1)).toMatch(/scale\(0\.2\)/)
+    expect(t.css!(1, 0)).toMatch(/scale\(1\)/)
+    expect(popOut(el, { from }, OUT).duration).toBe(DUR_EXIT_MOVE)
+    expect(popOut(document.createElement('div'), { from }, IN).duration).toBe(0)
+  })
+
+  it('popFrom plays a WAAPI entrance from the anchor; popBack plays it back and resolves', async () => {
+    const { el, animate } = withAnimate()
+    box(el, { left: 0, top: 0, width: 200, height: 100 })
+    const from = box(document.createElement('button'), { left: 10, top: 110, width: 20, height: 20 })
+    popFrom(el, from)
+    const [frames, opts] = animate.mock.calls[0] as unknown as [Keyframe[], KeyframeAnimationOptions]
+    expect(frames[0]).toMatchObject({ opacity: 0, scale: '0.2', transformOrigin: '20px 120px' })
+    expect(frames.at(-1)).toMatchObject({ opacity: 1, scale: '1' })
+    expect(opts.duration).toBe(DUR_SLIDE)
+    await expect(popBack(el, from)).resolves.toBeUndefined()
+    const [back, backOpts] = animate.mock.calls[1] as unknown as [Keyframe[], KeyframeAnimationOptions]
+    expect(back[0]).toMatchObject({ opacity: 1, scale: '1' })
+    expect(back.at(-1)).toMatchObject({ opacity: 0, scale: '0.2' })
+    expect(backOpts).toMatchObject({ duration: DUR_EXIT_MOVE, fill: 'forwards' })
+  })
+
+  it('without motion popFrom does nothing and popBack resolves at once', async () => {
+    const { el, animate } = withAnimate()
+    motion.reducedMotion = true
+    popFrom(el, document.createElement('button'))
+    await expect(popBack(el, document.createElement('button'))).resolves.toBeUndefined()
+    expect(animate).not.toHaveBeenCalled()
+  })
+
+  it('dropIn comes down from the top edge, clipped to its own box', () => {
+    const { el } = withAnimate()
+    const css = dropIn(el, {}, IN).css!(0, 1)
+    expect(css).toContain('translateY(-100%)')
+    expect(css).toContain('clip-path: inset(100% 0 0 0)')
+    expect(dropIn(el, {}, IN).css!(1, 0)).toContain('translateY(0%)')
+    expect(dropIn(el, {}, OUT).duration).toBe(DUR_EXIT_MOVE)
+  })
+
+  it('shrinkAway scales down as it goes', () => {
+    const { el } = withAnimate()
+    const t = shrinkAway(el, {}, OUT)
+    expect(t.duration).toBe(DUR_EXIT_MOVE)
+    expect(t.css!(0, 1)).toContain('scale(0.8)')
+    expect(t.css!(0, 1)).toContain('opacity: 0')
+  })
+
+  it('bumpWhen bounces when it turns on, and on arrival when marked', () => {
+    const a = withAnimate()
+    const act = bumpWhen(a.el, { on: false, key: 'fav:x' })
+    act.update({ on: true, key: 'fav:x' })
+    expect(a.animate).toHaveBeenCalledTimes(1)
+    act.update({ on: false, key: 'fav:x' })
+    expect(a.animate).toHaveBeenCalledTimes(1)
+    const b = withAnimate()
+    bumpWhen(b.el, { on: true, key: 'fav:y' })
+    expect(b.animate).not.toHaveBeenCalled()
+    markMotion(['fav:z'])
+    const c = withAnimate()
+    bumpWhen(c.el, { on: true, key: 'fav:z' })
+    expect(c.animate).toHaveBeenCalledTimes(1)
   })
 })
