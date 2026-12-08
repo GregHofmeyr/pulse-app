@@ -867,6 +867,13 @@
   --ease-exit: cubic-bezier(.4, 0, 1, 1);
   /* An entrance that lands with a small bounce: it runs a little past its end and settles back (.slide-in). */
   --ease-overshoot: cubic-bezier(.34, 1.4, .64, 1);
+  /* The motion pass (#845, lib/motion.ts): a shared element growing out of its source, edge slides / rises / chips,
+     their exits, and a stacked reaction's bump. */
+  --dur-shared: 280ms;
+  --dur-slide: 220ms;
+  --dur-exit-move: 160ms;
+  --dur-bounce: 320ms;
+  --ease-bounce: cubic-bezier(.34, 1.56, .64, 1);
   /* Where a menu or popover grows from: each placement sets its own (a cursor menu its top-left, a drop-down its
      top edge, an upward list its bottom edge). */
   --pop-origin: center;

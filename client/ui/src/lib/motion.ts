@@ -1,0 +1,128 @@
+// The motion pass (#845): things keep their place. Something that appears grows out of what opened it (a shared
+// element: `growFrom` / `shrinkTo`) or moves in from where it lives (`slideEdge`, `rise`, `chipIn`, `fromOrigin`),
+// instead of fading in from nowhere. Every timing is here and in app.css's motion tokens (motion.test.ts keeps them
+// equal). Like exit.ts and flip.ts, nothing moves under reduced motion, while you're live or with the window in the
+// background: the element just appears or goes (duration 0). Only transform, clip-path and a negative margin (the
+// space a newcomer makes, so its neighbours move instead of jumping) animate; nothing loops (#806).
+import type { TransitionConfig } from 'svelte/transition'
+import { motion } from './animate.svelte'
+import { windowFocus } from './windowFocus.svelte'
+
+/** app.css --dur-shared: a shared element growing out of its source. */
+export const DUR_SHARED = 280
+/** app.css --dur-slide: edge slides, rises, chips. */
+export const DUR_SLIDE = 220
+/** app.css --dur-exit-move: every exit of the above (quicker, accelerating away). */
+export const DUR_EXIT_MOVE = 160
+/** app.css --dur-bounce: a stacked reaction's bump. */
+export const DUR_BOUNCE = 320
+/** app.css --ease. */
+export const EASE = 'cubic-bezier(.2, .8, .2, 1)'
+/** app.css --ease-exit. */
+export const EASE_EXIT = 'cubic-bezier(.4, 0, 1, 1)'
+/** app.css --ease-bounce: runs past its end and settles back. */
+export const EASE_BOUNCE = 'cubic-bezier(.34, 1.56, .64, 1)'
+
+/** --ease near enough, for Svelte's per-frame css: a strong ease-out. Run backwards for an outro, it accelerates away. */
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
+
+type Dir = { direction?: 'in' | 'out' | 'both' }
+
+/** Whether something may move now. */
+export function mayMove(el?: Element | null): boolean {
+  if (!el || typeof (el as HTMLElement).animate !== 'function') return false
+  return !motion.reducedMotion && !motion.streaming && windowFocus.focused
+}
+
+type Box = { left: number; top: number; width: number; height: number }
+
+/** Where `from` sits relative to `to`, and its size as a fraction of `to`'s: the transform that draws `to` at `from`. */
+export function flipDelta(from: Box, to: Box): { dx: number; dy: number; sx: number; sy: number } {
+  return { dx: from.left - to.left, dy: from.top - to.top, sx: to.width ? from.width / to.width : 1, sy: to.height ? from.height / to.height : 1 }
+}
+
+const usable = (r: Box | null | undefined): r is Box => !!r && r.width > 0 && r.height > 0
+
+/** `el` (laid out where it ends) grows out of `from`, the source it stands for. Individual `translate` / `scale`
+ *  properties, so an element's own `transform` (an image's zoom) composes with it. */
+export function growFrom(el: HTMLElement, from: Box | null | undefined): void {
+  if (!usable(from) || !mayMove(el)) return
+  const to = el.getBoundingClientRect()
+  if (!usable(to)) return
+  const d = flipDelta(from, to)
+  el.animate(
+    [{ translate: `${d.dx}px ${d.dy}px`, scale: `${d.sx} ${d.sy}`, transformOrigin: '0 0' }, { translate: '0px 0px', scale: '1 1', transformOrigin: '0 0' }],
+    { duration: DUR_SHARED, easing: EASE },
+  )
+}
+
+/** `el` shrinks back into `to` (its source); resolves when it's there, at once if it can't move or `to` is unknown. */
+export function shrinkTo(el: HTMLElement, to: Box | null | undefined): Promise<void> {
+  if (!usable(to) || !mayMove(el)) return Promise.resolve()
+  const from = el.getBoundingClientRect()
+  if (!usable(from)) return Promise.resolve()
+  const d = flipDelta(to, from)
+  const a = el.animate(
+    [{ translate: '0px 0px', scale: '1 1', transformOrigin: '0 0' }, { translate: `${d.dx}px ${d.dy}px`, scale: `${d.sx} ${d.sy}`, transformOrigin: '0 0' }],
+    { duration: DUR_EXIT_MOVE, easing: EASE_EXIT, fill: 'forwards' },
+  )
+  return a.finished.then(() => undefined, () => undefined)
+}
+
+const bumps = new WeakMap<Element, Animation>()
+/** One more on a stack (a reaction's count went up): a quick bump that settles. A second one restarts it. */
+export function bounce(el: HTMLElement): void {
+  if (!mayMove(el)) return
+  bumps.get(el)?.cancel()
+  const a = el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: DUR_BOUNCE, easing: EASE_BOUNCE })
+  bumps.set(el, a)
+}
+
+const timing = (o: Dir, enter = DUR_SLIDE) => ({ duration: o.direction === 'out' ? DUR_EXIT_MOVE : enter, easing: easeOut })
+const NONE: TransitionConfig = { duration: 0 }
+
+/** Slides in from its own edge, its full size, and back out the same way. `space`: it also makes (and gives back) its
+ *  room gradually, so what's beside it eases over instead of jumping (a negative margin shrinking to 0: the element
+ *  keeps its own size, so its content never squeezes). Off for a panel beside a playing stream. */
+export function slideEdge(node: Element, p: { side: 'left' | 'right' | 'bottom'; space?: boolean }, o: Dir = {}): TransitionConfig {
+  if (!mayMove(node)) return NONE
+  const el = node as HTMLElement
+  const size = p.side === 'bottom' ? el.offsetHeight : el.offsetWidth
+  const axis = p.side === 'bottom' ? 'Y' : 'X'
+  const sign = p.side === 'left' ? -1 : 1
+  const margin = p.side === 'left' ? 'margin-left' : p.side === 'right' ? 'margin-right' : 'margin-bottom'
+  return {
+    ...timing(o),
+    css: (t, u) => `transform: translate${axis}(${sign * u * 100}%);${p.space && size ? ` ${margin}: ${-u * size}px;` : ''}`,
+  }
+}
+
+/** A new row in a list: the list makes room for it while it comes up from below into that room. */
+export function rise(node: Element, _p: object = {}, o: Dir = {}): TransitionConfig {
+  if (!mayMove(node)) return NONE
+  const h = (node as HTMLElement).offsetHeight
+  return { ...timing(o), css: (_t, u) => `transform: translateY(${u * 100}%); margin-top: ${-u * h}px;` }
+}
+
+/** A new chip in a row (a reaction): it opens its own space and slides into it from the left. */
+export function chipIn(node: Element, _p: object = {}, o: Dir = {}): TransitionConfig {
+  if (!mayMove(node)) return NONE
+  const w = (node as HTMLElement).offsetWidth
+  const gap = 6
+  return {
+    ...timing(o),
+    css: (_t, u) => `transform: translateX(${-14 * u}px); margin-right: ${-u * (w + gap)}px; clip-path: inset(0 ${u * 100}% 0 0);`,
+  }
+}
+
+/** A card unfolding out of what opened it (an avatar): from a small round dot at `x`,`y` (px, in its own box). */
+export function fromOrigin(node: Element, p: { x: number; y: number }, o: Dir = {}): TransitionConfig {
+  if (!mayMove(node)) return NONE
+  return { ...timing(o, DUR_SHARED), css: (t, u) => `transform-origin: ${p.x}px ${p.y}px; transform: scale(${0.1 + 0.9 * t}); border-radius: ${12 + 28 * u}px;` }
+}
+
+/** A message from the last few seconds: one that arrived while you're looking, not one loaded from history. */
+export function isFresh(createdAt: string, now: number, windowMs = 10_000): boolean {
+  const t = Date.parse(createdAt)
+  return Number.isFinite(t) && now - t < windowMs
+}
