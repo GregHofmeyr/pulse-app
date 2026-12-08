@@ -330,3 +330,15 @@ describe('round three (#845 overnight)', () => {
     expect(src('ClipFeed')).toContain('<div class="pending-row" in:rise>')
   })
 })
+
+describe('cards and voice settings (#845 overnight)', () => {
+  it('a plan answer row opens when its first person answers', () => {
+    expect(src('PlanCard')).toContain('{#if who.length}<li in:rise out:rise>')
+  })
+  it('a poll tally pops in when results show', () => {
+    expect(src('PollCard')).toContain('<span class="tally" in:chipIn>')
+  })
+  it('the noise suppression notes open their height', () => {
+    expect(src('VoiceSettings').match(/in:rise out:rise/g)?.length).toBeGreaterThanOrEqual(3)
+  })
+})

@@ -202,12 +202,12 @@
 <div class="settings-field"><span class="settings-label">NOISE SUPPRESSION</span>
   <Segmented label="Noise suppression" options={levels} value={cfg.noise_suppression} onchange={pickLevel} />
   {#if cfg.noise_suppression === 'light'}
-    <small data-ns-light data-tip="Like SteelSeries Sonar or NVIDIA Broadcast.">For mics that already clean up their own sound.</small>
+    <small in:rise out:rise data-ns-light data-tip="Like SteelSeries Sonar or NVIDIA Broadcast.">For mics that already clean up their own sound.</small>
   {/if}
   {#if cfg.noise_suppression === 'strong_low_delay'}
-    <small>Less delay, uses more CPU and memory.</small>
+    <small in:rise out:rise>Less delay, uses more CPU and memory.</small>
     {#if modelText}
-      <div class="model" data-model-state={lowDelayModel.status.state}>
+      <div class="model" in:rise out:rise data-model-state={lowDelayModel.status.state}>
         <small role="status">{modelText}</small>
         {#if lowDelayModel.status.state === 'failed' || lowDelayModel.status.state === 'missing'}
           <button class="btn btn-secondary" onclick={() => void downloadModel()}>{lowDelayModel.status.state === 'failed' ? 'Retry' : 'Download'}</button>
