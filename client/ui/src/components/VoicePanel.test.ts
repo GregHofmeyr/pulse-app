@@ -986,7 +986,7 @@ describe('your own stream in full view (#609)', () => {
 
 // #62: several streams in the grid
 describe('several streams in the grid (#62)', () => {
-  const people = ['U3', 'U4', 'U5', 'U6'].map((id, i) => ({ ...sam, id, username: ['kim', 'jo', 'lee', 'max'][i], display_name: ['kim', 'jo', 'lee', 'max'][i] }))
+  const people = ['U3', 'U4', 'U5', 'U6'].map((id, i) => ({ ...sam, id, username: ['kim', 'jo', 'u5', 'u6'][i], display_name: ['kim', 'jo', 'u5', 'u6'][i] }))
   const live = (id: string) => ({ ...samStream, user_id: id })
   function fiveLive() {
     app.state = applyReady(emptyState(), {
@@ -1010,6 +1010,16 @@ describe('several streams in the grid (#62)', () => {
     expect(inTile('U2', "Unmute sam's stream")).toBeDefined()
   })
 
+  it('clicking the volume number does not mute the stream', async () => {
+    fiveLive()
+    await streamApi.watch('V1', 'U2')
+    streamApi.setStreamVolume('U2', 120)
+    flushSync()
+    q('[data-stream="U2"] .pct')!.click()
+    flushSync()
+    expect(stream.volumes.U2).toBe(120)
+  })
+
   it('two watched streams both play in the grid', async () => {
     fiveLive()
     await streamApi.watch('V1', 'U2')
@@ -1021,14 +1031,14 @@ describe('several streams in the grid (#62)', () => {
 
   it('at four watched, Watch says which stream it stops', async () => {
     fiveLive()
-    expect(inTile('U6', "Watch max's stream")!.dataset.tip).toBeUndefined()
+    expect(inTile('U6', "Watch u6's stream")!.dataset.tip).toBeUndefined()
     for (const s of ['U2', 'U3', 'U4', 'U5']) await streamApi.watch('V1', s)
     flushSync()
-    expect(inTile('U6', "Watch max's stream")!.dataset.tip).toBe('Stops watching sam')
+    expect(inTile('U6', "Watch u6's stream")!.dataset.tip).toBe('Stops watching sam')
     // the mini-preview's stream is kept, so the next oldest goes
     callView.mini = { channelId: 'V1', streamer: 'U2' }
     flushSync()
-    expect(inTile('U6', "Watch max's stream")!.dataset.tip).toBe('Stops watching kim')
+    expect(inTile('U6', "Watch u6's stream")!.dataset.tip).toBe('Stops watching kim')
     callView.mini = null
   })
 })

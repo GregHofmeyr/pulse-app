@@ -689,7 +689,8 @@
   // starts), else the newest. Every watch is in one call, so it shows when that call isn't the one on screen.
   const miniKey = $derived(miniPick(stream.watching, callView.full, callView.mini))
   $effect(() => {
-    const k = miniKey
+    // only while it's on screen: on the call itself nothing is kept for it, so leaving shows the newest
+    const k = miniKey && miniKey.channelId !== shownCall ? miniKey : null
     untrack(() => {
       const was = callView.mini
       if (k?.channelId !== was?.channelId || k?.streamer !== was?.streamer) callView.mini = k && { channelId: k.channelId, streamer: k.streamer }

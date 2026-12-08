@@ -56,7 +56,7 @@
     untrack(() => (quality = q))
   })
   /** #62: the other streams live here, watched ones first, for the bar under this one. */
-  const others = $derived(mine ? [] : barStreams(Object.keys(liveIn(app.state, channelId)), (s) => !!findWatch(channelId, s), streamer))
+  const others = $derived(mine ? [] : barStreams(Object.keys(liveIn(app.state, channelId)).filter((id) => id !== app.state.me?.id), (s) => !!findWatch(channelId, s), streamer))
 
   // Shown here: the full layer (under Auto) and the diagnostics, also when coming back from the
   // mini-preview. Leaving sets the preview again: Back (`closeFull`) or the mini-preview, not a teardown
@@ -148,8 +148,10 @@
 
   function stop() {
     // first: closing full view unmounts this, and the props go with it
-    void streamApi.unwatch(channelId, streamer)
-    closeFull()
+    const [c, s] = [channelId, streamer]
+    void streamApi.unwatch(c, s)
+    // with others watched, focus has already moved to the newest of them (#62): stay in full view on it
+    if (callView.full?.channelId === c && callView.full.streamer === s) closeFull()
   }
   /** Back to the grid (or the conversation). */
   const back = () => (mine ? closeOwnFull() : closeFull())

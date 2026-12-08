@@ -799,6 +799,31 @@ describe('the bar with several streams (#62)', () => {
     expect(q('.full-view.screen')).not.toBeNull()
   })
 
+  it('Stop watching on the focused stream moves focus to the other watched one', async () => {
+    await threeLive()
+    button('Stop watching')!.click()
+    await settleTask()
+    expect(callView.full).toEqual(KIM)
+    expect(q('.full-view .bar')!.textContent).toContain('kim')
+  })
+
+  it('your own stream is not in the bar', async () => {
+    await threeLive()
+    app.state = { ...app.state, streams: { ...app.state.streams, V1: { ...app.state.streams.V1, U1: live('U1') } } }
+    flushSync()
+    expect(barTile('U1')).toBeNull()
+  })
+
+  it('out of the call, a stream that does not allow ghosts offers Join & watch in the bar', async () => {
+    await threeLive()
+    voice.channelId = null
+    voice.connection = 'disconnected'
+    app.state = { ...app.state, streams: { ...app.state.streams, V1: { ...app.state.streams.V1, U4: { ...live('U4'), settings: { ...samStream.settings, allow_ghosts: false } } } } }
+    flushSync()
+    expect(within(barTile('U4'), 'Watch')).toBeUndefined()
+    expect(within(barTile('U4'), "Join and watch jo's stream")).toBeDefined()
+  })
+
   it('right-click on a bar stream opens that streamer’s menu', async () => {
     await threeLive()
     barTile('U4')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))

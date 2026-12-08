@@ -8,7 +8,7 @@
   import { displayName } from '../lib/selectors'
   import { stream, streamApi } from '../lib/stream/stream.svelte'
   import { hostVideo } from '../lib/stream/videoHost'
-  import { openFull } from '../lib/stream/viewer.svelte'
+  import { joinAndWatch, openFull, watchModeFor } from '../lib/stream/viewer.svelte'
 
   let { channelId, serverId, streamer, watched, onMenu }: {
     channelId: string
@@ -19,6 +19,8 @@
   } = $props()
 
   const name = $derived(displayName(app.state, serverId, streamer))
+  // as on its grid tile: from out of the call, a stream that doesn't allow ghosts is watched by joining
+  const mode = $derived(watchModeFor(channelId, streamer))
   const muted = $derived((stream.volumes[streamer] ?? 100) === 0)
   let tile = $state<HTMLElement>()
 
@@ -43,7 +45,11 @@
   {:else}
     <div class="idle"><Avatar id={streamer} {name} size={28} /></div>
     <span class="live-tag live-badge">LIVE</span>
-    <button type="button" class="btn btn-primary watch" aria-label="Watch {name}'s stream" onclick={() => void streamApi.watch(channelId, streamer)}>Watch</button>
+    {#if mode === 'join'}
+      <button type="button" class="btn btn-primary watch" aria-label="Join and watch {name}'s stream" onclick={() => joinAndWatch(channelId, streamer)}>Join &amp; watch</button>
+    {:else}
+      <button type="button" class="btn btn-primary watch" aria-label="Watch {name}'s stream" onclick={() => void streamApi.watch(channelId, streamer)}>Watch</button>
+    {/if}
   {/if}
   <span class="name">{name}</span>
 </div>

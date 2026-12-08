@@ -527,6 +527,18 @@ describe('mini-preview with several streams (#62)', () => {
     expect(document.querySelectorAll('.mini-preview')).toHaveLength(1)
   })
 
+  it('in the shell: on the call grid nothing is kept for the mini-preview; leaving shows the newest', async () => {
+    mountShell()
+    goTo('V1')
+    await streamApi.watch('V1', 'U2')
+    await streamApi.watch('V1', 'U3')
+    await settleTask()
+    expect(callView.mini).toBeNull()
+    goTo('T1')
+    await settleTask()
+    expect(q('.mini-preview')!.getAttribute('aria-label')).toBe("kim's stream")
+  })
+
   it('in the shell: with no focus it sticks to the stream it showed when another starts', async () => {
     mountShell()
     goTo('T1')

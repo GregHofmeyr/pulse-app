@@ -96,13 +96,13 @@
     {#if info?.status === 'reconnecting'}<div class="overlay" role="status">Reconnecting…</div>{/if}
     <div class="name-tag video-label">{name}</div>
     <div class="toolbar">
-      <label class="vol">
+      <div class="vol">
         <!-- #62: the speaker mutes this stream (and brings its volume back) -->
         <button type="button" class="mute" aria-label="{volume === 0 ? 'Unmute' : 'Mute'} {name}'s stream" aria-pressed={volume === 0} data-tip={volume === 0 ? 'Unmute' : 'Mute'}
           onclick={(e) => { e.preventDefault(); streamApi.toggleMute(streamer) }}><Icon name={volume === 0 ? 'volumeOff' : 'speaker'} size={14} /></button>
         <input type="range" min="0" max="200" step="5" value={volume} aria-label="Stream volume" oninput={(e) => streamApi.setStreamVolume(streamer, +e.currentTarget.value)} />
         <span class="pct">{volumeLabel(volume)}</span>
-      </label>
+      </div>
       <div class="quality">
         <Select bind:value={quality} label="Quality" drop="up" options={[{ value: 'auto', label: 'Auto' }, { value: 'saver', label: 'Data saver' }]}
           onchange={() => streamApi.setQuality(channelId, streamer, quality === 'saver' ? 'saver' : 'auto')} />

@@ -626,7 +626,13 @@ async function watch(channelId: string, streamer: string): Promise<void> {
     if (w?.view === 'preview' && up.has(k)) applyLayer(w)
   })
   const entry: Watching = { channelId, streamer, quality: 'auto', view: 'preview', ...(ghost ? { ghost } : {}) }
-  const { list, dropped } = admit<Watching>(stream.watching, entry, MAX_WATCHED, (w) => watchHooks.keep(w))
+  // watches in another channel (or of the other kind) go at once, kept or not (#62): every watch shares one room, and
+  // one still connecting there wouldn't be ended by `ensureRoom`
+  const away = stream.watching.filter((w) => w.channelId !== channelId || !!w.ghost !== ghost)
+  const here = stream.watching.filter((w) => !away.includes(w))
+  const admitted = admit<Watching>(here, entry, MAX_WATCHED, (w) => watchHooks.keep(w))
+  const { list } = admitted
+  const dropped = [...away, ...admitted.dropped]
   // the cap: the oldest watches stop first (their calls in flight back out)
   const ending = dropped.map((d) => endWatch(d.channelId, d.streamer, true))
   stream.watching = list

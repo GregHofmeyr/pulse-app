@@ -1515,6 +1515,22 @@ describe('watching several streams (#62)', () => {
     }
   })
 
+  it('a_watch_in_another_channel_while_one_here_still_connects_ends_it', async () => {
+    const { streamApi, stream, app } = await room4()
+    app.state = { ...app.state, streams: { c2: { u9: info('u9', 'c2') } } as never }
+    const r1 = fakeRoom()
+    const connecting = deferred<typeof r1>()
+    fake.connect = () => connecting.p
+    const first = streamApi.watch('c1', 'alex')
+    const r2 = fakeRoom()
+    fake.connect = async () => r2
+    const second = streamApi.watch('c2', 'u9')
+    connecting.resolve(r1)
+    await Promise.all([first, second])
+    expect(names(stream.watching)).toEqual(['u9'])
+    expect(r1.watch).not.toHaveBeenCalled()
+  })
+
   it('with_two_watched_previews_ask_for_at_most_the_medium_layer', async () => {
     const resized: ((e: unknown[]) => void)[] = []
     vi.stubGlobal('ResizeObserver', class {
