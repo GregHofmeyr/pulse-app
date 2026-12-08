@@ -269,11 +269,17 @@ function popFrames(node: Element, from: Element | null | undefined): Keyframe[] 
   ]
 }
 
-/** A popover that lives in a portal (a composer's plan, poll or wheel): grows out of `from` as it mounts. Its close
- *  runs `popBack` first; Svelte's transitions don't reach it there (#845 part 2). */
+/** A popover that lives in a portal (a composer's plan, poll or wheel, a picker): grows out of `from` as it mounts.
+ *  Its position is set once it's mounted, so it starts on the next frame, hidden until then (never a frame at full
+ *  size first). Its close goes through `closeBack`; Svelte's transitions don't reach it there (#845 part 2). */
 export function popFrom(node: HTMLElement, from: Element | null | undefined): void {
   if (!mayMove(node)) return
-  node.animate(popFrames(node, from), { duration: DUR_SLIDE, easing: EASE })
+  node.style.opacity = '0'
+  requestAnimationFrame(() => {
+    node.style.opacity = ''
+    if (!node.isConnected) return
+    node.animate(popFrames(node, from), { duration: DUR_SLIDE, easing: EASE })
+  })
 }
 
 /** The popover shrinks back into `from`; resolves when it's there, at once without motion. */
@@ -310,16 +316,38 @@ export function bumpWhen(node: HTMLElement, p: { on: boolean; key: string }) {
 }
 
 const closing = new WeakSet<Element>()
-/** A portalled popover's every close path (sent, Cancel, Escape, a click outside): it shrinks back into `from`, then
- *  `done` runs, once. Without motion `done` runs at once. */
+/** A portalled popover's every close path (sent, Cancel, Escape, a click outside): `done` runs at once, as without
+ *  motion, so nothing can post twice or close a popover reopened meanwhile. A copy of it, drawn where it was and
+ *  taking no input, shrinks back into `from` and goes (review). */
 export function closeBack(node: HTMLElement | null | undefined, from: Element | null | undefined, done: () => void): void {
   if (node && closing.has(node)) return
-  if (!node || !mayMove(node)) return done()
+  if (!node || !node.isConnected || !mayMove(node)) return done()
   closing.add(node)
-  // nothing more reaches it while it goes: a second Enter in a field would post again (review)
-  node.style.pointerEvents = 'none'
-  node.inert = true
-  void popBack(node, from).then(done)
+  const ghost = standIn(node)
+  node.after(ghost)
+  done()
+  void popBack(ghost, from).then(() => ghost.remove())
+}
+
+/** A copy of `el` to animate in its place: what was typed and how far it was scrolled, no ids, no input, hidden from
+ *  assistive tech. */
+function standIn(el: HTMLElement): HTMLElement {
+  const ghost = el.cloneNode(true) as HTMLElement
+  const from = [el, ...el.querySelectorAll('*')]
+  const to = [ghost, ...ghost.querySelectorAll('*')]
+  from.forEach((f, i) => {
+    const t = to[i]
+    if (!t) return
+    if (f instanceof HTMLInputElement || f instanceof HTMLTextAreaElement) (t as HTMLInputElement).value = f.value
+    const { scrollTop, scrollLeft } = f
+    // set once it's in place (a detached copy can't scroll)
+    if (scrollTop || scrollLeft) queueMicrotask(() => { t.scrollTop = scrollTop; t.scrollLeft = scrollLeft })
+    t.removeAttribute('id')
+  })
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.inert = true
+  ghost.style.pointerEvents = 'none'
+  return ghost
 }
 
 /** Whether a list's change is only builds you acted on (each `prev`/`next` entry is `<section>:<id>`): then the cards

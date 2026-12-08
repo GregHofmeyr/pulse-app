@@ -15,6 +15,7 @@
   import CustomStatusLine from './CustomStatusLine.svelte'
   import Icon from './Icon.svelte'
   import type { Status } from '../lib/protocol/Status'
+  import { closeBack, popFrom } from '../lib/motion'
 
   let { opener, onClose }: {
     /** Your card's status row: the menu sits above it, and focus goes back to it when the menu closes from the keyboard. */
@@ -110,7 +111,7 @@
     if (closed) return
     closed = true
     if (restoreFocus && opener.isConnected) opener.focus()
-    onClose()
+    closeBack(el, opener, onClose)
   }
   /** Focus goes back to the status row, it acts, then the menu goes; a failure shows as the shell's notice. */
   function pick(action: () => unknown) {
@@ -155,7 +156,7 @@
   }
 </script>
 
-<div use:portal bind:this={el} class="status-menu menu-surface pop-in" role="menu" aria-label="Your status" tabindex="-1" style:left="{left}px" style:top="{top}px"
+<div use:portal bind:this={el} class="status-menu menu-surface" use:popFrom={opener} role="menu" aria-label="Your status" tabindex="-1" style:left="{left}px" style:top="{top}px"
   onkeydown={keydown} use:clickOutside={(e) => close(e.type === 'keydown')}
   onpointerover={(e) => {
     // another of the menu's own items under the pointer closes the flyout

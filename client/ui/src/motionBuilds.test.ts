@@ -86,3 +86,23 @@ describe('the composer makes room as things join it (#845 hunt)', () => {
     expect(s).toMatch(/<li class="chip"[^>]*in:chipIn out:chipIn>/)
   })
 })
+
+describe('portalled pickers grow out of what opened them and close through a stand-in (#845 overnight)', () => {
+  it.each([
+    ['StatusPicker', 'opener'],
+    ['PeoplePopover', 'opener'],
+    ['SendLaterMenu', 'anchor'],
+    ['ComposerPlusMenu', 'anchor'],
+    ['ScheduledPopover', 'anchor'],
+    ['WhenPicker', 'anchor'],
+    ['DatePicker', 'anchor'],
+    ['Select', 'trigger'],
+  ])('%s', (name, from) => {
+    const s = src(name)
+    expect(s).not.toMatch(/class="[^"]*\bpop-in\b/)
+    expect(s).toContain(`use:popFrom={${from}}`)
+    expect(s).toMatch(new RegExp(`closeBack\\((el|list), ${from}, `))
+    // no close path skips it (SendLaterMenu hands its own onClose on to the WhenPicker it becomes)
+    expect((s.match(/\bonClose\(\)/g) ?? []).length).toBe(0)
+  })
+})

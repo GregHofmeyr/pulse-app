@@ -11,6 +11,7 @@
   import { whenLabel, whenReady } from '../lib/schedule'
   import { clock } from '../lib/store.svelte'
   import { errorText } from '../lib/tauri'
+  import { closeBack, popFrom } from '../lib/motion'
 
   let { anchor, title, confirm, initial = null, portalled = false, onPick, onClose }: {
     anchor: HTMLElement
@@ -37,6 +38,8 @@
   let error = $state('')
   let first: HTMLButtonElement | undefined = $state()
   let el: HTMLElement | undefined = $state()
+  /** Every close shrinks back into what opened it (#845). */
+  const leave = () => closeBack(el, anchor, onClose)
   onMount(() => void tick().then(() => first?.focus()))
 
   const at = $derived(fieldsToIso(date, time))
@@ -50,7 +53,7 @@
     error = ''
     try {
       await onPick(at)
-      onClose()
+      leave()
     } catch (e) {
       error = errorText(e)
     } finally {
@@ -64,7 +67,7 @@
       e.stopPropagation()
       // read first: closing can take the anchor away (a parent's `remindCustom = null`)
       const back = anchor
-      onClose()
+      leave()
       // drawn out at the page, nothing near takes the focus back: its button does. Opened from a message's right-click
       // menu, the anchor is the message, which doesn't take the focus (#792): the message's own menu button does
       if (portalled && back?.isConnected) {
@@ -78,7 +81,7 @@
   }
 </script>
 
-<div use:portal={portalled} bind:this={el} class="when menu-surface pop-in" role="dialog" aria-label={title} tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
+<div use:portal={portalled} bind:this={el} class="when menu-surface" use:popFrom={anchor} role="dialog" aria-label={title} tabindex="-1" use:clickOutside={leave} onkeydown={key} {style}>
   <h3 class="popover-title">{title}</h3>
   <div class="row">
     <div class="field"><span class="menu-label" aria-hidden="true">Day</span><DateField bind:button={first} bind:value={date} label="Day" min={toDay(new Date())} /></div>
@@ -87,7 +90,7 @@
   <small class="hint" aria-live="polite">{hint}</small>
   {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   <div class="foot">
-    <button type="button" class="btn btn-sm btn-quiet" onclick={onClose}>Cancel</button>
+    <button type="button" class="btn btn-sm btn-quiet" onclick={leave}>Cancel</button>
     <button type="button" class="btn btn-sm btn-primary" disabled={!ready} onclick={() => void go()}>{confirm}</button>
   </div>
 </div>

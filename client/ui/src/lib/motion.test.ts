@@ -267,7 +267,12 @@ describe('part 2 (#845): builds, plans, polls and wheels', () => {
     const { el, animate } = withAnimate()
     box(el, { left: 0, top: 0, width: 200, height: 100 })
     const from = box(document.createElement('button'), { left: 10, top: 110, width: 20, height: 20 })
+    document.body.append(el)
     popFrom(el, from)
+    // it waits a frame (its position is set after it mounts), hidden meanwhile so it never shows full size first
+    expect(el.style.opacity).toBe('0')
+    await new Promise((r) => requestAnimationFrame(r))
+    expect(el.style.opacity).toBe('')
     const [frames, opts] = animate.mock.calls[0] as unknown as [Keyframe[], KeyframeAnimationOptions]
     expect(frames[0]).toMatchObject({ opacity: 0, scale: '0.2', transformOrigin: '20px 120px' })
     expect(frames.at(-1)).toMatchObject({ opacity: 1, scale: '1' })
@@ -321,33 +326,46 @@ describe('part 2 (#845): builds, plans, polls and wheels', () => {
   })
 })
 
-describe('closeBack: a portalled popover closes through its exit (#845 part 2)', () => {
-  it('without motion it closes at once, synchronously', () => {
+describe('closeBack: a portalled popover closes at once; a stand-in plays its exit (#845 part 2)', () => {
+  it('without motion it closes at once and leaves nothing behind', () => {
+    const parent = document.createElement('div')
+    const el = parent.appendChild(document.createElement('div'))
     const done = vi.fn()
-    closeBack(document.createElement('div'), null, done)
+    closeBack(el, null, done)
     expect(done).toHaveBeenCalledTimes(1)
+    expect(parent.children.length).toBe(1)
   })
 
-  it('with motion it closes once the exit has played, once however many paths ask, and stops taking clicks', async () => {
-    const { el } = withAnimate()
-    const done = vi.fn()
+  it('with motion it closes at once too (nothing can post twice or close a reopened one); a copy shrinks in its place, then goes', async () => {
+    const parent = document.body.appendChild(document.createElement('div'))
+    const el = parent.appendChild(document.createElement('div'))
+    el.id = 'pop'
+    el.innerHTML = '<input id="field"><div class="scroll"></div>'
+    ;(el.querySelector('input') as HTMLInputElement).value = 'typed'
+    const animate = vi.fn(() => ({ cancel: () => {}, finished: Promise.resolve() }))
+    Object.assign(el, { animate })
+    const realClone = el.cloneNode.bind(el)
+    vi.spyOn(el, 'cloneNode').mockImplementation((deep?: boolean) => Object.assign(realClone(deep) as HTMLElement, { animate }))
+    const done = vi.fn(() => el.remove())
     closeBack(el, null, done)
     closeBack(el, null, done)
-    expect(done).not.toHaveBeenCalled()
-    expect(el.style.pointerEvents).toBe('none')
-    await Promise.resolve()
-    await Promise.resolve()
     expect(done).toHaveBeenCalledTimes(1)
+    const ghost = parent.firstElementChild as HTMLElement
+    expect(ghost).not.toBe(el)
+    expect(ghost.inert).toBe(true)
+    expect(ghost.getAttribute('aria-hidden')).toBe('true')
+    expect(ghost.querySelector('[id]')).toBeNull()
+    expect(ghost.id).toBe('')
+    expect((ghost.querySelector('input') as HTMLInputElement).value).toBe('typed')
+    expect(animate).toHaveBeenCalledTimes(1)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(parent.children.length).toBe(0)
+    parent.remove()
   })
 })
 
 describe('part 2 review fixes (#845)', () => {
-  it('a closing popover takes no more keys or clicks (inert): Enter twice cannot post twice', () => {
-    const { el } = withAnimate()
-    closeBack(el, null, () => {})
-    expect(el.inert).toBe(true)
-  })
-
   it('the WebKitGTK fade-only exit runs from shown to gone, not all at its end', async () => {
     vi.resetModules()
     vi.doMock('./engine', () => ({ onWebKitGtk: () => true }))

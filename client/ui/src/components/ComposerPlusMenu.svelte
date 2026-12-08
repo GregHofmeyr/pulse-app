@@ -12,6 +12,7 @@
   import { onMount, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import { clickOutside, portal } from '../lib/actions'
+  import { closeBack, popFrom } from '../lib/motion'
 
   let { anchor, items, onClose }: {
     /** The + button (`data-menu-toggle`, so a press on it toggles instead). */
@@ -21,6 +22,10 @@
   } = $props()
 
   let el: HTMLElement | undefined = $state()
+
+  /** Every close shrinks back into what opened it (#845). */
+
+  const leave = () => closeBack(el, anchor, onClose)
   const pos = untrack(() => {
     const r = anchor.getBoundingClientRect()
     return `position: fixed; left: ${Math.max(6, Math.round(r.left))}px; bottom: ${Math.round(window.innerHeight - r.top + 6)}px; z-index: 50;`
@@ -44,19 +49,19 @@
       case 'Tab':
         e.preventDefault()
         e.stopPropagation()
-        onClose()
+        leave()
         anchor.focus()
         break
     }
   }
   function choose(it: PlusItem) {
-    onClose()
+    leave()
     it.run()
   }
 </script>
 
-<div use:portal bind:this={el} class="plus menu-surface pop-in" role="menu" aria-label="Add to your message" tabindex="-1" style={pos}
-  use:clickOutside={onClose} onkeydown={key}>
+<div use:portal bind:this={el} class="plus menu-surface" use:popFrom={anchor} role="menu" aria-label="Add to your message" tabindex="-1" style={pos}
+  use:clickOutside={leave} onkeydown={key}>
   {#each items as it (it.id)}
     {#if it.sep}<div class="menu-sep" role="separator"></div>{/if}
     <button type="button" class="menu-item" role="menuitem" data-item={it.id} disabled={it.disabled} onclick={() => choose(it)}>

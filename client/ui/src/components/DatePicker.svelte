@@ -10,6 +10,7 @@
   import { clickOutside, ownedBy, portal } from '../lib/actions'
   import { addDays, addMonths, clampDay, monthGrid, parseDay, toDay } from '../lib/calendar'
   import { placePopover } from '../lib/menuPlace'
+  import { closeBack, popFrom } from '../lib/motion'
 
   let { anchor, label, value = null, min = null, max = null, today = toDay(new Date()), align = 'start', onPick, onClose }: {
     /** The button it hangs off, and gives the focus back to. */
@@ -61,7 +62,7 @@
     dayEl(focusDay)?.focus()
     // a scroll outside it would leave it floating away from its button
     const scroll = (e: Event) => {
-      if (!(e.target instanceof Node && el?.contains(e.target))) onClose()
+      if (!(e.target instanceof Node && el?.contains(e.target))) closeBack(el, anchor, onClose)
     }
     const t = setTimeout(() => document.addEventListener('scroll', scroll, true))
     return () => {
@@ -71,7 +72,7 @@
   })
 
   function close(back: boolean) {
-    onClose()
+    closeBack(el, anchor, onClose)
     if (back) anchor.focus()
   }
   function pick(d: string) {
@@ -119,7 +120,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div bind:this={el} class="date-picker menu-surface pop-in" role="dialog" aria-label={label} tabindex="-1" style={place}
+<div bind:this={el} class="date-picker menu-surface" use:popFrom={anchor} role="dialog" aria-label={label} tabindex="-1" style={place}
   use:portal use:ownedBy={anchor} use:clickOutside={(e) => close(e instanceof KeyboardEvent)} onkeydown={key}>
   <div class="head">
     <button type="button" class="icon-btn icon-btn-sm nav" aria-label="Previous month" disabled={prevOff} onclick={() => month(-1)}><Icon name="chevronLeft" size={16} /></button>

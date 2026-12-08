@@ -15,6 +15,7 @@
   import { portal } from '../lib/actions'
   import { placePopover } from '../lib/menuPlace'
   import { TYPE_AHEAD_MS, typeAheadIndex } from '../lib/typeAhead'
+  import { closeBack, popFrom } from '../lib/motion'
 
   type Option = SelectOption
   let { value = $bindable(), options, label, onchange, drop = 'down', disabled = false, size = 'md', row }: {
@@ -80,7 +81,8 @@
     scrollActive()
   }
   function hide() {
-    open = false
+    // the list shrinks back into the field (#845); closed at once either way
+    closeBack(list, trigger, () => (open = false))
     typed = ''
   }
 
@@ -162,7 +164,7 @@
   </button>
   {#if open}
     <!-- a press on the list keeps the focus on the button (so its blur doesn't close the list first) -->
-    <ul bind:this={list} id={listId} class="list menu-surface pop-in" class:sm={size === 'sm'} role="listbox" aria-label={label} tabindex="-1"
+    <ul bind:this={list} id={listId} class="list menu-surface" use:popFrom={trigger} class:sm={size === 'sm'} role="listbox" aria-label={label} tabindex="-1"
       style={place} use:portal onmousedown={(e) => e.preventDefault()}>
       {#each options as o, i}
         <li id={optId(i)} role="option" aria-selected={o.value === value} aria-disabled={o.disabled ? 'true' : undefined} data-value={o.value ?? ''} data-tip={o.tip}

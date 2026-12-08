@@ -12,6 +12,7 @@
   import { clickOutside, portal } from '../lib/actions'
   import { app } from '../lib/store.svelte'
   import { displayName } from '../lib/selectors'
+  import { closeBack, popFrom } from '../lib/motion'
 
   let { label, icon, people, serverId, x, y, opener, note = '', onClose }: {
     /** What it lists ("Reacted with 👍"), its heading and the dialog's name. */
@@ -49,7 +50,7 @@
     if (closed) return
     closed = true
     if (refocus && opener.isConnected) opener.focus()
-    onClose()
+    closeBack(el, opener, onClose)
   }
   function keydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
@@ -73,7 +74,7 @@
   }
 </script>
 
-<div use:portal bind:this={el} class="people menu-surface pop-in" role="dialog" aria-label={label} tabindex="-1" style:left="{left}px" style:top="{top}px"
+<div use:portal bind:this={el} class="people menu-surface" use:popFrom={opener} role="dialog" aria-label={label} tabindex="-1" style:left="{left}px" style:top="{top}px"
   onkeydown={keydown} use:clickOutside={(e) => { if (e.type !== 'keydown') close(false) }}>
   <div class="head name-clip">{#if icon}{icon.text} <img src={icon.src} alt="" draggable="false" />{:else}{label}{/if}</div>
   {#if people === null}

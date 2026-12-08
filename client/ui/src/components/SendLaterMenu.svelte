@@ -8,6 +8,7 @@
   import { sendLaterPicks } from '../lib/schedule'
   import { errorText } from '../lib/tauri'
   import WhenPicker from './WhenPicker.svelte'
+  import { closeBack, popFrom } from '../lib/motion'
 
   let { anchor, blocked = null, count = 0, onPick, onShowScheduled, onClose }: {
     /** The clock button (`data-menu-toggle`, so a press on it toggles instead). */
@@ -27,6 +28,8 @@
   let busy = $state(false)
   let error = $state('')
   let el: HTMLElement | undefined = $state()
+  /** Every close shrinks back into what opened it (#845). */
+  const leave = () => closeBack(el, anchor, onClose)
   // just above the button, its right edge on the composer's left side
   const pos = untrack(() => {
     const r = anchor.getBoundingClientRect()
@@ -40,7 +43,7 @@
     error = ''
     try {
       await onPick(at)
-      onClose()
+      leave()
     } catch (e) {
       error = errorText(e)
     } finally {
@@ -51,7 +54,7 @@
     if (e.key === 'Escape' || (el && tabLeaves(e, el))) {
       e.preventDefault()
       e.stopPropagation()
-      onClose()
+      leave()
       anchor.focus()
     }
   }
@@ -60,7 +63,7 @@
 {#if custom}
   <WhenPicker {anchor} title="Send later" portalled confirm="Schedule" onPick={onPick} onClose={onClose} />
 {:else}
-  <div use:portal bind:this={el} class="later menu-surface pop-in" role="menu" aria-label="Send later" tabindex="-1" style={pos} use:clickOutside={onClose} onkeydown={key}>
+  <div use:portal bind:this={el} class="later menu-surface" use:popFrom={anchor} role="menu" aria-label="Send later" tabindex="-1" style={pos} use:clickOutside={leave} onkeydown={key}>
     <span class="menu-label">Send later</span>
     {#if blocked}
       <p class="note">{blocked}</p>
@@ -72,7 +75,7 @@
     {/if}
     {#if count > 0}
       <div class="sep" role="separator"></div>
-      <button type="button" class="menu-item" role="menuitem" onclick={() => { onClose(); onShowScheduled() }}>Scheduled in this chat ({count})</button>
+      <button type="button" class="menu-item" role="menuitem" onclick={() => { leave(); onShowScheduled() }}>Scheduled in this chat ({count})</button>
     {/if}
     {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   </div>
