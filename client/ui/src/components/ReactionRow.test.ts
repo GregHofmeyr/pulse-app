@@ -812,3 +812,46 @@ describe('who reacted (#335)', () => {
     expect(invoke.mock.calls.some((c) => c[0] === 'add_reaction')).toBe(true)
   })
 })
+
+// #845: a new reaction slides in (Svelte's local transition: not on first render); one more on a chip bumps it
+describe('reaction motion', () => {
+  const bumps: Element[] = []
+  beforeEach(() => {
+    bumps.length = 0
+    ;(HTMLElement.prototype as unknown as { animate: unknown }).animate = function (this: Element, frames: Keyframe[]) {
+      if (frames.some((f) => f.transform === 'scale(1.22)')) bumps.push(this)
+      return { cancel: () => {}, finished: Promise.resolve(), onfinish: null }
+    }
+  })
+  afterEach(() => {
+    delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate
+    if (cmp) unmount(cmp)
+    cmp = undefined
+  })
+
+  // the message as a live prop (a getter on the store), so changes reach the row as they do in the app
+  function showLive(m: Message) {
+    load(m)
+    cmp = mount(ReactionRow, { target: document.body, props: { get message() { return cur() }, meId: 'U1', nameOf: (id: string | null) => id ?? '', onError } })
+    flushSync()
+  }
+  const setReactions = (reactions: Message['reactions']) => {
+    app.state = { ...app.state, messages: { C1: [{ ...cur(), reactions }] } }
+    flushSync()
+  }
+
+  it('first render bumps nothing', () => {
+    show(msg({ reactions: [{ emoji: '👍', count: 2, me: true }, { emoji: '🔥', count: 1, me: false }] }))
+    flushSync()
+    expect(bumps).toHaveLength(0)
+  })
+
+  it('a count going up live bumps that chip only; going down does not', () => {
+    showLive(msg({ reactions: [{ emoji: '👍', count: 2, me: true }, { emoji: '🔥', count: 1, me: false }] }))
+    setReactions([{ emoji: '👍', count: 2, me: true }, { emoji: '🔥', count: 2, me: false }])
+    expect(bumps).toHaveLength(1)
+    expect(bumps[0]).toBe(chips()[1])
+    setReactions([{ emoji: '👍', count: 1, me: false }, { emoji: '🔥', count: 2, me: false }])
+    expect(bumps).toHaveLength(1)
+  })
+})

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bumpOnRise, chipIn } from '../lib/motion'
   import { untrack } from 'svelte'
   import { isBlocked, isHidden, shownCount } from '../lib/blocks'
   import type { Message } from '../lib/protocol/Message'
@@ -173,8 +174,8 @@
       {@const c = r.emoji.startsWith('custom:') ? customOf(r.emoji) : undefined}
       {@const custom = r.emoji.startsWith('custom:')}
       {@const why = r.me && !archived ? null : blocked(r.emoji)}
-      <span class="wrap">
-        <button
+      <span class="wrap" in:chipIn out:chipIn>
+        <button use:bumpOnRise={n}
           class="chip" class:mine={r.me} class:locked={!!why} type="button" aria-pressed={r.me}
           aria-disabled={why ? 'true' : undefined} data-tip-live
           data-tip={tipFor === r.emoji && tipText ? (why ? `${tipText}\n${why}` : tipText) : undefined}

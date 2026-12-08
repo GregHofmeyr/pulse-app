@@ -26,6 +26,17 @@ export const EASE_BOUNCE = 'cubic-bezier(.34, 1.56, .64, 1)'
 /** --ease near enough, for Svelte's per-frame css: a strong ease-out. Run backwards for an outro, it accelerates away. */
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
 
+/** Bumps the element each time `count` goes up (one more on a reaction), never on first render or on going down. */
+export function bumpOnRise(node: HTMLElement, count: number) {
+  let last = count
+  return {
+    update(next: number) {
+      if (next > last) bounce(node)
+      last = next
+    },
+  }
+}
+
 type Dir = { direction?: 'in' | 'out' | 'both' }
 
 /** Whether something may move now. */
@@ -158,7 +169,8 @@ export function rise(node: Element, _p: object = {}, o: Dir = {}): TransitionCon
 export function chipIn(node: Element, _p: object = {}, o: Dir = {}): TransitionConfig {
   if (!mayMove(node)) return NONE
   const w = (node as HTMLElement).offsetWidth
-  const gap = 6
+  const parent = node.parentElement
+  const gap = (parent && parseFloat(getComputedStyle(parent).columnGap)) || 0
   return {
     ...timing(o),
     css: (_t, u) => `transform: translateX(${-14 * u}px); margin-right: ${-u * (w + gap)}px; clip-path: inset(0 ${u * 100}% 0 0);`,
