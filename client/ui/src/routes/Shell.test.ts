@@ -759,7 +759,7 @@ describe('watching from anywhere', () => {
     await streamApi.watch('V1', 'U2')
     openFull(SAM)
     await settleTask()
-    await nextTask() // the column's chat goes: exitFade is instant here (jsdom has no element.animate)
+    await nextTask() // the column's chat goes: its slide is instant here (jsdom has no element.animate)
     flushSync()
     // one chat on screen: the strip, inside the full view
     expect(document.querySelectorAll('.chan.panel')).toHaveLength(1)
@@ -1529,7 +1529,6 @@ describe('voice channel chat (#226)', () => {
     expect(q('.content .head .title')?.textContent).toBe('Lounge')
     const panel = q('.right-panel aside.voice-chat')!
     expect(panel.getAttribute('aria-label')).toBe('Chat')
-    expect(panel.classList.contains('fade-in')).toBe(true)
     expect(q('.right-panel aside.members')).toBeNull()
     expect(ui.openChannelId).toBe('V1')
     expect(invoke.mock.calls.some((c) => c[0] === 'join_voice')).toBe(false)
@@ -1686,7 +1685,7 @@ describe('pin to side (#619)', () => {
     expect(q('.right-panel aside.voice-chat')).not.toBeNull()
     expect(q('.right-panel aside.pinned-build')).toBeNull()
     setVoiceChat(false)
-    await nextTask() // the chat goes: exitFade is instant here (jsdom has no element.animate)
+    await nextTask() // the chat goes: its slide is instant here (jsdom has no element.animate)
     await settleTask()
     expect(q('.right-panel aside.pinned-build')).not.toBeNull()
     await goTo('D1')

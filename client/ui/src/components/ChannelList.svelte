@@ -35,7 +35,7 @@
   import DeleteChannelDialog from './DeleteChannelDialog.svelte'
   import ChannelSettingsDialog from './ChannelSettingsDialog.svelte'
   import { menuPoint } from '../lib/participantMenu'
-  import { exitFade } from '../lib/exit'
+  import { rise } from '../lib/motion'
   import { selfVoice, voice, voiceApi } from '../lib/voice.svelte'
   import { hoverPrefetch } from '../lib/hoverPrefetch'
 
@@ -116,8 +116,8 @@
   /** The voice row whose chat icon is under the pointer (#230): its row keeps the hover look (they're siblings). */
   let chatHover = $state<string | null>(null)
 
-  // Who just came into a voice channel (#219): their row slides in with a brief highlight (a leaver's fades out,
-  // out:exitFade). Only a change to a roster already on screen counts, so opening a server doesn't flash everyone
+  // Who just came into a voice channel (#219): their row opens its height with a brief highlight (a leaver's closes,
+  // out:rise, #845). Only a change to a roster already on screen counts, so opening a server doesn't flash everyone
   // already in its calls. Keys are `channel:user`; the class goes once the entrance has played.
   const ARRIVAL_MS = 1500
   let arrived = $state<Record<string, true>>({})
@@ -127,7 +127,8 @@
       ? Object.values(app.state.channels).filter((c) => c.server_id === serverId && c.kind === 'voice').map((c) => [c.id, callRoster(app.state, serverId, c.id, self).map((p) => p.userId)] as const)
       : [],
   )
-  $effect(() => {
+  // before the rows redraw, so an arrival's row knows it's one as it enters (#845)
+  $effect.pre(() => {
     const now = rosters
     untrack(() => {
       // another server's channels are off screen: coming back to them is a fresh look, not a run of arrivals
@@ -633,7 +634,7 @@
   {/if}
   {#each people as p (p.userId)}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div class="occupant" out:exitFade class:arrived={arrived[`${c.id}:${p.userId}`]} class:pending={p.pending} role="button" tabindex="0" data-menu-toggle aria-haspopup="menu" aria-label={occupantLabel(p)} data-user={p.userId}
+    <div class="occupant" in:rise={{ on: !!arrived[`${c.id}:${p.userId}`] }} out:rise class:arrived={arrived[`${c.id}:${p.userId}`]} class:pending={p.pending} role="button" tabindex="0" data-menu-toggle aria-haspopup="menu" aria-label={occupantLabel(p)} data-user={p.userId}
       oncontextmenu={(e) => { e.preventDefault(); if (!p.pending) openMenu(c.id, p.userId, e, e.currentTarget) }}
       onclick={(e) => { if (!p.pending) openMenu(c.id, p.userId, e, e.currentTarget) }}
       onkeydown={(e) => occupantKey(e, c.id, p)}
@@ -796,9 +797,7 @@
      wash is its own layer whose opacity fades (no background repaint per frame); the row's own paint stays on top. */
   .occupant { position: relative; isolation: isolate; }
   .occupant::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--accent-soft); opacity: 0; pointer-events: none; }
-  .occupant.arrived { animation: occupant-in var(--dur-slow) var(--ease); will-change: opacity; }
   .occupant.arrived::before { background: var(--accent-soft); animation: occupant-glow calc(var(--dur-slow) * 6) var(--ease-exit); }
-  @keyframes occupant-in { from { opacity: 0; transform: translateX(-6px); } }
   @keyframes occupant-glow { from { opacity: 1; } }
   /* a paused window or a stream would hold the row on its invisible first frame: it just appears */
   :global(.streaming) .occupant.arrived, :global(.streaming) .occupant.arrived::before, :global(.unfocused) .occupant.arrived, :global(.unfocused) .occupant.arrived::before { animation: none; }

@@ -5,7 +5,6 @@
   import { tick, untrack } from 'svelte'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import ClipEditor from './ClipEditor.svelte'
-  import { exitFade } from '../lib/exit'
   import ClipFeed from './ClipFeed.svelte'
   import ClipsHeader from './ClipsHeader.svelte'
   import ClipsPanel from './ClipsPanel.svelte'
@@ -17,6 +16,7 @@
   import { pendingFresh, rememberClipsChannel } from '../lib/clipDrop.svelte'
   import { api, errorText, type ClipSource } from '../lib/tauri'
   import type { Message } from '../lib/protocol/Message'
+  import { slideEdge } from '../lib/motion'
 
   let { channelId, serverId }: { channelId: string; serverId: string } = $props()
 
@@ -300,12 +300,14 @@
     {/if}
   </div>
   {#if repliesRoot}
-    {#key repliesRoot.id}
-      <RepliesPanel root={repliesRoot} {serverId} onClose={() => closeReplies()} />
-    {/key}
+    <div class="replies-slot" in:slideEdge={{ side: 'right' }} out:slideEdge={{ side: 'right' }}>
+      {#key repliesRoot.id}
+        <RepliesPanel root={repliesRoot} {serverId} onClose={() => closeReplies()} />
+      {/key}
+    </div>
   {/if}
   {#if dragging}<div class="drop-zone" aria-hidden="true"><span>Drop a video to share it</span></div>{/if}
-  {#if notice.text}<p class="toast notice fade-in" role="status" out:exitFade>{notice.text}</p>{/if}
+  {#if notice.text}<p class="toast notice" role="status" in:slideEdge={{ side: 'bottom', past: 72 }} out:slideEdge={{ side: 'bottom', past: 72 }}>{notice.text}</p>{/if}
 </div>
 <div class="editor-host" bind:this={editorHost}>
   {#if source}
@@ -320,6 +322,8 @@
   /* the replies panel sits on the right (RepliesPanel, absolutely placed); the channel keeps the rest */
   .chan { position: relative; --replies-w: min(380px, 45%); }
   .chan.with-replies { padding-right: var(--replies-w); }
+  /* the replies panel's box, which slides in from the right on opening only (#845; a thread switch re-keys inside it) */
+  .replies-slot { position: absolute; top: 0; right: 0; bottom: 0; width: var(--replies-w); z-index: 3; }
   /* the feed and the filters panel side by side; the feed gives way (the panel keeps its width) */
   .body { flex: 1; display: flex; min-height: 0; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }

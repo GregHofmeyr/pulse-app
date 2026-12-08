@@ -11,6 +11,7 @@
   import { messagePerson } from '../lib/messagePerson'
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
   import PersonMenu from './PersonMenu.svelte'
+  import { dropIn } from '../lib/motion'
 
   const rings = $derived(popoverRings())
   // The caller's person menu (#335): right-click the card, or ContextMenu / Shift+F10 on Join or Decline (it bubbles
@@ -29,7 +30,7 @@
   {#each rings as r (r.call_id)}
     {@const caller = displayName(app.state, null, r.caller_id)}
     {@const group = app.state.channels[r.channel_id]?.kind === 'group'}
-    <div class="ring pop-in" role="alertdialog" tabindex="-1" aria-label="Incoming call from {caller}"
+    <div class="ring" in:dropIn out:dropIn role="alertdialog" tabindex="-1" aria-label="Incoming call from {caller}"
       oncontextmenu={(e) => callerMenu(e, r.caller_id, e.currentTarget)} onkeydown={(e) => callerMenu(e, r.caller_id, e.currentTarget)}>
       <span class="av"><Avatar id={r.caller_id} name={caller} size={40} /></span>
       <span class="text">

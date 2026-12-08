@@ -145,19 +145,24 @@ describe('arrivals', () => {
     }
   })
 
-  it('the_entrance_slides_and_fades_on_the_motion_tokens_and_reduced_motion_or_a_paused_window_skips_it', () => {
-    const css = readFileSync(resolve(__dirname, 'ChannelList.svelte'), 'utf8').match(/<style>([\s\S]*)<\/style>/)![1]
-    expect(css).toMatch(/\.occupant\.arrived \{[^}]*animation: occupant-in var\(--dur-slow\) var\(--ease\)/)
-    expect(css).toMatch(/@keyframes occupant-in \{ from \{ opacity: 0; transform: translateX\(/)
+  it('the_entrance_opens_its_row_and_glows_and_reduced_motion_or_a_paused_window_skips_it', () => {
+    const file = readFileSync(resolve(__dirname, 'ChannelList.svelte'), 'utf8')
+    const css = file.match(/<style>([\s\S]*)<\/style>/)![1]
+    // the row opens its own height (#845), so the rows below move down instead of jumping; only an arrival (worked out
+    // before the rows redraw) does, never a server opening with people already in its calls
+    expect(file).toMatch(/<div class="occupant" in:rise=\{\{ on: !!arrived\[`\$\{c\.id\}:\$\{p\.userId\}`\] \}\} out:rise/)
+    expect(file).toMatch(/\$effect\.pre\(\(\) => \{\n    const now = rosters/)
+    expect(css).not.toContain('occupant-in')
     // the highlight is a layer whose opacity fades, not a repainted background
     expect(css).toMatch(/\.occupant\.arrived::before \{[^}]*background: var\(--accent-soft\)[^}]*animation: occupant-glow/)
     expect(css).toMatch(/:global\(\.streaming\) \.occupant\.arrived[^{]*:global\(\.unfocused\) \.occupant\.arrived[^{]*\{[^}]*animation: none/)
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{[^}]*\.occupant\.arrived[^}]*animation: none/)
   })
 
-  it('a_leavers_row_fades_out', () => {
+  it('a_leavers_row_closes_its_height', () => {
     const src = readFileSync(resolve(__dirname, 'ChannelList.svelte'), 'utf8')
-    expect(src).toMatch(/<div class="occupant"[^>]*out:exitFade/)
+    expect(src).toMatch(/<div class="occupant"[^>]*out:rise/)
+    expect(src).not.toMatch(/<div class="occupant"[^>]*out:exitFade/)
   })
 })
 

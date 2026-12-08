@@ -32,7 +32,6 @@
   import { inviteLinks } from '../lib/inviteLinks.svelte'
   import { requestCreateCategory } from '../lib/categoryUi.svelte'
   import { clickOutside, containsOwned, modal, narrowerThan } from '../lib/actions'
-  import { exitFade } from '../lib/exit'
   import { NARROW_BODY, orderOf, searchMakesRoom, sidebarLayout } from '../lib/layout'
   import { resetPersonalOrder, savePersonalOrder } from '../lib/channelOrder.svelte'
   import { COLUMNS, fitColumns, RIGHT_DEFAULT, RIGHT_MIN } from '../lib/columns'
@@ -63,7 +62,7 @@
   import { myServerTips, voice, voiceApi } from '../lib/voice.svelte'
   import { soundboard } from '../lib/soundboard.svelte'
   import { findWatch, followLiveFreeze, stream, streamApi } from '../lib/stream/stream.svelte'
-  import { reveal } from '../lib/motion'
+  import { reveal, slideEdge } from '../lib/motion'
   import { miniPick, pendingWatchReady } from '../lib/stream/viewer'
   import { callView, openFull } from '../lib/stream/viewer.svelte'
   import { PANEL_ID, PANEL_TOGGLE_ID, setFullPanels } from '../lib/stream/fullPanels'
@@ -1024,7 +1023,7 @@
     <!-- one line: nothing but the list inside, so an empty wrapper (Home) matches :empty and takes no gap. A saved
          width, or one narrowed to fit the window (the main area keeps its least width), reaches the list as --right-w;
          otherwise each list keeps its own default. -->
-    <div id={PANEL_ID.right} class="right-panel" use:reveal={{ side: 'right', hidden: hideRight, space: !videoOnScreen }} bind:this={rightPanel} style:--right-w={rightSaved === null && !tabbed && fitted.right >= rightDefault ? null : `${fitted.right}px`}>{#if rightKind}{#if rightTabs.length > 1}<RightViewTabs views={rightTabs} current={rightKind} width={fitted.right} panelId={RIGHT_VIEW_ID} onPick={(id) => chooseRightView(rightPlace, id)} />{/if}<div class="right-view" id={RIGHT_VIEW_ID} tabindex="-1" role={rightTabs.length > 1 ? 'tabpanel' : undefined} aria-labelledby={rightTabs.length > 1 ? `right-tab-${rightKind}` : undefined}>{#if rightKind === 'search'}<SearchResults />{:else if rightKind === 'chat' && activeChannelId}<aside class="voice-chat fade-in" aria-label="Chat" onanimationend={(e) => e.currentTarget.classList.remove('fade-in')} out:exitFade onoutrostart={(e) => e.currentTarget.classList.add('leaving')}>{#key activeChannelId}<TextChannel channelId={activeChannelId} serverId={activeServerId} panel={{ onClose: closeChat, shown: chatOnScreen }} />{/key}</aside>{:else if rightKind === 'build'}<PinnedBuild />{:else if activeServerId}<MemberList serverId={activeServerId} onMessage={messageUser} />{:else if activeChannel?.kind === 'group' && activeChannelId}<GroupMembers channelId={activeChannelId} onMessage={messageUser} />{/if}</div>{/if}</div>
+    <div id={PANEL_ID.right} class="right-panel" use:reveal={{ side: 'right', hidden: hideRight, space: !videoOnScreen }} bind:this={rightPanel} style:--right-w={rightSaved === null && !tabbed && fitted.right >= rightDefault ? null : `${fitted.right}px`}>{#if rightKind}{#if rightTabs.length > 1}<RightViewTabs views={rightTabs} current={rightKind} width={fitted.right} panelId={RIGHT_VIEW_ID} onPick={(id) => chooseRightView(rightPlace, id)} />{/if}<div class="right-view" id={RIGHT_VIEW_ID} tabindex="-1" role={rightTabs.length > 1 ? 'tabpanel' : undefined} aria-labelledby={rightTabs.length > 1 ? `right-tab-${rightKind}` : undefined}>{#if rightKind === 'search'}<SearchResults />{:else if rightKind === 'chat' && activeChannelId}<aside class="voice-chat" aria-label="Chat" in:slideEdge={{ side: 'right' }} out:slideEdge={{ side: 'right' }} onoutrostart={(e) => e.currentTarget.classList.add('leaving')}>{#key activeChannelId}<TextChannel channelId={activeChannelId} serverId={activeServerId} panel={{ onClose: closeChat, shown: chatOnScreen }} />{/key}</aside>{:else if rightKind === 'build'}<PinnedBuild />{:else if activeServerId}<MemberList serverId={activeServerId} onMessage={messageUser} />{:else if activeChannel?.kind === 'group' && activeChannelId}<GroupMembers channelId={activeChannelId} onMessage={messageUser} />{/if}</div>{/if}</div>
   </div>
 </div>
 <StreamToast />
@@ -1075,7 +1074,7 @@
   <PeoplePicker title="Add people" fixed={pickerOthers} hint="They'll see the group's history." action="Add"
     onDone={pickerDone} onClose={() => (picker = null)} />
 {/if}
-{#if notice}<div class="toast notice fade-in" role="status" out:exitFade>{notice}</div>{/if}
+{#if notice}<div class="toast notice" role="status" in:slideEdge={{ side: 'top', past: 112 }} out:slideEdge={{ side: 'top', past: 112 }}>{notice}</div>{/if}
 {#if serverMenu}
   {@const m = serverMenu}
   {@const srv = app.state.servers.find((x) => x.id === m.id)}
@@ -1150,10 +1149,10 @@
   .right-panel { position: relative; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; min-height: 0; }
   .right-view { position: relative; flex: 1; display: flex; min-height: 0; outline: none; }
   .right-panel:global([hidden]), .right-panel:empty { display: none; }
-  /* a voice channel's chat (#226): a right column like the search results, holding the channel view; it fades in
-     (.fade-in, dropped once done so its will-change doesn't hold a layer: not under reduced motion, while streaming or
-     unfocused) and fades out (exitFade, under the same rules, #230) laid over the column, so what takes its place
-     (the members list, the search results) is already there underneath, at its own width */
+  /* a voice channel's chat (#226): a right column like the search results, holding the channel view; it slides in
+     from the right over what was there and back out (slideEdge, #845: not under reduced motion, while streaming or
+     unfocused), laid over the column as it goes, so what takes its place (the members list, the search results) is
+     already there underneath, at its own width */
   .voice-chat { width: var(--right-w, 360px); flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; border-radius: var(--radius); background: var(--bg-1); overflow: hidden; }
   .voice-chat:global(.leaving) { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; width: auto; pointer-events: none; }
   .panel-head { position: relative; height: 52px; flex-shrink: 0; padding: 0 16px; display: flex; align-items: center; font-size: 15px; font-weight: 600; border-bottom: 1px solid var(--line-soft); }

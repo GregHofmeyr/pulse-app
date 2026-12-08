@@ -26,6 +26,7 @@
   import { findWatch, stream } from '../lib/stream/stream.svelte'
   import { watchDisabledReason } from '../lib/stream/viewer'
   import { openFull, watchModeFor, watchStream } from '../lib/stream/viewer.svelte'
+  import { chipIn, rise } from '../lib/motion'
 
   let { channelId, onVoiceSettings = () => {} }: { channelId: string; onVoiceSettings?: () => void } = $props()
 
@@ -62,11 +63,11 @@
 </script>
 
 {#if shown}
-  <div class="band" class:ringing={!!ring && !inHere} role="region" aria-label="Call">
+  <div class="band" class:ringing={!!ring && !inHere} in:rise out:rise role="region" aria-label="Call">
     <div class="people">
       {#each roster as p (p.userId)}
         {@const lit = voice.speaking.has(p.userId) || soundboard.playing.has(p.userId)}
-        <button type="button" class="who" class:speaking={lit} class:pending={p.pending}
+        <button type="button" class="who" class:speaking={lit} class:pending={p.pending} in:chipIn out:chipIn
           aria-label={p.name} data-tip={p.name} oncontextmenu={(e) => openMenu(p.userId, e, e.currentTarget)}>
           <Avatar id={p.userId} name={p.name} size={34} />
           <SpeakingRing userId={p.userId} d={34} speaking={lit} place="band" />

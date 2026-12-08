@@ -106,3 +106,41 @@ describe('portalled pickers grow out of what opened them and close through a sta
     expect((s.match(/\bonClose\(\)/g) ?? []).length).toBe(0)
   })
 })
+
+describe('notices, the call band and the ring come in from where they live (#845 overnight)', () => {
+  it('the app notice slides down from the top, past its margin, and back up', () => {
+    const s = readFileSync(resolve(__dirname, 'routes/Shell.svelte'), 'utf8')
+    expect(s).toMatch(/<div class="toast notice" role="status" in:slideEdge=\{\{ side: 'top', past: 112 \}\} out:slideEdge=\{\{ side: 'top', past: 112 \}\}>/)
+  })
+
+  it("the clips notice slides up from the channel's bottom", () => {
+    expect(src('ClipsChannel')).toMatch(/<p class="toast notice" role="status" in:slideEdge=\{\{ side: 'bottom', past: 72 \}\} out:slideEdge=\{\{ side: 'bottom', past: 72 \}\}>/)
+  })
+
+  it('the call band opens its height under the header, and people join its roster as chips', () => {
+    const s = src('CallBand')
+    expect(s).toMatch(/<div class="band"[^>]*in:rise out:rise/)
+    expect(s).toMatch(/<button type="button" class="who"[^>]*in:chipIn out:chipIn/)
+  })
+
+  it('an incoming ring drops in and goes back up', () => {
+    const s = src('CallRingPopover')
+    expect(s).not.toMatch(/class="ring pop-in"/)
+    expect(s).toMatch(/<div class="ring" in:dropIn out:dropIn/)
+  })
+})
+
+describe('the replies panel slides in from the right once, not again on each thread (#845 overnight)', () => {
+  it.each(['TextChannel', 'ClipsChannel'])('%s', (name) => {
+    const s = src(name)
+    // the slide sits between the {#if} (opening) and the {#key} (switching threads), so only opening plays it
+    expect(s).toMatch(/\{#if repliesRoot\}\s*<div class="replies-slot" in:slideEdge=\{\{ side: 'right' \}\} out:slideEdge=\{\{ side: 'right' \}\}>\s*\{#key repliesRoot\.id\}/)
+    expect(s).toMatch(/\.replies-slot \{ position: absolute; top: 0; right: 0; bottom: 0; width: var\(--replies-w\); z-index: 3; \}/)
+  })
+})
+
+describe('the quotes leaderboard slides in from the right (#845 overnight)', () => {
+  it('in and out', () => {
+    expect(src('Leaderboard')).toMatch(/<div class="leaderboard" in:slideEdge=\{\{ side: 'right' \}\} out:slideEdge=\{\{ side: 'right' \}\}/)
+  })
+})

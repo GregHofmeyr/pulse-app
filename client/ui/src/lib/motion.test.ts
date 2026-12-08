@@ -385,3 +385,11 @@ describe('part 2 review fixes (#845)', () => {
     expect(onlyMarkedMoved(new Set(['r:b', 'r:x']), new Set(['r:x']), marked)).toBe(true)
   })
 })
+
+describe('slideEdge from the top (#845 overnight)', () => {
+  it('a top toast starts above its edge, past its margin', () => {
+    const { el } = withAnimate()
+    expect(slideEdge(el, { side: 'top', past: 112 }, IN).css!(0, 1)).toContain('translateY(calc(-100% - 112px))')
+    expect(slideEdge(el, { side: 'top' }, IN).css!(0, 1)).toContain('translateY(-100%)')
+  })
+})

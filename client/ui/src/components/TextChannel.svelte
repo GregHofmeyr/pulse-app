@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { rise, shouldRise } from '../lib/motion'
+  import { rise, shouldRise, slideEdge } from '../lib/motion'
   import { flushSync, onMount, tick, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { provideTrimHold } from '../lib/trimHold'
@@ -1036,9 +1036,11 @@
     onSchedule={schedule} scheduledCount={scheduledHere.length} onShowScheduled={() => (scheduledOpen = true)} />
   {/if}
   {#if repliesRoot}
-    {#key repliesRoot.id}
-      <RepliesPanel root={repliesRoot} serverId={serverId ?? ''} onClose={closeReplies} onEditQuote={() => (editingQuote = repliesRoot)} />
-    {/key}
+    <div class="replies-slot" in:slideEdge={{ side: 'right' }} out:slideEdge={{ side: 'right' }}>
+      {#key repliesRoot.id}
+        <RepliesPanel root={repliesRoot} serverId={serverId ?? ''} onClose={closeReplies} onEditQuote={() => (editingQuote = repliesRoot)} />
+      {/key}
+    </div>
   {/if}
   <!-- the quotes leaderboard (#410): a panel down the right, over the chat and the replies panel, under the header -->
   {#if leaderboardOpen && serverId}
@@ -1052,6 +1054,8 @@
   /* the replies panel sits on the right (RepliesPanel, absolutely placed); the channel keeps the rest */
   .chan { position: relative; --replies-w: min(380px, 45%); }
   .chan.with-replies { padding-right: var(--replies-w); }
+  /* the replies panel's box, which slides in from the right on opening only (#845; a thread switch re-keys inside it) */
+  .replies-slot { position: absolute; top: 0; right: 0; bottom: 0; width: var(--replies-w); z-index: 3; }
   .head { height: 52px; flex-shrink: 0; padding: 0 18px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--bg-3); color: var(--text-3); }
   .head { position: relative; }
   /* as the voice chat panel (#226): the replies panel's header, a close button at its end */

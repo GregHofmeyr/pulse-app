@@ -37,6 +37,7 @@
   import type { QuoteSpeaker } from '../lib/protocol/QuoteSpeaker'
   import type { SpeakerCount } from '../lib/protocol/SpeakerCount'
   import type { SteamHoursEntry } from '../lib/protocol/SteamHoursEntry'
+  import { slideEdge } from '../lib/motion'
 
   let { serverId, onOpen, onClose }: {
     serverId: string
@@ -288,7 +289,7 @@
   </div>
 {/snippet}
 
-<div class="leaderboard" role="dialog" aria-labelledby="{uid}-title" bind:this={panel} use:clickOutside={onClose}>
+<div class="leaderboard" in:slideEdge={{ side: 'right' }} out:slideEdge={{ side: 'right' }} role="dialog" aria-labelledby="{uid}-title" bind:this={panel} use:clickOutside={onClose}>
   <header class="top">
     <span class="trophy" aria-hidden="true"><Icon name="trophy" size={16} /></span>
     <h2 id="{uid}-title">Leaderboard</h2>
