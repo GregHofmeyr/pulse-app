@@ -24,6 +24,28 @@ export type PatchNotes = {
 }
 
 export const patchNotes: PatchNotes = {
+  id: '0.2.28',
+  version: '0.2.28',
+  date: '8 December 2026',
+  new: [
+    'Watch up to four streams at once: they all play side by side in the call, with sound',
+    'Click a stream to focus it: the other streams keep playing in the bar underneath, then everyone in the call. Click one to switch',
+    'Watch more streams straight from that bar without leaving the one you\'re focused on',
+    'Hide the bar to make the focused stream bigger (the hidden streams keep playing)',
+    'Every stream has its own mute button, and unmuting brings back the volume it had',
+  ],
+  fixes: [],
+  qol: [
+    'Full screen stays on when you switch to another stream',
+    'Stop the stream you\'re focused on and Pulse moves you to the next one you\'re watching',
+    'The mini-preview shows the stream you were focused on, with "+2" for the others. Its ✕ stops them all',
+    'At four streams, Watch tells you which stream it will stop to make room',
+  ],
+  message: 'Squad streams night 📺📺\nTell us how it runs with four 💜',
+}
+
+/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
+export const previousPatchNotes: PatchNotes | null = {
   id: '0.2.27',
   version: '0.2.27',
   date: '8 December 2026',
@@ -43,34 +65,4 @@ export const patchNotes: PatchNotes = {
     'Input gain is now a small trim: Pulse sets how loud you\'re sent',
   ],
   message: 'Louder, clearer voices 🎙️\nTell us how everyone sounds 💜',
-}
-
-/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
-export const previousPatchNotes: PatchNotes | null = {
-  id: '0.2.26',
-  version: '0.2.26',
-  date: '3 December 2026',
-  new: [
-    'Forward a build to a chat: it shows as a card that opens the build\'s page',
-    'The Skill Issue badge can now be earned. How? Figure it out 😏',
-    'If voice can\'t fix itself, a "Can\'t hear someone? Rejoin" button shows up',
-  ],
-  fixes: [
-    'A new build shows up in the builds list straight away, even while you\'re searching',
-    'In the forward picker the build\'s title is no longer hidden behind the search bar',
-    'Animated profile pictures and banners on cards play on hover on Linux',
-    'The launch animation is quicker, and still plays if you click away',
-  ],
-  qol: [
-    'Much less text everywhere: explanations moved into small ⓘ tips you can hover',
-    'Every on/off setting looks the same: name on the left, switch on the right',
-    'Buttons, tabs, titles, labels and error messages look the same across the app',
-    'Tabs that switch a panel share one look; picked options share another',
-    'Go Live\'s resolution and frame rate are quick pill buttons, and the arrow keys work in every row of pills',
-    'Dialogs close one way: Cancel, or the X when there\'s no Cancel',
-    'Video controls are easier to read over bright streams and clips',
-    'One loading spinner, one unread count and one LIVE badge everywhere',
-    'The volume mixer opens with only Calls expanded',
-  ],
-  message: 'Less reading, more Pulse ✨\nThanks for testing, keep the reports coming 💜',
 }
