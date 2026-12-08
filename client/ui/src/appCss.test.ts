@@ -128,10 +128,12 @@ describe('motion', () => {
     expect(off!.style.getPropertyPriority('animation')).toBe('important')
   })
 
-  it('the stream toast, which shows while you are in a game, uses the shared entrance (so it is exempt)', () => {
+  // #845: it slides with lib/motion's slideEdge, which checks "you're live" itself and just shows it then: a CSS
+  // animation would be frozen by the .streaming pause, leaving it out of sight
+  it('the stream toast, which shows while you are in a game, slides in by script, never a CSS animation', () => {
     const toast = readFileSync(resolve(__dirname, 'components/StreamToast.svelte'), 'utf8')
-    expect(toast.match(/class="toast (notice )?fade-in"/g)).toHaveLength(2)
-    expect(toast).not.toMatch(/animation:/)
+    expect(toast.match(/class="toast( notice)?"[^>]*in:slideEdge=/g)).toHaveLength(2)
+    expect(toast).not.toMatch(/animation:|fade-in|pop-in/)
   })
 })
 

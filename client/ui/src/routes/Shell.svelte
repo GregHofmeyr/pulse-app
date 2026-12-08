@@ -197,8 +197,6 @@
   // back to it from the mini-preview is the same full view, so what you opened stays open.
   const panels = $state({ left: false, right: false })
   const fullShown = $derived(callView.fullViews > 0)
-  // #845: a stream playing in the main area isn't relaid out every frame while a panel slides: only the panel moves
-  const videoOnScreen = $derived(fullShown || (activeChannel?.kind === 'voice' && stream.watching.some((w) => w.channelId === activeChannelId)))
   let hadFull = false
   $effect(() => {
     const has = !!callView.full || !!callView.own
@@ -437,6 +435,8 @@
   const activeServer = $derived(servers.find((s) => s.id === activeServerId) ?? null)
   const member = $derived(activeServerId ? isMember(app.state, activeServerId) : false)
   const activeChannel = $derived(activeChannelId ? app.state.channels[activeChannelId] : null)
+  // #845: a stream playing in the main area isn't relaid out every frame while a panel slides: only the panel moves
+  const videoOnScreen = $derived(fullShown || (activeChannel?.kind === 'voice' && stream.watching.some((w) => w.channelId === activeChannelId)))
   /** A DM or group call's stream in full view (#51), in place of the conversation: its streamer, while it's watched. */
   const convoFull = $derived.by(() => {
     const f = callView.full
