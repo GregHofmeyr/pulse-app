@@ -267,7 +267,7 @@
   {#if voice.stalled && inHere}<p class="error-text" role="alert">Your audio device stopped responding. Check it's connected, then rejoin.</p>{/if}
 
   {#if fullStreamer}
-    {#key fullStreamer}<FullView {channelId} streamer={fullStreamer} {serverId} {onMessage} {onVoiceSettings} />{/key}
+    <FullView {channelId} streamer={fullStreamer} {serverId} {onMessage} {onVoiceSettings} />
   {:else if ownFull}
     <FullView {channelId} streamer={meId} {serverId} {onMessage} {onVoiceSettings} mine />
   {:else}

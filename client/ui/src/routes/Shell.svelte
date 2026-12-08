@@ -987,7 +987,7 @@
       {:else if activeChannel?.kind === 'builds' && activeServerId && activeChannelId}
         {#key activeChannelId}<BuildsChannel channelId={activeChannelId} serverId={activeServerId} />{/key}
       {:else if convoFull && activeChannelId}
-        {#key activeChannelId + '/' + convoFull}<FullView channelId={activeChannelId} streamer={convoFull} serverId={null} onMessage={messageUser} onVoiceSettings={() => openSettings('voice')} />{/key}
+        {#key activeChannelId}<FullView channelId={activeChannelId} streamer={convoFull} serverId={null} onMessage={messageUser} onVoiceSettings={() => openSettings('voice')} />{/key}
       {:else if convoOwn && activeChannelId && app.state.me}
         {#key activeChannelId}<FullView channelId={activeChannelId} streamer={app.state.me.id} serverId={null} onMessage={messageUser} onVoiceSettings={() => openSettings('voice')} mine />{/key}
       {:else if activeChannel && activeChannelId}

@@ -70,3 +70,25 @@ describe('the full view bar', () => {
     expect(src).toMatch(/\.panel-toggle\[aria-pressed='true'\]:hover, \.tool\[aria-pressed='true'\]:hover \{ background: var\(--accent-strong\)/)
   })
 })
+
+// #62: the bar under the stream holds the other streams then the people: it scrolls sideways, never wraps or squeezes
+describe('the bar under the stream (#62)', () => {
+  it('scrolls sideways instead of wrapping, and hides when asked', () => {
+    const strip = getComputedStyle(el('<div data-probe class="strip $s"></div>'))
+    expect([strip.overflowX, strip.flexWrap, strip.flexShrink]).toEqual(['auto', 'nowrap', '0'])
+    expect(getComputedStyle(el('<div data-probe class="strip $s" hidden></div>')).display).toBe('none')
+  })
+
+  it("a bar stream is a fixed 16:9 tile that doesn't shrink", () => {
+    const tileSrc = readFileSync(resolve(__dirname, 'BarStreamTile.svelte'), 'utf8')
+    const css = compile(tileSrc, { filename: 'BarStreamTile.svelte', css: 'external', cssHash: () => scope }).css!.code
+    const style = document.createElement('style')
+    style.textContent = css
+    document.head.append(style)
+    const s = getComputedStyle(el('<div data-probe class="bar-stream $s"></div>'))
+    expect([s.flexGrow, s.flexShrink, s.flexBasis, s.overflow]).toEqual(['0', '0', '160px', 'hidden'])
+    expect(tileSrc).toMatch(/\.bar-stream \{[^}]*aspect-ratio: 16 \/ 9/)
+    const name = getComputedStyle(el('<span data-probe class="name $s"></span>'))
+    expect([name.overflow, name.textOverflow, name.whiteSpace]).toEqual(['hidden', 'ellipsis', 'nowrap'])
+  })
+})

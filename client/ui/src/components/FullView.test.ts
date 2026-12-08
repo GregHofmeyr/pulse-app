@@ -706,3 +706,103 @@ describe('chat strip and full screen (#63)', () => {
     expect(strip()).not.toBeNull()
   })
 })
+
+// #62: several streams: the bar under the focused one holds the other streams (watched first), then the people
+describe('the bar with several streams (#62)', () => {
+  const kim = { ...sam, id: 'U3', username: 'kim', display_name: 'kim' }
+  const jo = { ...sam, id: 'U4', username: 'jo', display_name: 'jo' }
+  const live = (id: string) => ({ ...samStream, user_id: id })
+  const KIM = { channelId: 'V1', streamer: 'U3' }
+  const fullscreenCalls = () => invoke.mock.calls.filter((c) => c[0] === 'set_fullscreen').map((c) => (c[1] as { on: boolean }).on)
+  const barTile = (id: string) => q(`.full-view .strip [data-bar-stream="${id}"]`)
+  const within = (el: HTMLElement | null, label: string) =>
+    [...(el?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label) as HTMLButtonElement | undefined
+
+  /** sam (focused) and kim watched, jo live but not watched; all four in the call. */
+  async function threeLive() {
+    app.state = applyReady(emptyState(), {
+      ...ready,
+      members: [{ server_id: 'S1', members: [me, sam, kim, jo].map((user) => ({ user, nickname: null })) }],
+      voice: [{ channel_id: 'V1', members: ['U1', 'U2', 'U3', 'U4'].map((user_id) => ({ user_id, flags })) }],
+      streams: [samStream, live('U3'), live('U4')],
+    })
+    cmp = mount(VoicePanel, { target: document.body, props: { channelId: 'V1', serverId: 'S1', onMessage: () => {}, onVoiceSettings: () => {} } })
+    await streamApi.watch('V1', 'U2')
+    await streamApi.watch('V1', 'U3')
+    openFull(SAM)
+    await settleTask()
+  }
+
+  it('the bar shows the other streams first, watched ones before the rest, then the people', async () => {
+    await threeLive()
+    const kids = [...q('.full-view .strip')!.children] as HTMLElement[]
+    expect(kids.slice(0, 2).map((k) => k.dataset.barStream)).toEqual(['U3', 'U4'])
+    expect(kids.slice(2).every((k) => k.classList.contains('slot'))).toBe(true)
+    expect(kids.length).toBe(6)
+    expect(barTile('U3')!.querySelector('video')).not.toBeNull()
+    expect(within(barTile('U4'), 'Watch')).toBeDefined()
+  })
+
+  it('Watch in the bar adds the stream without moving focus', async () => {
+    await threeLive()
+    within(barTile('U4'), 'Watch')!.click()
+    await settleTask()
+    expect(stream.watching.map((w) => w.streamer)).toEqual(['U2', 'U3', 'U4'])
+    expect(callView.full).toEqual(SAM)
+  })
+
+  it('clicking a watched stream in the bar focuses it, in the same full view', async () => {
+    await threeLive()
+    const view = q('.full-view')
+    barTile('U3')!.click()
+    await settleTask()
+    expect(callView.full).toEqual(KIM)
+    expect(q('.full-view')).toBe(view)
+    expect(q('.full-view .bar')!.textContent).toContain('kim')
+    expect(q('.full-view .stage video')).not.toBeNull()
+    // sam moved to the bar, still playing
+    expect(barTile('U2')!.querySelector('video')).not.toBeNull()
+  })
+
+  it('the mute button mutes that stream only, and unmutes it back', async () => {
+    await threeLive()
+    streamApi.setStreamVolume('U3', 150)
+    within(barTile('U3'), "Mute kim's stream")!.click()
+    flushSync()
+    expect(stream.volumes).toEqual({ U3: 0 })
+    within(barTile('U3'), "Unmute kim's stream")!.click()
+    flushSync()
+    expect(stream.volumes).toEqual({ U3: 150 })
+  })
+
+  it('Hide the bar hides it and its streams keep playing', async () => {
+    await threeLive()
+    const toggle = button('Hide the bar')!
+    expect(toggle.getAttribute('aria-pressed')).toBe('false')
+    toggle.click()
+    flushSync()
+    expect(q('.full-view .strip')!.hidden).toBe(true)
+    expect(barTile('U3')!.querySelector('video')).not.toBeNull()
+    expect(button('Show the bar')!.getAttribute('aria-pressed')).toBe('true')
+    button('Show the bar')!.click()
+    flushSync()
+    expect(q('.full-view .strip')!.hidden).toBe(false)
+  })
+
+  it('swapping focus keeps full screen', async () => {
+    await threeLive()
+    button('Full screen')!.click()
+    await settleTask()
+    openFull(KIM)
+    await settleTask()
+    expect(fullscreenCalls()).toEqual([true])
+    expect(q('.full-view.screen')).not.toBeNull()
+  })
+
+  it('right-click on a bar stream opens that streamer’s menu', async () => {
+    await threeLive()
+    barTile('U4')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    flushSync()
+    expect(q('[role="menu"]')).not.toBeNull()
+  })
+})

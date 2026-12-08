@@ -7,6 +7,7 @@
   import Select from './Select.svelte'
   import ParticipantMenu from './ParticipantMenu.svelte'
   import UserTile from './UserTile.svelte'
+  import BarStreamTile from './BarStreamTile.svelte'
   import { overlayShown } from '../lib/escape'
   import { menuPoint } from '../lib/participantMenu'
   import { app, clock } from '../lib/store.svelte'
@@ -22,11 +23,13 @@
   import { showOwnCapture } from '../lib/stream/ownCapture'
   import { findWatch, liveMediaTrack, stream, streamApi } from '../lib/stream/stream.svelte'
   import { hostVideo } from '../lib/stream/videoHost'
-  import { callView, closeFull, closeOwnFull } from '../lib/stream/viewer.svelte'
+  import { callView, closeFull, closeOwnFull, toggleBar } from '../lib/stream/viewer.svelte'
+  import { barStreams } from '../lib/stream/viewer'
   import { getFullPanels, PANEL_ID, PANEL_TOGGLE_ID } from '../lib/stream/fullPanels'
   import { watchWindowFocus, windowFocus } from '../lib/windowFocus.svelte'
 
-  // The parent keys this on the stream, so the props never change for one instance.
+  // #62: the parent keeps one instance while the focused stream changes (the bar's streams swap places with it), so
+  // what follows the stream follows the `streamer` prop; full screen and the bar stay as they were.
   // `mine` (#609): your own stream (`streamer` is you), larger or full screen, to check what you're sending (overlays,
   // the right window): the local capture, as your tile shows it. No watch behind it, so no quality, volume or Stop
   // watching.
@@ -48,12 +51,19 @@
   const roster = $derived(callRoster(app.state, serverId, channelId, selfVoice()))
   const volume = $derived(stream.volumes[streamer] ?? 100)
   let quality = $state<string | null>(untrack(() => findWatch(channelId, streamer)?.quality ?? 'auto'))
+  $effect.pre(() => {
+    const q = findWatch(channelId, streamer)?.quality ?? 'auto'
+    untrack(() => (quality = q))
+  })
+  /** #62: the other streams live here, watched ones first, for the bar under this one. */
+  const others = $derived(mine ? [] : barStreams(Object.keys(liveIn(app.state, channelId)), (s) => !!findWatch(channelId, s), streamer))
 
   // Shown here: the full layer (under Auto) and the diagnostics, also when coming back from the
   // mini-preview. Leaving sets the preview again: Back (`closeFull`) or the mini-preview, not a teardown
   // here (state read in a teardown is the old value).
   $effect(() => {
-    if (!mine) untrack(() => streamApi.setView(channelId, streamer, 'full'))
+    const [c, s] = [channelId, streamer]
+    if (!mine) untrack(() => streamApi.setView(c, s, 'full'))
   })
 
   // Your own stream (#609): the capture itself, as your tile's preview shows it.
@@ -234,6 +244,9 @@
           </button>
           <button type="button" class="tool" aria-label={screen ? 'Exit full screen' : 'Full screen'} data-tip={screen ? 'Exit full screen' : 'Full screen'}
             onclick={() => setScreen(!screen)}><Icon name="fullscreen" size={18} /></button>
+          <!-- #62: the bar under the stream (the other streams, then the people) can go, for a bigger stream -->
+          <button type="button" class="tool" aria-pressed={callView.barHidden} aria-label={callView.barHidden ? 'Show the bar' : 'Hide the bar'}
+            data-tip={callView.barHidden ? 'Show the bar' : 'Hide the bar'} onclick={toggleBar}><Icon name="panelBottom" size={18} /></button>
         </div>
         {#if !mine}<button type="button" class="btn btn-danger stop" onclick={stop}>Stop watching</button>{/if}
       </div>
@@ -257,7 +270,12 @@
     <StreamDiagOverlay kind={mine ? 'out' : 'in'} />
     {#if reconnecting}<div class="overlay" role="status">Reconnecting…</div>{/if}
   </div>
-  <div class="strip">
+  <!-- hidden, not removed (#62): the bar's streams keep playing while it's out of sight -->
+  <div class="strip" hidden={callView.barHidden}>
+    {#each others as o (o.streamer)}
+      <BarStreamTile {channelId} {serverId} streamer={o.streamer} watched={o.watched}
+        onMenu={(e, a) => (menu = { userId: o.streamer, ...menuPoint(e, a), opener: a })} />
+    {/each}
     {#each roster as entry (entry.userId)}
       <div class="slot"><UserTile {entry} {serverId} compact onMenu={(e, a) => (menu = e.type === 'click' && menu?.opener === a ? null : { userId: entry.userId, ...menuPoint(e, a), opener: a })} /></div>
     {/each}
@@ -323,7 +341,8 @@
   .screen .unfocus { cursor: default; }
   .host :global(video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
   .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: var(--video-chrome); color: var(--on-video); font-size: 18px; font-weight: 600; pointer-events: none; }
-  .strip { flex-shrink: 0; padding: 8px 12px; display: flex; gap: 8px; overflow-x: auto; background: var(--bg-1); border-top: 1px solid var(--bg-3); }
+  .strip { flex-shrink: 0; padding: 8px 12px; display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 8px; overflow-x: auto; background: var(--bg-1); border-top: 1px solid var(--bg-3); }
+  .strip[hidden] { display: none; }
   /* wide enough that its 16:9 tile holds the 36px avatar's ring box (#651) and the name */
   .slot { flex: 0 0 136px; }
 </style>

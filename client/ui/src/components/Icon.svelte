@@ -23,6 +23,8 @@
     screen: 'M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 21h8M12 17v4',
     star: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.2 6.5 20.2l1-6.2L3 9.6l6.2-.9z',
     volume: 'M11 5 6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7',
+    // a stream's mute (#62): the speaker crossed out
+    volumeOff: 'M11 5 6 9H3v6h3l5 4V5zM16 9l5 6M21 9l-5 6',
     clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
     chevron: 'm6 9 6 6 6-6',
     chevronLeft: 'm15 6-6 6 6 6',
@@ -31,6 +33,8 @@
     // a window with its left / right column marked: show or hide that side panel
     panelLeft: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16',
     panelRight: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM15 4v16',
+    // full view's bar under the stream (#62)
+    panelBottom: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 15h18',
     reply: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v4',
     // an eyedropper: pick your own colour
     eyedropper: 'M4 20l1-3 9.5-9.5 3 3L8 19zM14.5 6.5l3 3M15.5 5.5l1.8-1.8a2.1 2.1 0 0 1 3 3L18.5 8.5',
