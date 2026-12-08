@@ -103,6 +103,7 @@ const ALLOWED: Record<string, (Allowed | Palette)[]> = {
   'components/FullView.svelte': [{ uses: { '#000': 2 }, reason: VIDEO }],
   'components/StreamTile.svelte': [{ uses: { '#000': 2 }, reason: VIDEO }],
   'components/MiniPreview.svelte': [{ uses: { '#000': 2 }, reason: VIDEO }],
+  'components/BarStreamTile.svelte': [{ uses: { '#000': 2 }, reason: VIDEO }],
   'components/LiveCard.svelte': [{ uses: { '#000': 2 }, reason: VIDEO }],
   'components/GoLiveDialog.svelte': [{ uses: { '#000': 1 }, reason: VIDEO + ' (the preview)' }],
   'components/CropDialog.svelte': [{ uses: { '#000': 1 }, reason: VIDEO + ' (the image being cropped)' }],

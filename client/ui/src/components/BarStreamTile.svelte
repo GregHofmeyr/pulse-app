@@ -55,7 +55,7 @@
   .host { position: absolute; inset: 0; }
   .host :global(video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
   .cover { position: absolute; inset: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
-  .cover:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .cover:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
   .idle { position: absolute; inset: 0; display: grid; place-items: center; }
   .live-tag { position: absolute; top: 4px; left: 6px; }
   .watch { position: absolute; right: 6px; bottom: 6px; padding: 2px 10px; min-height: 0; font-size: 12px; }
@@ -63,6 +63,6 @@
     background: var(--video-chrome); color: var(--on-video); }
   .mute[aria-pressed='true'] { background: var(--danger, var(--video-chrome)); }
   .name { position: absolute; left: 6px; bottom: 4px; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px;
-    color: var(--on-video); text-shadow: 0 1px 2px #000; pointer-events: none; }
+    color: var(--on-video); text-shadow: 0 1px 2px var(--video-chrome-strong); pointer-events: none; }
   .bar-stream:not(.watched) .name { max-width: calc(100% - 80px); color: var(--text); text-shadow: none; }
 </style>
