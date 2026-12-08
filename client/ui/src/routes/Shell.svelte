@@ -63,6 +63,7 @@
   import { myServerTips, voice, voiceApi } from '../lib/voice.svelte'
   import { soundboard } from '../lib/soundboard.svelte'
   import { findWatch, followLiveFreeze, stream, streamApi } from '../lib/stream/stream.svelte'
+  import { reveal } from '../lib/motion'
   import { miniPick, pendingWatchReady } from '../lib/stream/viewer'
   import { callView, openFull } from '../lib/stream/viewer.svelte'
   import { PANEL_ID, PANEL_TOGGLE_ID, setFullPanels } from '../lib/stream/fullPanels'
@@ -196,6 +197,8 @@
   // back to it from the mini-preview is the same full view, so what you opened stays open.
   const panels = $state({ left: false, right: false })
   const fullShown = $derived(callView.fullViews > 0)
+  // #845: a stream playing in the main area isn't relaid out every frame while a panel slides: only the panel moves
+  const videoOnScreen = $derived(fullShown || (activeChannel?.kind === 'voice' && stream.watching.some((w) => w.channelId === activeChannelId)))
   let hadFull = false
   $effect(() => {
     const has = !!callView.full || !!callView.own
@@ -923,7 +926,7 @@
   </header>
 
   <div class="body" bind:this={bodyEl} use:narrowerThan={{ px: NARROW_BODY, set: (v) => (narrowBody = v) }}>
-    <aside id={PANEL_ID.left} class="panel side" hidden={hideLeft} bind:this={sidePanel} style:width="{fitted.left}px">
+    <aside id={PANEL_ID.left} class="panel side" use:reveal={{ side: 'left', hidden: hideLeft, space: !videoOnScreen }} bind:this={sidePanel} style:width="{fitted.left}px">
       <div class="panel-head">
         {#if activeServer && renamingServerId === activeServer.id}
           {@const sid = activeServer.id}
@@ -1021,7 +1024,7 @@
     <!-- one line: nothing but the list inside, so an empty wrapper (Home) matches :empty and takes no gap. A saved
          width, or one narrowed to fit the window (the main area keeps its least width), reaches the list as --right-w;
          otherwise each list keeps its own default. -->
-    <div id={PANEL_ID.right} class="right-panel" hidden={hideRight} bind:this={rightPanel} style:--right-w={rightSaved === null && !tabbed && fitted.right >= rightDefault ? null : `${fitted.right}px`}>{#if rightKind}{#if rightTabs.length > 1}<RightViewTabs views={rightTabs} current={rightKind} width={fitted.right} panelId={RIGHT_VIEW_ID} onPick={(id) => chooseRightView(rightPlace, id)} />{/if}<div class="right-view" id={RIGHT_VIEW_ID} tabindex="-1" role={rightTabs.length > 1 ? 'tabpanel' : undefined} aria-labelledby={rightTabs.length > 1 ? `right-tab-${rightKind}` : undefined}>{#if rightKind === 'search'}<SearchResults />{:else if rightKind === 'chat' && activeChannelId}<aside class="voice-chat fade-in" aria-label="Chat" onanimationend={(e) => e.currentTarget.classList.remove('fade-in')} out:exitFade onoutrostart={(e) => e.currentTarget.classList.add('leaving')}>{#key activeChannelId}<TextChannel channelId={activeChannelId} serverId={activeServerId} panel={{ onClose: closeChat, shown: chatOnScreen }} />{/key}</aside>{:else if rightKind === 'build'}<PinnedBuild />{:else if activeServerId}<MemberList serverId={activeServerId} onMessage={messageUser} />{:else if activeChannel?.kind === 'group' && activeChannelId}<GroupMembers channelId={activeChannelId} onMessage={messageUser} />{/if}</div>{/if}</div>
+    <div id={PANEL_ID.right} class="right-panel" use:reveal={{ side: 'right', hidden: hideRight, space: !videoOnScreen }} bind:this={rightPanel} style:--right-w={rightSaved === null && !tabbed && fitted.right >= rightDefault ? null : `${fitted.right}px`}>{#if rightKind}{#if rightTabs.length > 1}<RightViewTabs views={rightTabs} current={rightKind} width={fitted.right} panelId={RIGHT_VIEW_ID} onPick={(id) => chooseRightView(rightPlace, id)} />{/if}<div class="right-view" id={RIGHT_VIEW_ID} tabindex="-1" role={rightTabs.length > 1 ? 'tabpanel' : undefined} aria-labelledby={rightTabs.length > 1 ? `right-tab-${rightKind}` : undefined}>{#if rightKind === 'search'}<SearchResults />{:else if rightKind === 'chat' && activeChannelId}<aside class="voice-chat fade-in" aria-label="Chat" onanimationend={(e) => e.currentTarget.classList.remove('fade-in')} out:exitFade onoutrostart={(e) => e.currentTarget.classList.add('leaving')}>{#key activeChannelId}<TextChannel channelId={activeChannelId} serverId={activeServerId} panel={{ onClose: closeChat, shown: chatOnScreen }} />{/key}</aside>{:else if rightKind === 'build'}<PinnedBuild />{:else if activeServerId}<MemberList serverId={activeServerId} onMessage={messageUser} />{:else if activeChannel?.kind === 'group' && activeChannelId}<GroupMembers channelId={activeChannelId} onMessage={messageUser} />{/if}</div>{/if}</div>
   </div>
 </div>
 <StreamToast />
@@ -1141,12 +1144,12 @@
   .panel { border-radius: var(--radius); overflow: hidden; }
   .side { width: 264px; flex-shrink: 0; background: var(--bg-1); display: flex; flex-direction: column; }
   /* hidden, not removed: what the panels hold (an open menu, a draft) survives full view */
-  .side[hidden] { display: none; }
+  .side:global([hidden]) /* set by use:reveal (#845) */ { display: none; }
   /* a real box (aria-controls points at it; a display:contents one leaves the accessibility tree) */
   /* the switcher (#638) over the view; the view sets the column's width (the switcher's row adds none) */
   .right-panel { position: relative; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; min-height: 0; }
   .right-view { position: relative; flex: 1; display: flex; min-height: 0; outline: none; }
-  .right-panel[hidden], .right-panel:empty { display: none; }
+  .right-panel:global([hidden]), .right-panel:empty { display: none; }
   /* a voice channel's chat (#226): a right column like the search results, holding the channel view; it fades in
      (.fade-in, dropped once done so its will-change doesn't hold a layer: not under reduced motion, while streaming or
      unfocused) and fades out (exitFade, under the same rules, #230) laid over the column, so what takes its place

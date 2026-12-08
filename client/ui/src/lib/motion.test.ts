@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { chipIn, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { chipIn, reveal, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -100,5 +100,66 @@ describe('isFresh', () => {
     const now = Date.parse('2026-12-08T15:00:10Z')
     expect(isFresh('2026-12-08T15:00:05Z', now)).toBe(true)
     expect(isFresh('2026-12-08T14:59:00Z', now)).toBe(false)
+  })
+})
+
+describe('reveal: a panel shown and hidden in place (#845)', () => {
+  const panel = () => {
+    const el = document.createElement('aside')
+    let finish: () => void = () => {}
+    const calls: Keyframe[][] = []
+    const animate = vi.fn((frames: Keyframe[]) => {
+      calls.push(frames)
+      const finished = new Promise<void>((r) => (finish = r))
+      return { cancel: () => {}, finished }
+    })
+    Object.assign(el, { animate })
+    return { el, calls, done: () => finish() }
+  }
+
+  it('starts hidden or shown as asked, and slides in from its edge', () => {
+    const { el, calls } = panel()
+    const r = reveal(el, { side: 'right', hidden: true })
+    expect(el.hidden).toBe(true)
+    r.update({ side: 'right', hidden: false })
+    expect(el.hidden).toBe(false)
+    expect(calls[0][0].translate).toBe('100% 0')
+  })
+
+  it('stays hidden until its exit has played, and a show mid-exit wins', async () => {
+    const { el, done } = panel()
+    const r = reveal(el, { side: 'left', hidden: false })
+    r.update({ side: 'left', hidden: true })
+    expect(el.hidden).toBe(false)
+    r.update({ side: 'left', hidden: false })
+    done()
+    await Promise.resolve(); await Promise.resolve()
+    expect(el.hidden).toBe(false)
+  })
+
+  it('makes room on the side away from its edge, unless told not to', () => {
+    const { el, calls } = panel()
+    Object.defineProperty(el, 'offsetWidth', { value: 240 })
+    const r = reveal(el, { side: 'left', hidden: true })
+    r.update({ side: 'left', hidden: false })
+    expect(calls[0][0].marginRight).toBe('-240px')
+    r.update({ side: 'left', hidden: true, space: false })
+    r.update({ side: 'left', hidden: false, space: false })
+    expect(calls.at(-1)![0].marginRight).toBeUndefined()
+  })
+
+  it('without motion it just shows and hides', () => {
+    const el = document.createElement('aside')
+    const r = reveal(el, { side: 'right', hidden: false })
+    r.update({ side: 'right', hidden: true })
+    expect(el.hidden).toBe(true)
+  })
+})
+
+describe('slideEdge space', () => {
+  it('a left panel gives back its room on its right', () => {
+    const { el } = withAnimate()
+    Object.defineProperty(el, 'offsetWidth', { value: 200 })
+    expect(slideEdge(el, { side: 'left', space: true }, IN).css!(0, 1)).toContain('margin-right: -200px')
   })
 })

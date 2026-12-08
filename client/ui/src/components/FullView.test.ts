@@ -460,12 +460,11 @@ describe('chat strip and full screen (#63)', () => {
     expect(JSON.parse(localStorage.getItem('pulse.voiceChat')!)).toEqual({ open: false })
   })
 
-  it('opens already open when the chat was left open, fading in', async () => {
+  it('opens already open when the chat was left open, with full view rather than sliding in after it (#845)', async () => {
     openChatFromStorage()
     await fullOnSam()
     expect(strip()).not.toBeNull()
-    // app.css: no animation under reduced motion
-    expect(strip()!.classList.contains('fade-in')).toBe(true)
+    expect(strip()!.classList.contains('fade-in')).toBe(false)
   })
 
   it("the strip's close button closes it and hands the focus to the toggle", async () => {

@@ -90,10 +90,60 @@ export function slideEdge(node: Element, p: { side: 'left' | 'right' | 'bottom';
   const size = p.side === 'bottom' ? el.offsetHeight : el.offsetWidth
   const axis = p.side === 'bottom' ? 'Y' : 'X'
   const sign = p.side === 'left' ? -1 : 1
-  const margin = p.side === 'left' ? 'margin-left' : p.side === 'right' ? 'margin-right' : 'margin-bottom'
+  // the room is given back on the side away from its edge, so its far edge stays against what's beside it
+  const margin = p.side === 'left' ? 'margin-right' : p.side === 'right' ? 'margin-left' : 'margin-top'
   return {
     ...timing(o),
     css: (t, u) => `transform: translate${axis}(${sign * u * 100}%);${p.space && size ? ` ${margin}: ${-u * size}px;` : ''}`,
+  }
+}
+
+type Reveal = { side: 'left' | 'right'; hidden: boolean; space?: boolean }
+const awayMargin = (side: 'left' | 'right') => (side === 'left' ? 'marginRight' : 'marginLeft')
+
+/** A panel shown and hidden in place (the shell's columns): the action owns its `hidden`, so it can slide in from its
+ *  edge and slide back out before it goes. `space` as for slideEdge. A toggle mid-move wins: the old move is dropped. */
+export function reveal(node: HTMLElement, p: Reveal) {
+  let want = p.hidden
+  let running: Animation | null = null
+  node.hidden = want
+  const frames = (q: Reveal): [Keyframe, Keyframe] => {
+    const off: Keyframe = { translate: `${q.side === 'left' ? -100 : 100}% 0` }
+    const on: Keyframe = { translate: '0% 0' }
+    if (q.space !== false) {
+      off[awayMargin(q.side)] = `${-node.offsetWidth}px`
+      on[awayMargin(q.side)] = '0px'
+    }
+    return [off, on]
+  }
+  return {
+    update(q: Reveal) {
+      if (q.hidden === want) return
+      want = q.hidden
+      running?.cancel()
+      running = null
+      if (!mayMove(node)) {
+        node.hidden = want
+        return
+      }
+      if (!want) {
+        node.hidden = false
+        running = node.animate(frames(q), { duration: DUR_SLIDE, easing: EASE })
+        return
+      }
+      const [off, on] = frames(q)
+      const a = node.animate([on, off], { duration: DUR_EXIT_MOVE, easing: EASE_EXIT, fill: 'forwards' })
+      running = a
+      a.finished.then(() => {
+        if (running !== a) return
+        running = null
+        node.hidden = true
+        a.cancel()
+      }, () => {})
+    },
+    destroy() {
+      running?.cancel()
+    },
   }
 }
 

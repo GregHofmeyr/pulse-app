@@ -14,7 +14,7 @@
   import { chatBadge } from '../lib/conversations'
   import { fitStrip, STRIP } from '../lib/columns'
   import { columns, resetColumn, setColumn } from '../lib/columns.svelte'
-  import { exitFade } from '../lib/exit'
+  import { slideEdge } from '../lib/motion'
   import { api } from '../lib/tauri'
   import { setVoiceChat, STRIP_ID, STRIP_TOGGLE_ID, toggleVoiceChat, voiceChat } from '../lib/voiceChat.svelte'
   import { callRoster, displayName, liveIn } from '../lib/selectors'
@@ -291,8 +291,10 @@
   {#if chatShown}
     <!-- fades in and out as the stage's chat panel does (not under reduced motion, while live or unfocused); leaving,
          it lies over the stream's edge so the stream takes the room back at once -->
-    <aside id={STRIP_ID} class="side-chat fade-in" aria-label="Chat" style:width="{strip.width}px" bind:this={stripEl}
-      onanimationend={(e) => e.currentTarget.classList.remove('fade-in')} out:exitFade onoutrostart={(e) => e.currentTarget.classList.add('leaving')}>
+    <!-- #845: slides in from the right edge and back out; the stream beside it snaps (it's playing: never relaid out
+         every frame), the strip lies over it while it leaves -->
+    <aside id={STRIP_ID} class="side-chat" aria-label="Chat" style:width="{strip.width}px" bind:this={stripEl}
+      in:slideEdge={{ side: 'right' }} out:slideEdge={{ side: 'right' }} onoutrostart={(e) => e.currentTarget.classList.add('leaving')}>
       <TextChannel {channelId} {serverId} panel={{ onClose: closeChat, shown: true }} />
     </aside>
   {/if}
