@@ -24,6 +24,29 @@ export type PatchNotes = {
 }
 
 export const patchNotes: PatchNotes = {
+  id: '0.2.27',
+  version: '0.2.27',
+  date: '8 December 2026',
+  new: [
+    'Voices are louder and clearer: everyone is heard at a fuller, more even level',
+    'Your mic now evens out your own voice before it\'s sent, so you sound right from your first word',
+    'Harsh "s" sounds are softened (part of Voice clarity EQ)',
+    'Type recent: in the quick switcher (Ctrl+K) to see your newest mentions, replies and messages',
+  ],
+  fixes: [
+    'Bug reports name the mic you picked in Settings, even when you\'re not in a call',
+    'A recorded mic sample remembers which mic and settings it was made with',
+  ],
+  qol: [
+    'Automatic gain control is now on for everyone. You can still turn it off in Voice settings',
+    'Voice clarity EQ trims boominess more and adds a touch more clarity',
+    'Input gain is now a small trim: Pulse sets how loud you\'re sent',
+  ],
+  message: 'Louder, clearer voices 🎙️\nTell us how everyone sounds 💜',
+}
+
+/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
+export const previousPatchNotes: PatchNotes | null = {
   id: '0.2.26',
   version: '0.2.26',
   date: '3 December 2026',
@@ -50,23 +73,4 @@ export const patchNotes: PatchNotes = {
     'The volume mixer opens with only Calls expanded',
   ],
   message: 'Less reading, more Pulse ✨\nThanks for testing, keep the reports coming 💜',
-}
-
-/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
-export const previousPatchNotes: PatchNotes | null = {
-  id: '0.2.25',
-  version: '0.2.25',
-  date: '1 December 2026',
-  new: [],
-  fixes: [
-    'Profiles open smoothly on Linux: name effects, animated banners and avatars play for a few seconds, then rest. Hover to play them again',
-    'Speaking rings on Linux stay lit but still while someone talks, so voice uses far less CPU',
-    'In a narrow window the call buttons fit and click where they look, and Go Live turns into an icon',
-    'The side columns make room in a small window, so the voice stage never gets squeezed',
-    'Invite cards shine for a moment, then rest',
-  ],
-  qol: [
-    'F1, Sports and the Podium Prophet and Squad Win badges are gone, to keep Pulse focused',
-  ],
-  message: 'Smoother on Linux 🐧\nAnd a tidier Pulse',
 }
