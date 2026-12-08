@@ -53,13 +53,15 @@ export function clickOutside(node: HTMLElement, onOutside: (e: Event) => void) {
   let cb = onOutside
   const own = pressedToggle
   const down = (e: PointerEvent) => {
+    // on its way out (Svelte makes a leaving element inert): it's closed already
+    if (node.inert) return
     const t = e.target as Element
     if (within(node, t)) return
     if (own && own.contains(t)) return
     cb(e)
   }
   const key = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return
+    if (e.key !== 'Escape' || node.inert) return
     // handled: what sits under the menu (e.g. the full view) leaves it alone
     e.preventDefault()
     cb(e)

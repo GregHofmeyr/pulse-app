@@ -628,7 +628,7 @@
       onpointerenter={() => (chatHover = c.id)} onpointerleave={() => { if (chatHover === c.id) chatHover = null }}
       onclick={() => onOpenChat(c.id)}>
       <Icon name="message" size={14} />
-      {#if badge.mentions}<span class="count-pill chat-pill" in:pillIn out:pillIn use:bumpOnRise={badge.mentions}>{badge.mentions}</span>{:else if badge.unread}<span class="chat-dot"></span>{/if}
+      {#if badge.mentions}<span class="count-pill chat-pill" in:pillIn use:bumpOnRise={badge.mentions}>{badge.mentions}</span>{:else if badge.unread}<span class="chat-dot"></span>{/if}
     </button>
   {/if}
   {/if}

@@ -324,6 +324,8 @@
   .chan.with-replies { padding-right: var(--replies-w); }
   /* the replies panel's box, which slides in from the right on opening only (#845; a thread switch re-keys inside it) */
   .replies-slot { position: absolute; top: 0; right: 0; bottom: 0; width: var(--replies-w); z-index: 3; }
+  /* the slot is already the panel's width: `--replies-w` is a % of the chat, so it mustn't apply again inside it (review) */
+  .replies-slot > :global(.replies-panel) { width: 100%; }
   /* the feed and the filters panel side by side; the feed gives way (the panel keeps its width) */
   .body { flex: 1; display: flex; min-height: 0; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }

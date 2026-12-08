@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { settleThenGrow, pillIn, removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { noteBox, settleThenGrow, pillIn, removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -339,8 +339,8 @@ describe('closeBack: a portalled popover closes at once; a stand-in plays its ex
   })
 
   it('with motion it closes at once too (nothing can post twice or close a reopened one); a copy shrinks in its place, then goes', async () => {
-    const parent = document.body.appendChild(document.createElement('div'))
-    const el = parent.appendChild(document.createElement('div'))
+    // portalled: a child of the body, as `use:portal` leaves it
+    const el = document.body.appendChild(document.createElement('div'))
     el.id = 'pop'
     el.innerHTML = '<input id="field"><div class="scroll"></div>'
     ;(el.querySelector('input') as HTMLInputElement).value = 'typed'
@@ -352,7 +352,7 @@ describe('closeBack: a portalled popover closes at once; a stand-in plays its ex
     closeBack(el, null, done)
     closeBack(el, null, done)
     expect(done).toHaveBeenCalledTimes(1)
-    const ghost = parent.firstElementChild as HTMLElement
+    const ghost = document.body.lastElementChild as HTMLElement
     expect(ghost).not.toBe(el)
     expect(ghost.inert).toBe(true)
     expect(ghost.getAttribute('aria-hidden')).toBe('true')
@@ -362,8 +362,39 @@ describe('closeBack: a portalled popover closes at once; a stand-in plays its ex
     expect(animate).toHaveBeenCalledTimes(1)
     await Promise.resolve()
     await Promise.resolve()
-    expect(parent.children.length).toBe(0)
-    parent.remove()
+    expect(ghost.isConnected).toBe(false)
+  })
+
+  it('a popover that isn\'t portalled: its copy is drawn over the page, so its parent going can\'t take it (review)', () => {
+    const parent = document.body.appendChild(document.createElement('div'))
+    const el = parent.appendChild(document.createElement('div'))
+    const animate = vi.fn(() => ({ cancel: () => {}, finished: new Promise(() => {}) }))
+    Object.assign(el, { animate })
+    const realClone = el.cloneNode.bind(el)
+    vi.spyOn(el, 'cloneNode').mockImplementation((deep?: boolean) => Object.assign(realClone(deep) as HTMLElement, { animate }))
+    closeBack(el, null, () => parent.remove())
+    const ghost = document.body.lastElementChild as HTMLElement
+    expect(ghost.inert).toBe(true)
+    expect(ghost.style.position).toBe('fixed')
+    ghost.remove()
+  })
+})
+
+describe('overnight review fixes (#845)', () => {
+  it('chipIn ends at the chip\'s own right margin, not 0', () => {
+    const el = document.body.appendChild(document.createElement('span'))
+    el.style.marginRight = '6px'
+    Object.assign(el, { animate: () => {} })
+    const t = chipIn(el, {}, IN)
+    expect(t.css!(1, 0)).toContain('margin-right: 6px')
+    el.remove()
+  })
+
+  it('noteBox keeps a box measured earlier, and ignores an empty one', () => {
+    noteBox('k', { left: 1, top: 2, width: 30, height: 40 })
+    expect(takeSource('k')).toEqual({ left: 1, top: 2, width: 30, height: 40 })
+    noteBox('k', { left: 0, top: 0, width: 0, height: 0 })
+    expect(takeSource('k')).toBeNull()
   })
 })
 

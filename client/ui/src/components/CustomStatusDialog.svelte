@@ -105,7 +105,7 @@
           <button type="button" class="wipe" aria-label="Clear the text and emoji" data-tip="Clear" disabled={busy} onclick={() => { text = ''; emoji = null }}><Icon name="x" size={14} /></button>
         {/if}
       </div>
-      {#if problem}<p class="error-text" in:rise out:rise role="alert">{problem}</p>{:else if error}<p class="error-text" role="alert">{error}</p>{/if}
+      {#if problem}<p class="error-text" in:rise role="alert">{problem}</p>{:else if error}<p class="error-text" role="alert">{error}</p>{/if}
       <label class="clear-after">
         <span>Clear after</span>
         <Select size="sm" label="Clear after" value={clearAfter} disabled={busy} onchange={(v) => (clearAfter = v ?? 'never')}

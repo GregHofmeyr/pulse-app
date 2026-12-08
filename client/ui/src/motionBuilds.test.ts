@@ -171,7 +171,8 @@ describe('mention counts pop in and bump as they go up; toggles bounce on (#845 
     ['ConversationList DM', () => src('ConversationList'), 'badge'],
     ['QuoteItem trophy', () => src('QuoteItem'), 'line.awards'],
   ])('%s', (_name, file, n) => {
-    expect(file()).toContain(`in:pillIn out:pillIn use:bumpOnRise={${n}}`)
+    // (no outro where an unread dot takes the pill's place: they'd show together, review)
+    expect(file()).toMatch(new RegExp(`in:pillIn (out:pillIn )?use:bumpOnRise=\\{${n.replace(/[()]/g, '\\$&')}\\}`))
   })
 
   it('the GIF star and the quote award bounce as they turn on', () => {
@@ -194,7 +195,8 @@ describe('the reaction row opens and closes its height (#846)', () => {
 
 describe('back from full view, the stream shrinks into its grid tile (#846)', () => {
   it('full view notes its stage as it goes; the tile that mounts for that stream grows from it once placed', () => {
-    expect(src('FullView')).toMatch(/return \(\) => noteSource\(`back:\$\{key\}`, el\)/)
+    // measured while on screen: the stage is out of the page by the time the cleanup runs (review)
+    expect(src('FullView')).toContain('noteBox(`back:${key}`, el.isConnected ? box() : last)')
     expect(src('StreamTile')).toMatch(/settleThenGrow\(el, takeSource\(`back:\$\{channelId\}:\$\{streamer\}`\)\)/)
   })
 })
@@ -298,7 +300,7 @@ describe('inline errors open their height instead of snapping in (#845 overnight
     const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = resolve(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.svelte') ? [p] : [] })
     const offenders: string[] = []
     for (const f of [...walk(resolve(__dirname, 'components')), ...walk(resolve(__dirname, 'routes'))]) {
-      for (const m of readFileSync(f, 'utf8').matchAll(/\{#if [^}]*\}<p class="error-text"([^>]*)>/g)) if (!m[1].includes('in:rise out:rise')) offenders.push(`${f}: ${m[0]}`)
+      for (const m of readFileSync(f, 'utf8').matchAll(/\{#if [^}]*\}<p class="error-text"([^>]*)>/g)) if (!m[1].includes('in:rise')) offenders.push(`${f}: ${m[0]}`)
     }
     expect(offenders).toEqual([])
   })

@@ -14,7 +14,7 @@
   import { chatBadge } from '../lib/conversations'
   import { fitStrip, STRIP } from '../lib/columns'
   import { columns, resetColumn, setColumn } from '../lib/columns.svelte'
-  import { growFrom, noteSource, slideEdge, takeSource } from '../lib/motion'
+  import { growFrom, noteBox, slideEdge, takeSource } from '../lib/motion'
   import { api } from '../lib/tauri'
   import { setVoiceChat, STRIP_ID, STRIP_TOGGLE_ID, toggleVoiceChat, voiceChat } from '../lib/voiceChat.svelte'
   import { callRoster, displayName, liveIn } from '../lib/selectors'
@@ -210,7 +210,12 @@
     const el = stage
     if (!el) return
     growFrom(el, takeSource(key))
-    return () => noteSource(`back:${key}`, el)
+    // measured while it's on screen: by the time this cleanup runs on close, the stage is already out of the page (review)
+    const box = () => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } }
+    let last = box()
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { last = box() })
+    ro?.observe(el)
+    return () => { ro?.disconnect(); noteBox(`back:${key}`, el.isConnected ? box() : last) }
   })
   /** Right-click on the stream: the streamer's menu, as on their grid tile. */
   function streamMenu(e: MouseEvent) {

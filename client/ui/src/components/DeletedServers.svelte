@@ -54,8 +54,8 @@
   $effect.pre(() => see((items ?? []).map((d) => d.server.id)))
 
   async function restore(d: DeletedServer) {
-    markMotion([`gone:${d.server.id}`])
     if (busy) return
+    markMotion([`gone:${d.server.id}`])
     busy = true
     error = ''
     try {

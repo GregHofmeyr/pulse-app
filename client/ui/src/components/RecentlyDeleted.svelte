@@ -56,8 +56,8 @@
   $effect.pre(() => see((items ?? []).map((d) => d.channel.id)))
 
   async function act(d: DeletedChannel, run: (id: string) => Promise<unknown>) {
-    markMotion([`gone:${d.channel.id}`])
     if (busy) return
+    markMotion([`gone:${d.channel.id}`])
     busy = true
     error = ''
     note = ''

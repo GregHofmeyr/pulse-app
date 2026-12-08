@@ -1056,6 +1056,8 @@
   .chan.with-replies { padding-right: var(--replies-w); }
   /* the replies panel's box, which slides in from the right on opening only (#845; a thread switch re-keys inside it) */
   .replies-slot { position: absolute; top: 0; right: 0; bottom: 0; width: var(--replies-w); z-index: 3; }
+  /* the slot is already the panel's width: `--replies-w` is a % of the chat, so it mustn't apply again inside it (review) */
+  .replies-slot > :global(.replies-panel) { width: 100%; }
   .head { height: 52px; flex-shrink: 0; padding: 0 18px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--bg-3); color: var(--text-3); }
   .head { position: relative; }
   /* as the voice chat panel (#226): the replies panel's header, a close button at its end */

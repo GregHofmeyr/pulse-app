@@ -203,9 +203,11 @@ export function chipIn(node: Element, p: { on?: boolean } = {}, o: Dir = {}): Tr
   const w = (node as HTMLElement).offsetWidth
   const parent = node.parentElement
   const gap = (parent && parseFloat(getComputedStyle(parent).columnGap)) || 0
+  // its own right margin too, so it ends where its CSS puts it instead of jumping out by that much (review)
+  const own = parseFloat(getComputedStyle(node).marginRight) || 0
   return {
     ...timing(o),
-    css: (_t, u) => `transform: translateX(${-14 * u}px); margin-right: ${-u * (w + gap)}px; clip-path: inset(0 ${u * 100}% 0 0);`,
+    css: (_t, u) => `transform: translateX(${-14 * u}px); margin-right: ${own - u * (w + gap + own)}px; clip-path: inset(0 ${u * 100}% 0 0);`,
   }
 }
 
@@ -240,6 +242,10 @@ export function noteSource(key: string, el: Element | null | undefined): void {
   if (!el) return
   const r = el.getBoundingClientRect()
   notes.set(key, { rect: { left: r.left, top: r.top, width: r.width, height: r.height }, at: Date.now() })
+}
+/** As `noteSource`, from a box measured earlier: for an element that's already gone when it's noted (review). */
+export function noteBox(key: string, rect: Box | null | undefined): void {
+  if (rect && rect.width && rect.height) notes.set(key, { rect, at: Date.now() })
 }
 export function takeSource(key: string): Box | null {
   const n = notes.get(key)
@@ -351,7 +357,13 @@ export function closeBack(node: HTMLElement | null | undefined, from: Element | 
   if (!node || !node.isConnected || !mayMove(node)) return done()
   closing.add(node)
   const ghost = standIn(node)
-  node.after(ghost)
+  if (node.parentElement === document.body) node.after(ghost)
+  else {
+    // not portalled: its parent's branch would take the copy with it, so it's drawn over the page where it was (review)
+    const r = node.getBoundingClientRect()
+    Object.assign(ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', right: 'auto', bottom: 'auto', zIndex: '1000' })
+    document.body.append(ghost)
+  }
   done()
   void popBack(ghost, from).then(() => ghost.remove())
 }
