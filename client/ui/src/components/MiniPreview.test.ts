@@ -208,6 +208,32 @@ describe('a DM or group call stream in the shell (#51)', () => {
     expect(q('.mini-preview')).toBeNull()
   })
 
+  it('#62: two streams in the call: after Back the mini-preview shows the focused one over the conversation, +1', async () => {
+    app.state = applyReady(emptyState(), {
+      ...ready,
+      channels: [...ready.channels, { id: 'D1', server_id: null, kind: 'group', name: null, position: 0 }],
+      dm_members: [{ channel_id: 'D1', user_ids: ['U1', 'U2', 'U3'] }],
+      members: [{ server_id: 'S1', members: [me, sam, { ...sam, id: 'U3', username: 'kim', display_name: 'kim' }].map((user) => ({ user, nickname: null })) }],
+      voice: [{ channel_id: 'D1', members: ['U1', 'U2', 'U3'].map((user_id) => ({ user_id, flags })) }],
+      streams: [dmStream, { ...dmStream, user_id: 'U3' }],
+      calls: [{ id: 'C1', channel_id: 'D1', started_by: 'U2', started_at: '2026-10-26T10:00:00Z', line_id: null }],
+    } as Ready)
+    mountShell()
+    goTo('D1')
+    await streamApi.watch('D1', 'U3')
+    await streamApi.watch('D1', 'U2')
+    openFull({ channelId: 'D1', streamer: 'U3' })
+    await settleTask()
+    // the other stream plays in the bar
+    expect(q('.full-view .strip [data-bar-stream="U2"] video')).not.toBeNull()
+    ;[...document.querySelectorAll<HTMLButtonElement>('.full-view button')].find((b) => b.textContent?.trim() === 'Back')!.click()
+    await settleTask()
+    expect(q('.full-view')).toBeNull()
+    expect(q('.mini-preview .more')!.textContent!.trim()).toBe('+1')
+    expect(q('.mini-preview .host video')).not.toBeNull()
+    expect(stream.watching).toHaveLength(2)
+  })
+
   it('the_stream_ending_closes_full_view_and_shows_the_conversation', async () => {
     mountShell()
     goTo('D1')
@@ -452,5 +478,64 @@ describe('mini-preview', () => {
     flushSync()
     expect(mini.classList.contains('dragging')).toBe(false)
     expect(capture).not.toHaveBeenCalled()
+  })
+})
+
+// #62: several streams watched: the mini-preview shows one (focused, else the one it showed, else the newest), says how
+// many more there are, and its ✕ stops them all
+describe('mini-preview with several streams (#62)', () => {
+  const kim = { ...sam, id: 'U3', username: 'kim', display_name: 'kim' }
+  beforeEach(() => {
+    app.state = applyReady(emptyState(), {
+      ...ready,
+      members: [{ server_id: 'S1', members: [me, sam, kim].map((user) => ({ user, nickname: null })) }],
+      voice: [{ channel_id: 'V1', members: ['U1', 'U2', 'U3'].map((user_id) => ({ user_id, flags })) }],
+      streams: [samStream, { ...samStream, user_id: 'U3' }],
+    })
+  })
+
+  it('shows "+N" for the other streams watched, and nothing with one', async () => {
+    await streamApi.watch('V1', 'U2')
+    cmp = mount(MiniPreview, { target: document.body, props: { ...SAM, more: 2 } })
+    flushSync()
+    expect(q('.mini-preview .more')!.textContent!.trim()).toBe('+2')
+    unmount(cmp)
+    cmp = mount(MiniPreview, { target: document.body, props: { ...SAM, more: 0 } })
+    flushSync()
+    expect(q('.mini-preview .more')).toBeNull()
+  })
+
+  it('✕ stops every watch', async () => {
+    await streamApi.watch('V1', 'U2')
+    await streamApi.watch('V1', 'U3')
+    cmp = mount(MiniPreview, { target: document.body, props: { ...SAM, more: 1 } })
+    flushSync()
+    q('.mini-preview button[aria-label="Stop watching all"]')!.click()
+    await settleTask()
+    expect(stream.watching).toEqual([])
+  })
+
+  it('in the shell: away from the call, it shows the focused stream with +1', async () => {
+    mountShell()
+    await streamApi.watch('V1', 'U2')
+    await streamApi.watch('V1', 'U3')
+    openFull(SAM)
+    goTo('T1')
+    await settleTask()
+    expect(q('.mini-preview')!.getAttribute('aria-label')).toBe("sam's stream")
+    expect(q('.mini-preview .more')!.textContent!.trim()).toBe('+1')
+    expect(document.querySelectorAll('.mini-preview')).toHaveLength(1)
+  })
+
+  it('in the shell: with no focus it sticks to the stream it showed when another starts', async () => {
+    mountShell()
+    goTo('T1')
+    await streamApi.watch('V1', 'U2')
+    await settleTask()
+    expect(q('.mini-preview')!.getAttribute('aria-label')).toBe("sam's stream")
+    await streamApi.watch('V1', 'U3')
+    await settleTask()
+    expect(q('.mini-preview')!.getAttribute('aria-label')).toBe("sam's stream")
+    expect(callView.mini).toEqual(SAM)
   })
 })

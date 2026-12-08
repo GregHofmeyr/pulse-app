@@ -63,7 +63,7 @@
   import { myServerTips, voice, voiceApi } from '../lib/voice.svelte'
   import { soundboard } from '../lib/soundboard.svelte'
   import { findWatch, followLiveFreeze, stream, streamApi } from '../lib/stream/stream.svelte'
-  import { pendingWatchReady } from '../lib/stream/viewer'
+  import { miniPick, pendingWatchReady } from '../lib/stream/viewer'
   import { callView, openFull } from '../lib/stream/viewer.svelte'
   import { PANEL_ID, PANEL_TOGGLE_ID, setFullPanels } from '../lib/stream/fullPanels'
   import { closeGoLive, goLiveUi } from '../lib/stream/golive.svelte'
@@ -685,10 +685,21 @@
   /** The call the main area shows, if any: a voice channel's stage (its watches show in the grid), or a DM or group's
    *  stream in full view; the rest show in the mini-preview. */
   const shownCall = $derived(activeChannel?.kind === 'voice' && (!activeServerId || member) ? activeChannel.id : convoFull ? activeChannelId : null)
-  const mini = $derived.by(() => {
-    const w = stream.watching.find((x) => x.channelId !== shownCall)
-    return w ? { channelId: w.channelId, streamer: w.streamer, key: `${w.channelId}/${w.streamer}` } : null
+  // #62: one stream for the mini-preview: the focused one, else the one it showed before (it doesn't hop when another
+  // starts), else the newest. Every watch is in one call, so it shows when that call isn't the one on screen.
+  const miniKey = $derived(miniPick(stream.watching, callView.full, callView.mini))
+  $effect(() => {
+    const k = miniKey
+    untrack(() => {
+      const was = callView.mini
+      if (k?.channelId !== was?.channelId || k?.streamer !== was?.streamer) callView.mini = k && { channelId: k.channelId, streamer: k.streamer }
+    })
   })
+  const mini = $derived(
+    miniKey && miniKey.channelId !== shownCall
+      ? { channelId: miniKey.channelId, streamer: miniKey.streamer, key: `${miniKey.channelId}/${miniKey.streamer}`, more: stream.watching.length - 1 }
+      : null,
+  )
 
   // Launch lands on Home (a clean slate); only the person who creates a server is moved into it.
 
@@ -999,7 +1010,7 @@
       {:else}
         <p class="empty">Pick a channel.</p>
       {/if}
-      {#each mini ? [mini] : [] as m (m.key)}<MiniPreview channelId={m.channelId} streamer={m.streamer} />{/each}
+      {#each mini ? [mini] : [] as m (m.key)}<MiniPreview channelId={m.channelId} streamer={m.streamer} more={m.more} />{/each}
     </main>
 
     {#if showRight}

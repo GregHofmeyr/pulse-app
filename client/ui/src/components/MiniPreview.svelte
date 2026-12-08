@@ -9,8 +9,9 @@
   import { hostVideo } from '../lib/stream/videoHost'
   import { callView, openFull } from '../lib/stream/viewer.svelte'
 
-  // The shell keys this on the stream, so the props never change for one instance.
-  let { channelId, streamer }: { channelId: string; streamer: string } = $props()
+  // The shell keys this on the stream, so `channelId` and `streamer` never change for one instance. `more` (#62): how
+  // many other streams are watched besides this one.
+  let { channelId, streamer, more = 0 }: { channelId: string; streamer: string; more?: number } = $props()
 
   /** A press that moves further than this is a drag, not a click. */
   const DRAG_PX = 5
@@ -126,7 +127,10 @@
   {#if watch}<div class="host" {@attach hostVideo(channelId, streamer)}></div>{/if}
   <button type="button" class="open" aria-label="Back to {name}'s stream" onclick={open}></button>
   <span class="name video-label">{name}</span>
-  <button type="button" class="x icon-btn icon-btn-xs round icon-btn-overlay" aria-label="Stop watching" onclick={() => void streamApi.unwatch(channelId, streamer)}>
+  {#if more > 0}<span class="more video-label" data-tip="{more} more {more === 1 ? 'stream' : 'streams'} watched">+{more}</span>{/if}
+  <!-- with several watched, the ✕ stops them all (#62): the mini-preview stands for all of them -->
+  <button type="button" class="x icon-btn icon-btn-xs round icon-btn-overlay" aria-label={more > 0 ? 'Stop watching all' : 'Stop watching'}
+    onclick={() => void (more > 0 ? streamApi.unwatchAll() : streamApi.unwatch(channelId, streamer))}>
     <Icon name="x" size={14} />
   </button>
 </div>
@@ -144,7 +148,8 @@
   .open { position: absolute; inset: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
   .open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .host :global(video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-  .name { position: absolute; left: 8px; bottom: 6px; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; }
+  .name { position: absolute; left: 8px; bottom: 6px; max-width: calc(100% - 56px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .more { position: absolute; right: 8px; bottom: 6px; pointer-events: none; }
   /* the shared overlay icon button (app.css .icon-btn-overlay), shown on hover */
   .x { position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
   .mini-preview:hover .x, .mini-preview:focus-within .x { opacity: 1; }
