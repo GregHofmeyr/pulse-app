@@ -18,6 +18,7 @@
   import { app } from '../lib/store.svelte'
   import { api, errorText, type GifResult } from '../lib/tauri'
   import type { Gif } from '../lib/protocol/Gif'
+  import { bumpWhen } from '../lib/motion'
 
   let { onPick, onClose, tabs }: {
     /** `link`: what the message says (the GIF's GIPHY page). */
@@ -154,7 +155,7 @@
       onmouseenter={() => (hovered = c.gif.title)} onmouseleave={() => (hovered = null)} onfocus={() => (hovered = c.gif.title)} onblur={() => (hovered = null)}>
       <img src={c.still} alt="" loading="lazy" draggable="false" {@attach animatedGif(c.anim, c.still)} />
     </button>
-    <button class="icon-btn icon-btn-xs icon-btn-overlay star" class:on={starred} type="button" aria-pressed={starred}
+    <button class="icon-btn icon-btn-xs icon-btn-overlay star" class:on={starred} use:bumpWhen={{ on: starred, key: '' }} type="button" aria-pressed={starred}
       aria-label={favLabel(starred, !!c.gif.sticker)} onclick={() => star(c.gif)}><Icon name="star" size={14} /></button>
   </div>
 {/snippet}

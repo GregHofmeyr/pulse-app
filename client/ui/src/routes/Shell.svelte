@@ -62,7 +62,7 @@
   import { myServerTips, voice, voiceApi } from '../lib/voice.svelte'
   import { soundboard } from '../lib/soundboard.svelte'
   import { findWatch, followLiveFreeze, stream, streamApi } from '../lib/stream/stream.svelte'
-  import { reveal, slideEdge } from '../lib/motion'
+  import { bumpOnRise, pillIn, reveal, slideEdge } from '../lib/motion'
   import { miniPick, pendingWatchReady } from '../lib/stream/viewer'
   import { callView, openFull } from '../lib/stream/viewer.svelte'
   import { PANEL_ID, PANEL_TOGGLE_ID, setFullPanels } from '../lib/stream/fullPanels'
@@ -876,7 +876,7 @@
     </span>
     <nav aria-label="Servers" use:railDrag={{ onDrop: (id, i) => moved(moveServerTo(id, i)), disabled: servers.length < 2 }}>
       <button class="tab" class:active={activeServerId === null} aria-label={callAt === 'home' ? "Home (you're in a call here)" : undefined} onclick={() => { activeServerId = null; activeChannelId = null }}>
-        {#if callAt === 'home'}<span class="call-here call-home"><Icon name="home" size={16} />{@render callBadge()}</span>{:else}<Icon name="home" size={16} />{/if} Home{#if home > 0}<span class="count-pill">{home > 99 ? '99+' : home}</span>{/if}
+        {#if callAt === 'home'}<span class="call-here call-home"><Icon name="home" size={16} />{@render callBadge()}</span>{:else}<Icon name="home" size={16} />{/if} Home{#if home > 0}<span class="count-pill" in:pillIn out:pillIn use:bumpOnRise={home}>{home > 99 ? '99+' : home}</span>{/if}
       </button>
       <span class="sep"></span>
       {#each servers as s (s.id)}
@@ -888,7 +888,7 @@
           <span class="chip" class:call-here={callAt === s.id} class:pic={!!s.icon_hash} style:background={s.icon_hash ? undefined : avatarColor(s.id)}>{#if s.icon_hash}<ServerChip id={s.id} name={s.name} iconHash={s.icon_hash} still={s.icon_still} size={22} radius="var(--radius-xs)" />{:else}{initial(s.name)}{/if}{#if callAt === s.id}{@render callBadge()}{/if}{#if myStatusIn(app.state, s.id)}{@const st = myStatusIn(app.state, s.id)}<span class="own-status s-{st}" role="img" aria-label="Your status here: {STATUS_LABEL[st ?? 'online']}" data-tip="Your status here: {STATUS_LABEL[st ?? 'online']}"></span>{/if}</span>{s.name}
           <!-- the badge already says it for your own call's server -->
           {#if talking > 0 && callAt !== s.id}<span class="invc" aria-label="{talking} in voice" data-tip="{talking} in voice"><Icon name="speaker" size={14} /></span>{/if}
-          {#if badge.mentions > 0}<span class="count-pill">{badge.mentions}</span>{:else if badge.dot}<span class="dot" aria-label="new messages"></span>{/if}
+          {#if badge.mentions > 0}<span class="count-pill" in:pillIn out:pillIn use:bumpOnRise={badge.mentions}>{badge.mentions}</span>{:else if badge.dot}<span class="dot" aria-label="new messages"></span>{/if}
         </button>
       {/each}
       <button class="add" aria-label="Create a server" onclick={() => (creating = true)}><Icon name="plus" size={16} /></button>
@@ -913,7 +913,7 @@
     <!-- #306: the inbox, your mentions and replies everywhere; its count of unread ones -->
     <span class="inbox-anchor">
       <button bind:this={inboxButton} class="win inbox" data-menu-toggle aria-haspopup="dialog" aria-expanded={inbox.open}
-        aria-label={inboxBadge() > 0 ? `Inbox, ${inboxBadge()} unread` : 'Inbox'} data-tip="Inbox" onclick={toggleInbox}><Icon name="inbox" size={16} />{#if inboxBadge() > 0}<span class="count-pill" aria-hidden="true">{badgeText(inboxBadge())}</span>{/if}</button>
+        aria-label={inboxBadge() > 0 ? `Inbox, ${inboxBadge()} unread` : 'Inbox'} data-tip="Inbox" onclick={toggleInbox}><Icon name="inbox" size={16} />{#if inboxBadge() > 0}<span class="count-pill" aria-hidden="true" in:pillIn out:pillIn use:bumpOnRise={inboxBadge()}>{badgeText(inboxBadge())}</span>{/if}</button>
       {#if inbox.open}<InboxPopover from={inboxButton} onClose={closeInboxPopover} />{/if}
     </span>
     <!-- #207: what's new; a dot until this release's notes are opened once on this device -->

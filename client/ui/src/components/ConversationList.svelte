@@ -23,6 +23,7 @@
   import { convDrag, dropPlacement, type DropTarget } from '../lib/dmDrag'
   import { isMenuKey, menuPoint } from '../lib/participantMenu'
   import type { DmCategory } from '../lib/protocol/DmCategory'
+  import { bumpOnRise, pillIn } from '../lib/motion'
 
   let { activeId, onOpen, onNew, onLeft }: {
     activeId: string | null
@@ -174,7 +175,7 @@
     {#if c.channel.id === voice.channelId}<span class="in-call mine" role="img" aria-label="You're in this call" data-tip="You're in this call"><Icon name="speaker" size={14} /></span>
     {:else if app.state.calls[c.channel.id]}<span class="in-call" role="img" aria-label="In call" data-tip="In call"><Icon name="phone" size={14} /></span>{/if}
     {#if c.muted}<span class="mute"><Icon name="bellOff" size={14} /></span>{/if}
-    {#if badge > 0}<span class="count-pill">{badge > 99 ? '99+' : badge}</span>{/if}
+    {#if badge > 0}<span class="count-pill" in:pillIn out:pillIn use:bumpOnRise={badge}>{badge > 99 ? '99+' : badge}</span>{/if}
   </button>
 {/snippet}
 

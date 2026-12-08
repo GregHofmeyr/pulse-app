@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { pillIn, removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -415,5 +415,18 @@ describe('removals: a list where you remove items (#845 overnight)', () => {
     expect(list.gap(el, r).duration).toBe(DUR_SLIDE)
     list.see(['a', 'x'])
     expect(list.gap(el, r).duration).toBe(0)
+  })
+})
+
+describe('pillIn: a count that appears pops in past its size and settles (#845 overnight)', () => {
+  it('grows from nothing, overshoots, and goes quicker', () => {
+    const { el } = withAnimate()
+    const t = pillIn(el, {}, IN)
+    expect(t.duration).toBe(DUR_BOUNCE)
+    expect(t.css!(0, 1)).toContain('scale: 0;')
+    expect(t.css!(1, 0)).toContain('scale: 1;')
+    expect(t.easing!(0.6)).toBeGreaterThan(1)
+    expect(pillIn(el, {}, OUT).duration).toBe(DUR_EXIT_MOVE)
+    expect(pillIn(document.createElement('span'), {}, IN).duration).toBe(0)
   })
 })

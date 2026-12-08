@@ -159,3 +159,23 @@ describe('lists where you remove things: it shrinks away and the rest close the 
     expect(s).toContain(`markMotion([\`gone:\${${marked}}\`])`)
   })
 })
+
+describe('mention counts pop in and bump as they go up; toggles bounce on (#845 overnight)', () => {
+  const shell = () => readFileSync(resolve(__dirname, 'routes/Shell.svelte'), 'utf8')
+  it.each([
+    ['Shell home', () => shell(), 'home'],
+    ['Shell server tab', () => shell(), 'badge.mentions'],
+    ['Shell inbox', () => shell(), 'inboxBadge()'],
+    ['ChannelList channel', () => src('ChannelList'), 'read.mentions'],
+    ['ChannelList voice chat', () => src('ChannelList'), 'badge.mentions'],
+    ['ConversationList DM', () => src('ConversationList'), 'badge'],
+    ['QuoteItem trophy', () => src('QuoteItem'), 'line.awards'],
+  ])('%s', (_name, file, n) => {
+    expect(file()).toContain(`in:pillIn out:pillIn use:bumpOnRise={${n}}`)
+  })
+
+  it('the GIF star and the quote award bounce as they turn on', () => {
+    expect(src('GifPicker')).toContain("use:bumpWhen={{ on: starred, key: '' }}")
+    expect(src('QuoteItem')).toContain("use:bumpWhen={{ on: line.awarded, key: '' }}")
+  })
+})

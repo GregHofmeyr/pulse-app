@@ -34,6 +34,7 @@
   import type { Message } from '../lib/protocol/Message'
   import type { QuoteLine } from '../lib/protocol/QuoteLine'
   import { InlineError } from '../lib/inlineError.svelte'
+  import { bumpOnRise, bumpWhen, pillIn } from '../lib/motion'
 
   let {
     message,
@@ -207,12 +208,12 @@
                   <!-- a member (or a name linked to one) is styled and opens their card; a plain name stays text -->
                   <span class="speaker" role="presentation" oncontextmenu={(e) => openPersonMenu(who.userId, e, e.currentTarget)} onkeydown={(e) => openPersonMenu(who.userId, e, e.currentTarget)}>{#if who.userId}<Name userId={who.userId} serverId={sid} text={who.name} />{:else}<span class="name-clip">{who.name}</span>{/if}</span>
                   {#if line.awards > 0}
-                    <span class="trophy" aria-hidden="true">🏆 {line.awards}</span>
+                    <span class="trophy" aria-hidden="true" in:pillIn out:pillIn use:bumpOnRise={line.awards}>🏆 {line.awards}</span>
                     <VoterStack userIds={line.awarders} {nameOf} serverId={sid} label="Awarded by" />
                   {/if}
                   <!-- the award, one click to give or take back (#244); none on your own line -->
                   {#if awardOf(line)}
-                    <button type="button" class="icon-btn icon-btn-xs award" aria-label={awardTip(line)} data-tip={awardTip(line)} aria-pressed={line.awarded}
+                    <button type="button" class="icon-btn icon-btn-xs award" use:bumpWhen={{ on: line.awarded, key: '' }} aria-label={awardTip(line)} data-tip={awardTip(line)} aria-pressed={line.awarded}
                       onclick={() => toggleAward(line)}><Icon name="trophy" size={16} /></button>
                   {/if}
                 </div>

@@ -35,7 +35,7 @@
   import DeleteChannelDialog from './DeleteChannelDialog.svelte'
   import ChannelSettingsDialog from './ChannelSettingsDialog.svelte'
   import { menuPoint } from '../lib/participantMenu'
-  import { rise } from '../lib/motion'
+  import { bumpOnRise, pillIn, rise } from '../lib/motion'
   import { selfVoice, voice, voiceApi } from '../lib/voice.svelte'
   import { hoverPrefetch } from '../lib/hoverPrefetch'
 
@@ -593,7 +593,7 @@
     oncontextmenu={(e) => { e.preventDefault(); openChanMenu(c, e, e.currentTarget) }} onkeydown={(e) => rowKey(e, c)}>
     <span class="ico"><Icon name={icon} size={17} /></span><span class="grow">{c.name}</span>
     {#if muted}<span class="mic"><Icon name="bellOff" size={14} /></span>{/if}
-    {#if read?.mentions}<span class="count-pill">{read.mentions}</span>{/if}
+    {#if read?.mentions}<span class="count-pill" in:pillIn out:pillIn use:bumpOnRise={read.mentions}>{read.mentions}</span>{/if}
   </button>
   {/if}
 {/snippet}
@@ -628,7 +628,7 @@
       onpointerenter={() => (chatHover = c.id)} onpointerleave={() => { if (chatHover === c.id) chatHover = null }}
       onclick={() => onOpenChat(c.id)}>
       <Icon name="message" size={14} />
-      {#if badge.mentions}<span class="count-pill chat-pill">{badge.mentions}</span>{:else if badge.unread}<span class="chat-dot"></span>{/if}
+      {#if badge.mentions}<span class="count-pill chat-pill" in:pillIn out:pillIn use:bumpOnRise={badge.mentions}>{badge.mentions}</span>{:else if badge.unread}<span class="chat-dot"></span>{/if}
     </button>
   {/if}
   {/if}

@@ -5,7 +5,7 @@
 // background: the element just appears or goes (duration 0). Only transform, clip-path and a negative margin (the
 // space a newcomer makes, so its neighbours move instead of jumping) animate; nothing loops (#806).
 import { flip, type AnimationConfig } from 'svelte/animate'
-import { cubicOut } from 'svelte/easing'
+import { backOut, cubicOut } from 'svelte/easing'
 import type { TransitionConfig } from 'svelte/transition'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
@@ -382,4 +382,12 @@ export function removals() {
       return slides && mayMove(node) ? flip(node, r, { duration: DUR_SLIDE, easing: cubicOut }) : NONE
     },
   }
+}
+
+/** A count (a mention pill) that appears where there was none: pops in past its size and settles. Local, so a list
+ *  drawn with its counts already there doesn't pop; one going up after that bumps (`bumpOnRise`). */
+export function pillIn(node: Element, _p: unknown = {}, o: Dir = {}): TransitionConfig {
+  if (!mayMove(node)) return NONE
+  if (o.direction === 'out') return { duration: DUR_EXIT_MOVE, easing: easeOut, css: (t) => `scale: ${t};` }
+  return { duration: DUR_BOUNCE, easing: backOut, css: (t) => `scale: ${t};` }
 }
