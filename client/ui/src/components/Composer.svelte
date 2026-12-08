@@ -50,6 +50,7 @@
   import ImageEditDialog from './ImageEditDialog.svelte'
   import { api, errorText, type StageResult } from '../lib/tauri'
   import { MAX_BYTES, MAX_FILES, PASTE_TOO_BIG, TEMP_DAYS, TEMP_MAX_BYTES, TOO_BIG_TEMP, TOO_MANY } from '../lib/attachments'
+  import { rise } from '../lib/motion'
 
   let {
     placeholder,
@@ -629,7 +630,7 @@
     </div>
   {/if}
   {#if replyingTo}
-    <div class="replying">Replying to <PersonZone userId={replyingToId} {serverId}><strong class="name-clip">{replyingTo}</strong></PersonZone>
+    <div class="replying" in:rise out:rise>Replying to <PersonZone userId={replyingToId} {serverId}><strong class="name-clip">{replyingTo}</strong></PersonZone>
       <button class="icon-btn icon-btn-xs" aria-label="Cancel reply" onclick={onCancelReply}><Icon name="x" size={14} /></button></div>
   {/if}
   <EmojiBox bind:this={box} bind:text class="composer-input" label={placeholder} {placeholder} mention={mentionName}

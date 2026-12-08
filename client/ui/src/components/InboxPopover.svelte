@@ -35,8 +35,13 @@
   import InboxFilters from './InboxFilters.svelte'
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
   import { messagePerson } from '../lib/messagePerson'
+  import { popOut } from '../lib/motion'
 
-  let { onClose }: { onClose: (e?: Event) => void } = $props()
+  let { from = null, onClose }: {
+    /** The Inbox button: it grows out of it and back (#845). */
+    from?: HTMLElement | null
+    onClose: (e?: Event) => void
+  } = $props()
 
   const TABS: { value: InboxView; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -112,7 +117,7 @@
   }
 </script>
 
-<div class="inbox-pop menu-surface pop-in" role="dialog" aria-label="Inbox" use:clickOutside={onClose}>
+<div class="inbox-pop menu-surface" in:popOut={{ from: from }} out:popOut={{ from: from }} role="dialog" aria-label="Inbox" use:clickOutside={onClose}>
   <div class="head">
     <h2 class="popover-title">Inbox{#if badge > 0}<span class="count count-pill" aria-label="{badge} unread">{badgeText(badge)}</span>{/if}</h2>
     <button type="button" class="btn btn-quiet sm" disabled={badge === 0} onclick={() => void markAllRead()}>Mark all read</button>

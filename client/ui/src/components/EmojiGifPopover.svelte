@@ -34,6 +34,7 @@
   import type { Gif } from '../lib/protocol/Gif'
   import { memberServers, popoverStyle } from '../lib/reactions'
   import { app } from '../lib/store.svelte'
+  import { popOut } from '../lib/motion'
 
   let { anchor, onPick, onPickGif, onClose }: {
     /** The button that opened it; give it `data-menu-toggle` so a press on it toggles instead. */
@@ -67,7 +68,7 @@
   </div>
 {/snippet}
 
-<div class="emoji-popover pop-in" class:has-tabs={!!onPickGif} use:clickOutside={onClose} {style}>
+<div class="emoji-popover" in:popOut={{ from: anchor }} out:popOut={{ from: anchor }} class:has-tabs={!!onPickGif} use:clickOutside={onClose} {style}>
   {#if tab === 'gifs' && onPickGif}
     <GifPicker onPick={onPickGif} {onClose} tabs={tabRow} />
   {:else}

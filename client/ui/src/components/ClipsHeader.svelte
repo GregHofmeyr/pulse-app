@@ -58,6 +58,7 @@
   let error = $state('')
   // the channel's pins (#257), the popover a chat's header opens
   let pinsOpen = $state(false)
+  let pinsBtn = $state<HTMLButtonElement>()
   function openPinned(m: Message) {
     pinsOpen = false
     onOpenPinned(m)
@@ -93,12 +94,12 @@
     <button type="button" class="tbtn" aria-label="List view" data-tip="List" aria-pressed={view === 'list'} onclick={() => setView('list')}><Icon name="list" size={16} /></button>
     <button type="button" class="tbtn" aria-label="Wall view" data-tip="Wall" aria-pressed={view === 'wall'} onclick={() => setView('wall')}><Icon name="grid" size={16} /></button>
   </div>
-  <button type="button" class="icon-btn hbtn" class:on={pinsOpen} aria-label="Pinned clips" data-tip="Pinned clips" data-menu-toggle aria-haspopup="dialog" aria-expanded={pinsOpen}
+  <button bind:this={pinsBtn} type="button" class="icon-btn hbtn" class:on={pinsOpen} aria-label="Pinned clips" data-tip="Pinned clips" data-menu-toggle aria-haspopup="dialog" aria-expanded={pinsOpen}
     onclick={() => (pinsOpen = !pinsOpen)}><Icon name="pin" size={17} /></button>
   <button type="button" class="share btn btn-primary" onclick={onShare}>Share a clip</button>
   <SearchBox {serverId} {channelId} compact={narrow} />
   {#if pinsOpen}
-    <PinsPopover {channelId} {serverId} onJump={openPinned} onClose={() => (pinsOpen = false)} />
+    <PinsPopover {channelId} {serverId} from={pinsBtn} onJump={openPinned} onClose={() => (pinsOpen = false)} />
   {/if}
   {#if onPanel}
     <button type="button" class="icon-btn hbtn" class:on={panel} aria-label={panel ? 'Hide filters panel' : 'Show filters panel'} data-tip={panel ? 'Hide panel' : 'Show panel'}

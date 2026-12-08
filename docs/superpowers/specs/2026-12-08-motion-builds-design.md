@@ -49,3 +49,12 @@ On WebKitGTK the popovers fade without the scale, as `.pop-in` does there (#103)
 
 Exact scale factors and the length of the mark window. The cursor-opened build menu already grows from the cursor
 (`.pop-in` with `--pop-origin`), and that stays.
+
+## From the hunt (owner asked for more places, 2026-12-08)
+
+Built in the same pass, all following patterns the owner already approved:
+- The emoji/GIF, reaction emoji, soundboard, forward, inbox and pins popovers grow out of their button and shrink back (`popOut`).
+- In the composer, the "Replying to" bar and the attachments strip open their height (`rise`), and each attachment chip opens its space (`chipIn`).
+
+The other candidates went to the owner as a list to pick from (the replies panel, voice occupants, the notice toast,
+the call band, the ring stack, the portalled pickers, the remove-and-shrink lists, the count bumps).

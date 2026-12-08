@@ -53,3 +53,36 @@ describe('builds list', () => {
     expect(s).toMatch(/markMotion\(ids\.map\(\(id\) => `\$\{a\.key === 'favourite' \|\| a\.key === 'unfavourite' \? 'fav' : 'gone'\}:\$\{id\}`\)\)/)
   })
 })
+
+describe('popovers opened from a button grow out of it and shrink back (#845 hunt)', () => {
+  it.each([
+    ['EmojiGifPopover', 'anchor'],
+    ['EmojiPopover', 'anchor'],
+    ['SoundboardPopover', 'anchor'],
+    ['ForwardPicker', 'anchor'],
+    ['InboxPopover', 'from'],
+    ['PinsPopover', 'from'],
+  ])('%s', (name, from) => {
+    const s = src(name)
+    expect(s).not.toMatch(/class="[^"]*\bpop-in\b/)
+    expect(s).toContain(`in:popOut={{ from: ${from} }} out:popOut={{ from: ${from} }}`)
+  })
+
+  it('the inbox and pins buttons are handed over as where they grow from', () => {
+    expect(readFileSync(resolve(__dirname, 'routes/Shell.svelte'), 'utf8')).toContain('<InboxPopover from={inboxButton}')
+    expect(src('TextChannel')).toContain('from={pinsBtn}')
+    expect(src('ClipsHeader')).toContain('from={pinsBtn}')
+  })
+})
+
+describe('the composer makes room as things join it (#845 hunt)', () => {
+  it('the reply bar opens its height above the input, and closes it', () => {
+    expect(src('Composer')).toContain('<div class="replying" in:rise out:rise>')
+  })
+
+  it('attachments: the strip opens its height, and each chip opens its space', () => {
+    const s = src('ComposerFiles')
+    expect(s).toContain('<div class="files" in:rise out:rise>')
+    expect(s).toMatch(/<li class="chip"[^>]*in:chipIn out:chipIn>/)
+  })
+})

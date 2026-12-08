@@ -736,6 +736,7 @@
   // --- pins (#178): the header's pin button, or a pin line's See pins, opens the chat's pins (a quotes channel's too, #257) ---
   const pinsOn = $derived(takesPins(channel?.kind))
   let pinsOpen = $state(false)
+  let pinsBtn = $state<HTMLButtonElement>()
   $effect(() => {
     if (ui.openPins !== channelId) return
     untrack(() => {
@@ -915,7 +916,7 @@
       <button class="icon-btn" aria-label="Add people" data-tip="Add people" onclick={onAddPeople}><Icon name="userPlus" size={17} /></button>
     {/if}
     {#if pinsOn}
-      <button class="icon-btn hbtn" class:on={pinsOpen} aria-label={pinsTitle(channel?.kind)} data-tip={pinsTitle(channel?.kind)} data-menu-toggle aria-haspopup="dialog" aria-expanded={pinsOpen}
+      <button bind:this={pinsBtn} class="icon-btn hbtn" class:on={pinsOpen} aria-label={pinsTitle(channel?.kind)} data-tip={pinsTitle(channel?.kind)} data-menu-toggle aria-haspopup="dialog" aria-expanded={pinsOpen}
         onclick={() => (pinsOpen = !pinsOpen)}><Icon name="pin" size={17} /></button>
     {/if}
     {#if !notes}
@@ -933,7 +934,7 @@
       <SearchBox {serverId} {channelId} compact={narrowHead} />
     {/if}
     {#if pinsOpen && pinsOn}
-      <PinsPopover {channelId} {serverId} onJump={(m) => openPinned(m.id)} onClose={() => (pinsOpen = false)} />
+      <PinsPopover {channelId} {serverId} from={pinsBtn} onJump={(m) => openPinned(m.id)} onClose={() => (pinsOpen = false)} />
     {/if}
     {#if menu && channel}
       <ConversationMenu {channel} {muted} show={menu} anchor={menu === 'manage' ? moreBtn : muteBtn} onClose={() => (menu = null)} onRename={startRename} {onLeft} />

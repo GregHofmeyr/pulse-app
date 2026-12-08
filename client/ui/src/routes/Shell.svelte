@@ -915,7 +915,7 @@
     <span class="inbox-anchor">
       <button bind:this={inboxButton} class="win inbox" data-menu-toggle aria-haspopup="dialog" aria-expanded={inbox.open}
         aria-label={inboxBadge() > 0 ? `Inbox, ${inboxBadge()} unread` : 'Inbox'} data-tip="Inbox" onclick={toggleInbox}><Icon name="inbox" size={16} />{#if inboxBadge() > 0}<span class="count-pill" aria-hidden="true">{badgeText(inboxBadge())}</span>{/if}</button>
-      {#if inbox.open}<InboxPopover onClose={closeInboxPopover} />{/if}
+      {#if inbox.open}<InboxPopover from={inboxButton} onClose={closeInboxPopover} />{/if}
     </span>
     <!-- #207: what's new; a dot until this release's notes are opened once on this device -->
     <button class="win notes" aria-label="Patch notes" onclick={openPatchNotes}><Icon name="scroll" size={16} />{#if patchNotesSeen.id !== patchNotes.id}<span class="new-dot" aria-hidden="true"></span>{/if}</button>

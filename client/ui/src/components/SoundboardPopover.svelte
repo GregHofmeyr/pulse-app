@@ -6,6 +6,7 @@
   import type { Sound } from '../lib/protocol/Sound'
   import { memberServers, popoverStyle } from '../lib/reactions'
   import { app } from '../lib/store.svelte'
+  import { popOut } from '../lib/motion'
 
   let { anchor, onClose, onAdd = () => {}, onEdit = () => {}, onTidy = () => {} }: {
     /** The button that opened it; give it `data-menu-toggle` so a press on it toggles instead. */
@@ -25,6 +26,6 @@
   const style = untrack(() => popoverStyle(anchor.getBoundingClientRect(), SIZE, { width: window.innerWidth, height: window.innerHeight }))
 </script>
 
-<div class="soundboard-popover pop-in" use:clickOutside={onClose} {style}>
+<div class="soundboard-popover" in:popOut={{ from: anchor }} out:popOut={{ from: anchor }} use:clickOutside={onClose} {style}>
   <Soundboard {onClose} {onAdd} {onEdit} {onTidy} servers={app.state.servers} memberOf={memberServers(app.state)} />
 </div>

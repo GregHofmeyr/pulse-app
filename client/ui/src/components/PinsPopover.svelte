@@ -21,8 +21,11 @@
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
   import PersonMenu from './PersonMenu.svelte'
   import type { Message } from '../lib/protocol/Message'
+  import { popOut } from '../lib/motion'
 
-  let { channelId, serverId, onJump, onClose }: {
+  let { channelId, serverId, from = null, onJump, onClose }: {
+    /** The pins button: it grows out of it and back (#845). */
+    from?: HTMLElement | null
     channelId: string
     serverId: string | null
     /** Show this message: the caller jumps to it in the chat, or (a clip, which has no history to jump in) opens
@@ -100,7 +103,7 @@
   }
 </script>
 
-<div class="pins-pop menu-surface pop-in" role="dialog" aria-label={pinsTitle(kind)} use:clickOutside={onClose}>
+<div class="pins-pop menu-surface" in:popOut={{ from: from }} out:popOut={{ from: from }} role="dialog" aria-label={pinsTitle(kind)} use:clickOutside={onClose}>
   <h2 class="popover-title">{pinsTitle(kind)}</h2>
   {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   {#if !pins}

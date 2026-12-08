@@ -11,6 +11,7 @@
   import { app, ui } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import type { Message } from '../lib/protocol/Message'
+  import { popOut } from '../lib/motion'
 
   let { anchor, message, author, onClose }: {
     anchor: HTMLElement
@@ -84,7 +85,7 @@
   }
 </script>
 
-<div class="forward menu-surface pop-in" role="dialog" aria-label="Forward message" tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
+<div class="forward menu-surface" in:popOut={{ from: anchor }} out:popOut={{ from: anchor }} role="dialog" aria-label="Forward message" tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
   <h3 class="popover-title">Forward message</h3>
   <p class="preview"><strong>{author}</strong> {preview}</p>
   <input bind:this={search} class="input input-sm" type="search" placeholder="Search chats" aria-label="Search chats" bind:value={query} onkeydown={searchKey} />

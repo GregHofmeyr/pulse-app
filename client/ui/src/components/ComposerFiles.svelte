@@ -3,6 +3,7 @@
   // while a message with files uploads (`progress`, then no remove buttons).
   import Icon from './Icon.svelte'
   import { formatSize } from '../lib/attachments'
+  import { chipIn, rise } from '../lib/motion'
 
   type ChipFile = { id: string; name: string; size: number; kind: string; preview: string | null; spoiler?: boolean; viewOnce?: boolean; animated?: boolean }
 
@@ -32,11 +33,11 @@
 </script>
 
 {#if files.length || error}
-  <div class="files">
+  <div class="files" in:rise out:rise>
     {#if files.length}
       <ul class="chips" aria-label="Files">
         {#each files as f (f.id)}
-          <li class="chip" class:spoiler={f.spoiler}>
+          <li class="chip" class:spoiler={f.spoiler} in:chipIn out:chipIn>
             {#if f.preview}
               <img class="thumb" src={f.preview} alt="" draggable="false" />
             {:else}
