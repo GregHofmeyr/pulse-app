@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { noteSource } from '../lib/motion'
   import { untrack } from 'svelte'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
@@ -64,10 +65,15 @@
     if (watch || reason || e.detail > 1) return
     void streamApi.watch(channelId, streamer)
   }
+  // #845: full view grows out of this tile
+  function full() {
+    noteSource(`${channelId}:${streamer}`, tile)
+    onFull({ channelId, streamer })
+  }
   function hostKey(e: KeyboardEvent) {
     if (e.key !== 'Enter' && e.key !== ' ') return
     e.preventDefault()
-    onFull({ channelId, streamer })
+    full()
   }
   function contextMenu(e: MouseEvent) {
     e.preventDefault()
@@ -92,7 +98,7 @@
 {:else if watch}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
   <div class="tile watching" data-stream={streamer} bind:this={tile} tabindex="-1" oncontextmenu={contextMenu} onkeydown={menuKey}>
-    <div class="host" role="button" tabindex="0" aria-label="Open {name}'s stream in full view" onclick={(e) => { if (e.detail <= 1) onFull({ channelId, streamer }) }} onkeydown={hostKey} {@attach hostVideo(channelId, streamer)}></div>
+    <div class="host" role="button" tabindex="0" aria-label="Open {name}'s stream in full view" onclick={(e) => { if (e.detail <= 1) full() }} onkeydown={hostKey} {@attach hostVideo(channelId, streamer)}></div>
     {#if info?.status === 'reconnecting'}<div class="overlay" role="status">Reconnecting…</div>{/if}
     <div class="name-tag video-label">{name}</div>
     <div class="toolbar">
@@ -108,7 +114,7 @@
           onchange={() => streamApi.setQuality(channelId, streamer, quality === 'saver' ? 'saver' : 'auto')} />
       </div>
       <span class="spacer"></span>
-      <button type="button" class="tb btn btn-overlay" onclick={() => onFull({ channelId, streamer })}>Full view</button>
+      <button type="button" class="tb btn btn-overlay" onclick={() => full()}>Full view</button>
       <button type="button" class="tb btn btn-danger stop" onclick={() => void streamApi.unwatch(channelId, streamer)}>Stop watching</button>
     </div>
   </div>

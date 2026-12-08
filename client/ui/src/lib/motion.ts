@@ -96,7 +96,7 @@ const NONE: TransitionConfig = { duration: 0 }
  *  room gradually, so what's beside it eases over instead of jumping (a negative margin shrinking to 0: the element
  *  keeps its own size, so its content never squeezes). Off for a panel beside a playing stream. */
 /** `past`: px beyond its own size, for something that sits off the edge by a margin (a toast), so it starts out of sight. */
-export function slideEdge(node: Element, p: { side: 'left' | 'right' | 'bottom'; space?: boolean; past?: number }, o: Dir = {}): TransitionConfig {
+export function slideEdge(node: Element, p: { side: 'left' | 'right' | 'bottom'; space?: boolean; past?: number; delay?: number }, o: Dir = {}): TransitionConfig {
   if (!mayMove(node)) return NONE
   const el = node as HTMLElement
   const size = p.side === 'bottom' ? el.offsetHeight : el.offsetWidth
@@ -107,6 +107,7 @@ export function slideEdge(node: Element, p: { side: 'left' | 'right' | 'bottom';
   const margin = p.side === 'left' ? 'margin-right' : p.side === 'right' ? 'margin-left' : 'margin-top'
   return {
     ...timing(o),
+    delay: o.direction === 'out' ? 0 : (p.delay ?? 0),
     css: (_t, u) => `transform: translate${axis}(${shift(u)});${p.space && size ? ` ${margin}: ${-u * size}px;` : ''}`,
   }
 }
@@ -200,4 +201,19 @@ export function shouldRise(m: { created_at: string; author_id: string | null }, 
 /** The centre of `anchor` (what opened a card) in the card's own box, whose top-left is `box`: where it grows from. */
 export function originIn(anchor: Box, box: { left: number; top: number }): { x: number; y: number } {
   return { x: Math.round(anchor.left + anchor.width / 2 - box.left), y: Math.round(anchor.top + anchor.height / 2 - box.top) }
+}
+
+// A shared element across components (a stream tile → full view): the source notes where it is as it's clicked, and
+// what opens takes that once. A note nobody takes in a moment is stale (whatever opened didn't grow from it).
+const notes = new Map<string, { rect: Box; at: number }>()
+const NOTE_MS = 1000
+export function noteSource(key: string, el: Element | null | undefined): void {
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  notes.set(key, { rect: { left: r.left, top: r.top, width: r.width, height: r.height }, at: Date.now() })
+}
+export function takeSource(key: string): Box | null {
+  const n = notes.get(key)
+  notes.delete(key)
+  return n && Date.now() - n.at < NOTE_MS ? n.rect : null
 }

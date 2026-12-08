@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { chipIn, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -191,5 +191,32 @@ describe('slideEdge past its margin', () => {
   it('a toast starts its own width plus its margin off the edge', () => {
     expect(slideEdge(withAnimate().el, { side: 'right', past: 18 }, IN).css!(0, 1)).toContain('translateX(calc(100% + 18px))')
     expect(slideEdge(withAnimate().el, { side: 'left', past: 18 }, IN).css!(0, 1)).toContain('translateX(calc(-100% - 18px))')
+  })
+})
+
+describe('handing a source over (#845)', () => {
+  it('a noted source is taken once, by its key', () => {
+    const el = document.createElement('div')
+    el.getBoundingClientRect = () => new DOMRect(10, 20, 160, 90)
+    noteSource('C1:sam', el)
+    expect(takeSource('C1:kim')).toBeNull()
+    expect(takeSource('C1:sam')).toMatchObject({ left: 10, top: 20, width: 160, height: 90 })
+    expect(takeSource('C1:sam')).toBeNull()
+  })
+
+  it('a stale note is dropped', () => {
+    vi.useFakeTimers()
+    const el = document.createElement('div')
+    el.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10)
+    noteSource('C1:jo', el)
+    vi.advanceTimersByTime(2000)
+    expect(takeSource('C1:jo')).toBeNull()
+    vi.useRealTimers()
+  })
+})
+
+describe('slideEdge delay', () => {
+  it('waits its turn in a stagger', () => {
+    expect(slideEdge(withAnimate().el, { side: 'bottom', delay: 80 }, IN).delay).toBe(80)
   })
 })

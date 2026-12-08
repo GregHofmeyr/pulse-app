@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { noteSource, slideEdge } from '../lib/motion'
+  const STAGGER_MS = 40
   // #62: another stream in full view's bar, under the focused one. Watched: its video keeps playing here, a click
   // focuses it, and it has a mute button. Not watched: the streamer's avatar and a Watch button (focus stays put).
   // Right-click: the streamer's menu, as everywhere.
@@ -10,12 +12,14 @@
   import { hostVideo } from '../lib/stream/videoHost'
   import { joinAndWatch, openFull, watchModeFor } from '../lib/stream/viewer.svelte'
 
-  let { channelId, serverId, streamer, watched, onMenu }: {
+  let { channelId, serverId, streamer, watched, onMenu, index = 0 }: {
     channelId: string
     serverId: string | null
     streamer: string
     watched: boolean
     onMenu: (e: MouseEvent, anchor: HTMLElement) => void
+    /** Its place in the bar: the tiles rise in one after another (#845). */
+    index?: number
   } = $props()
 
   const name = $derived(displayName(app.state, serverId, streamer))
@@ -26,6 +30,7 @@
 
   function focus(e: MouseEvent) {
     if (!watched || e.detail > 1 || (e.target as HTMLElement).closest('button:not(.cover)')) return
+    noteSource(`${channelId}:${streamer}`, tile)
     openFull({ channelId, streamer })
   }
   function menu(e: MouseEvent) {
@@ -36,7 +41,7 @@
 
 <!-- the cover button is the keyboard's way to focus it; a click anywhere on the tile does the same -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="bar-stream" class:watched data-bar-stream={streamer} bind:this={tile} onclick={focus} oncontextmenu={menu}>
+<div class="bar-stream" in:slideEdge|global={{ side: 'bottom', delay: index * STAGGER_MS }} class:watched data-bar-stream={streamer} bind:this={tile} onclick={focus} oncontextmenu={menu}>
   {#if watched}
     <div class="host" {@attach hostVideo(channelId, streamer)}></div>
     <button type="button" class="cover" aria-label="Focus {name}'s stream"></button>

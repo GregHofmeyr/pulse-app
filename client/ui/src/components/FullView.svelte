@@ -14,7 +14,7 @@
   import { chatBadge } from '../lib/conversations'
   import { fitStrip, STRIP } from '../lib/columns'
   import { columns, resetColumn, setColumn } from '../lib/columns.svelte'
-  import { slideEdge } from '../lib/motion'
+  import { growFrom, slideEdge, takeSource } from '../lib/motion'
   import { api } from '../lib/tauri'
   import { setVoiceChat, STRIP_ID, STRIP_TOGGLE_ID, toggleVoiceChat, voiceChat } from '../lib/voiceChat.svelte'
   import { callRoster, displayName, liveIn } from '../lib/selectors'
@@ -203,6 +203,12 @@
     back()
   }
   let stage = $state<HTMLElement>()
+  // #845: the focused stream grows out of the tile it was opened from (grid or bar), each time the focus changes
+  $effect(() => {
+    const key = `${channelId}:${streamer}`
+    const el = stage
+    if (el) growFrom(el, takeSource(key))
+  })
   /** Right-click on the stream: the streamer's menu, as on their grid tile. */
   function streamMenu(e: MouseEvent) {
     e.preventDefault()
@@ -274,8 +280,8 @@
   </div>
   <!-- hidden, not removed (#62): the bar's streams keep playing while it's out of sight -->
   <div class="strip" hidden={callView.barHidden}>
-    {#each others as o (o.streamer)}
-      <BarStreamTile {channelId} {serverId} streamer={o.streamer} watched={o.watched}
+    {#each others as o, i (o.streamer)}
+      <BarStreamTile {channelId} {serverId} streamer={o.streamer} watched={o.watched} index={i}
         onMenu={(e, a) => (menu = { userId: o.streamer, ...menuPoint(e, a), opener: a })} />
     {/each}
     {#each roster as entry (entry.userId)}
