@@ -6,6 +6,7 @@
   import { leftLabel, liveQoty } from '../lib/quotes'
   import { qotyWindow } from '../lib/qotyWindow.svelte'
   import { app, clock } from '../lib/store.svelte'
+  import { rise } from '../lib/motion'
 
   let { serverId }: { serverId: string } = $props()
 
@@ -15,7 +16,7 @@
 </script>
 
 {#if e}
-  <div class="qoty-banner" role="region" aria-label="Quote of the Year {e.year}">
+  <div class="qoty-banner" in:rise out:rise role="region" aria-label="Quote of the Year {e.year}">
     <PixelSpill seed={e.id} cols={45} rows={8} />
     <span class="qoty-mark mark" aria-hidden="true">“”</span>
     <span class="qoty-live live">LIVE</span>

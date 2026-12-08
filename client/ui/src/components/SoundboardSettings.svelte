@@ -15,6 +15,7 @@
   import type { Sound } from '../lib/protocol/Sound'
   import SoundDialog from './SoundDialog.svelte'
   import SoundEmoji from './SoundEmoji.svelte'
+  import { markMotion, removals } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -39,9 +40,13 @@
     soundboardCmd.play(s.media_hash, calls, level, s.volume, loadAudioConfig().output ?? null).catch((e) => (error = errorText(e)))
   }
 
+  // #845: one you remove shrinks away and the rest close its gap; someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(sounds.map((x) => x.id)))
   async function remove(s: Sound) {
     if (removing) return
     removing = true
+    markMotion([`gone:${s.id}`])
     error = ''
     try {
       await soundboardCmd.remove(s.id)
@@ -68,7 +73,7 @@
   {:else}
     <ul class="settings-list">
       {#each sounds as s (s.id)}
-        <li class="settings-list-item">
+        <li class="settings-list-item" out:removed={{ key: s.id }} animate:gap>
           <span class="glyph"><SoundEmoji emoji={s.emoji} emojiId={s.emoji_id} size={24} /></span>
           <div class="meta">
             <span class="name">{s.name}</span>

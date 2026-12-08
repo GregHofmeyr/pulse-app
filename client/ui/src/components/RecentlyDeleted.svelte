@@ -11,6 +11,7 @@
   import type { Server } from '../lib/protocol/Server'
   import type { Channel } from '../lib/protocol/Channel'
   import type { DeletedChannel } from '../lib/protocol/DeletedChannel'
+  import { markMotion, removals } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -50,7 +51,12 @@
   let busy = $state(false)
   /** What became of a row someone else restored or purged meanwhile (#115). */
   let note = $state('')
+  // #845: one you remove shrinks away and the rest close its gap; someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see((items ?? []).map((d) => d.channel.id)))
+
   async function act(d: DeletedChannel, run: (id: string) => Promise<unknown>) {
+    markMotion([`gone:${d.channel.id}`])
     if (busy) return
     busy = true
     error = ''
@@ -87,7 +93,7 @@
   {:else}
     <ul class="settings-list">
       {#each items as d (d.channel.id)}
-        <li class="settings-list-item">
+        <li class="settings-list-item" out:removed={{ key: d.channel.id }} animate:gap>
           <div class="info">
             <span class="name">{label(d.channel)}</span>
             <small>{KIND[d.channel.kind] ?? d.channel.kind} · Deleted by <PersonZone userId={d.deleted_by} serverId={server.id}><span class="by">{d.deleted_by ? displayName(app.state, server.id, d.deleted_by) : 'someone'}</span></PersonZone> · {when(d.deleted_at)}</small>

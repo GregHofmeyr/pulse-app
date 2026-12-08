@@ -198,3 +198,87 @@ describe('back from full view, the stream shrinks into its grid tile (#846)', ()
     expect(src('StreamTile')).toMatch(/settleThenGrow\(el, takeSource\(`back:\$\{channelId\}:\$\{streamer\}`\)\)/)
   })
 })
+
+describe('smaller surfaces (#845 overnight)', () => {
+  it('the server header menu grows out of its toggle', () => {
+    const s = readFileSync(resolve(__dirname, 'routes/Shell.svelte'), 'utf8')
+    expect(s).toContain('<div class="menu head-menu menu-surface" in:popOut={{ from: serverToggle }} out:popOut={{ from: serverToggle }} role="menu"')
+  })
+
+  it('the live preview grows out of its LIVE badge and closes back into it', () => {
+    const s = src('LivePopover')
+    expect(s).not.toMatch(/class="[^"]*\bpop-in\b/)
+    expect(s).toContain('use:popFrom={anchor}')
+    expect(s).toContain('const leave = () => closeBack(pop, anchor, onClose)')
+    expect((s.match(/\bonClose\(\)/g) ?? []).length).toBe(0)
+  })
+
+  it('the Quote of the Year banner opens its height when the event starts and closes when it ends', () => {
+    expect(src('QotyBanner')).toContain('<div class="qoty-banner" in:rise out:rise role="region"')
+  })
+})
+
+describe('settings lists: what you delete shrinks away (#845 overnight)', () => {
+  it.each([
+    ['EmojiSettings', 'e.id', 'id'],
+    ['SoundboardSettings', 's.id', 's.id'],
+    ['BlockedPeople', 'p.id', 'id'],
+  ])('%s', (name, key, marked) => {
+    const s = src(name)
+    expect(s).toContain(`out:removed={{ key: ${key} }} animate:gap`)
+    expect(s).toMatch(/\$effect\.pre\(\(\) => see\(/)
+    expect(s).toContain(`markMotion([\`gone:\${${marked}}\`])`)
+  })
+
+  it('WheelSettings shrinks a deleted wheel (no gap slide: its edit row shares the item)', () => {
+    const s = src('WheelSettings')
+    expect(s).toContain('out:removed={{ key: w.id }}')
+    expect(s).toContain('markMotion([`gone:${w.id}`])')
+  })
+
+  it('the people picker: a picked person joins and leaves as a chip', () => {
+    expect(src('PeoplePicker')).toContain('<button class="chip" in:chipIn out:chipIn aria-label="Remove {nameOf(id)}"')
+  })
+})
+
+describe('round two (#845 overnight)', () => {
+  it('the delete confirm and the clip menus grow out of their button', () => {
+    expect(src('DeleteButton')).toContain('class="ask menu-surface" in:popOut={{ from: opener }} out:popOut={{ from: opener }}')
+    expect(src('ClipActions').match(/in:popOut=\{\{ from: opener \}\} out:popOut=\{\{ from: opener \}\}/g)?.length).toBe(2)
+  })
+
+  it('a clip you delete shrinks out of the feed (list and wall)', () => {
+    expect(src('ClipActions')).toContain('markMotion([`gone:${message.id}`])')
+    expect(src('ClipFeed').match(/<div class="cell" out:removed=\{\{ key: m\.id \}\} animate:gap>/g)?.length).toBe(2)
+  })
+
+  it.each([
+    ['profileEditor/ProfileEditor', '<div class="confirm" in:rise out:rise role="alert">'],
+    ['profileEditor/ProfileEditor', '<span class="ok" in:pillIn role="status">Saved</span>'],
+    ['ChangePassword', '<form in:rise out:rise onsubmit={submit}>'],
+    ['ClipReplies', 'class="replies" in:rise out:rise'],
+    ['ClipReplies', 'class="unsent-reply" in:rise out:rise'],
+    ['profileEditor/LooksTiles', '<div class="nudge" in:rise out:rise role="note">'],
+    ['GameActivitySettings', '<form class="add-form" in:rise out:rise onsubmit={save}>'],
+    ['QotyVoting', '<div class="add" in:rise out:rise>'],
+    ['QuoteComposer', '<div class="warn" in:rise out:rise role="alertdialog"'],
+    ['BuildForm', '<p class="guess" in:rise out:rise>'],
+  ])('%s opens in place: %s', (name, needle) => {
+    expect(src(name)).toContain(needle)
+  })
+})
+
+describe('more settings lists: what you restore, unban or remove shrinks away (#845 overnight)', () => {
+  it.each([
+    ['RecentlyDeleted', 'd.channel.id'],
+    ['DeletedServers', 'd.server.id'],
+    ['ServerBans', 'b.id'],
+    ['NotificationSettings', 'p.id'],
+    ['PrivacySettings', 'p.id'],
+  ])('%s', (name, key) => {
+    const s = src(name)
+    expect(s).toContain(`out:removed={{ key: ${key} }} animate:gap`)
+    expect(s).toMatch(/\$effect\.pre\(\(\) => see\(/)
+    expect(s).toMatch(/markMotion\(\[`gone:\$\{[^}]+\}`\]\)/)
+  })
+})

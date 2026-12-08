@@ -12,6 +12,7 @@
   import { WHEEL_LIMITS } from '../lib/wheel'
   import type { Server } from '../lib/protocol/Server'
   import type { Wheel as SavedWheel } from '../lib/protocol/Wheel'
+  import { markMotion, removals } from '../lib/motion'
 
   let { server = null }: { server?: Server | null } = $props()
 
@@ -118,8 +119,12 @@
     if (n && n !== w.name) void save(w, { name: n })
   }
 
+  // #845: one you remove shrinks away and the rest close its gap; someone else's change just happens
+  // (its edit row shares the item, so no gap slide: Svelte animates only an item's only element)
+  const { out: removed } = removals()
   async function remove(w: SavedWheel) {
     error = ''
+    markMotion([`gone:${w.id}`])
     try {
       await wheelCmd.remove(w.id)
       dropWheel(w.id, w.server_id)
@@ -158,7 +163,7 @@
   {:else}
     <ul class="settings-list wheel-list">
       {#each list as w (w.id)}
-        <li class="settings-list-item">
+        <li class="settings-list-item" out:removed={{ key: w.id }}>
           <Wheel options={w.options} weights={w.weights} palette={w.palette} size={32} bare />
           <div class="meta">
             <span class="name">{w.name}</span>

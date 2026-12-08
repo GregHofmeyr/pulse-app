@@ -7,6 +7,7 @@
   import { displayName } from '../lib/selectors'
   import type { Server } from '../lib/protocol/Server'
   import type { MediaInfo } from '../lib/protocol/MediaInfo'
+  import { markMotion, removals } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -96,11 +97,15 @@
   const focus = (n: HTMLElement) => n.focus()
 
   let confirming = $state<string | null>(null)
+  // #845: one you remove shrinks away and the rest close its gap; someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(emoji.map((x) => x.id)))
   let deleteBusy = false
   async function remove(id: string) {
     if (deleteBusy) return
     error = ''
     deleteBusy = true
+    markMotion([`gone:${id}`])
     try {
       await api.deleteEmoji(id)
       confirming = null
@@ -153,7 +158,7 @@
   {:else}
     <ul class="settings-list">
       {#each emoji as e (e.id)}
-        <li class="settings-list-item">
+        <li class="settings-list-item" out:removed={{ key: e.id }} animate:gap>
           <img src={mediaUrl(e.still_hash ?? e.hash!)} alt={e.name} width="32" height="32" />
           <div class="meta">
             {#if renaming?.id === e.id}

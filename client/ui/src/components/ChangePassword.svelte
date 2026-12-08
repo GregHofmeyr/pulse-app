@@ -2,6 +2,7 @@
   import PasswordInput from './PasswordInput.svelte'
   import { onMount } from 'svelte'
   import { api, twoFactor, errorText } from '../lib/tauri'
+  import { rise } from '../lib/motion'
 
   // Unknown (null) when the 2FA state couldn't be read: the code field is offered, optional.
   let twoFactorOn = $state<boolean | null>(null)
@@ -63,7 +64,7 @@
 
 <h3 class="settings-section-title">Password</h3>
 {#if open}
-  <form onsubmit={submit}>
+  <form in:rise out:rise onsubmit={submit}>
     <label class="settings-label">Current password <PasswordInput aria-label="Current password" class="input input-sm" bind:value={current} required autocomplete="current-password" /></label>
     <label class="settings-label">New password <PasswordInput aria-label="New password" class="input input-sm" bind:value={next} required minlength={8} autocomplete="new-password" /></label>
     <label class="settings-label">Confirm new password <PasswordInput aria-label="Confirm new password" class="input input-sm" bind:value={confirm} required autocomplete="new-password" /></label>
@@ -82,7 +83,7 @@
   {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 {:else}
   <button class="btn btn-secondary" onclick={start}>Change password</button>
-  {#if done}<p class="ok" role="status">Password changed. Other devices were signed out.</p>{/if}
+  {#if done}<p class="ok" in:rise role="status">Password changed. Other devices were signed out.</p>{/if}
 {/if}
 
 <style>

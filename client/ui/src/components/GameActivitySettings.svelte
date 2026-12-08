@@ -10,6 +10,7 @@
   import { linkSteam, loadSteam, setDeadlockSwitch, setSteamHours, setSteamJoin, setSteamShare, steam, steamNote, unlinkSteam } from '../lib/steam.svelte'
   import { BOT_WARNING, DEADLOCK_BOT_PAGE } from '../lib/deadlock'
   import { completionLine, hoursText } from '../lib/achievements'
+  import { rise } from '../lib/motion'
   const uid = $props.id()
   // each switch's detail: its (i), and its description for screen readers
   const TIP = {
@@ -157,7 +158,7 @@
     </ul>
   {/if}
   {#if picked}
-    <form class="add-form" onsubmit={save}>
+    <form class="add-form" in:rise out:rise onsubmit={save}>
       <label class="name-field">Name it <input class="input input-sm" aria-label="Game name" bind:value={name} maxlength="100" required /></label>
       <small data-tip={picked}>{fileName(picked)}</small>
       <div class="actions">

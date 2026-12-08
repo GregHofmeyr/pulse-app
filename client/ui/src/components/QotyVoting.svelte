@@ -16,6 +16,7 @@
   import { app, clock } from '../lib/store.svelte'
   import { api, errorText } from '../lib/tauri'
   import type { Message } from '../lib/protocol/Message'
+  import { rise } from '../lib/motion'
 
   let { serverId, onClose }: { serverId: string; onClose: () => void } = $props()
   const uid = $props.id()
@@ -171,7 +172,7 @@
       </div>
 
       {#if adding}
-        <div class="add">
+        <div class="add" in:rise out:rise>
           <!-- svelte-ignore a11y_autofocus -->
           <input class="input" aria-label="Search quotes" placeholder="Search this server's quotes" autofocus bind:value={query} oninput={search} />
           <div class="results">

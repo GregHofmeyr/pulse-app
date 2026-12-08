@@ -13,6 +13,7 @@
   import { windowFocus } from '../lib/windowFocus.svelte'
   import { motion } from '../lib/animate.svelte'
   import type { Message } from '../lib/protocol/Message'
+  import { removals } from '../lib/motion'
 
   let { channelId, filter, layout, onOpenReplies, unsentReplies = {}, pending = [], jumpTo = null, onJumpMissed }: {
     channelId: string
@@ -36,6 +37,9 @@
   const feed = $derived(app.state.clipFeeds[key])
   const items = $derived(feed?.items ?? []) // newest first
   const shown = $derived(layout === 'list' ? [...items].reverse() : items)
+  // #845: a clip you delete shrinks out of the feed and the rest close its gap; others' changes just happen
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(shown.map((m) => m.id)))
   const meId = $derived(app.state.me?.id ?? '')
   const nameOf = $derived(nameOfIn(() => app.state, serverId))
   const unfiltered = $derived(!flt.game && !flt.author)
@@ -264,9 +268,11 @@
     <div class="sentinel" bind:this={sentinel}></div>
     <div class="items">
       {#each shown as m (m.id)}
-        {#if m.id === newLineAt}<div class="newline" role="separator" aria-label="New clips">NEW</div>{/if}
-        <ClipItem message={m} {serverId} {meId} {nameOf} unsentReplies={unsentReplies[m.id] ?? 0}
-          onOpenReplies={onOpenReplies ? () => onOpenReplies(m) : undefined} />
+        <div class="cell" out:removed={{ key: m.id }} animate:gap>
+          {#if m.id === newLineAt}<div class="newline" role="separator" aria-label="New clips">NEW</div>{/if}
+          <ClipItem message={m} {serverId} {meId} {nameOf} unsentReplies={unsentReplies[m.id] ?? 0}
+            onOpenReplies={onOpenReplies ? () => onOpenReplies(m) : undefined} />
+        </div>
       {/each}
       {#each pending as j (j.id)}<div class="pending-row"><PendingClip job={j} /></div>{/each}
     </div>
@@ -274,9 +280,9 @@
     <div class="grid">
       {#each [...pending].reverse() as j (j.id)}<PendingClip job={j} />{/each}
       {#each shown as m (m.id)}
-        <ClipCard message={m} {serverId} {meId} {nameOf} isNew={isNew(m)} unsentReplies={unsentReplies[m.id] ?? 0}
+        <div class="cell" out:removed={{ key: m.id }} animate:gap><ClipCard message={m} {serverId} {meId} {nameOf} isNew={isNew(m)} unsentReplies={unsentReplies[m.id] ?? 0}
           playing={playingId === m.id} onPlay={() => (playingId = m.id)}
-          onOpenReplies={onOpenReplies ? () => onOpenReplies(m) : undefined} />
+          onOpenReplies={onOpenReplies ? () => onOpenReplies(m) : undefined} /></div>
       {/each}
     </div>
     <div class="sentinel" bind:this={sentinel}></div>
@@ -299,6 +305,8 @@
   .newline { display: flex; align-items: center; gap: 8px; margin: 6px 18px; color: var(--danger); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
   .newline::before, .newline::after { content: ''; flex: 1; height: 1px; background: var(--danger); opacity: .6; }
   .pending-row { padding: 6px 18px 6px 70px; max-width: 520px; }
+  /* each clip's own box, for its exit and its neighbours' slide (the motion pass) */
+  .cell { min-width: 0; }
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 16px 18px 8px; align-items: start; }
   @container clip-feed (max-width: 679.98px) {
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

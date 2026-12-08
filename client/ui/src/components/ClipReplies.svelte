@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte'
   import { hasNewClipReplies } from '../lib/clips'
   import type { Message } from '../lib/protocol/Message'
+  import { rise } from '../lib/motion'
 
   let { message, onOpenReplies, unsentReplies = 0 }: {
     message: Message
@@ -15,13 +16,13 @@
 </script>
 
 {#if count > 0}
-  <button type="button" class="replies" onclick={onOpenReplies}>
+  <button type="button" class="replies" in:rise out:rise onclick={onOpenReplies}>
     View {count} {count === 1 ? 'reply' : 'replies'}
     {#if hasNewClipReplies(message)}<span class="new">new</span>{/if}
   </button>
 {/if}
 {#if unsentReplies > 0}
-  <button type="button" class="unsent-reply" onclick={onOpenReplies}>
+  <button type="button" class="unsent-reply" in:rise out:rise onclick={onOpenReplies}>
     <Icon name="reply" size={14} />{unsentReplies === 1 ? 'Unsent reply' : `${unsentReplies} unsent replies`}
   </button>
 {/if}

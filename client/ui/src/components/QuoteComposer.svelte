@@ -17,6 +17,7 @@
   import type { Message } from '../lib/protocol/Message'
   import type { NewQuoteLine } from '../lib/protocol/NewQuoteLine'
   import Icon from './Icon.svelte'
+  import { rise } from '../lib/motion'
 
   let {
     channelId,
@@ -415,7 +416,7 @@
     </div>
   {/each}
   {#if confirming.length}
-    <div class="warn" role="alertdialog" aria-label="Change who said it?">
+    <div class="warn" in:rise out:rise role="alertdialog" aria-label="Change who said it?">
       {#each confirming as c (c.key)}
         <p><strong>{c.what}</strong> This line has {c.awards} {c.awards === 1 ? 'award' : 'awards'}. Changing who said it removes them.</p>
       {/each}

@@ -15,6 +15,7 @@
   import type { Attachment } from '../lib/protocol/Attachment'
   import type { BuildGameEdit } from '../lib/protocol/BuildGameEdit'
   import type { Message } from '../lib/protocol/Message'
+  import { rise } from '../lib/motion'
 
   let { channelId, serverId, build = null, prefill = null, onClose, onSaved = () => {} }: {
     channelId: string
@@ -209,7 +210,7 @@
       <span class="label settings-label">Game</span>
       <GamePicker {serverId} value={game} onChange={(id) => { game = id; guessed = false }} addLabel={(n) => `+ Use '${n}' as a new game`} />
       {#if guessed}
-        <p class="guess"><span class="hint">Game auto picked from the link</span>
+        <p class="guess" in:rise out:rise><span class="hint">Game auto picked from the link</span>
           <button type="button" class="btn btn-quiet keep" onclick={() => (guessed = false)}>Keep</button></p>
       {/if}
     </div>

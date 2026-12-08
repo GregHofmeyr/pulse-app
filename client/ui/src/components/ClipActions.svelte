@@ -19,6 +19,7 @@
   import { clipKey, downloads, holdSaved } from '../lib/downloads.svelte'
   import type { Message } from '../lib/protocol/Message'
   import type { PinDuration } from '../lib/protocol/PinDuration'
+  import { markMotion, popOut } from '../lib/motion'
 
   let { message, serverId, mine, onDownload, onError = () => {} }: {
     message: Message
@@ -132,7 +133,8 @@
   }
   // The edit's MessageUpdated (and the delete's MessageDeleted) change the feeds; nothing is applied here.
   const save = () => run(() => api.editClip(message.id, { caption: caption.trim(), game_id: game }), () => (editing = false))
-  const remove = () => run(() => api.deleteMessage(message.id), () => (asking = false))
+  // #845: marked as yours, so its card shrinks out of the feed as it goes
+  const remove = () => run(() => (markMotion([`gone:${message.id}`]), api.deleteMessage(message.id)), () => (asking = false))
   const cancelEdit = () => {
     if (!busy) editing = false
   }
@@ -142,7 +144,7 @@
   <button bind:this={opener} type="button" class="icon-btn icon-btn-sm" aria-label="Clip actions" aria-haspopup="menu" aria-expanded={menu} data-menu-toggle
     onclick={() => (menu = !menu)}><Icon name="dots" size={16} /></button>
   {#if menu}
-    <div bind:this={menuEl} class="menu menu-surface pop-in" role="menu" tabindex="-1" use:clickOutside={closeMenu}
+    <div bind:this={menuEl} class="menu menu-surface" in:popOut={{ from: opener }} out:popOut={{ from: opener }} role="menu" tabindex="-1" use:clickOutside={closeMenu}
       onpointerover={(e) => {
         // another of the menu's own items under the pointer closes the other flyouts
         const t = (e.target as Element).closest?.('.menu-item')
@@ -173,7 +175,7 @@
     </div>
   {/if}
   {#if asking}
-    <div class="ask menu-surface pop-in" role="alertdialog" aria-label="Delete clip" use:clickOutside={() => { if (!busy) asking = false }}>
+    <div class="ask menu-surface" in:popOut={{ from: opener }} out:popOut={{ from: opener }} role="alertdialog" aria-label="Delete clip" use:clickOutside={() => { if (!busy) asking = false }}>
       <p>Delete this clip? Its replies go too.</p>
       <button bind:this={keep} type="button" class="btn btn-sm btn-secondary keep" disabled={busy} onclick={() => (asking = false)}>Cancel</button>
       <button type="button" class="btn btn-sm btn-danger go" disabled={busy} onclick={() => void remove()}>Delete</button>

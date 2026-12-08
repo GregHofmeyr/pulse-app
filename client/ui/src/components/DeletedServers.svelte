@@ -9,6 +9,7 @@
   import { api, errorText } from '../lib/tauri'
   import Loading from './Loading.svelte'
   import type { DeletedServer } from '../lib/protocol/DeletedServer'
+  import { markMotion, removals } from '../lib/motion'
 
   let items = $state<DeletedServer[] | null>(null)
   let error = $state('')
@@ -48,7 +49,12 @@
   }
 
   let busy = $state(false)
+  // #845: one you remove shrinks away and the rest close its gap; someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see((items ?? []).map((d) => d.server.id)))
+
   async function restore(d: DeletedServer) {
+    markMotion([`gone:${d.server.id}`])
     if (busy) return
     busy = true
     error = ''
@@ -73,7 +79,7 @@
   {:else}
     <ul class="settings-list">
       {#each items as d (d.server.id)}
-        <li class="settings-list-item">
+        <li class="settings-list-item" out:removed={{ key: d.server.id }} animate:gap>
           <div class="info">
             <span class="name">{d.server.name}</span>
             <small>Deleted {when(d.deleted_at)} · {left(d)}</small>

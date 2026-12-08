@@ -6,6 +6,7 @@
   import { app, clock } from '../lib/store.svelte'
   import { presenceOf } from '../lib/presence'
   import { displayName, namesOf } from '../lib/selectors'
+  import { chipIn } from '../lib/motion'
 
   let {
     title,
@@ -65,7 +66,7 @@
       <div class="chips">
         {#each fixed as id (id)}<span class="chip"><Avatar {id} name={nameOf(id)} size={16} /><span class="name-clip">{nameOf(id)}</span></span>{/each}
         {#each picked as id (id)}
-          <button class="chip" aria-label="Remove {nameOf(id)}" onclick={() => toggle(id)}><Avatar {id} name={nameOf(id)} size={16} /><span class="name-clip">{nameOf(id)}</span> <Icon name="x" size={11} /></button>
+          <button class="chip" in:chipIn out:chipIn aria-label="Remove {nameOf(id)}" onclick={() => toggle(id)}><Avatar {id} name={nameOf(id)} size={16} /><span class="name-clip">{nameOf(id)}</span> <Icon name="x" size={11} /></button>
         {/each}
       </div>
     {/if}

@@ -7,6 +7,7 @@
   import { ghostCount, watchDisabledReason } from '../lib/stream/viewer'
   import { watchModeFor, watchStream } from '../lib/stream/viewer.svelte'
   import { streamCmd } from '../lib/tauri'
+  import { closeBack, popFrom } from '../lib/motion'
 
   let { channelId, userId, anchor, onClose }: { channelId: string; userId: string; anchor: HTMLElement; onClose: () => void } = $props()
 
@@ -21,6 +22,8 @@
   const ghosts = $derived(ghostCount(info?.ghosts))
   let preview = $state<string | null>(null)
   let pop = $state<HTMLElement>()
+  /** Every close shrinks back into the badge (#845). */
+  const leave = () => closeBack(pop, anchor, onClose)
 
   // Fixed, from the badge's position: sidebars and grids scroll and would clip an absolute one.
   const rect = untrack(() => anchor).getBoundingClientRect()
@@ -46,16 +49,16 @@
     if (reason) return
     // out of the call, this joins first
     watchStream(channelId, userId)
-    onClose()
+    leave()
   }
 </script>
 
 <svelte:window
-  onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }}
-  onpointerdown={(e) => !pop?.contains(e.target as Node) && !anchor.contains(e.target as Node) && onClose()} />
+  onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); leave() } }}
+  onpointerdown={(e) => !pop?.contains(e.target as Node) && !anchor.contains(e.target as Node) && leave()} />
 
 {#if info}
-  <div bind:this={pop} class="pop menu-surface pop-in" role="dialog" aria-label="Live stream" style:left="{left}px" style:top="{top}px">
+  <div bind:this={pop} class="pop menu-surface" use:popFrom={anchor} role="dialog" aria-label="Live stream" style:left="{left}px" style:top="{top}px">
     {#if preview}<img src={preview} alt="Stream preview" />{:else}<div class="none">No preview yet</div>{/if}
     <div class="meta">
       <span>{info.settings.height}p{info.settings.fps}</span>

@@ -15,6 +15,7 @@
   import GameActivitySettings from './GameActivitySettings.svelte'
   import BlockedPeople from './BlockedPeople.svelte'
   import InfoTip from './InfoTip.svelte'
+  import { markMotion, removals } from '../lib/motion'
   const uid = $props.id()
   // each switch's detail: its (i), and its description for screen readers
   const TIP = {
@@ -53,7 +54,12 @@
     }
   }
 
+  // #845: one you remove shrinks away and the rest close its gap; someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(hidden.map((p) => p.id)))
+
   async function remove(id: string) {
+    markMotion([`gone:${id}`])
     error = ''
     try {
       // the AppearOfflineChanged that follows takes them off the list
@@ -105,7 +111,7 @@
     {#if hidden.length}
       <ul class="hidden-list settings-list">
         {#each hidden as p (p.id)}
-          <li class="settings-list-item">
+          <li class="settings-list-item" out:removed={{ key: p.id }} animate:gap>
             <PersonZone userId={p.id} serverId={null} row>
             <Avatar id={p.id} name={p.name} size={28} />
             <span class="who">{p.name}</span>

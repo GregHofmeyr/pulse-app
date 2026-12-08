@@ -13,6 +13,7 @@
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
   import type { Server } from '../lib/protocol/Server'
   import type { ServerBan } from '../lib/protocol/ServerBan'
+  import { markMotion, removals } from '../lib/motion'
 
   let { server }: { server: Server } = $props()
 
@@ -39,7 +40,12 @@
   function openMenu(userId: string, e: MouseEvent | KeyboardEvent, row: HTMLElement) {
     menu = personMenuAt(e, userId, server.id, row, { row: true }) ?? menu
   }
+  // #845: one you remove shrinks away and the rest close its gap; someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(rows.map((b) => b.id)))
+
   async function unban(userId: string) {
+    markMotion([`gone:${userId}`])
     error = ''
     try {
       await api.setServerBan(server.id, userId, false)
@@ -55,7 +61,7 @@
   {#if rows.length}
     <ul class="list" aria-label="Banned from {server.name}">
       {#each rows as b (b.id)}
-        <li><div class="row hover-row" role="presentation" data-banned={b.id} onpointerenter={() => (hovered = b.id)} onpointerleave={() => { if (hovered === b.id) hovered = null }}
+        <li out:removed={{ key: b.id }} animate:gap><div class="row hover-row" role="presentation" data-banned={b.id} onpointerenter={() => (hovered = b.id)} onpointerleave={() => { if (hovered === b.id) hovered = null }}
           oncontextmenu={(e) => openMenu(b.id, e, e.currentTarget)} onkeydown={(e) => openMenu(b.id, e, e.currentTarget)}>
           <Avatar id={b.id} name={b.name} size={32} interactive serverId={server.id} hovered={() => hovered === b.id} />
           <span class="who">

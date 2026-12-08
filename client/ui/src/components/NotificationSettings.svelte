@@ -14,6 +14,7 @@
   import { activePersonDnd, personDndUntilLabel } from '../lib/personDnd'
   import { setPersonDnd } from '../lib/personDnd.svelte'
   import type { PersonDnd } from '../lib/protocol/PersonDnd'
+  import { markMotion, removals } from '../lib/motion'
   const uid = $props.id()
   // each switch's detail: its (i), and its description for screen readers
   const TIP = {
@@ -55,7 +56,12 @@
   // them. Adding someone is in their right-click menu; the list is on your account, so every device shows it.
   const following = $derived(app.state.liveNotify.map((id) => ({ id, name: displayName(app.state, null, id) })))
   let followError = $state('')
+  // #845: one you remove shrinks away and the rest close its gap; someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(following.map((p) => p.id)))
+
   async function unfollow(id: string) {
+    markMotion([`gone:${id}`])
     followError = ''
     try {
       // the LiveNotifyChanged that follows takes them off the list
@@ -116,7 +122,7 @@
     {#if following.length}
       <ul class="follow-list settings-list">
         {#each following as p (p.id)}
-          <li class="settings-list-item">
+          <li class="settings-list-item" out:removed={{ key: p.id }} animate:gap>
             <PersonZone userId={p.id} serverId={null} row>
             <Avatar id={p.id} name={p.name} size={28} />
             <span class="who">{p.name}</span>

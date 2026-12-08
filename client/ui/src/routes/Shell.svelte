@@ -62,7 +62,7 @@
   import { myServerTips, voice, voiceApi } from '../lib/voice.svelte'
   import { soundboard } from '../lib/soundboard.svelte'
   import { findWatch, followLiveFreeze, stream, streamApi } from '../lib/stream/stream.svelte'
-  import { bumpOnRise, pillIn, reveal, slideEdge } from '../lib/motion'
+  import { bumpOnRise, pillIn, popOut, reveal, slideEdge } from '../lib/motion'
   import { miniPick, pendingWatchReady } from '../lib/stream/viewer'
   import { callView, openFull } from '../lib/stream/viewer.svelte'
   import { PANEL_ID, PANEL_TOGGLE_ID, setFullPanels } from '../lib/stream/fullPanels'
@@ -934,7 +934,7 @@
           <button bind:this={serverToggle} class="head-btn" data-menu-toggle aria-haspopup="menu" aria-expanded={serverMenuOpen}
             onclick={() => (serverMenuOpen = !serverMenuOpen)}>{activeServer.name}<Icon name="chevron" size={14} /></button>
           {#if serverMenuOpen}
-            <div class="menu head-menu menu-surface pop-in" role="menu" use:clickOutside={closeServerMenu}>
+            <div class="menu head-menu menu-surface" in:popOut={{ from: serverToggle }} out:popOut={{ from: serverToggle }} role="menu" use:clickOutside={closeServerMenu}>
               <button class="menu-item" role="menuitem" onclick={() => { serverMenuOpen = false; serverSettingsId = activeServerId }}>Server settings</button>
               {#if member}
                 <button class="menu-item" role="menuitem" onclick={() => { serverMenuOpen = false; renamingServerId = activeServerId }}>Rename</button>

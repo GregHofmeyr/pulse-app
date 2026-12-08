@@ -19,6 +19,7 @@
   import { RING_COLORS, speakCss } from '../../lib/speakingRing'
   import { nameBg } from '../../lib/theme.svelte'
   import { app } from '../../lib/store.svelte'
+  import { rise } from '../../lib/motion'
 
   let { state: st }: { state: ProfileEditorState } = $props()
 
@@ -80,7 +81,7 @@
       </button>
     </div>
     {#if nudge}
-      <div class="nudge" role="note">
+      <div class="nudge" in:rise out:rise role="note">
         <span><strong>Pick how your name looks.</strong> Capitals, spaces and emoji are all fine; your username stays for signing in.</span>
         <button type="button" class="btn btn-secondary" onclick={dismissNudge}>Dismiss</button>
       </div>

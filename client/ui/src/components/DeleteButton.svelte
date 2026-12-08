@@ -5,6 +5,7 @@
   import Icon from './Icon.svelte'
   import { clickOutside, portal } from '../lib/actions'
   import { placePopover } from '../lib/menuPlace'
+  import { popOut } from '../lib/motion'
 
   let { what, note = '', trigger = true, onConfirm }: {
     what: string
@@ -75,7 +76,7 @@
 <span class="del">
   {#if trigger}<button bind:this={opener} class="trigger" aria-label="Delete" aria-haspopup="dialog" aria-expanded={asking} data-menu-toggle onclick={press}><Icon name="trash" size={16} /></button>{/if}
   {#if asking}
-    <div bind:this={box} class="ask menu-surface pop-in" role="alertdialog" aria-label="Delete {what}" style={place} use:portal use:clickOutside={close}>
+    <div bind:this={box} class="ask menu-surface" in:popOut={{ from: opener }} out:popOut={{ from: opener }} role="alertdialog" aria-label="Delete {what}" style={place} use:portal use:clickOutside={close}>
       <p>Delete this {what}?{note ? ` ${note}` : ''}</p>
       <button bind:this={keep} type="button" class="btn btn-secondary" onclick={() => close()}>Cancel</button>
       <button type="button" class="btn btn-danger go" onclick={confirm}>Delete</button>

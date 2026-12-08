@@ -318,7 +318,8 @@ describe('ClipsSend', () => {
     expect(document.body.textContent).not.toContain('sending J2')
     const wall = [...document.querySelectorAll<HTMLElement>('.grid > *')]
     expect(wall[0].classList.contains('pending-clip')).toBe(true)
-    expect(wall[1].dataset.clipId).toBe('M2')
+    // (each clip sits in its own cell, for its exit motion, #845)
+    expect(wall[1].querySelector<HTMLElement>('[data-clip-id]')!.dataset.clipId).toBe('M2')
 
     // the list: newest at the bottom
     unmount(cmp!)
@@ -327,7 +328,7 @@ describe('ClipsSend', () => {
     await show()
     const list = [...document.querySelectorAll<HTMLElement>('.items > *')]
     expect(list.at(-1)!.querySelector('.pending-clip')).not.toBeNull()
-    expect(list.at(-2)!.dataset.clipId).toBe('M2')
+    expect(list.at(-2)!.querySelector<HTMLElement>('[data-clip-id]')!.dataset.clipId).toBe('M2')
 
     // cancelled: gone
     app.state = setClipJob(app.state, job('J1', 'C1', { stage: 'done' }))

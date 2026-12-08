@@ -15,6 +15,7 @@
   import { placeMenu } from '../lib/menuPlace'
   import { isMenuKey, menuPoint } from '../lib/participantMenu'
   import type { BlockMode } from '../lib/protocol/BlockMode'
+  import { markMotion, removals } from '../lib/motion'
 
   let error = $state('')
   const blocked = $derived(app.state.blocks.map((b) => ({ id: b.user_id, mode: b.mode, name: displayName(app.state, null, b.user_id) })))
@@ -65,9 +66,13 @@
     if (refocus && m?.opener.isConnected) m.opener.focus()
   }
   /** Set (or with null, lift) the block of the person the menu is for, then close it. */
+  // #845: one you remove shrinks away and the rest close its gap; someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(blocked.map((x) => x.id)))
   function pick(mode: BlockMode | null) {
     const id = menu?.id
     close(true)
+    if (id && mode === null) markMotion([`gone:${id}`])
     if (id) void run(() => api.setBlock(id, mode))
   }
   function menuKey(e: KeyboardEvent) {
@@ -89,7 +94,7 @@
   {#if blocked.length}
     <ul class="settings-list" data-blocked-list>
       {#each blocked as p (p.id)}
-        <li class="settings-list-item">
+        <li class="settings-list-item" out:removed={{ key: p.id }} animate:gap>
           <button type="button" class="row" aria-haspopup="menu" data-blocked={p.id}
             oncontextmenu={(e) => open(e, p)} onkeydown={(e) => { if (isMenuKey(e)) open(e, p) }}>
             <Avatar id={p.id} name={p.name} size={28} />

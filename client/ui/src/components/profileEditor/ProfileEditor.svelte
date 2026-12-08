@@ -25,6 +25,7 @@
   import { previewCard, previewUser } from '../../lib/profileDraft'
   import { app, loadProfile } from '../../lib/store.svelte'
   import { errorText } from '../../lib/tauri'
+  import { pillIn, rise } from '../../lib/motion'
 
   /** `state`: a working copy already in hand (skips the profile load); the editor loads your profile itself without one. */
   let { state: given = null }: { state?: ProfileEditorState | null } = $props()
@@ -112,7 +113,7 @@
       <button type="button" class="icon-btn round modal-close" aria-label="Close editor" disabled={st?.saving} aria-busy={st?.saving || undefined} onclick={requestClose}><Icon name="x" size={16} /></button>
     </header>
     {#if asking}
-      <div class="confirm" role="alert">
+      <div class="confirm" in:rise out:rise role="alert">
         <span>Discard your profile changes?</span>
         <button type="button" class="btn btn-secondary" {@attach focusOnShow} onclick={() => (asking = false)}>Keep editing</button>
         <button type="button" class="btn btn-danger" onclick={discard}>Discard</button>
@@ -150,7 +151,7 @@
       <footer>
         {#if st?.error}<p class="error-text" role="alert">{st.error}</p>{/if}
         <span class="state">
-          {#if st?.dirty}Unsaved changes{:else if justSaved}<span class="ok" role="status">Saved</span>{/if}
+          {#if st?.dirty}Unsaved changes{:else if justSaved}<span class="ok" in:pillIn role="status">Saved</span>{/if}
         </span>
         <button type="button" class="btn btn-lg btn-secondary" disabled={!st || !unsaved || st.saving} onclick={() => st?.reset()}>Reset</button>
         <button type="button" class="btn btn-lg btn-primary" disabled={!st || !st.dirty || st.saving || st.invalid || st.busy} onclick={save}>Save</button>
