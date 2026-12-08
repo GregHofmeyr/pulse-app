@@ -660,12 +660,12 @@ describe('ProfileCardPopover', () => {
       flushSync()
       const pop = () => document.querySelector<HTMLElement>('.pop')!
       expect(pop().classList.contains('held')).toBe(true)
-      expect(pop().classList.contains('pop-in')).toBe(false)
+      expect(pop().classList.contains('grow-in')).toBe(false)
       answer(profile(sam, card({ bio: 'quick' })))
       await vi.advanceTimersByTimeAsync(20)
       flushSync()
       expect(pop().classList.contains('held')).toBe(false)
-      expect(pop().classList.contains('pop-in')).toBe(true)
+      expect(pop().classList.contains('grow-in')).toBe(true)
       expect(pop().querySelector('.skeleton')).toBeNull()
     } finally {
       vi.useRealTimers()
@@ -683,7 +683,7 @@ describe('ProfileCardPopover', () => {
       await vi.advanceTimersByTimeAsync(CARD_HOLD_MS)
       flushSync()
       expect(document.querySelector('.pop')!.classList.contains('held')).toBe(false)
-      expect(document.querySelector('.pop')!.classList.contains('pop-in')).toBe(true)
+      expect(document.querySelector('.pop')!.classList.contains('grow-in')).toBe(true)
       expect(document.querySelector('.skeleton')).not.toBeNull()
     } finally {
       vi.useRealTimers()

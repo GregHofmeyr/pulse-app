@@ -194,3 +194,8 @@ export function isFresh(createdAt: string, now: number, windowMs = 10_000): bool
 export function shouldRise(m: { created_at: string; author_id: string | null }, meId: string | null | undefined, now: number): boolean {
   return m.author_id !== meId && isFresh(m.created_at, now)
 }
+
+/** The centre of `anchor` (what opened a card) in the card's own box, whose top-left is `box`: where it grows from. */
+export function originIn(anchor: Box, box: { left: number; top: number }): { x: number; y: number } {
+  return { x: Math.round(anchor.left + anchor.width / 2 - box.left), y: Math.round(anchor.top + anchor.height / 2 - box.top) }
+}

@@ -1,4 +1,6 @@
 <script module lang="ts">
+  import { fromOrigin, originIn } from '../lib/motion'
+  const GLOW_PAD = 26
   /** How long an uncached card waits, unseen, for its profile before showing the loading skeleton (#182): a quick
    *  load then pops in as the real card, instead of a skeleton that grows (and, low in the window, moves). */
   export const CARD_HOLD_MS = 150
@@ -47,6 +49,9 @@
     const top = Math.max(GAP, Math.min(r.top, vh - height - GAP))
     return { left: Math.round(left), top: Math.round(top) }
   })
+
+  // #845: it grows out of the avatar or name that opened it, and folds back into it (the box starts GLOW_PAD before pos)
+  const origin = $derived(target ? originIn(target.anchor, { left: pos.left - GLOW_PAD, top: pos.top - GLOW_PAD }) : { x: 0, y: 0 })
 
   const has = $derived(!!cached)
   /** Opened uncached, and neither loaded nor CARD_HOLD_MS gone yet: in place and focused, but not shown. */
@@ -135,7 +140,7 @@
 <svelte:window onkeydown={onKey} onpointerdowncapture={onDown} onresize={() => target && closeCard()} />
 
 {#if target && user}
-  <div bind:this={pop} class="pop" class:pop-in={!held} class:held role="dialog" aria-label="Profile of {displayName(app.state, target.serverId, user.id)}" tabindex="-1" {@attach opened} style:left="{pos.left}px" style:top="{pos.top}px">
+  <div bind:this={pop} class="pop" class:grow-in={!held} class:held out:fromOrigin={origin} style:--card-origin="{origin.x}px {origin.y}px" role="dialog" aria-label="Profile of {displayName(app.state, target.serverId, user.id)}" tabindex="-1" {@attach opened} style:left="{pos.left}px" style:top="{pos.top}px">
     <ProfileCard {user} card={cached?.card ?? PLACEHOLDER} badges={cached?.badges ?? []} showcase={cached?.showcase ?? []} stats={cached?.stats ?? null} serverId={target.serverId}
       loading={!cached && !failed} onViewFull={viewFull} onClose={closeCard} />
     {#if failed && !cached}<p class="err" role="alert">{failed}</p>{/if}
@@ -150,6 +155,10 @@
   .pop > :global(*) { pointer-events: auto; }
   /* held (CARD_HOLD_MS): there and focused but not seen; its pop-in plays once it shows */
   .pop.held { opacity: 0; }
+  .pop.grow-in { animation: card-grow var(--dur-shared) var(--ease) both; transform-origin: var(--card-origin); }
+  @keyframes card-grow { from { transform: scale(.1); } }
+  /* WebKitGTK drops frames on large scales (#103): the plain entrance there */
+  :global(.webkitgtk) .pop.grow-in { animation-name: fade-in; }
   .pop.held > :global(*) { pointer-events: none; }
   .err { margin: 6px 0 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text-2); font-size: 12px; max-width: var(--card-w); }
 </style>

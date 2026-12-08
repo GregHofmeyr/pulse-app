@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { chipIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { chipIn, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -178,5 +178,11 @@ describe('rise can be switched off', () => {
   it('on: false is instant', () => {
     expect(rise(withAnimate().el, { on: false }, IN).duration).toBe(0)
     expect(rise(withAnimate().el, { on: true }, IN).duration).toBe(DUR_SLIDE)
+  })
+})
+
+describe('originIn (#845)', () => {
+  it("is the opener's centre in the card's own box", () => {
+    expect(originIn({ left: 100, top: 200, width: 40, height: 40 }, { left: 150, top: 190 })).toEqual({ x: -30, y: 30 })
   })
 })
