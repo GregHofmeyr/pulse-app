@@ -35,7 +35,7 @@
   import InboxFilters from './InboxFilters.svelte'
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
   import { messagePerson } from '../lib/messagePerson'
-  import { popOut } from '../lib/motion'
+  import { markMotion, popOut, removals } from '../lib/motion'
 
   let { from = null, onClose }: {
     /** The Inbox button: it grows out of it and back (#845). */
@@ -66,7 +66,12 @@
     closeInbox()
     openReminder(r)
   }
+  // #845: one you remove shrinks away and the rest close its gap; a reload or someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(shownReminders.map((r) => r.id)))
+
   async function done(r: MessageReminder) {
+    markMotion([`gone:${r.id}`])
     reminderError = ''
     try {
       await removeReminder(r.id)
@@ -129,7 +134,7 @@
     {#each shownReminders as r (r.id)}
       {@const unread = r.due && !r.seen}
       {@const who = reminderAuthor(r)}
-      <div class="item reminder" class:unread>
+      <div class="item reminder" class:unread out:removed={{ key: r.id }} animate:gap>
         <button type="button" class="open" onclick={() => open(r)}
           oncontextmenu={(e) => reminderMenu(r, e, e.currentTarget)} onkeydown={(e) => reminderMenu(r, e, e.currentTarget)}
           aria-label="{unread ? 'Unread: ' : ''}reminder{r.due ? '' : ` for ${whenLabel(r.remind_at, nowMs)}`} about a message from {who} in {reminderWhere(r)}">

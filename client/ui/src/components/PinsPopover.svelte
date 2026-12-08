@@ -21,7 +21,7 @@
   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
   import PersonMenu from './PersonMenu.svelte'
   import type { Message } from '../lib/protocol/Message'
-  import { popOut } from '../lib/motion'
+  import { markMotion, popOut, removals } from '../lib/motion'
 
   let { channelId, serverId, from = null, onJump, onClose }: {
     /** The pins button: it grows out of it and back (#845). */
@@ -93,7 +93,12 @@
     : 'Pin a message from its menu to keep it here.',
   )
 
+  // #845: one you remove shrinks away and the rest close its gap; a reload or someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see((pins ?? []).map((p) => p.message.id)))
+
   async function unpin(messageId: string) {
+    markMotion([`gone:${messageId}`])
     error = ''
     try {
       await api.unpinMessage(messageId)
@@ -113,7 +118,7 @@
       {@const m = p.message}
       <!-- the menu is a pointer shortcut; from the keyboard, ContextMenu / Shift+F10 on a button (it bubbles here) -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="pin" oncontextmenu={(e) => personMenu(e, m, e.currentTarget)} onkeydown={(e) => personMenu(e, m, e.currentTarget)}>
+      <div class="pin" out:removed={{ key: m.id }} animate:gap oncontextmenu={(e) => personMenu(e, m, e.currentTarget)} onkeydown={(e) => personMenu(e, m, e.currentTarget)}>
         {#if m.clip}<img class="thumb" src={mediaUrl(m.clip.thumb_hash)} alt="" loading="lazy" decoding="async" />{/if}
         <div class="text">
           <span class="author">{who(m)}</span>

@@ -11,6 +11,7 @@
   import { clock } from '../lib/store.svelte'
   import { errorText } from '../lib/tauri'
   import type { ScheduledMessage } from '../lib/protocol/ScheduledMessage'
+  import { markMotion, removals } from '../lib/motion'
 
   let { items, showWhere = false, empty, emptyTip }: {
     items: readonly ScheduledMessage[]
@@ -36,8 +37,14 @@
     ;({ date, time } = isoToFields(s.send_at))
     errors = { ...errors, [s.id]: '' }
   }
+  // #845: one you remove shrinks away and the rest close its gap; a reload or someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(items.map((x) => x.id)))
+
   async function run(id: string, action: () => Promise<unknown>) {
     if (busy) return
+    // (an edit keeps it: the mark only shows if it leaves)
+    markMotion([`gone:${id}`])
     busy = id
     errors = { ...errors, [id]: '' }
     try {
@@ -74,7 +81,7 @@
 {#if items.length}
   <ul class="sched">
     {#each items as s (s.id)}
-      <li class="item" class:failed={!!s.failed}>
+      <li class="item" class:failed={!!s.failed} out:removed={{ key: s.id }} animate:gap>
         <div class="top">
           {#if showWhere}<span class="where">{whereTo(s.channel_id)}</span>{/if}
           <span class="when">{s.failed ? "Couldn't send" : `Sends ${whenLabel(s.send_at, nowMs)}`}</span>

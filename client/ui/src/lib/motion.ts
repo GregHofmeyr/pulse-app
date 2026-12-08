@@ -4,6 +4,8 @@
 // equal). Like exit.ts and flip.ts, nothing moves under reduced motion, while you're live or with the window in the
 // background: the element just appears or goes (duration 0). Only transform, clip-path and a negative margin (the
 // space a newcomer makes, so its neighbours move instead of jumping) animate; nothing loops (#806).
+import { flip, type AnimationConfig } from 'svelte/animate'
+import { cubicOut } from 'svelte/easing'
 import type { TransitionConfig } from 'svelte/transition'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
@@ -300,7 +302,8 @@ export function dropIn(node: Element, _p: unknown = {}, o: Dir = {}): Transition
 /** A card you archived or deleted: shrinks away, quickly, while its neighbours close the gap. */
 export function shrinkAway(node: Element, _p: unknown = {}, o: Dir = {}): TransitionConfig {
   if (!mayMove(node)) return NONE
-  return { ...timing(o), css: (t) => `transform: scale(${0.8 + 0.2 * t}); opacity: ${t};` }
+  // `scale`, not `transform`: a leaving keyed item is held in place by Svelte with an inline transform
+  return { ...timing(o), css: (t) => `scale: ${0.8 + 0.2 * t}; opacity: ${t};` }
 }
 
 /** A star: bounces when it turns on here, and as it arrives on a card's new copy (`key` marked: it just moved into
@@ -357,4 +360,26 @@ function standIn(el: HTMLElement): HTMLElement {
 export function onlyMarkedMoved(prev: Set<string>, next: Set<string>, marked: (id: string) => boolean): boolean {
   const changed = [...next].filter((k) => !prev.has(k)).concat([...prev].filter((k) => !next.has(k)))
   return changed.length > 0 && changed.every((k) => marked(k.slice(k.indexOf(':') + 1)))
+}
+
+/** A list where you remove items (pins, reminders, scheduled and saved messages): an item you just removed (marked
+ *  `gone:<id>` as you asked) shrinks away (`out`), and the rest slide into its gap (`gap`, an `animate:`) when the
+ *  change is only what you removed. Anything else coming or going (a reload, someone else's change) just happens.
+ *  Call `see` with the ids in order from an `$effect.pre`, so it knows before the list redraws. */
+export function removals() {
+  let before = new Set<string>()
+  let slides = false
+  return {
+    see(ids: string[]): void {
+      const now = new Set(ids.map((id) => `x:${id}`))
+      slides = onlyMarkedMoved(before, now, (id) => hasMotion(`gone:${id}`))
+      before = now
+    },
+    out(node: Element, p: { key: string }, o: Dir = {}): TransitionConfig {
+      return mayMove(node) && hasMotion(`gone:${p.key}`) ? shrinkAway(node, {}, o) : NONE
+    },
+    gap(node: Element, r: { from: DOMRect; to: DOMRect }): AnimationConfig {
+      return slides && mayMove(node) ? flip(node, r, { duration: DUR_SLIDE, easing: cubicOut }) : NONE
+    },
+  }
 }

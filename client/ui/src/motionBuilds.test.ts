@@ -144,3 +144,18 @@ describe('the quotes leaderboard slides in from the right (#845 overnight)', () 
     expect(src('Leaderboard')).toMatch(/<div class="leaderboard" in:slideEdge=\{\{ side: 'right' \}\} out:slideEdge=\{\{ side: 'right' \}\}/)
   })
 })
+
+describe('lists where you remove things: it shrinks away and the rest close the gap (#845 overnight)', () => {
+  it.each([
+    ['PinsPopover', 'm.id', 'messageId'],
+    ['InboxPopover', 'r.id', 'r.id'],
+    ['ScheduledList', 's.id', 'id'],
+    ['SavedList', 'b.id', 'id'],
+  ])('%s', (name, key, marked) => {
+    const s = src(name)
+    expect(s).toContain(`out:removed={{ key: ${key} }} animate:gap`)
+    expect(s).toContain('const { see, out: removed, gap } = removals()')
+    expect(s).toMatch(/\$effect\.pre\(\(\) => see\(/)
+    expect(s).toContain(`markMotion([\`gone:\${${marked}}\`])`)
+  })
+})

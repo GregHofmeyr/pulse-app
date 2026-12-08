@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -305,7 +305,9 @@ describe('part 2 (#845): builds, plans, polls and wheels', () => {
     const { el } = withAnimate()
     const t = shrinkAway(el, {}, OUT)
     expect(t.duration).toBe(DUR_EXIT_MOVE)
-    expect(t.css!(0, 1)).toContain('scale(0.8)')
+    // the scale property, not transform: Svelte keeps a leaving list item in place with an inline transform
+    expect(t.css!(0, 1)).toContain('scale: 0.8;')
+    expect(t.css!(0, 1)).not.toContain('transform')
     expect(t.css!(0, 1)).toContain('opacity: 0')
   })
 
@@ -391,5 +393,27 @@ describe('slideEdge from the top (#845 overnight)', () => {
     const { el } = withAnimate()
     expect(slideEdge(el, { side: 'top', past: 112 }, IN).css!(0, 1)).toContain('translateY(calc(-100% - 112px))')
     expect(slideEdge(el, { side: 'top' }, IN).css!(0, 1)).toContain('translateY(-100%)')
+  })
+})
+
+describe('removals: a list where you remove items (#845 overnight)', () => {
+  const r = { from: new DOMRect(0, 40, 100, 20), to: new DOMRect(0, 20, 100, 20) }
+  it('an item you removed shrinks away; one that went otherwise just goes', () => {
+    const list = removals()
+    const { el } = withAnimate()
+    markMotion(['gone:p1'])
+    expect(list.out(el, { key: 'p1' }, OUT).duration).toBe(DUR_EXIT_MOVE)
+    expect(list.out(el, { key: 'p2' }, OUT).duration).toBe(0)
+  })
+
+  it('the rest slide into the gap only when the change is just what you removed', () => {
+    const list = removals()
+    const { el } = withAnimate()
+    list.see(['a', 'b', 'c'])
+    markMotion(['gone:b'])
+    list.see(['a', 'c'])
+    expect(list.gap(el, r).duration).toBe(DUR_SLIDE)
+    list.see(['a', 'x'])
+    expect(list.gap(el, r).duration).toBe(0)
   })
 })

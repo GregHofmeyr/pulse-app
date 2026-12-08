@@ -18,6 +18,7 @@
   import { errorText } from '../lib/tauri'
   import type { MessageBookmark } from '../lib/protocol/MessageBookmark'
   import Avatar from './Avatar.svelte'
+  import { markMotion, removals } from '../lib/motion'
 
   let query = $state('')
   const nowMs = $derived(Date.parse(clock.nowIso))
@@ -41,8 +42,14 @@
     note = b.note ?? ''
     errors = { ...errors, [b.id]: '' }
   }
+  // #845: one you remove shrinks away and the rest close its gap; a reload or someone else's change just happens
+  const { see, out: removed, gap } = removals()
+  $effect.pre(() => see(shown.map((x) => x.id)))
+
   async function run(id: string, action: () => Promise<unknown>) {
     if (busy) return
+    // (an edit keeps it: the mark only shows if it leaves)
+    markMotion([`gone:${id}`])
     busy = id
     errors = { ...errors, [id]: '' }
     try {
@@ -78,7 +85,7 @@
   <ul class="saved">
     {#each shown as b (b.id)}
       {@const who = bookmarkAuthor(b)}
-      <li class="item" class:gone={!b.message}>
+      <li class="item" class:gone={!b.message} out:removed={{ key: b.id }} animate:gap>
         {#if b.message}
           <button type="button" class="open" onclick={() => open(b)}
             aria-label="Saved message from {who} in {placeLabel(app.state, b.message.channel_id, b.message.thread_root_id)}">
