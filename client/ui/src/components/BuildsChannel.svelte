@@ -3,6 +3,10 @@
   // read one paged feed in `buildFeeds`, newest first; older pages load at the end). Opening a build shows its page in
   // place of all that (#618); Back brings the browse view back as it was, filter and scroll.
   import { tick, untrack } from 'svelte'
+  import { flip } from 'svelte/animate'
+  import { cubicOut } from 'svelte/easing'
+  import { crossfade } from 'svelte/transition'
+  import { DUR_SHARED, DUR_SLIDE, anyMotion, hasMotion, markMotion, mayMove, shrinkAway } from '../lib/motion'
   import BuildCard from './BuildCard.svelte'
   import BuildForm from './BuildForm.svelte'
   import BuildMenu from './BuildMenu.svelte'
@@ -395,12 +399,40 @@
     if (it === 'edit') return void (editing = m)
     if (it === 'select') return startSelecting(m)
     if (it === 'favourite' || it === 'unfavourite') return toggleFavourite(m, it === 'favourite')
-    if (it === 'archive' || it === 'restore') return void api.setBuildArchived(m.id, it === 'archive').catch(report(`${it} that build`))
-    asking = { count: 1, skipped: 0, go: () => api.deleteBuild(m.id) }
+    if (it === 'archive' || it === 'restore') {
+      markMotion([`gone:${m.id}`])
+      return void api.setBuildArchived(m.id, it === 'archive').catch(report(`${it} that build`))
+    }
+    asking = { count: 1, skipped: 0, go: () => (markMotion([`gone:${m.id}`]), api.deleteBuild(m.id)) }
+  }
+
+  // #845 part 2: a build you starred (or unstarred) flies between Favourites and the rest; one you archived or deleted
+  // shrinks away; the cards around either close the gap. Only builds you just acted on move (lib/motion.ts marks): a
+  // filter change or a page loading adds and drops cards too, and those stay still. Global, gated by the marks: the
+  // first favourite creates its section, and the last one leaving takes the section with it.
+  const NONE = { duration: 0 }
+  const [flyOut, flyIn] = crossfade({
+    duration: DUR_SHARED,
+    easing: cubicOut,
+    // no counterpart in view (it moved below what's loaded): it shrinks away from where it was
+    fallback: (node, p: { key: string }, intro) => (!intro && (hasMotion(`fav:${p.key}`) || hasMotion(`gone:${p.key}`)) ? shrinkAway(node, {}, { direction: 'out' }) : NONE),
+  })
+  function send(node: Element, p: { key: string }) {
+    if (!mayMove(node)) return NONE
+    if (hasMotion(`fav:${p.key}`)) return flyOut(node, p)
+    return hasMotion(`gone:${p.key}`) ? shrinkAway(node, {}, { direction: 'out' }) : NONE
+  }
+  function receive(node: Element, p: { key: string }) {
+    return mayMove(node) && hasMotion(`fav:${p.key}`) ? flyIn(node, p) : NONE
+  }
+  /** The cards around a moving one slide into place; when nothing you did is moving, they just are there. */
+  function closeGap(node: Element, r: { from: DOMRect; to: DOMRect }) {
+    return mayMove(node) && anyMotion() ? flip(node, r, { duration: DUR_SLIDE, easing: cubicOut }) : NONE
   }
 
   /** Your own star (#617); the BuildFavouriteChanged that follows moves it between the sections. */
   function toggleFavourite(m: Message, on = !isFavourite(m)) {
+    markMotion([`fav:${m.id}`])
     api.setBuildFavourite(m.id, on).catch(report(on ? 'add that build to your favourites' : 'remove that build from your favourites'))
   }
   // Favourites first (#617): your starred builds of the filter in view (so its game, Show archived and words), from their
@@ -469,6 +501,7 @@
    *  here, the rest by the server). A batch after the first failing: says what the earlier ones did, and leaves the
    *  builds not done selected. The first failing throws (nothing was done). */
   async function runBulk(a: BulkAction, ids: string[], notYours: number) {
+    markMotion(ids.map((id) => `${a.key === 'favourite' || a.key === 'unfavourite' ? 'fav' : 'gone'}:${id}`))
     const r = await runChunks(ids, RUN[a.key])
     if (r.failed && r.done === 0 && r.failed.rest.length === ids.length) throw r.failed.error
     if (r.failed) {
@@ -502,11 +535,11 @@
 {#snippet list(ms: Message[])}
   {#if view === 'gallery'}
     <div class="grid">
-      {#each ms as m (m.id)}<BuildCard message={m} {serverId} {nameOf} onOpen={openPage} {selecting} selected={picked.includes(m.id)} onSelect={select} onMenu={openMenu} onFavourite={toggleFavourite} />{/each}
+      {#each ms as m (m.id)}<div class="cell" in:receive|global={{ key: m.id }} out:send|global={{ key: m.id }} animate:closeGap><BuildCard message={m} {serverId} {nameOf} onOpen={openPage} {selecting} selected={picked.includes(m.id)} onSelect={select} onMenu={openMenu} onFavourite={toggleFavourite} /></div>{/each}
     </div>
   {:else}
     <div class="rows">
-      {#each ms as m (m.id)}<BuildRow message={m} {serverId} {nameOf} onOpen={openPage} {selecting} selected={picked.includes(m.id)} onSelect={select} onMenu={openMenu} onFavourite={toggleFavourite} />{/each}
+      {#each ms as m (m.id)}<div class="cell" in:receive|global={{ key: m.id }} out:send|global={{ key: m.id }} animate:closeGap><BuildRow message={m} {serverId} {nameOf} onOpen={openPage} {selecting} selected={picked.includes(m.id)} onSelect={select} onMenu={openMenu} onFavourite={toggleFavourite} /></div>{/each}
     </div>
   {/if}
 {/snippet}
@@ -584,6 +617,8 @@
   .feed { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; padding: 16px 18px 8px; align-items: start; }
   .rows { display: flex; flex-direction: column; }
+  /* each build's own box, for its move between sections and its neighbours' slide (the motion pass) */
+  .cell { min-width: 0; }
   /* the Favourites section's head and the line under it: one line that never spills */
   .section-head { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 14px 18px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .section-head :global(svg) { flex-shrink: 0; color: var(--first-gold); fill: currentColor; }

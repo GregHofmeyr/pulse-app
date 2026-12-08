@@ -6,6 +6,7 @@
   import Icon from './Icon.svelte'
   import { isMenuKey } from '../lib/participantMenu'
   import { peekHover } from '../lib/hoverIntent'
+  import { bumpWhen } from '../lib/motion'
   import { buildGameName, commentCount, isArchived, isFavourite, isQuickDrop } from '../lib/builds'
   import { relativeTime } from '../lib/conversations'
   import { app, clock } from '../lib/store.svelte'
@@ -109,7 +110,7 @@
     {#if b.notes}<span class="notes">{b.notes}</span>{/if}
   </svelte:element>
   {#if onFavourite}
-    <button type="button" class="star" class:on={fav} aria-label={fav ? 'Remove from favourites' : 'Favourite'} aria-pressed={fav}
+    <button type="button" class="star" class:on={fav} use:bumpWhen={{ on: fav, key: `fav:${message.id}` }} aria-label={fav ? 'Remove from favourites' : 'Favourite'} aria-pressed={fav}
       data-tip={fav ? 'Remove from favourites' : 'Favourite'} onclick={starClick}><Icon name="star" size={14} /></button>
   {/if}
   {#if peeking && el}

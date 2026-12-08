@@ -15,6 +15,7 @@
   // Its creator's Edit poll (#265) opens the same composer filled from the open poll, with Save changes: the question
   // and options change (Multiple choice, Anonymous and the end stay as posted). Removing or rewording an option that
   // has votes clears just those votes, so Save asks first, naming them.
+  import { closeBack, popFrom } from '../lib/motion'
   import { onMount, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Segmented from './Segmented.svelte'
@@ -137,7 +138,7 @@
         await postPoll(channelId, { question: question.trim(), options: options.map((o) => o.trim()), multi, anonymous, ends_in: ends })
         drafts.delete(channelId)
       }
-      onClose()
+      leave()
     } catch (e) {
       error = errorText(e)
       confirming = false
@@ -149,6 +150,8 @@
   // Drawn out at the page (#790): Tab stays in it (off it would land nowhere near where it opened), and Escape closes
   // it back on what it opened from.
   let root: HTMLElement | undefined = $state()
+  /** Every close shrinks back into what opened it first (#845), once. */
+  const leave = () => closeBack(root, anchor, onClose)
   function key(e: KeyboardEvent) {
     if (root && tabWrap(e, root)) return
     if (e.key !== 'Escape' || e.defaultPrevented) return
@@ -156,12 +159,12 @@
     e.stopPropagation()
     // read first: closing can take the anchor away (an edit's `pollEdit = null`)
     const back = anchor
-    onClose()
+    leave()
     if (back?.isConnected) back.focus()
   }
 </script>
 
-<div use:portal bind:this={root} class="poll-composer pop-in" role="dialog" aria-label={editing ? 'Edit poll' : 'New poll'} tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
+<div use:portal bind:this={root} class="poll-composer" use:popFrom={anchor} role="dialog" aria-label={editing ? 'Edit poll' : 'New poll'} tabindex="-1" use:clickOutside={leave} onkeydown={key} {style}>
   <div class="title">
     <input bind:this={questionField} class="input question" bind:value={question} maxlength={POLL_LIMITS.questionChars} placeholder="Ask a question"
       aria-label="Question" onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); focusOption(0) } }} />

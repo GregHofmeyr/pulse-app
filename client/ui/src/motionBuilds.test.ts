@@ -1,0 +1,51 @@
+// Motion pass part 2 (#845): which surfaces use which motion. The motion itself is tested in lib/motion.test.ts
+// (jsdom has no element.animate, so a mounted component never moves in a test).
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const src = (name: string) => readFileSync(resolve(__dirname, `components/${name}.svelte`), 'utf8')
+
+describe('plan, poll and wheel popovers open out of their button and close back into it', () => {
+  it.each(['WheelPopover', 'PollComposer', 'PlanComposer'])('%s', (name) => {
+    const s = src(name)
+    expect(s).not.toMatch(/class="[^"]*\bpop-in\b/)
+    expect(s).toContain('use:popFrom={anchor}')
+    expect(s).toContain('use:clickOutside={leave}')
+    // every close goes through leave (closeBack): no direct onClose() call is left
+    expect(s.match(/\bonClose\(\)/g) ?? []).toEqual([])
+    expect(s).toMatch(/closeBack\(root, anchor, onClose\)/)
+  })
+})
+
+describe('build page Actions menu', () => {
+  it('the menu and the delete prompt grow out of the Actions button and shrink back into it', () => {
+    const s = src('BuildActions')
+    expect(s).not.toMatch(/class="[^"]*\bpop-in\b/)
+    expect(s.match(/in:popOut=\{\{ from: opener \}\} out:popOut=\{\{ from: opener \}\}/g)?.length).toBe(2)
+  })
+})
+
+describe('builds and clips filter panel', () => {
+  it('slides in from the right, making its room as it comes', () => {
+    expect(src('GameFilterPanel')).toMatch(/in:slideEdge=\{\{ side: 'right', space: true \}\} out:slideEdge=\{\{ side: 'right', space: true \}\}/)
+  })
+})
+
+describe('builds list', () => {
+  it('the selection bar drops in over the header', () => {
+    expect(src('BuildsSelectBar')).toMatch(/class="select-bar"[^>]*in:dropIn out:dropIn/)
+  })
+
+  it.each(['BuildCard', 'BuildRow'])('%s: the star bounces as it turns on', (name) => {
+    expect(src(name)).toContain("use:bumpWhen={{ on: fav, key: `fav:${message.id}` }}")
+  })
+
+  it('cards move between Favourites and the rest, and shrink away when archived or deleted, only when you did it', () => {
+    const s = src('BuildsChannel')
+    expect(s).toMatch(/in:receive\|global=\{\{ key: m\.id \}\} out:send\|global=\{\{ key: m\.id \}\} animate:closeGap/g)
+    expect(s).toContain('markMotion([`fav:${m.id}`])')
+    expect(s).toMatch(/markMotion\(\[`gone:\$\{m\.id\}`\]\)/)
+    expect(s).toMatch(/markMotion\(ids\.map\(\(id\) => `\$\{a\.key === 'favourite' \|\| a\.key === 'unfavourite' \? 'fav' : 'gone'\}:\$\{id\}`\)\)/)
+  })
+})

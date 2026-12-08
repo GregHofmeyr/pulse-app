@@ -5,6 +5,7 @@
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import { clickOutside } from '../lib/actions'
+  import { popOut } from '../lib/motion'
   import { isArchived, type BuildActionItem } from '../lib/builds'
   import { isPinned } from '../lib/pinnedBuild.svelte'
   import { api, errorText } from '../lib/tauri'
@@ -87,7 +88,7 @@
     <button bind:this={opener} type="button" class="btn btn-secondary" aria-haspopup="menu" aria-expanded={menu} data-menu-toggle
       onclick={() => (menu = !menu)}>Actions</button>
     {#if menu}
-      <div class="menu menu-surface pop-in" role="menu" tabindex="-1" use:clickOutside={closeMenu}
+      <div class="menu menu-surface" role="menu" tabindex="-1" in:popOut={{ from: opener }} out:popOut={{ from: opener }} use:clickOutside={closeMenu}
         onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(e) } }}>
         {#each items as it (it)}
           <button type="button" class="menu-item" role="menuitem" onclick={() => pick(() => onItem(it))}><Icon name={ITEM[it].icon} size={14} />{it === 'pin' && pinned ? 'Unpin' : ITEM[it].label}</button>
@@ -104,7 +105,7 @@
       </div>
     {/if}
     {#if asking}
-      <div class="ask menu-surface pop-in" role="alertdialog" aria-label="Delete build" tabindex="-1"
+      <div class="ask menu-surface" role="alertdialog" in:popOut={{ from: opener }} out:popOut={{ from: opener }} aria-label="Delete build" tabindex="-1"
         use:clickOutside={() => { if (!busy) asking = false }} onkeydown={askKey}>
         <p>Delete this build? Its screenshots and comments go too.</p>
         {#if error}<p class="ask-err" role="alert">{error}</p>{/if}

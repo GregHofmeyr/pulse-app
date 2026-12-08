@@ -5,6 +5,7 @@
   import type { Snippet } from 'svelte'
   import FilterList from './FilterList.svelte'
   import { app } from '../lib/store.svelte'
+  import { slideEdge } from '../lib/motion'
   import type { GameCount } from '../lib/protocol/GameCount'
 
   let { serverId, games, total, selected, onSelect, label = 'Games', class: cls = '', id, children }: {
@@ -38,7 +39,7 @@
   })
 </script>
 
-<aside class="filter-panel {cls}" aria-label={label} {id}>
+<aside class="filter-panel {cls}" aria-label={label} {id} in:slideEdge={{ side: 'right', space: true }} out:slideEdge={{ side: 'right', space: true }}>
   <FilterList heading="Games" kind="games" allLabel="All games" allCount={total} {rows} {selected} {onSelect} />
   {#if children}
     <div class="sep" role="separator"></div>

@@ -7,6 +7,7 @@
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import { clickOutside } from '../lib/actions'
+  import { dropIn } from '../lib/motion'
   import type { SelectBarAction } from '../lib/buildSelect'
 
   let { count, notYours = 0, actions, busy = false, onClear, onCancel }: {
@@ -54,7 +55,7 @@
   }
 </script>
 
-<div class="select-bar" role="toolbar" aria-label="Selected builds">
+<div class="select-bar" in:dropIn out:dropIn role="toolbar" aria-label="Selected builds">
   <button type="button" class="icon-btn" aria-label="Cancel" data-tip="Cancel (Esc)" onclick={onCancel}><Icon name="x" size={16} /></button>
   <span class="count" role="status" aria-live="polite" data-testid="builds-selection-status">{count} selected</span>
   {#if notYours}<span class="note">· {notYours} not yours</span>{/if}

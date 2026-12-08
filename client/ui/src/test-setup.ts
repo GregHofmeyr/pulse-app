@@ -8,3 +8,9 @@ if (typeof Document !== 'undefined') {
   // Back to focused before each test (the DOM fallback; Tauri-mode tests drive their own events).
   beforeEach(() => void window.dispatchEvent(new window.Event('focus')))
 }
+
+// jsdom has no Web Animations API. Svelte's `animate:` reads element.getAnimations() as a keyed item leaves (the builds
+// list, #845); none run here. `element.animate` stays missing on purpose: lib/motion.ts reads that as "can't move".
+if (typeof Element !== 'undefined' && !('getAnimations' in Element.prototype)) {
+  Object.defineProperty(Element.prototype, 'getAnimations', { configurable: true, writable: true, value: () => [] })
+}

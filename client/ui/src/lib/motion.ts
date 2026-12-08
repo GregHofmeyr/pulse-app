@@ -314,3 +314,14 @@ export function bumpWhen(node: HTMLElement, p: { on: boolean; key: string }) {
     },
   }
 }
+
+const closing = new WeakSet<Element>()
+/** A portalled popover's every close path (sent, Cancel, Escape, a click outside): it shrinks back into `from`, then
+ *  `done` runs, once. Without motion `done` runs at once. */
+export function closeBack(node: HTMLElement | null | undefined, from: Element | null | undefined, done: () => void): void {
+  if (node && closing.has(node)) return
+  if (!node || !mayMove(node)) return done()
+  closing.add(node)
+  node.style.pointerEvents = 'none'
+  void popBack(node, from).then(done)
+}

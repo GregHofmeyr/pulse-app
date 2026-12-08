@@ -11,6 +11,7 @@
   // remembered per device) leaves no line behind. A Just me wheel spins here, for you alone (#270). Saved wheels
   // save as you edit them; a quick wheel can be kept with Save as wheel. In a DM or group there is no server: Just
   // me wheels only.
+  import { closeBack, popFrom } from '../lib/motion'
   import { onDestroy, onMount, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Segmented from './Segmented.svelte'
@@ -54,6 +55,8 @@
   let editor: WheelEditor | undefined = $state()
   let addDraft = $state('')
   let root: HTMLDivElement | undefined = $state()
+  /** Every close shrinks back into what opened it first (#845), once. */
+  const leave = () => closeBack(root, anchor, onClose)
 
   // Escape in a field (#264) first leaves it, or empties the add field; a second Escape closes the popover. The
   // quick wheel outlives the popover and a saved one saves as you go, so there's nothing to ask about.
@@ -71,7 +74,7 @@
       return
     }
     const back = anchor
-    onClose()
+    leave()
     if (back.isConnected) back.focus()
   }
 
@@ -156,7 +159,7 @@
       await savesSettled()
       const request = current ? { wheel_id: current.id } : { options: quick }
       await (wheelPrefs.quiet ? spinQuietly(channelId, request) : spinWheel(channelId, request))
-      onClose()
+      leave()
     } catch (e) {
       error = errorText(e)
     } finally {
@@ -237,7 +240,7 @@
   const canSpin = $derived(shown.length >= WHEEL_LIMITS.minOptions && !busy && !spinning)
 </script>
 
-<div use:portal bind:this={root} class="wheel-popover pop-in" role="dialog" aria-label="Picker wheel" tabindex="-1" use:clickOutside={onClose} onkeydown={keydown} {style}>
+<div use:portal bind:this={root} class="wheel-popover" use:popFrom={anchor} role="dialog" aria-label="Picker wheel" tabindex="-1" use:clickOutside={leave} onkeydown={keydown} {style}>
   <div class="stage">
     <Wheel options={shown} weights={shownWeights} palette={current?.palette ?? null} {rotation} landed={result?.winner ?? null} result={result ? result.options[result.winner] : null} size={210} onSpin={spin} spinDisabled={!canSpin} />
     <div class="what">

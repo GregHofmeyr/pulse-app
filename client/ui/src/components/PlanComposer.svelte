@@ -13,6 +13,7 @@
   // forecast when the day is near) and a note (optional), and Post plan, which waits for a title and a time that
   // isn't over. `/plan Braai at kim's` opens it with the title filled in. Its creator's Edit plan opens the same
   // form, filled from the plan, with Save changes.
+  import { closeBack, popFrom } from '../lib/motion'
   import { onMount, tick, untrack } from 'svelte'
   import DateField from './DateField.svelte'
   import { clickOutside, portal, tabWrap } from '../lib/actions'
@@ -78,7 +79,7 @@
         await postPlan(channelId, request)
         drafts.delete(channelId)
       }
-      onClose()
+      leave()
     } catch (e) {
       error = errorText(e)
     } finally {
@@ -89,6 +90,8 @@
   // Drawn out at the page (#790): Tab stays in it (off it would land nowhere near where it opened), and Escape closes
   // it back on what it opened from.
   let root: HTMLElement | undefined = $state()
+  /** Every close shrinks back into what opened it first (#845), once. */
+  const leave = () => closeBack(root, anchor, onClose)
   function key(e: KeyboardEvent) {
     if (root && tabWrap(e, root)) return
     if (e.key !== 'Escape' || e.defaultPrevented) return
@@ -96,12 +99,12 @@
     e.stopPropagation()
     // read first: closing can take the anchor away (an edit's `planEdit = null`)
     const back = anchor
-    onClose()
+    leave()
     if (back?.isConnected) back.focus()
   }
 </script>
 
-<div use:portal bind:this={root} class="plan-composer pop-in" role="dialog" aria-label={editing ? 'Edit plan' : 'New plan'} tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
+<div use:portal bind:this={root} class="plan-composer" use:popFrom={anchor} role="dialog" aria-label={editing ? 'Edit plan' : 'New plan'} tabindex="-1" use:clickOutside={leave} onkeydown={key} {style}>
   <div class="title">
     <input bind:this={titleField} class="input name" bind:value={title} maxlength={PLAN_LIMITS.titleChars} placeholder="What's the plan?"
       aria-label="Title" onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); void post() } }} />

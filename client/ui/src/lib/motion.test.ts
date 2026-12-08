@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -318,5 +318,25 @@ describe('part 2 (#845): builds, plans, polls and wheels', () => {
     const c = withAnimate()
     bumpWhen(c.el, { on: true, key: 'fav:z' })
     expect(c.animate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('closeBack: a portalled popover closes through its exit (#845 part 2)', () => {
+  it('without motion it closes at once, synchronously', () => {
+    const done = vi.fn()
+    closeBack(document.createElement('div'), null, done)
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('with motion it closes once the exit has played, once however many paths ask, and stops taking clicks', async () => {
+    const { el } = withAnimate()
+    const done = vi.fn()
+    closeBack(el, null, done)
+    closeBack(el, null, done)
+    expect(done).not.toHaveBeenCalled()
+    expect(el.style.pointerEvents).toBe('none')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(done).toHaveBeenCalledTimes(1)
   })
 })
