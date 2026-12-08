@@ -33,6 +33,8 @@ export const patchNotes: PatchNotes = {
     'Watch more streams straight from that bar without leaving the one you\'re focused on',
     'Hide the bar to make the focused stream bigger (the hidden streams keep playing)',
     'Every stream has its own mute button, and unmuting brings back the volume it had',
+    'Everything moves now: images grow out of the message and shrink back, panels slide in from their side, the profile card unfolds from the avatar you clicked',
+    'New messages rise into place, new reactions slide in, and a reaction getting another tap gives a little bounce',
   ],
   fixes: [],
   qol: [
@@ -40,8 +42,10 @@ export const patchNotes: PatchNotes = {
     'Stop the stream you\'re focused on and Pulse moves you to the next one you\'re watching',
     'The mini-preview shows the stream you were focused on, with "+2" for the others. Its ✕ stops them all',
     'At four streams, Watch tells you which stream it will stop to make room',
+    'A stream grows out of its tile when you focus it, and the bar\'s streams rise in underneath',
+    'Toasts and the mini-preview slide in from their corner. Reduce motion (or going live) turns all of it off',
   ],
-  message: 'Squad streams night 📺📺\nTell us how it runs with four 💜',
+  message: 'Squad streams night 📺📺 and everything got smooth ✨\nTell us how it runs with four 💜',
 }
 
 /** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
