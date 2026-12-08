@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { noteSource } from '../lib/motion'
+  import { noteSource, settleThenGrow, takeSource } from '../lib/motion'
   import { untrack } from 'svelte'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
@@ -65,6 +65,14 @@
     if (watch || reason || e.detail > 1) return
     void streamApi.watch(channelId, streamer)
   }
+  // #846: back from full view, this tile shrinks out of the stage it left (once the grid has placed it)
+  let cameBack = false
+  $effect(() => {
+    const el = tile
+    if (!el || cameBack) return
+    cameBack = true
+    settleThenGrow(el, takeSource(`back:${channelId}:${streamer}`))
+  })
   // #845: full view grows out of this tile
   function full() {
     noteSource(`${channelId}:${streamer}`, tile)

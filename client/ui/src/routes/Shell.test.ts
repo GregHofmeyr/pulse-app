@@ -684,8 +684,11 @@ describe('watching from anywhere', () => {
     const side = () => q('aside.side')!
     const members = () => q('.right-panel')!
     expect(side().hidden).toBe(false)
-    expect(members().hidden).toBe(false)
+    // nothing for the right column to show yet: it counts as hidden, so whatever arrives slides in (#846)
+    expect(members().hidden).toBe(true)
     goTo('V1')
+    flushSync()
+    expect(members().hidden).toBe(false)
     await streamApi.watch('V1', 'U2')
     openFull(SAM)
     await settleTask()

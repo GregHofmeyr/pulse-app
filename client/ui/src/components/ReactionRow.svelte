@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { bumpOnRise, chipIn } from '../lib/motion'
+  import { bumpOnRise, chipIn, rise } from '../lib/motion'
   // #845: a reaction slides in only when it arrives while the row is on screen, the first one too (it creates the
   // row, so the intro is global); never the ones there when the message first draws
   let live = $state(false)
@@ -175,7 +175,7 @@
 </script>
 
 {#if !message.deleted && (chips.length > 0 || (!archived && (suggest.length > 0 || alwaysAdd)))}
-  <div class="reactions">
+  <div class="reactions" in:rise out:rise>
     {#each chips as { r, n } (r.emoji)}
       {@const c = r.emoji.startsWith('custom:') ? customOf(r.emoji) : undefined}
       {@const custom = r.emoji.startsWith('custom:')}

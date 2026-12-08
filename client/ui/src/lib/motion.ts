@@ -73,11 +73,20 @@ export function growFrom(el: HTMLElement, from: Box | null | undefined): void {
 /** `el` shrinks back into `to` (its source); resolves when it's there, at once if it can't move or `to` is unknown. */
 export function shrinkTo(el: HTMLElement, to: Box | null | undefined): Promise<void> {
   if (!usable(to) || !mayMove(el)) return Promise.resolve()
+  // still growing (closed straight away): turn back from where it has got to, and measure it without that move (#846)
+  let start: Keyframe = { translate: '0px 0px', scale: '1 1', transformOrigin: '0 0' }
+  const moving = typeof el.getAnimations === 'function' ? el.getAnimations() : []
+  if (moving.length) {
+    const cs = getComputedStyle(el)
+    const or = (v: string, none: string) => (v && v !== 'none' ? v : none)
+    start = { translate: or(cs.translate, '0px 0px'), scale: or(cs.scale, '1 1'), transformOrigin: '0 0' }
+    for (const m of moving) m.cancel()
+  }
   const from = el.getBoundingClientRect()
   if (!usable(from)) return Promise.resolve()
   const d = flipDelta(to, from)
   const a = el.animate(
-    [{ translate: '0px 0px', scale: '1 1', transformOrigin: '0 0' }, { translate: `${d.dx}px ${d.dy}px`, scale: `${d.sx} ${d.sy}`, transformOrigin: '0 0' }],
+    [start, { translate: `${d.dx}px ${d.dy}px`, scale: `${d.sx} ${d.sy}`, transformOrigin: '0 0' }],
     { duration: DUR_EXIT_MOVE, easing: EASE_EXIT, fill: 'forwards' },
   )
   return a.finished.then(() => undefined, () => undefined)
@@ -120,24 +129,37 @@ type Reveal = { side: 'left' | 'right'; hidden: boolean; space?: boolean }
 const awayMargin = (side: 'left' | 'right') => (side === 'left' ? 'marginRight' : 'marginLeft')
 
 /** A panel shown and hidden in place (the shell's columns): the action owns its `hidden`, so it can slide in from its
- *  edge and slide back out before it goes. `space` as for slideEdge. A toggle mid-move wins: the old move is dropped. */
+ *  edge and slide back out before it goes. `space` as for slideEdge, and the gap beside it goes with it (no 8px pop at
+ *  either end). A toggle mid-move turns back from where the panel is (#846). */
 export function reveal(node: HTMLElement, p: Reveal) {
   let want = p.hidden
   let running: Animation | null = null
   node.hidden = want
+  const gapBeside = () => {
+    const parent = node.parentElement
+    return (parent && parseFloat(getComputedStyle(parent).columnGap)) || 0
+  }
   const frames = (q: Reveal): [Keyframe, Keyframe] => {
     const off: Keyframe = { translate: `${q.side === 'left' ? -100 : 100}% 0` }
     const on: Keyframe = { translate: '0% 0' }
     if (q.space !== false) {
-      off[awayMargin(q.side)] = `${-node.offsetWidth}px`
+      off[awayMargin(q.side)] = `${-(node.offsetWidth + gapBeside())}px`
       on[awayMargin(q.side)] = '0px'
     }
     return [off, on]
+  }
+  /** Where a running slide has it now, to start the next one from. */
+  const here = (q: Reveal): Keyframe => {
+    const cs = getComputedStyle(node)
+    const k: Keyframe = { translate: cs.translate }
+    if (q.space !== false) k[awayMargin(q.side)] = cs[awayMargin(q.side)]
+    return k
   }
   return {
     update(q: Reveal) {
       if (q.hidden === want) return
       want = q.hidden
+      const from = running && mayMove(node) ? here(q) : null
       running?.cancel()
       running = null
       if (!mayMove(node)) {
@@ -146,11 +168,12 @@ export function reveal(node: HTMLElement, p: Reveal) {
       }
       if (!want) {
         node.hidden = false
-        running = node.animate(frames(q), { duration: DUR_SLIDE, easing: EASE })
+        const [off, on] = frames(q)
+        running = node.animate([from ?? off, on], { duration: DUR_SLIDE, easing: EASE })
         return
       }
       const [off, on] = frames(q)
-      const a = node.animate([on, off], { duration: DUR_EXIT_MOVE, easing: EASE_EXIT, fill: 'forwards' })
+      const a = node.animate([from ?? on, off], { duration: DUR_EXIT_MOVE, easing: EASE_EXIT, fill: 'forwards' })
       running = a
       a.finished.then(() => {
         if (running !== a) return
@@ -390,4 +413,23 @@ export function pillIn(node: Element, _p: unknown = {}, o: Dir = {}): Transition
   if (!mayMove(node)) return NONE
   if (o.direction === 'out') return { duration: DUR_EXIT_MOVE, easing: easeOut, css: (t) => `scale: ${t};` }
   return { duration: DUR_BOUNCE, easing: backOut, css: (t) => `scale: ${t};` }
+}
+
+/** `el` grows out of `from` once its own box has settled (a grid placing its tiles over a frame or two: back from full
+ *  view, the stream shrinks into its tile, #846). Hidden until then, so it never shows in place first; it gives up
+ *  after a few frames and just shows. */
+export function settleThenGrow(el: HTMLElement, from: Box | null | undefined): void {
+  if (!usable(from) || !mayMove(el)) return
+  el.style.opacity = '0'
+  let last: DOMRect | null = null
+  let frames = 0
+  const step = () => {
+    const now = el.getBoundingClientRect()
+    const still = !!last && usable(now) && now.left === last.left && now.top === last.top && now.width === last.width && now.height === last.height
+    last = now
+    if (!still && ++frames < 8 && el.isConnected) return void requestAnimationFrame(step)
+    el.style.opacity = ''
+    if (still) growFrom(el, from)
+  }
+  requestAnimationFrame(step)
 }

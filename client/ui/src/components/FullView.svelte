@@ -14,7 +14,7 @@
   import { chatBadge } from '../lib/conversations'
   import { fitStrip, STRIP } from '../lib/columns'
   import { columns, resetColumn, setColumn } from '../lib/columns.svelte'
-  import { growFrom, slideEdge, takeSource } from '../lib/motion'
+  import { growFrom, noteSource, slideEdge, takeSource } from '../lib/motion'
   import { api } from '../lib/tauri'
   import { setVoiceChat, STRIP_ID, STRIP_TOGGLE_ID, toggleVoiceChat, voiceChat } from '../lib/voiceChat.svelte'
   import { callRoster, displayName, liveIn } from '../lib/selectors'
@@ -204,10 +204,13 @@
   }
   let stage = $state<HTMLElement>()
   // #845: the focused stream grows out of the tile it was opened from (grid or bar), each time the focus changes
+  // and going back, the grid tile it returns to shrinks out of the stage (#846): noted as this one goes
   $effect(() => {
     const key = `${channelId}:${streamer}`
     const el = stage
-    if (el) growFrom(el, takeSource(key))
+    if (!el) return
+    growFrom(el, takeSource(key))
+    return () => noteSource(`back:${key}`, el)
   })
   /** Right-click on the stream: the streamer's menu, as on their grid tile. */
   function streamMenu(e: MouseEvent) {

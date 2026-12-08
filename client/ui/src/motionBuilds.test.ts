@@ -179,3 +179,22 @@ describe('mention counts pop in and bump as they go up; toggles bounce on (#845 
     expect(src('QuoteItem')).toContain("use:bumpWhen={{ on: line.awarded, key: '' }}")
   })
 })
+
+describe('a right column that appears because its view changed slides like a toggled one (#846)', () => {
+  it('the right panel counts as hidden while it has nothing to show (search opening on Home or in a DM slides in)', () => {
+    expect(readFileSync(resolve(__dirname, 'routes/Shell.svelte'), 'utf8')).toContain("use:reveal={{ side: 'right', hidden: hideRight || !rightKind, space: !videoOnScreen }}")
+  })
+})
+
+describe('the reaction row opens and closes its height (#846)', () => {
+  it('the first reaction opens the row, and removing the last closes it instead of snapping', () => {
+    expect(src('ReactionRow')).toContain('<div class="reactions" in:rise out:rise>')
+  })
+})
+
+describe('back from full view, the stream shrinks into its grid tile (#846)', () => {
+  it('full view notes its stage as it goes; the tile that mounts for that stream grows from it once placed', () => {
+    expect(src('FullView')).toMatch(/return \(\) => noteSource\(`back:\$\{key\}`, el\)/)
+    expect(src('StreamTile')).toMatch(/settleThenGrow\(el, takeSource\(`back:\$\{channelId\}:\$\{streamer\}`\)\)/)
+  })
+})

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { pillIn, removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { settleThenGrow, pillIn, removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -428,5 +428,109 @@ describe('pillIn: a count that appears pops in past its size and settles (#845 o
     expect(t.easing!(0.6)).toBeGreaterThan(1)
     expect(pillIn(el, {}, OUT).duration).toBe(DUR_EXIT_MOVE)
     expect(pillIn(document.createElement('span'), {}, IN).duration).toBe(0)
+  })
+})
+
+describe('reveal, smoother (#846)', () => {
+  const panel = () => {
+    const parent = document.createElement('div')
+    parent.style.columnGap = '8px'
+    const el = parent.appendChild(document.createElement('aside'))
+    const calls: Keyframe[][] = []
+    const animate = vi.fn((frames: Keyframe[]) => {
+      calls.push(frames)
+      return { cancel: () => {}, finished: new Promise<void>(() => {}) }
+    })
+    Object.assign(el, { animate })
+    Object.defineProperty(el, 'offsetWidth', { value: 240 })
+    return { el, calls }
+  }
+
+  it('gives back the gap beside it too, so nothing pops 8px at either end', () => {
+    const { el, calls } = panel()
+    const real = window.getComputedStyle
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((e: Element) => (e === el.parentElement ? ({ columnGap: '8px' } as CSSStyleDeclaration) : real(e)))
+    try {
+      const r = reveal(el, { side: 'left', hidden: true })
+      r.update({ side: 'left', hidden: false })
+    } finally {
+      spy.mockRestore()
+    }
+    expect(calls[0][0].marginRight).toBe('-248px')
+  })
+
+  it('a toggle mid-slide turns back from where the panel is, not from the far end', () => {
+    const { el, calls } = panel()
+    const r = reveal(el, { side: 'right', hidden: false })
+    r.update({ side: 'right', hidden: true })
+    const real = window.getComputedStyle
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((e: Element) => {
+      const cs = real(e)
+      return e === el ? ({ ...cs, translate: '40% 0px', marginLeft: '-99px', columnGap: cs.columnGap } as CSSStyleDeclaration) : cs
+    })
+    try {
+      r.update({ side: 'right', hidden: false })
+    } finally {
+      spy.mockRestore()
+    }
+    const back = calls.at(-1)!
+    expect(back[0]).toMatchObject({ translate: '40% 0px', marginLeft: '-99px' })
+    expect(back.at(-1)).toMatchObject({ translate: '0% 0', marginLeft: '0px' })
+  })
+})
+
+describe('shrinkTo mid-grow (#846)', () => {
+  it('turns back from where the grow had got to, measured without it', async () => {
+    const { el, animate } = withAnimate()
+    const grow = { cancel: vi.fn() }
+    let growing = true
+    Object.assign(el, {
+      getAnimations: () => (growing ? [grow] : []),
+      getBoundingClientRect: () => (growing ? new DOMRect(50, 50, 100, 100) : new DOMRect(0, 0, 400, 400)),
+    })
+    grow.cancel.mockImplementation(() => (growing = false))
+    const real = window.getComputedStyle
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((e: Element) => (e === el ? ({ translate: '50px 50px', scale: '0.25 0.25' } as CSSStyleDeclaration) : real(e)))
+    try {
+      await shrinkTo(el, new DOMRect(10, 10, 40, 40))
+    } finally {
+      spy.mockRestore()
+    }
+    expect(grow.cancel).toHaveBeenCalled()
+    const [frames] = animate.mock.calls[0] as unknown as [Keyframe[]]
+    expect(frames[0]).toMatchObject({ translate: '50px 50px', scale: '0.25 0.25' })
+    // measured at its laid-out size: the target is 10/400 of the way in, a tenth of its size
+    expect(frames[1]).toMatchObject({ translate: '10px 10px', scale: '0.1 0.1' })
+  })
+})
+
+describe('settleThenGrow: back from full view, the stream shrinks into its grid tile (#846)', () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(r))
+  it('hides the tile until the grid has placed it (its box holds still for a frame), then grows it from the stage', async () => {
+    const { el, animate } = withAnimate()
+    document.body.append(el)
+    let box = new DOMRect(0, 0, 0, 0)
+    Object.assign(el, { getBoundingClientRect: () => box })
+    settleThenGrow(el, new DOMRect(0, 0, 800, 450))
+    expect(el.style.opacity).toBe('0')
+    await frame()
+    box = new DOMRect(100, 100, 200, 112)
+    await frame()
+    expect(animate).not.toHaveBeenCalled()
+    await frame()
+    await frame()
+    expect(el.style.opacity).toBe('')
+    expect(animate).toHaveBeenCalledTimes(1)
+    el.remove()
+  })
+
+  it('without a source or motion it does nothing', () => {
+    const { el, animate } = withAnimate()
+    settleThenGrow(el, null)
+    expect(el.style.opacity).toBe('')
+    motion.reducedMotion = true
+    settleThenGrow(el, new DOMRect(0, 0, 10, 10))
+    expect(el.style.opacity).toBe('')
+    expect(animate).not.toHaveBeenCalled()
   })
 })
