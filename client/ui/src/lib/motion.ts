@@ -239,12 +239,6 @@ export function hasMotion(key: string): boolean {
   marks.delete(key)
   return false
 }
-/** Whether anything is marked now (the gap-closing slide of the cards around a marked one). */
-export function anyMotion(): boolean {
-  for (const k of [...marks.keys()]) if (hasMotion(k)) return true
-  return false
-}
-
 const POP_FROM = 0.2
 /** Where `from`'s centre sits in `node`'s own box (the transform origin a popover grows from), or its top centre. */
 function popOrigin(node: Element, from: Element | null | undefined): string {
@@ -266,7 +260,7 @@ export function popOut(node: Element, p: { from: Element | null | undefined }, o
 }
 
 function popFrames(node: Element, from: Element | null | undefined): Keyframe[] {
-  if (fadeOnly()) return [{ opacity: 0 }, { opacity: 1 }]
+  if (fadeOnly()) return [{ opacity: 0, offset: 0 }, { opacity: 1, offset: 1 }]
   const transformOrigin = popOrigin(node, from)
   return [
     { opacity: 0, scale: `${POP_FROM}`, transformOrigin, offset: 0 },
@@ -322,6 +316,16 @@ export function closeBack(node: HTMLElement | null | undefined, from: Element | 
   if (node && closing.has(node)) return
   if (!node || !mayMove(node)) return done()
   closing.add(node)
+  // nothing more reaches it while it goes: a second Enter in a field would post again (review)
   node.style.pointerEvents = 'none'
+  node.inert = true
   void popBack(node, from).then(done)
+}
+
+/** Whether a list's change is only builds you acted on (each `prev`/`next` entry is `<section>:<id>`): then the cards
+ *  around them slide into place. Anything else coming or going (a filter change, a page loading, someone else's new
+ *  build) means nothing slides. */
+export function onlyMarkedMoved(prev: Set<string>, next: Set<string>, marked: (id: string) => boolean): boolean {
+  const changed = [...next].filter((k) => !prev.has(k)).concat([...prev].filter((k) => !next.has(k)))
+  return changed.length > 0 && changed.every((k) => marked(k.slice(k.indexOf(':') + 1)))
 }

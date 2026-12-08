@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -338,5 +338,32 @@ describe('closeBack: a portalled popover closes through its exit (#845 part 2)',
     await Promise.resolve()
     await Promise.resolve()
     expect(done).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('part 2 review fixes (#845)', () => {
+  it('a closing popover takes no more keys or clicks (inert): Enter twice cannot post twice', () => {
+    const { el } = withAnimate()
+    closeBack(el, null, () => {})
+    expect(el.inert).toBe(true)
+  })
+
+  it('the WebKitGTK fade-only exit runs from shown to gone, not all at its end', async () => {
+    vi.resetModules()
+    vi.doMock('./engine', () => ({ onWebKitGtk: () => true }))
+    const m = await import('./motion')
+    const { el, animate } = withAnimate()
+    await m.popBack(el, null)
+    const [frames] = animate.mock.calls[0] as unknown as [Keyframe[]]
+    expect(frames).toEqual([{ opacity: 1, offset: 0 }, { opacity: 0, offset: 1 }])
+    vi.doUnmock('./engine')
+  })
+
+  it('onlyMarkedMoved: the gap closes only when every build that came or went is one you acted on', () => {
+    const marked = (id: string) => id === 'a' || id === 'b'
+    expect(onlyMarkedMoved(new Set(['r:a', 'r:x']), new Set(['f:a', 'r:x']), marked)).toBe(true)
+    expect(onlyMarkedMoved(new Set(['r:a', 'r:x']), new Set(['f:a', 'r:y']), marked)).toBe(false)
+    expect(onlyMarkedMoved(new Set(['r:x']), new Set(['r:x']), marked)).toBe(false)
+    expect(onlyMarkedMoved(new Set(['r:b', 'r:x']), new Set(['r:x']), marked)).toBe(true)
   })
 })

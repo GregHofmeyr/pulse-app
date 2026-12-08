@@ -43,7 +43,11 @@ describe('builds list', () => {
 
   it('cards move between Favourites and the rest, and shrink away when archived or deleted, only when you did it', () => {
     const s = src('BuildsChannel')
-    expect(s).toMatch(/in:receive\|global=\{\{ key: m\.id \}\} out:send\|global=\{\{ key: m\.id \}\} animate:closeGap/g)
+    // the outro is local: a global one would hold the browse view (or the old channel) on screen as it goes (review)
+    expect(s.match(/in:receive\|global=\{\{ key: m\.id \}\} out:send=\{\{ key: m\.id \}\} animate:closeGap/g)?.length).toBe(2)
+    expect(s).not.toContain('out:send|global')
+    expect(s).toContain('onlyMarkedMoved(')
+    expect(s).not.toContain('anyMotion')
     expect(s).toContain('markMotion([`fav:${m.id}`])')
     expect(s).toMatch(/markMotion\(\[`gone:\$\{m\.id\}`\]\)/)
     expect(s).toMatch(/markMotion\(ids\.map\(\(id\) => `\$\{a\.key === 'favourite' \|\| a\.key === 'unfavourite' \? 'fav' : 'gone'\}:\$\{id\}`\)\)/)

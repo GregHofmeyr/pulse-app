@@ -6,7 +6,7 @@
   import { flip } from 'svelte/animate'
   import { cubicOut } from 'svelte/easing'
   import { crossfade } from 'svelte/transition'
-  import { DUR_SHARED, DUR_SLIDE, anyMotion, hasMotion, markMotion, mayMove, shrinkAway } from '../lib/motion'
+  import { DUR_SHARED, DUR_SLIDE, hasMotion, markMotion, mayMove, onlyMarkedMoved, shrinkAway } from '../lib/motion'
   import BuildCard from './BuildCard.svelte'
   import BuildForm from './BuildForm.svelte'
   import BuildMenu from './BuildMenu.svelte'
@@ -408,14 +408,19 @@
 
   // #845 part 2: a build you starred (or unstarred) flies between Favourites and the rest; one you archived or deleted
   // shrinks away; the cards around either close the gap. Only builds you just acted on move (lib/motion.ts marks): a
-  // filter change or a page loading adds and drops cards too, and those stay still. Global, gated by the marks: the
-  // first favourite creates its section, and the last one leaving takes the section with it.
+  // filter change or a page loading adds and drops cards too, and those stay still. The intro is global (the first
+  // favourite creates its section, and its card still flies in), gated by the marks; the outro is local, so opening a
+  // build, switching the view or the channel never holds the old one on screen. (The last unfavourite, whose section
+  // goes with it, just appears in the rest.)
   const NONE = { duration: 0 }
   const [flyOut, flyIn] = crossfade({
     duration: DUR_SHARED,
     easing: cubicOut,
     // no counterpart in view (it moved below what's loaded): it shrinks away from where it was
-    fallback: (node, p: { key: string }, intro) => (!intro && (hasMotion(`fav:${p.key}`) || hasMotion(`gone:${p.key}`)) ? shrinkAway(node, {}, { direction: 'out' }) : NONE),
+    fallback: (node, p, intro) => {
+      const key = (p as { key?: string }).key
+      return !intro && (hasMotion(`fav:${key}`) || hasMotion(`gone:${key}`)) ? shrinkAway(node, {}, { direction: 'out' }) : NONE
+    },
   })
   function send(node: Element, p: { key: string }) {
     if (!mayMove(node)) return NONE
@@ -425,11 +430,6 @@
   function receive(node: Element, p: { key: string }) {
     return mayMove(node) && hasMotion(`fav:${p.key}`) ? flyIn(node, p) : NONE
   }
-  /** The cards around a moving one slide into place; when nothing you did is moving, they just are there. */
-  function closeGap(node: Element, r: { from: DOMRect; to: DOMRect }) {
-    return mayMove(node) && anyMotion() ? flip(node, r, { duration: DUR_SLIDE, easing: cubicOut }) : NONE
-  }
-
   /** Your own star (#617); the BuildFavouriteChanged that follows moves it between the sections. */
   function toggleFavourite(m: Message, on = !isFavourite(m)) {
     markMotion([`fav:${m.id}`])
@@ -441,6 +441,20 @@
   const favs = $derived((favFeed?.items ?? []).filter(isFavourite))
   const favIds = $derived(new Set(favs.map((m) => m.id)))
   const rest = $derived(favs.length ? items.filter((m) => !favIds.has(m.id)) : items)
+  // The cards around a moving one slide into place, only when the change is just builds you acted on (worked out
+  // before the lists redraw); anything else in the same change (a filter, a page, someone's new build) and they're
+  // just there.
+  let laidOut = new Set<string>()
+  let gapSlides = false
+  $effect.pre(() => {
+    const now = new Set([...favs.map((m) => `f:${m.id}`), ...rest.map((m) => `r:${m.id}`)])
+    gapSlides = onlyMarkedMoved(laidOut, now, (id) => hasMotion(`fav:${id}`) || hasMotion(`gone:${id}`))
+    laidOut = now
+  })
+  function closeGap(node: Element, r: { from: DOMRect; to: DOMRect }) {
+    return gapSlides && mayMove(node) ? flip(node, r, { duration: DUR_SLIDE, easing: cubicOut }) : NONE
+  }
+
   /** The builds in the order shown (a Shift+click's range runs along it). */
   const shown = $derived(favs.length ? [...favs, ...rest] : items)
 
@@ -535,11 +549,11 @@
 {#snippet list(ms: Message[])}
   {#if view === 'gallery'}
     <div class="grid">
-      {#each ms as m (m.id)}<div class="cell" in:receive|global={{ key: m.id }} out:send|global={{ key: m.id }} animate:closeGap><BuildCard message={m} {serverId} {nameOf} onOpen={openPage} {selecting} selected={picked.includes(m.id)} onSelect={select} onMenu={openMenu} onFavourite={toggleFavourite} /></div>{/each}
+      {#each ms as m (m.id)}<div class="cell" in:receive|global={{ key: m.id }} out:send={{ key: m.id }} animate:closeGap><BuildCard message={m} {serverId} {nameOf} onOpen={openPage} {selecting} selected={picked.includes(m.id)} onSelect={select} onMenu={openMenu} onFavourite={toggleFavourite} /></div>{/each}
     </div>
   {:else}
     <div class="rows">
-      {#each ms as m (m.id)}<div class="cell" in:receive|global={{ key: m.id }} out:send|global={{ key: m.id }} animate:closeGap><BuildRow message={m} {serverId} {nameOf} onOpen={openPage} {selecting} selected={picked.includes(m.id)} onSelect={select} onMenu={openMenu} onFavourite={toggleFavourite} /></div>{/each}
+      {#each ms as m (m.id)}<div class="cell" in:receive|global={{ key: m.id }} out:send={{ key: m.id }} animate:closeGap><BuildRow message={m} {serverId} {nameOf} onOpen={openPage} {selecting} selected={picked.includes(m.id)} onSelect={select} onMenu={openMenu} onFavourite={toggleFavourite} /></div>{/each}
     </div>
   {/if}
 {/snippet}
