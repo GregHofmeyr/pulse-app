@@ -461,3 +461,10 @@ describe('day two, batch three (#845)', () => {
     expect(src('MessageFiles').match(/\{@attach fadeOnLoad\}/g)?.length).toBe(2)
   })
 })
+
+describe('day two, batch four (#845)', () => {
+  it('search results settle in; servers you join or leave open or close their place in the rail', () => {
+    expect(src('SearchResults')).toContain('<button type="button" class="result fade-in"')
+    expect(readFileSync(resolve(__dirname, 'routes/Shell.svelte'), 'utf8')).toContain('<button class="tab" in:rise out:rise data-server={s.id}')
+  })
+})

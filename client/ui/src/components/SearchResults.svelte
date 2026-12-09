@@ -85,7 +85,8 @@
         {@const where = app.state.channels[h.message.channel_id]}
         {@const tag = label(h)}
         {@const pic = lineImage(h, s)}
-        <button type="button" class="result" onclick={() => openHit(h)} oncontextmenu={(e) => openMenu(h, e, e.currentTarget)} onkeydown={(e) => openMenu(h, e, e.currentTarget)}>
+        <!-- results a query brings in settle in (fade-in plays as each is drawn: a new query, or a page added below) -->
+        <button type="button" class="result fade-in" onclick={() => openHit(h)} oncontextmenu={(e) => openMenu(h, e, e.currentTarget)} onkeydown={(e) => openMenu(h, e, e.currentTarget)}>
           {#if h.message.author_id}<Avatar id={h.message.author_id} name={author(h)} size={28} />{:else}<span class="av-gap"></span>{/if}
           <span class="main">
             <span class="meta">
