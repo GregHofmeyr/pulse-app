@@ -11,7 +11,7 @@
   import { formatMemberSince } from '../lib/profileFormat'
   import type { Badge } from '../lib/protocol/Badge'
   import type { BadgeDef } from '../lib/protocol/BadgeDef'
-  import { rise } from '../lib/motion'
+  import { glide, pillIn, rise } from '../lib/motion'
 
   // showcaseChosen: the owner saved a showcase of their own (false: it's the rarest-five default).
   let { badges, showcase = [], showcaseChosen = false, mine = false }: { badges: Badge[]; showcase?: string[]; showcaseChosen?: boolean; mine?: boolean } = $props()
@@ -109,7 +109,7 @@
         {#each chosen as key, i (key)}
           {@const b = held.get(key)!}
           {@const d = badgeStore.def(key)}
-          <li data-key={key}>
+          <li data-key={key} in:pillIn out:pillIn animate:glide>
             <BadgeIcon icon={iconOf(b, d)} art={d?.art} rarity={b.rarity} tier={b.tier} tiers={d?.tiers.length ?? 1} first={b.first_earner} hidden={b.hidden} size="show" label={nameOf(b, d)} />
             <button type="button" class="mini" aria-label={`Move ${nameOf(b, d)} left`} disabled={i === 0} onclick={() => move(i, -1)}>‹</button>
             <button type="button" class="mini" aria-label={`Move ${nameOf(b, d)} right`} disabled={i === chosen.length - 1} onclick={() => move(i, 1)}>›</button>

@@ -7,6 +7,7 @@
   import Icon from './Icon.svelte'
   import { addOptions, cleanWeights, shuffled, weightsFor, WHEEL_LIMITS } from '../lib/wheel'
   import { PALETTES, paletteOf, sliceStyle } from '../lib/wheelColours'
+  import { glide, rise } from '../lib/motion'
 
   let { options, weights = null, weighted = false, palette = null, onPalette, onChange, disabled = false, autofocus = false, draft = $bindable('') }: {
     options: string[]
@@ -90,8 +91,10 @@
     <p class="empty">No options yet. Add a few above.</p>
   {:else}
     <ul class="options" aria-label="Options">
-      {#each options as o, i (i + '\u0000' + o)}
-        <li>
+      <!-- keyed by the option (they're unique, addOptions skips repeats): one you add opens, one you remove closes,
+           and the rest glide, as you shuffle too (#851) -->
+      {#each options as o, i (o)}
+        <li in:rise out:rise animate:glide>
           <span class="swatch" style:background={sliceStyle(i, options.length, palette).fill}></span>
           <span class="text">{o}</span>
           {#if weighted}

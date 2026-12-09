@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { noteBox, settleThenGrow, pillIn, removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { fillIn, unfold, noteBox, settleThenGrow, pillIn, removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -563,5 +563,28 @@ describe('settleThenGrow: back from full view, the stream shrinks into its grid 
     settleThenGrow(el, new DOMRect(0, 0, 10, 10))
     expect(el.style.opacity).toBe('')
     expect(animate).not.toHaveBeenCalled()
+  })
+})
+
+describe('#852 leftovers', () => {
+  it('fillIn grows a bar to its share', () => {
+    const el = document.createElement('span')
+    Object.assign(el, { animate: () => {} })
+    const t = fillIn(el, { to: 0.4 }, { direction: 'in' })
+    expect(t.css!(1, 0)).toContain('scaleX(0.4)')
+    expect(t.css!(0, 1)).toContain('scaleX(0)')
+  })
+
+  it('unfold closes the body before the details shuts, and leaves it alone without motion', () => {
+    const d = document.body.appendChild(document.createElement('details'))
+    d.innerHTML = '<summary>s</summary><div>body</div>'
+    d.open = true
+    const a = unfold(d)
+    // no motion (jsdom): the click toggles natively
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    d.querySelector('summary')!.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(false)
+    a.destroy()
+    d.remove()
   })
 })

@@ -421,6 +421,43 @@ export function removals() {
 
 /** A count (a mention pill) that appears where there was none: pops in past its size and settles. Local, so a list
  *  drawn with its counts already there doesn't pop; one going up after that bumps (`bumpOnRise`). */
+/** A list only you change, here and now (a wheel's options, your showcase picks): the others glide to their new
+ *  places as one comes, goes or moves (#851). Lists others change too use `removals()`'s gated `gap`. */
+export function glide(node: Element, r: { from: DOMRect; to: DOMRect }): AnimationConfig {
+  return mayMove(node) ? flip(node, r, { duration: DUR_SLIDE, easing: cubicOut }) : NONE
+}
+
+/** A bar that fills to its share (a poll's result): grows from nothing to `to` (0-1) as it first shows (#852). */
+export function fillIn(node: Element, p: { to: number }, o: Dir = {}): TransitionConfig {
+  if (!mayMove(node)) return NONE
+  return { ...timing(o, DUR_SHARED), css: (t) => `transform: scaleX(${t * p.to});` }
+}
+
+/** A native `<details>` (patch notes' previous update): its body opens its height, and closes it before the details
+ *  shuts (#852). The summary still works without motion, and the keyboard toggles it the same way. */
+export function unfold(details: HTMLDetailsElement) {
+  const body = () => details.querySelector<HTMLElement>(':scope > :not(summary)')
+  let run: Animation | null = null
+  const heights = (h: number, open: boolean) => [{ height: `${open ? 0 : h}px`, overflow: 'hidden' }, { height: `${open ? h : 0}px`, overflow: 'hidden' }]
+  const onToggle = () => {
+    const b = body()
+    if (!details.open || !b || !mayMove(b) || run) return
+    run = b.animate(heights(b.offsetHeight, true), { duration: DUR_SLIDE, easing: EASE })
+    run.onfinish = run.oncancel = () => (run = null)
+  }
+  const onClick = (e: MouseEvent) => {
+    const b = body()
+    if (!details.open || !b || !mayMove(b) || !(e.target as Element).closest('summary')) return
+    e.preventDefault()
+    run?.cancel()
+    run = b.animate(heights(b.offsetHeight, false), { duration: DUR_EXIT_MOVE, easing: EASE_EXIT, fill: 'forwards' })
+    run.onfinish = () => { details.open = false; run?.cancel(); run = null }
+  }
+  details.addEventListener('toggle', onToggle)
+  details.addEventListener('click', onClick)
+  return { destroy() { details.removeEventListener('toggle', onToggle); details.removeEventListener('click', onClick); run?.cancel() } }
+}
+
 export function pillIn(node: Element, _p: unknown = {}, o: Dir = {}): TransitionConfig {
   if (!mayMove(node)) return NONE
   if (o.direction === 'out') return { duration: DUR_EXIT_MOVE, easing: easeOut, css: (t) => `scale: ${t};` }

@@ -149,7 +149,7 @@
           {@const id = o.message.id}
           {@const isMine = id === mine}
           {@const p = quotePreview(app.state, serverId, o.message)}
-          <div class="opt" class:mine={isMine} class:popped={popped === id} data-option={id}
+          <div class="opt" in:rise class:mine={isMine} class:popped={popped === id} data-option={id}
             onanimationend={(ev) => { if (ev.animationName.endsWith('qoty-pop')) popped = null }}>
             <div class="fill" style:transform="scaleX({total ? o.votes / total : 0})"></div>
             <div class="said">

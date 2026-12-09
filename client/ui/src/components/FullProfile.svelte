@@ -21,6 +21,7 @@
   import type { NameChange } from '../lib/protocol/NameChange'
   import { cardStatLines, formatMemberSince } from '../lib/profileFormat'
   import type { CardProfile } from '../lib/protocol/CardProfile'
+  import { rise } from '../lib/motion'
 
   let { userId, serverId, onClose }: { userId: string; serverId: string | null; onClose: () => void } = $props()
 
@@ -132,7 +133,8 @@
 <!-- One Name Archive row: the name in this person's own style, the date at the right, and under them, small and muted,
      where (outside a server) and who made the change. -->
 {#snippet entry(name: string | null, at: string, who: string, sid: string | null, server: string | null)}
-  <li>
+  <!-- local: rises only for what Load more adds, not as the list first shows (#852) -->
+  <li in:rise>
     <span class="was">{#if name}<Name {userId} serverId={null} text={name} interactive={false} bg={boardBg} />{:else}<span class="reset">Reset</span>{/if}</span>
     <time datetime={at}>{formatMemberSince(at)}</time>
     <span class="meta">{#if server}<span class="server">{server}</span><span class="dot" aria-hidden="true">·</span>{/if}{@render by(who, sid)}</span>

@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte'
   import { modal } from '../lib/actions'
   import type { PatchNotes } from '../patchNotes'
+  import { unfold } from '../lib/motion'
 
   // What's changed in this release (#207), from the title bar. Empty sections are left out. Coming soon (#224) is a
   // light roadmap after Quality of life, styled a touch softer, at most five bullets. The release before (#235) sits
@@ -39,7 +40,7 @@
     {/each}
     {#if notes.message}<p class="message">{notes.message}</p>{/if}
     {#if previous}
-      <details class="previous">
+      <details class="previous" use:unfold>
         <summary><Icon name="chevronRight" size={14} />Previous update ({previous.version})</summary>
         <div class="previous-body">
           <p class="date">{previous.date}</p>

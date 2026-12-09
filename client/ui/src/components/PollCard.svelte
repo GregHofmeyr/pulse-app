@@ -14,7 +14,7 @@
   import { errorText } from '../lib/tauri'
   import type { Message } from '../lib/protocol/Message'
   import type { Poll } from '../lib/protocol/Poll'
-  import { chipIn, rise } from '../lib/motion'
+  import { chipIn, fillIn, rise } from '../lib/motion'
 
   let { message, nameOf }: { message: Message; nameOf: (userId: string | null) => string } = $props()
   const uid = $props.id()
@@ -50,7 +50,7 @@
       {@const mine = poll.mine.includes(i)}
       {@const t = results?.[i]}
       <li class="opt" class:mine class:won={won.includes(i)}>
-        {#if t}<span class="fill" style:transform="scaleX({percent(t.votes, poll.voters) / 100})"></span>{/if}
+        {#if t}<span class="fill" in:fillIn={{ to: percent(t.votes, poll.voters) / 100 }} style:transform="scaleX({percent(t.votes, poll.voters) / 100})"></span>{/if}
         <button type="button" class="choose" aria-pressed={mine} disabled={over || busy} onclick={() => void vote(i)}>
           <span class="mark" class:multi={poll.multi} aria-hidden="true">{#if mine}<Icon name="check" size={14} />{/if}</span>
           <span class="label">{option}</span>

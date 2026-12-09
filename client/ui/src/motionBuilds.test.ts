@@ -374,3 +374,25 @@ describe('channels you make, delete, archive or unarchive open or close their ro
     expect(src('ChannelMenu')).toContain('markMotion([`fold:${channel.id}`]), api.setChannelArchived')
   })
 })
+
+describe('lists you change yourself glide (#851)', () => {
+  it('wheel options are keyed by the option, open, close and glide', () => {
+    const s = src('WheelEditor')
+    expect(s).toContain('{#each options as o, i (o)}')
+    expect(s).toContain('<li in:rise out:rise animate:glide>')
+  })
+  it('showcase picks pop in and out and glide as they move', () => {
+    expect(src('TrophyCase')).toContain('<li data-key={key} in:pillIn out:pillIn animate:glide>')
+  })
+  it('a quote added to the vote opens its row', () => {
+    expect(src('QotyVoting')).toContain('<div class="opt" in:rise')
+  })
+})
+
+describe('small leftovers (#852)', () => {
+  it('poll bars grow to their share; Load more rises; patch notes unfold', () => {
+    expect(src('PollCard')).toContain('in:fillIn={{ to: percent(t.votes, poll.voters) / 100 }}')
+    expect(src('FullProfile')).toContain('<li in:rise>')
+    expect(src('PatchNotes')).toContain('<details class="previous" use:unfold>')
+  })
+})
