@@ -1112,8 +1112,11 @@ textarea.input { height: auto; padding: 8px 10px; line-height: 1.4; }
    old one goes at once (two at once would jump the layout). Opacity only: the list's bottom pinning and the focus
    moving into the composer stay instant. Specificity 0 (:where), so a child's own animation (MiniPreview) wins. */
 @keyframes view-in { from { opacity: .35; } }
+/* a dialog or menu put back for its exit (lib/motion.ts putBack): nothing in it replays its CSS animations */
+.leaving, .leaving * { animation: none !important; }
 :where(main.panel.content, .right-view, .modal .content) > :where(*:not(.modal-close)) { animation: view-in var(--dur-fast) var(--ease); }
-:where(.streaming, .unfocused) :where(main.panel.content, .right-view, .modal .content) > :where(*) { animation: none; }
+/* not one that's finished (.entered, lib/entrances.ts): switched back on, it would replay as focus comes back (review) */
+:where(.streaming, .unfocused) :where(main.panel.content, .right-view, .modal .content) > :where(*:not(.entered)) { animation: none; }
 @media (prefers-reduced-motion: reduce) { :where(main.panel.content, .right-view, .modal .content) > :where(*) { animation: none; } }
 /* WebKitGTK (the Linux app, lib/engine.ts): the same fade without the scale (#103). With the layer declared above, a
    fade is only a new opacity on it; the scale is a transform animation, which WebKit composites and overlap-tests

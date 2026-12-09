@@ -591,7 +591,7 @@ describe('#852 leftovers', () => {
 
 describe('dialogs and cursor menus play an exit (#845, day 2)', () => {
   const anim = () => vi.fn(() => ({ cancel: () => {}, finished: new Promise<void>(() => {}) }))
-  it('a dialog Svelte has taken off goes back where it was, inert, without ids or entrances, beneath a later one; its scroll kept', () => {
+  it('a dialog Svelte has taken off goes back where it was, inert, without ids, roles or entrances, beneath a later one; its scroll kept', async () => {
     const home = document.body.appendChild(document.createElement('div'))
     Object.assign(home, { animate: anim() })
     const later = home.appendChild(document.createElement('div'))
@@ -602,7 +602,16 @@ describe('dialogs and cursor menus play an exit (#845, day 2)', () => {
     const scroller = overlay.querySelector('.scroll')!
     Object.assign(overlay, { animate: anim() })
     Object.assign(box, { animate: anim() })
-    dialogLeaves(overlay, home, box, later, new Map([[scroller, 0]]))
+    overlay.setAttribute('role', 'presentation')
+    box.setAttribute('role', 'dialog')
+    box.setAttribute('aria-modal', 'true')
+    dialogLeaves(overlay, home, box, () => later, new Map([[scroller, 0]]))
+    // a microtask on, so a dialog opened in the same tick has mounted
+    expect(overlay.isConnected).toBe(false)
+    await Promise.resolve()
+    expect(box.getAttribute('role')).toBeNull()
+    expect(box.getAttribute('aria-modal')).toBeNull()
+    expect(overlay.classList.contains('leaving')).toBe(true)
     expect(overlay.nextElementSibling).toBe(later)
     expect(overlay.inert).toBe(true)
     expect(overlay.getAttribute('aria-hidden')).toBe('true')
@@ -613,16 +622,18 @@ describe('dialogs and cursor menus play an exit (#845, day 2)', () => {
     home.remove()
   })
 
-  it('not one still on the page, one that played a Svelte outro (inert), or one whose home is gone', () => {
+  it('not one still on the page, one that played a Svelte outro (inert), or one whose home is gone', async () => {
     const home = document.createElement('div')
     Object.assign(home, { animate: anim() })
     const overlay = document.createElement('div')
     Object.assign(overlay, { animate: anim() })
-    dialogLeaves(overlay, home, overlay, null)
+    dialogLeaves(overlay, home, overlay, () => null)
+    await Promise.resolve()
     expect(overlay.isConnected).toBe(false)
     document.body.appendChild(home)
     overlay.inert = true
-    dialogLeaves(overlay, home, overlay, null)
+    dialogLeaves(overlay, home, overlay, () => null)
+    await Promise.resolve()
     expect(overlay.isConnected).toBe(false)
     home.remove()
   })
@@ -651,7 +662,7 @@ describe('day two: picks slide, images fade in (#845)', () => {
     const a = row.appendChild(document.createElement('button'))
     const b = row.appendChild(document.createElement('button'))
     b.style.backgroundColor = 'rgb(1, 2, 3)'
-    const run: { onfinish: null | (() => void) } = { onfinish: null }
+    const run: { onfinish: null | (() => void); oncancel: null | (() => void); cancel: () => void } = { onfinish: null, oncancel: null, cancel() {} }
     Object.defineProperty(HTMLElement.prototype, 'animate', { value: () => run, configurable: true, writable: true })
     slidePick(row, a, b)
     const thumb = row.firstElementChild as HTMLElement
@@ -659,6 +670,7 @@ describe('day two: picks slide, images fade in (#845)', () => {
     expect(thumb.style.background).toContain('rgb(1, 2, 3)')
     expect(b.style.background).not.toBe('') // held off (jsdom reads transparent back as none)
     run.onfinish!()
+    expect(run.onfinish).toBeNull()
     expect(row.querySelector('span')).toBeNull()
     expect(b.style.background).toBe('')
     delete (HTMLElement.prototype as { animate?: unknown }).animate
@@ -685,5 +697,22 @@ describe('day two: picks slide, images fade in (#845)', () => {
     Object.assign(cached, { animate: anim() })
     fadeOnLoad(cached)
     expect(cached.style.opacity).toBe('')
+  })
+})
+
+describe('day two review fixes (#845)', () => {
+  it('a menu keeps its --pop-origin as it leaves', () => {
+    const home = document.body.appendChild(document.createElement('div'))
+    const anim = () => ({ cancel() {}, finished: new Promise<void>(() => {}) })
+    Object.assign(home, { animate: anim })
+    const menu = document.createElement('div')
+    menu.className = 'menu pop-in'
+    menu.setAttribute('role', 'menu')
+    menu.style.setProperty('--pop-origin', 'top left')
+    Object.assign(menu, { animate: anim })
+    menuLeaves(menu, home)
+    expect(menu.style.transformOrigin).toMatch(/^(top left|left top)$/) // jsdom normalises the order
+    expect(menu.getAttribute('role')).toBeNull()
+    home.remove()
   })
 })

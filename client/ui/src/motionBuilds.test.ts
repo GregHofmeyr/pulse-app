@@ -378,7 +378,8 @@ describe('channels you make, delete, archive or unarchive open or close their ro
 describe('lists you change yourself glide (#851)', () => {
   it('wheel options are keyed by the option, open, close and glide', () => {
     const s = src('WheelEditor')
-    expect(s).toContain('{#each options as o, i (o)}')
+    // by option and which repeat of it (a saved wheel can repeat one: duplicate keys throw, review)
+    expect(s).toContain("{#each options as o, i (o + '\\u0000' + nth(i))}")
     expect(s).toContain('<li in:rise out:rise animate:glide>')
   })
   it('showcase picks pop in and out and glide as they move', () => {
@@ -420,8 +421,9 @@ describe('day two, batch one (#845)', () => {
   it('every voice notice opens its height', () => {
     expect(src('VoiceStatus').match(/<p class="vc-[^"]*" in:rise out:rise role="status">/g)?.length).toBe(7)
   })
-  it('the message hover bar fades out as well as in', () => {
-    expect(src('MessageItem')).toContain('  .actions { transition: opacity var(--dur) var(--ease); }')
+  it('the message hover bar still only fades in (#173: sweeping down a channel must not leave half-faded bars, review)', () => {
+    expect(src('MessageItem')).not.toContain('  .actions { transition: opacity var(--dur) var(--ease); }')
+    expect(src('MessageItem')).toContain('.embed-slot { display: flow-root; }')
   })
 })
 
@@ -430,7 +432,10 @@ describe('day two, batch two (#845)', () => {
     const css = readFileSync(resolve(__dirname, 'app.css'), 'utf8')
     expect(css).toContain('@keyframes view-in { from { opacity: .35; } }')
     expect(css).toContain(':where(main.panel.content, .right-view, .modal .content) > :where(*:not(.modal-close)) { animation: view-in var(--dur-fast) var(--ease); }')
-    expect(css).toContain(':where(.streaming, .unfocused) :where(main.panel.content, .right-view, .modal .content) > :where(*) { animation: none; }')
+    // not one that finished: focus coming back mustn't replay it (review)
+    expect(css).toContain(':where(.streaming, .unfocused) :where(main.panel.content, .right-view, .modal .content) > :where(*:not(.entered)) { animation: none; }')
+    expect(css).toContain('.leaving, .leaving * { animation: none !important; }')
+    expect(readFileSync(resolve(__dirname, 'lib/entrances.ts'), 'utf8')).toContain("'view-in'")
   })
   it('a message you delete closes its height', () => {
     expect(src('TextChannel')).toContain('out:rise|global={{ on: hasMotion(`gone:${m.id}`) }}')

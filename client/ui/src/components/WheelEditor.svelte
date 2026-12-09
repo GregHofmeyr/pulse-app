@@ -58,6 +58,9 @@
     if (r.options.length !== options.length) change(r.options, [...ws, ...Array(r.options.length - options.length).fill(1)])
   }
 
+  /** Which repeat of its option the one at `i` is (0 for the first). */
+  const nth = (i: number) => options.slice(0, i).filter((x) => x === options[i]).length
+
   function remove(i: number) {
     note = ''
     change(options.filter((_, j) => j !== i), ws.filter((_, j) => j !== i))
@@ -91,9 +94,9 @@
     <p class="empty">No options yet. Add a few above.</p>
   {:else}
     <ul class="options" aria-label="Options">
-      <!-- keyed by the option (they're unique, addOptions skips repeats): one you add opens, one you remove closes,
-           and the rest glide, as you shuffle too (#851) -->
-      {#each options as o, i (o)}
+      <!-- keyed by the option and which repeat of it it is (a wheel saved elsewhere can repeat one; addOptions only
+           stops repeats being added here): one you add opens, one you remove closes, the rest glide, shuffles too (#851) -->
+      {#each options as o, i (o + '\u0000' + nth(i))}
         <li in:rise out:rise animate:glide>
           <span class="swatch" style:background={sliceStyle(i, options.length, palette).fill}></span>
           <span class="text">{o}</span>

@@ -537,7 +537,9 @@
   // (`fold:<id>`), or for one you're making, by its name, as it may arrive before the reply that gives its id
   const moving = (c: Channel) => folding(c.id) || hasMotion(`new:${c.server_id}:${c.name}`)
   /** Someone left this call (not the list going for a server switch: their old server's roster still has them). */
-  const leftCall = (c: Channel, userId: string) => !callRoster(app.state, c.server_id ?? serverId, c.id, self).some((p) => p.userId === userId)
+  // only while its server is still here: one you left, were removed from or that was deleted takes its list with it at once (review)
+  const leftCall = (c: Channel, userId: string) =>
+    app.state.servers.some((s) => s.id === c.server_id) && !callRoster(app.state, c.server_id ?? serverId, c.id, self).some((p) => p.userId === userId)
   const shown = (c: Channel, key: string | null) =>
     !key || !isCollapsed(key) || c.id === activeChannelId ||
     (c.kind === 'voice' && c.id === voiceChannelId) || ((app.state.reads[c.id]?.unread ?? 0) > 0 && !isMuted(app.state, c, clock.nowIso))

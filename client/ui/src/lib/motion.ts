@@ -379,6 +379,11 @@ function putBack(el: HTMLElement, home: Element, before: Element | null): boolea
   // its entrances mustn't replay as it goes back in
   for (const x of [el, ...el.querySelectorAll('.pop-in, .fade-in, .slide-in')]) x.classList.remove('pop-in', 'fade-in', 'slide-in')
   for (const m of el.querySelectorAll('video, audio')) (m as HTMLMediaElement).pause?.()
+  // not a dialog or menu any more as far as the rest of the app asks (the composer won't take focus while one is
+  // open, Ctrl+K checks for one): it's only a picture of one on its way out (review)
+  for (const x of [el, ...el.querySelectorAll('[role], [aria-modal]')]) { x.removeAttribute('role'); x.removeAttribute('aria-modal') }
+  // nothing in it replays its CSS animations as it goes back in (a pane's view-in, a spinner) (review)
+  el.classList.add('leaving')
   el.inert = true
   el.setAttribute('aria-hidden', 'true')
   el.style.pointerEvents = 'none'
@@ -387,16 +392,24 @@ function putBack(el: HTMLElement, home: Element, before: Element | null): boolea
 }
 const exitTiming: KeyframeAnimationOptions = { duration: DUR_EXIT_MOVE, easing: EASE_EXIT, fill: 'forwards' }
 /** A dialog closing: its overlay fades out and its box eases back down, beneath any dialog opened after it. */
-export function dialogLeaves(overlay: HTMLElement, home: Element, box: HTMLElement, below: Element | null, scrolled?: Map<Element, number>): void {
-  if (!putBack(overlay, home, below)) return
-  for (const [el, top] of scrolled ?? []) if (overlay.contains(el)) el.scrollTop = top
-  box.animate([{ transform: 'scale(1)' }, { transform: 'scale(.96)' }], exitTiming)
-  const a = overlay.animate([{ opacity: 1 }, { opacity: 0 }], exitTiming)
-  a.finished.then(() => overlay.remove(), () => overlay.remove())
+export function dialogLeaves(overlay: HTMLElement, home: Element, box: HTMLElement, below: () => Element | null, scrolled?: Map<Element, number>): void {
+  // a microtask on: a dialog opened in the same tick (Settings › Edit profile, a {#key} remount) has mounted by then,
+  // so this one goes beneath it (review)
+  queueMicrotask(() => {
+    if (!putBack(overlay, home, below())) return
+    for (const [el, top] of scrolled ?? []) if (overlay.contains(el)) el.scrollTop = top
+    box.animate([{ transform: 'scale(1)' }, { transform: 'scale(.96)' }], exitTiming)
+    const a = overlay.animate([{ opacity: 1 }, { opacity: 0 }], exitTiming)
+    a.finished.then(() => overlay.remove(), () => overlay.remove())
+  })
 }
 /** A cursor menu closing: it fades and eases back toward where it grew from (its `--pop-origin`). */
 export function menuLeaves(menu: HTMLElement, home: Element): void {
-  if (!menu.classList.contains('pop-in') || !putBack(menu, home, null)) return
+  if (!menu.classList.contains('pop-in')) return
+  // where it grew from (set inline by the menu; the .pop-in rule that applied it goes with the class) (review)
+  const origin = menu.style.getPropertyValue('--pop-origin').trim()
+  if (!putBack(menu, home, null)) return
+  if (origin) menu.style.transformOrigin = origin
   const a = menu.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.96)' }], exitTiming)
   a.finished.then(() => menu.remove(), () => menu.remove())
 }
@@ -470,25 +483,35 @@ export function fillIn(node: Element, p: { to: number }, o: Dir = {}): Transitio
  *  shuts (#852). The summary still works without motion, and the keyboard toggles it the same way. */
 export function unfold(details: HTMLDetailsElement) {
   const body = () => details.querySelector<HTMLElement>(':scope > :not(summary)')
+  // one run at a time, each cleaning up only after itself: a quick second click can't leave the body held shut (review)
   let run: Animation | null = null
-  const heights = (h: number, open: boolean) => [{ height: `${open ? 0 : h}px`, overflow: 'hidden' }, { height: `${open ? h : 0}px`, overflow: 'hidden' }]
+  const stop = () => { const a = run; run = null; a?.cancel() }
   const onToggle = () => {
     const b = body()
     if (!details.open || !b || !mayMove(b) || run) return
-    run = b.animate(heights(b.offsetHeight, true), { duration: DUR_SLIDE, easing: EASE })
-    run.onfinish = run.oncancel = () => (run = null)
+    const h = b.offsetHeight
+    const a = b.animate([{ height: '0px', overflow: 'hidden' }, { height: `${h}px`, overflow: 'hidden' }], { duration: DUR_SLIDE, easing: EASE })
+    run = a
+    a.onfinish = () => { if (run === a) run = null }
   }
   const onClick = (e: MouseEvent) => {
     const b = body()
     if (!details.open || !b || !mayMove(b) || !(e.target as Element).closest('summary')) return
     e.preventDefault()
-    run?.cancel()
-    run = b.animate(heights(b.offsetHeight, false), { duration: DUR_EXIT_MOVE, easing: EASE_EXIT, fill: 'forwards' })
-    run.onfinish = () => { details.open = false; run?.cancel(); run = null }
+    const from = b.offsetHeight // where it is now, mid-open too
+    stop()
+    const a = b.animate([{ height: `${from}px`, overflow: 'hidden' }, { height: '0px', overflow: 'hidden' }], { duration: DUR_EXIT_MOVE, easing: EASE_EXIT, fill: 'forwards' })
+    run = a
+    a.onfinish = () => {
+      if (run !== a) return
+      run = null
+      details.open = false
+      a.cancel()
+    }
   }
   details.addEventListener('toggle', onToggle)
   details.addEventListener('click', onClick)
-  return { destroy() { details.removeEventListener('toggle', onToggle); details.removeEventListener('click', onClick); run?.cancel() } }
+  return { destroy() { details.removeEventListener('toggle', onToggle); details.removeEventListener('click', onClick); stop() } }
 }
 
 /** The way out for something that came in with the CSS `.pop-in` (a hover card, an in-place popover): it fades and
@@ -502,7 +525,13 @@ export function popAway(node: Element, p: { on?: boolean } = {}): TransitionConf
  *  new one instead of jumping. A stand-in carries the new option's background, radius and shadow across, under the
  *  labels, while the new option's own is held off; then it goes and the option's own look is back. Rows that scroll
  *  sideways work too: it lives in the row and moves with its scroll. */
+const picking = new WeakMap<HTMLElement, { thumb: HTMLElement; finish: () => void }>()
 export function slidePick(row: HTMLElement, from: HTMLElement | null | undefined, to: HTMLElement): void {
+  // a pick while one is still sliding (quick clicks, a held arrow key): that one finishes here and now, and this one
+  // starts from where its stand-in had got to, so styles never stack or stick (review)
+  const prev = picking.get(row)
+  const midway = prev?.thumb.isConnected ? prev.thumb.getBoundingClientRect() : null
+  prev?.finish()
   if (!from || from === to || !from.isConnected || !mayMove(row)) return
   // buttons fade their background (app.css): read where it ends, and keep both from fading under the slide
   const trans = { to: to.style.transition, from: from.style.transition }
@@ -513,9 +542,9 @@ export function slidePick(row: HTMLElement, from: HTMLElement | null | undefined
   // nothing to carry (a fully see-through pick): alpha 0 reads as `transparent` or a colour ending `, 0)`
   if (!bg || bg === 'transparent' || /,\s*0\)$/.test(bg)) return void unhold()
   const box = row.getBoundingClientRect()
-  const at = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left - box.left + row.scrollLeft - row.clientLeft, y: r.top - box.top + row.scrollTop - row.clientTop, w: r.width, h: r.height } }
-  const a = at(from)
-  const b = at(to)
+  const place = (r: DOMRect) => ({ x: r.left - box.left + row.scrollLeft - row.clientLeft, y: r.top - box.top + row.scrollTop - row.clientTop, w: r.width, h: r.height })
+  const a = place(midway ?? from.getBoundingClientRect())
+  const b = place(to.getBoundingClientRect())
   const thumb = document.createElement('span')
   thumb.setAttribute('aria-hidden', 'true')
   Object.assign(thumb.style, {
@@ -530,12 +559,28 @@ export function slidePick(row: HTMLElement, from: HTMLElement | null | undefined
   const held = { background: to.style.background, boxShadow: to.style.boxShadow }
   to.style.background = 'transparent'
   to.style.boxShadow = 'none'
-  const done = () => { thumb.remove(); Object.assign(row.style, rowHeld); to.style.background = held.background; to.style.boxShadow = held.boxShadow; unhold() }
+  let finished = false
+  const finish = () => {
+    if (finished) return
+    finished = true
+    if (picking.get(row)?.thumb === thumb) picking.delete(row)
+    run.onfinish = run.oncancel = null
+    run.cancel()
+    thumb.remove()
+    Object.assign(row.style, rowHeld)
+    // its own look back at once, not faded in from transparent by the buttons' transition (review): a style read in
+    // between so the change lands before the transition comes back
+    to.style.background = held.background
+    to.style.boxShadow = held.boxShadow
+    void to.offsetWidth
+    unhold()
+  }
   const run = thumb.animate(
     [{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${a.w / b.w}, ${a.h / b.h})` }, { transform: 'none' }],
     { duration: DUR_SLIDE, easing: EASE },
   )
-  run.onfinish = run.oncancel = done
+  run.onfinish = run.oncancel = finish
+  picking.set(row, { thumb, finish })
 }
 
 /** An image that decodes after it's drawn (an avatar scrolled to, a picture in a message): its pixels fade in instead

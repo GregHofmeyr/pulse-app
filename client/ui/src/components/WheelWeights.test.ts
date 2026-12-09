@@ -65,3 +65,14 @@ describe('the editor', () => {
     vi.restoreAllMocks()
   })
 })
+
+describe('the editor with a repeated option (#851 review)', () => {
+  it('a wheel saved elsewhere with an option twice still opens, and removing one leaves the other', () => {
+    const onChange = vi.fn()
+    cmp = mount(WheelEditor, { target: document.body, props: { options: ['tea', 'tea', 'coffee'], onChange } })
+    flushSync()
+    expect(document.querySelectorAll('.options li')).toHaveLength(3)
+    document.querySelectorAll<HTMLButtonElement>('[aria-label="Remove tea"]')[1].click()
+    expect(onChange.mock.calls[0][0]).toEqual(['tea', 'coffee'])
+  })
+})

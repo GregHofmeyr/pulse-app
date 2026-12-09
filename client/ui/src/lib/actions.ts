@@ -86,6 +86,9 @@ export function clickOutside(node: HTMLElement, onOutside: (e: Event) => void) {
 
 /** Open modals, oldest first: only the newest still on the page answers keys. */
 const openModals: HTMLElement[] = []
+/** When each modal opened, in order: a closing one's exit goes beneath any opened after it. */
+const openedAt = new WeakMap<HTMLElement, number>()
+let opened = 0
 function topModal(): HTMLElement | undefined {
   for (let i = openModals.length - 1; i >= 0; i--) if (openModals[i].isConnected) return openModals[i]
 }
@@ -185,6 +188,7 @@ export function modal(node: HTMLElement, onClose: () => void) {
   }
   window.addEventListener('keydown', key)
   openModals.push(node)
+  openedAt.set(node, ++opened)
   return {
     update(next: () => void) {
       cb = next
@@ -193,8 +197,10 @@ export function modal(node: HTMLElement, onClose: () => void) {
       window.removeEventListener('keydown', key)
       const i = openModals.indexOf(node)
       if (i >= 0) openModals.splice(i, 1)
-      // a dialog opened after this one (Settings › Edit profile) stays on top of its exit
-      const later = i >= 0 ? openModals.slice(i).map((m) => m.closest('.modal-overlay')).find((o) => o?.parentElement === home) ?? null : null
+      // a dialog opened after this one (Settings › Edit profile, even in the same tick) stays on top of its exit:
+      // asked when the exit starts, by which time that one has mounted (review)
+      const mine = openedAt.get(node) ?? 0
+      const later = () => openModals.filter((m) => (openedAt.get(m) ?? 0) > mine).map((m) => m.closest('.modal-overlay')).find((o) => o?.parentElement === home) ?? null
       node.removeEventListener('scroll', onScroll, { capture: true })
       if (overlay && home) dialogLeaves(overlay, home, node, later, scrolled)
       cancelAnimationFrame(inertFrame)
