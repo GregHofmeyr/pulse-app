@@ -173,6 +173,7 @@
     const kind = addKind
     const name = tidyName(kind, draft)
     if (!name) return
+    markMotion([`new:${serverId}:${name}`])
     try {
       const c = category ? await api.createChannel(serverId, kind, name, category) : await api.createChannel(serverId, kind, name)
       adding = null
@@ -532,6 +533,9 @@
     toggle()
   }
   const folding = (id: string) => hasMotion(`fold:${id}`)
+  // ...and a channel you just made, deleted, archived or unarchived (#850): marked here and in its menus and dialog
+  // (`fold:<id>`), or for one you're making, by its name, as it may arrive before the reply that gives its id
+  const moving = (c: Channel) => folding(c.id) || hasMotion(`new:${c.server_id}:${c.name}`)
   /** Someone left this call (not the list going for a server switch: their old server's roster still has them). */
   const leftCall = (c: Channel, userId: string) => !callRoster(app.state, c.server_id ?? serverId, c.id, self).some((p) => p.userId === userId)
   const shown = (c: Channel, key: string | null) =>
@@ -599,7 +603,7 @@
   {#if renaming === c.id}
     {@render renameField(c, icon)}
   {:else}
-  <button class="row" in:rise|global={{ on: folding(c.id) }} out:rise|global={{ on: folding(c.id) }} class:active={c.id === activeChannelId} class:unread={(read?.unread ?? 0) > 0 && !muted} class:muted aria-haspopup="menu" data-channel={c.id}
+  <button class="row" in:rise|global={{ on: moving(c) }} out:rise|global={{ on: moving(c) }} class:active={c.id === activeChannelId} class:unread={(read?.unread ?? 0) > 0 && !muted} class:muted aria-haspopup="menu" data-channel={c.id}
     onclick={() => onSelect(c.id)}
     oncontextmenu={(e) => { e.preventDefault(); openChanMenu(c, e, e.currentTarget) }} onkeydown={(e) => rowKey(e, c)}>
     <span class="ico"><Icon name={icon} size={17} /></span><span class="grow">{c.name}</span>
@@ -617,7 +621,7 @@
   {#if renaming === c.id}
     {@render renameField(c, 'speaker')}
   {:else}
-  <button class="row" in:rise|global={{ on: folding(c.id) }} out:rise|global={{ on: folding(c.id) }} class:active={c.id === activeChannelId} class:live={c.id === voiceChannelId} class:with-chat={member} class:hover={chatHover === c.id} aria-current={c.id === voiceChannelId ? 'true' : undefined} aria-haspopup={member ? 'menu' : undefined} data-channel={c.id}
+  <button class="row" in:rise|global={{ on: moving(c) }} out:rise|global={{ on: moving(c) }} class:active={c.id === activeChannelId} class:live={c.id === voiceChannelId} class:with-chat={member} class:hover={chatHover === c.id} aria-current={c.id === voiceChannelId ? 'true' : undefined} aria-haspopup={member ? 'menu' : undefined} data-channel={c.id}
     data-tip={c.id === voiceChannelId ? 'You’re here' : `Join ${c.name}`}
     onmouseenter={() => restOn(c.id)} onfocus={() => restOn(c.id)}
     onmouseleave={() => prefetch.leave(c.id)} onblur={() => prefetch.leave(c.id)}
@@ -635,7 +639,7 @@
   {#if member}
     <!-- its chat (#226): beside the row, not in it (a button can't hold one); drawn over the row's end, and it moves
          with the row in a drag (lib/drag.ts, .row-side). Unreads show here, not on the name (that's who's in it). -->
-    <button type="button" class="chat-btn row-side" in:rise|global={{ on: folding(c.id) }} out:rise|global={{ on: folding(c.id) }} class:lit={badge.mentions > 0 || badge.unread} aria-label="Open chat for {c.name}{badge.label}" data-tip="Open chat"
+    <button type="button" class="chat-btn row-side" in:rise|global={{ on: moving(c) }} out:rise|global={{ on: moving(c) }} class:lit={badge.mentions > 0 || badge.unread} aria-label="Open chat for {c.name}{badge.label}" data-tip="Open chat"
       onpointerenter={() => (chatHover = c.id)} onpointerleave={() => { if (chatHover === c.id) chatHover = null }}
       onclick={() => onOpenChat(c.id)}>
       <Icon name="message" size={14} />
@@ -645,7 +649,7 @@
   {/if}
   {#each people as p (p.userId)}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div class="occupant" in:rise|global={{ on: !!arrived[`${c.id}:${p.userId}`] || folding(c.id) }} out:rise|global={{ on: folding(c.id) || leftCall(c, p.userId) }} class:arrived={arrived[`${c.id}:${p.userId}`]} class:pending={p.pending} role="button" tabindex="0" data-menu-toggle aria-haspopup="menu" aria-label={occupantLabel(p)} data-user={p.userId}
+    <div class="occupant" in:rise|global={{ on: !!arrived[`${c.id}:${p.userId}`] || moving(c) }} out:rise|global={{ on: moving(c) || leftCall(c, p.userId) }} class:arrived={arrived[`${c.id}:${p.userId}`]} class:pending={p.pending} role="button" tabindex="0" data-menu-toggle aria-haspopup="menu" aria-label={occupantLabel(p)} data-user={p.userId}
       oncontextmenu={(e) => { e.preventDefault(); if (!p.pending) openMenu(c.id, p.userId, e, e.currentTarget) }}
       onclick={(e) => { if (!p.pending) openMenu(c.id, p.userId, e, e.currentTarget) }}
       onkeydown={(e) => occupantKey(e, c.id, p)}

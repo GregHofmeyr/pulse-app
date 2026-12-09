@@ -350,7 +350,7 @@ describe('categories open and close row by row (#849)', () => {
     const s = src('ChannelList')
     expect(s).toContain('onclick={() => fold(sec.channels.map((c) => c.id), () => toggleSection(sec.key))}')
     expect(s).toContain('onclick={() => fold(layout.archived.map((c) => c.id), () => (archivedOpen = { ...archivedOpen, [serverId]: !open }))}')
-    expect(s.match(/in:rise\|global=\{\{ on: folding\(c\.id\) \}\} out:rise\|global=\{\{ on: folding\(c\.id\) \}\}/g)?.length).toBe(3)
+    expect(s.match(/in:rise\|global=\{\{ on: moving\(c\) \}\} out:rise\|global=\{\{ on: moving\(c\) \}\}/g)?.length).toBe(3)
     expect(s).toContain("markMotion(ids.map((id) => `fold:${id}`), 600)")
     expect(s).not.toContain('row-slot')
   })
@@ -363,5 +363,14 @@ describe('DM categories open and close row by row (#849)', () => {
     expect(s).not.toContain('sec.items.filter((c) => c.channel.id === activeId)')
     expect(s).toContain('<button class="row" in:rise|global={{ on: folding(c.channel.id) }} out:rise|global={{ on: folding(c.channel.id) }}')
     expect(s).toContain('onclick={() => fold(sec)}')
+  })
+})
+
+describe('channels you make, delete, archive or unarchive open or close their row (#850)', () => {
+  it('marked where each happens; the list checks the marks', () => {
+    expect(src('ChannelList')).toContain('markMotion([`new:${serverId}:${name}`])')
+    expect(src('ChannelList')).toContain('hasMotion(`new:${c.server_id}:${c.name}`)')
+    expect(src('DeleteChannelDialog')).toContain('markMotion([`fold:${channel.id}`])')
+    expect(src('ChannelMenu')).toContain('markMotion([`fold:${channel.id}`]), api.setChannelArchived')
   })
 })

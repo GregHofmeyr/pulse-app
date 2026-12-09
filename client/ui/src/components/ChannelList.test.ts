@@ -151,7 +151,7 @@ describe('arrivals', () => {
     // the row opens its own height (#845), so the rows below move down instead of jumping; only an arrival (worked out
     // before the rows redraw) does, never a server opening with people already in its calls
     // global but gated (#849): also as its category opens; out as they leave the call or the category closes
-    expect(file).toContain('<div class="occupant" in:rise|global={{ on: !!arrived[`${c.id}:${p.userId}`] || folding(c.id) }} out:rise|global={{ on: folding(c.id) || leftCall(c, p.userId) }}')
+    expect(file).toContain('<div class="occupant" in:rise|global={{ on: !!arrived[`${c.id}:${p.userId}`] || moving(c) }} out:rise|global={{ on: moving(c) || leftCall(c, p.userId) }}')
     expect(file).toMatch(/\$effect\.pre\(\(\) => \{\n    const now = rosters/)
     expect(css).not.toContain('occupant-in')
     // the highlight is a layer whose opacity fades, not a repainted background

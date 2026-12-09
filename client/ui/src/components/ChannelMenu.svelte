@@ -19,6 +19,7 @@
   import MuteFlyout from './MuteFlyout.svelte'
   import MessageSoundItem from './MessageSoundItem.svelte'
   import type { Channel } from '../lib/protocol/Channel'
+  import { markMotion } from '../lib/motion'
 
   let { channel, member, x, y, opener, onClose, onRename, onDelete, onJoin, onError, onSettings = () => {}, categories, onMoveTo }: {
     channel: Channel
@@ -56,7 +57,8 @@
   const canArchive = $derived(
     member && channel.kind === 'text' && !!channel.server_id && app.state.servers.find((s) => s.id === channel.server_id)?.owner_id === app.state.me?.id,
   )
-  const setArchived = (on: boolean) => report(() => api.setChannelArchived(channel.id, on))
+  // #850: its row closes as it goes into Archived, or opens as it comes back (ChannelList's `moving`)
+  const setArchived = (on: boolean) => report(() => (markMotion([`fold:${channel.id}`]), api.setChannelArchived(channel.id, on)))
 
   let el = $state<HTMLElement>()
   let left = $state(untrack(() => x))

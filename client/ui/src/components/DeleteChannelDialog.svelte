@@ -5,7 +5,7 @@
   import { modal } from '../lib/actions'
   import { api, errorText } from '../lib/tauri'
   import type { Channel } from '../lib/protocol/Channel'
-  import { rise } from '../lib/motion'
+  import { markMotion, rise } from '../lib/motion'
 
   let { channel, onClose }: { channel: Channel; onClose: () => void } = $props()
 
@@ -19,6 +19,8 @@
     busy = true
     error = ''
     try {
+      // #850: its row closes its height as it goes (ChannelList's `moving`)
+      markMotion([`fold:${channel.id}`])
       await api.deleteChannel(channel.id)
       onClose()
     } catch (e) {
