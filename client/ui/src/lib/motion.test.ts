@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fillIn, unfold, noteBox, settleThenGrow, pillIn, removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { dialogLeaves, menuLeaves, fillIn, unfold, noteBox, settleThenGrow, pillIn, removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -586,5 +586,60 @@ describe('#852 leftovers', () => {
     expect(click.defaultPrevented).toBe(false)
     a.destroy()
     d.remove()
+  })
+})
+
+describe('dialogs and cursor menus play an exit (#845, day 2)', () => {
+  const anim = () => vi.fn(() => ({ cancel: () => {}, finished: new Promise<void>(() => {}) }))
+  it('a dialog Svelte has taken off goes back where it was, inert, without ids or entrances, beneath a later one; its scroll kept', () => {
+    const home = document.body.appendChild(document.createElement('div'))
+    Object.assign(home, { animate: anim() })
+    const later = home.appendChild(document.createElement('div'))
+    const overlay = document.createElement('div')
+    overlay.className = 'modal-overlay fade-in'
+    overlay.innerHTML = '<div class="modal pop-in"><input id="x"><div class="scroll"></div></div>'
+    const box = overlay.querySelector<HTMLElement>('.modal')!
+    const scroller = overlay.querySelector('.scroll')!
+    Object.assign(overlay, { animate: anim() })
+    Object.assign(box, { animate: anim() })
+    dialogLeaves(overlay, home, box, later, new Map([[scroller, 0]]))
+    expect(overlay.nextElementSibling).toBe(later)
+    expect(overlay.inert).toBe(true)
+    expect(overlay.getAttribute('aria-hidden')).toBe('true')
+    expect(overlay.querySelector('[id]')).toBeNull()
+    expect(overlay.classList.contains('fade-in')).toBe(false)
+    expect(box.classList.contains('pop-in')).toBe(false)
+    expect(box.animate).toHaveBeenCalled()
+    home.remove()
+  })
+
+  it('not one still on the page, one that played a Svelte outro (inert), or one whose home is gone', () => {
+    const home = document.createElement('div')
+    Object.assign(home, { animate: anim() })
+    const overlay = document.createElement('div')
+    Object.assign(overlay, { animate: anim() })
+    dialogLeaves(overlay, home, overlay, null)
+    expect(overlay.isConnected).toBe(false)
+    document.body.appendChild(home)
+    overlay.inert = true
+    dialogLeaves(overlay, home, overlay, null)
+    expect(overlay.isConnected).toBe(false)
+    home.remove()
+  })
+
+  it('a cursor menu only if it opened with .pop-in', () => {
+    const home = document.body.appendChild(document.createElement('div'))
+    Object.assign(home, { animate: anim() })
+    const plain = document.createElement('div')
+    Object.assign(plain, { animate: anim() })
+    menuLeaves(plain, home)
+    expect(plain.isConnected).toBe(false)
+    const menu = document.createElement('div')
+    menu.className = 'menu pop-in'
+    Object.assign(menu, { animate: anim() })
+    menuLeaves(menu, home)
+    expect(menu.parentElement).toBe(home)
+    expect(menu.inert).toBe(true)
+    home.remove()
   })
 })

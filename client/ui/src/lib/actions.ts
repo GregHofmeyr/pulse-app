@@ -1,3 +1,4 @@
+import { dialogLeaves, menuLeaves } from './motion'
 // Svelte actions shared by popovers and menus.
 
 /** The `[data-menu-toggle]` the current press or click is on (null when it's on none). A key press clears it, so a
@@ -125,6 +126,13 @@ function focusables(node: HTMLElement): HTMLElement[] {
  */
 export function modal(node: HTMLElement, onClose: () => void) {
   let cb = onClose
+  // where its overlay lives, for its exit (motion.ts `dialogLeaves`): gone from the page by the time destroy runs
+  const overlay = node.closest<HTMLElement>('.modal-overlay')
+  const home = overlay?.parentElement ?? null
+  // ...and how far what's in it was scrolled: a node put back on the page starts at the top again
+  const scrolled = new Map<Element, number>()
+  const onScroll = (e: Event) => { if (e.target instanceof Element) scrolled.set(e.target, e.target.scrollTop) }
+  node.addEventListener('scroll', onScroll, { capture: true, passive: true })
   const before = document.activeElement as HTMLElement | null
   const items = () => focusables(node)
   ;(items()[0] ?? node).focus()
@@ -185,6 +193,10 @@ export function modal(node: HTMLElement, onClose: () => void) {
       window.removeEventListener('keydown', key)
       const i = openModals.indexOf(node)
       if (i >= 0) openModals.splice(i, 1)
+      // a dialog opened after this one (Settings › Edit profile) stays on top of its exit
+      const later = i >= 0 ? openModals.slice(i).map((m) => m.closest('.modal-overlay')).find((o) => o?.parentElement === home) ?? null : null
+      node.removeEventListener('scroll', onScroll, { capture: true })
+      if (overlay && home) dialogLeaves(overlay, home, node, later, scrolled)
       cancelAnimationFrame(inertFrame)
       clearTimeout(inertTimer)
       for (const el of inerted) el.removeAttribute('inert')
@@ -259,6 +271,8 @@ export function portal(node: HTMLElement, on = true) {
     destroy() {
       if (owners.get(node) === from) owners.delete(node)
       node.remove()
+      // a cursor menu's exit (motion.ts `menuLeaves`): only one that opened with `.pop-in`
+      menuLeaves(node, host)
     },
   }
 }

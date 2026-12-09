@@ -368,6 +368,39 @@ export function closeBack(node: HTMLElement | null | undefined, from: Element | 
   void popBack(ghost, from).then(() => ghost.remove())
 }
 
+/** Dialogs and cursor menus (#845, day 2): they open with the CSS `.pop-in`/`.fade-in` entrances, and Svelte has
+ *  already taken them off the page by the time their action's cleanup runs, so they used to vanish. The element
+ *  itself (not a copy: nothing to clone, and Svelte never touches a removed node again) goes back where it was,
+ *  inert, hidden from assistive tech and without ids, plays its exit and goes. Not for one that played a Svelte
+ *  outro already (Svelte makes it inert while it leaves) or that `closeBack` is closing. */
+function putBack(el: HTMLElement, home: Element, before: Element | null): boolean {
+  if (el.isConnected || !home.isConnected || el.inert || closing.has(el) || !mayMove(home)) return false
+  for (const x of [el, ...el.querySelectorAll('[id]')]) x.removeAttribute('id')
+  // its entrances mustn't replay as it goes back in
+  for (const x of [el, ...el.querySelectorAll('.pop-in, .fade-in, .slide-in')]) x.classList.remove('pop-in', 'fade-in', 'slide-in')
+  for (const m of el.querySelectorAll('video, audio')) (m as HTMLMediaElement).pause?.()
+  el.inert = true
+  el.setAttribute('aria-hidden', 'true')
+  el.style.pointerEvents = 'none'
+  home.insertBefore(el, before && before.parentNode === home ? before : null)
+  return true
+}
+const exitTiming: KeyframeAnimationOptions = { duration: DUR_EXIT_MOVE, easing: EASE_EXIT, fill: 'forwards' }
+/** A dialog closing: its overlay fades out and its box eases back down, beneath any dialog opened after it. */
+export function dialogLeaves(overlay: HTMLElement, home: Element, box: HTMLElement, below: Element | null, scrolled?: Map<Element, number>): void {
+  if (!putBack(overlay, home, below)) return
+  for (const [el, top] of scrolled ?? []) if (overlay.contains(el)) el.scrollTop = top
+  box.animate([{ transform: 'scale(1)' }, { transform: 'scale(.96)' }], exitTiming)
+  const a = overlay.animate([{ opacity: 1 }, { opacity: 0 }], exitTiming)
+  a.finished.then(() => overlay.remove(), () => overlay.remove())
+}
+/** A cursor menu closing: it fades and eases back toward where it grew from (its `--pop-origin`). */
+export function menuLeaves(menu: HTMLElement, home: Element): void {
+  if (!menu.classList.contains('pop-in') || !putBack(menu, home, null)) return
+  const a = menu.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.96)' }], exitTiming)
+  a.finished.then(() => menu.remove(), () => menu.remove())
+}
+
 /** A copy of `el` to animate in its place: what was typed and how far it was scrolled, no ids, no input, hidden from
  *  assistive tech. */
 function standIn(el: HTMLElement): HTMLElement {
