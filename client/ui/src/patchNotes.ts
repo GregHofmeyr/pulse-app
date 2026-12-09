@@ -24,6 +24,30 @@ export type PatchNotes = {
 }
 
 export const patchNotes: PatchNotes = {
+  id: '0.2.29',
+  version: '0.2.29',
+  date: '9 December 2026',
+  new: [
+    'Dialogs, menus and popovers close smoothly now: they shrink back into what opened them instead of vanishing',
+    'Things you remove shrink away and the rest close the gap: builds, clips, pins, saved and scheduled messages, settings lists',
+    'Channel and DM categories open and close row by row',
+    'Switching channels, settings sections and panel tabs settles in instead of cutting, and the picked tab slides across',
+    'Starring a build flies it into Favourites. Stars, awards and mention counts give a little bounce',
+  ],
+  fixes: [],
+  qol: [
+    'The builds filter panel slides in from the side',
+    'Plans, polls and wheels grow out of the + and shrink back into it',
+    'Errors, notices and warnings open smoothly instead of popping in',
+    'Pictures and avatars fade in as they load',
+    'Messages and clips you delete close up their space',
+    'Call notices (muted, echo, quiet mic) slide in above the call card',
+  ],
+  message: 'The whole app got smoothed out ✨\nTell us if anything feels slow or off 💜',
+}
+
+/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
+export const previousPatchNotes: PatchNotes | null = {
   id: '0.2.28',
   version: '0.2.28',
   date: '8 December 2026',
@@ -46,27 +70,4 @@ export const patchNotes: PatchNotes = {
     'Toasts and the mini-preview slide in from their corner. Reduce motion (or going live) turns all of it off',
   ],
   message: 'Squad streams night 📺📺 and everything got smooth ✨\nTell us how it runs with four 💜',
-}
-
-/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
-export const previousPatchNotes: PatchNotes | null = {
-  id: '0.2.27',
-  version: '0.2.27',
-  date: '8 December 2026',
-  new: [
-    'Voices are louder and clearer: everyone is heard at a fuller, more even level',
-    'Your mic now evens out your own voice before it\'s sent, so you sound right from your first word',
-    'Harsh "s" sounds are softened (part of Voice clarity EQ)',
-    'Type recent: in the quick switcher (Ctrl+K) to see your newest mentions, replies and messages',
-  ],
-  fixes: [
-    'Bug reports name the mic you picked in Settings, even when you\'re not in a call',
-    'A recorded mic sample remembers which mic and settings it was made with',
-  ],
-  qol: [
-    'Automatic gain control is now on for everyone. You can still turn it off in Voice settings',
-    'Voice clarity EQ trims boominess more and adds a touch more clarity',
-    'Input gain is now a small trim: Pulse sets how loud you\'re sent',
-  ],
-  message: 'Louder, clearer voices 🎙️\nTell us how everyone sounds 💜',
 }
