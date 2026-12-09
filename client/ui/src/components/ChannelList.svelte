@@ -35,7 +35,7 @@
   import DeleteChannelDialog from './DeleteChannelDialog.svelte'
   import ChannelSettingsDialog from './ChannelSettingsDialog.svelte'
   import { menuPoint } from '../lib/participantMenu'
-  import { bumpOnRise, pillIn, rise } from '../lib/motion'
+  import { bumpOnRise, hasMotion, markMotion, pillIn, rise } from '../lib/motion'
   import { selfVoice, voice, voiceApi } from '../lib/voice.svelte'
   import { hoverPrefetch } from '../lib/hoverPrefetch'
 
@@ -523,6 +523,17 @@
   // The Archived group (#303): collapsed until opened (here, for this session); the channel you have open shows in it
   // anyway. Its rows don't drag, and their menus move nothing (archived channels aren't in the order).
   let archivedOpen = $state<Record<string, boolean>>({})
+  // A category (or Archived) opening or closing (#849): its rows open or close their height. Marked for just that
+  // toggle, so a server switch, a filter or someone else's change still swaps at once. The transitions are |global
+  // (a row sits inside the snippet's own {#if}s, so a local one would never play) but gated: unmarked, they take no
+  // time and hold nothing. Rows stay the category's direct children, as dragging needs.
+  function fold(ids: string[], toggle: () => void) {
+    markMotion(ids.map((id) => `fold:${id}`), 600)
+    toggle()
+  }
+  const folding = (id: string) => hasMotion(`fold:${id}`)
+  /** Someone left this call (not the list going for a server switch: their old server's roster still has them). */
+  const leftCall = (c: Channel, userId: string) => !callRoster(app.state, c.server_id ?? serverId, c.id, self).some((p) => p.userId === userId)
   const shown = (c: Channel, key: string | null) =>
     !key || !isCollapsed(key) || c.id === activeChannelId ||
     (c.kind === 'voice' && c.id === voiceChannelId) || ((app.state.reads[c.id]?.unread ?? 0) > 0 && !isMuted(app.state, c, clock.nowIso))
@@ -540,7 +551,7 @@
   {:else}
     <div class="label caption-label" class:first>
       <button type="button" class="section" aria-expanded={open} aria-haspopup={arrange && sec.category ? 'menu' : undefined}
-        onclick={() => toggleSection(sec.key)} oncontextmenu={(e) => headingMenu(e, sec)} onkeydown={(e) => headingKey(e, sec)}>
+        onclick={() => fold(sec.channels.map((c) => c.id), () => toggleSection(sec.key))} oncontextmenu={(e) => headingMenu(e, sec)} onkeydown={(e) => headingKey(e, sec)}>
         <span class="caret" class:shut={!open}><Icon name="chevron" size={11} /></span>{sec.name}
       </button>
       {#if member && sec.kind}
@@ -588,7 +599,7 @@
   {#if renaming === c.id}
     {@render renameField(c, icon)}
   {:else}
-  <button class="row" class:active={c.id === activeChannelId} class:unread={(read?.unread ?? 0) > 0 && !muted} class:muted aria-haspopup="menu" data-channel={c.id}
+  <button class="row" in:rise|global={{ on: folding(c.id) }} out:rise|global={{ on: folding(c.id) }} class:active={c.id === activeChannelId} class:unread={(read?.unread ?? 0) > 0 && !muted} class:muted aria-haspopup="menu" data-channel={c.id}
     onclick={() => onSelect(c.id)}
     oncontextmenu={(e) => { e.preventDefault(); openChanMenu(c, e, e.currentTarget) }} onkeydown={(e) => rowKey(e, c)}>
     <span class="ico"><Icon name={icon} size={17} /></span><span class="grow">{c.name}</span>
@@ -606,7 +617,7 @@
   {#if renaming === c.id}
     {@render renameField(c, 'speaker')}
   {:else}
-  <button class="row" class:active={c.id === activeChannelId} class:live={c.id === voiceChannelId} class:with-chat={member} class:hover={chatHover === c.id} aria-current={c.id === voiceChannelId ? 'true' : undefined} aria-haspopup={member ? 'menu' : undefined} data-channel={c.id}
+  <button class="row" in:rise|global={{ on: folding(c.id) }} out:rise|global={{ on: folding(c.id) }} class:active={c.id === activeChannelId} class:live={c.id === voiceChannelId} class:with-chat={member} class:hover={chatHover === c.id} aria-current={c.id === voiceChannelId ? 'true' : undefined} aria-haspopup={member ? 'menu' : undefined} data-channel={c.id}
     data-tip={c.id === voiceChannelId ? 'You’re here' : `Join ${c.name}`}
     onmouseenter={() => restOn(c.id)} onfocus={() => restOn(c.id)}
     onmouseleave={() => prefetch.leave(c.id)} onblur={() => prefetch.leave(c.id)}
@@ -624,7 +635,7 @@
   {#if member}
     <!-- its chat (#226): beside the row, not in it (a button can't hold one); drawn over the row's end, and it moves
          with the row in a drag (lib/drag.ts, .row-side). Unreads show here, not on the name (that's who's in it). -->
-    <button type="button" class="chat-btn row-side" class:lit={badge.mentions > 0 || badge.unread} aria-label="Open chat for {c.name}{badge.label}" data-tip="Open chat"
+    <button type="button" class="chat-btn row-side" in:rise|global={{ on: folding(c.id) }} out:rise|global={{ on: folding(c.id) }} class:lit={badge.mentions > 0 || badge.unread} aria-label="Open chat for {c.name}{badge.label}" data-tip="Open chat"
       onpointerenter={() => (chatHover = c.id)} onpointerleave={() => { if (chatHover === c.id) chatHover = null }}
       onclick={() => onOpenChat(c.id)}>
       <Icon name="message" size={14} />
@@ -634,7 +645,7 @@
   {/if}
   {#each people as p (p.userId)}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div class="occupant" in:rise={{ on: !!arrived[`${c.id}:${p.userId}`] }} out:rise class:arrived={arrived[`${c.id}:${p.userId}`]} class:pending={p.pending} role="button" tabindex="0" data-menu-toggle aria-haspopup="menu" aria-label={occupantLabel(p)} data-user={p.userId}
+    <div class="occupant" in:rise|global={{ on: !!arrived[`${c.id}:${p.userId}`] || folding(c.id) }} out:rise|global={{ on: folding(c.id) || leftCall(c, p.userId) }} class:arrived={arrived[`${c.id}:${p.userId}`]} class:pending={p.pending} role="button" tabindex="0" data-menu-toggle aria-haspopup="menu" aria-label={occupantLabel(p)} data-user={p.userId}
       oncontextmenu={(e) => { e.preventDefault(); if (!p.pending) openMenu(c.id, p.userId, e, e.currentTarget) }}
       onclick={(e) => { if (!p.pending) openMenu(c.id, p.userId, e, e.currentTarget) }}
       onkeydown={(e) => occupantKey(e, c.id, p)}
@@ -684,7 +695,7 @@
     {@const open = !!archivedOpen[serverId]}
     <div class="archived" data-archived>
       <div class="label caption-label">
-        <button type="button" class="section" aria-expanded={open} onclick={() => (archivedOpen = { ...archivedOpen, [serverId]: !open })}>
+        <button type="button" class="section" aria-expanded={open} onclick={() => fold(layout.archived.map((c) => c.id), () => (archivedOpen = { ...archivedOpen, [serverId]: !open }))}>
           <span class="caret" class:shut={!open}><Icon name="chevron" size={11} /></span>Archived
         </button>
         <span class="n">{layout.archived.length}</span>

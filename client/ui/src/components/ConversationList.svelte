@@ -23,7 +23,7 @@
   import { convDrag, dropPlacement, type DropTarget } from '../lib/dmDrag'
   import { isMenuKey, menuPoint } from '../lib/participantMenu'
   import type { DmCategory } from '../lib/protocol/DmCategory'
-  import { bumpOnRise, pillIn, rise } from '../lib/motion'
+  import { bumpOnRise, hasMotion, markMotion, pillIn, rise } from '../lib/motion'
 
   let { activeId, onOpen, onNew, onLeft }: {
     activeId: string | null
@@ -56,6 +56,14 @@
     return f().catch((e) => (layoutError = errorText(e)))
   }
   const toggle = (id: string, collapsed: boolean) => report(() => setCategoryCollapsed(id, collapsed))
+  // A category opening or closing (#849): its rows open or close their height. Marked for just that toggle, so
+  // anything else (a new message moving a row, someone else's layout change) swaps at once; unmarked, the |global
+  // transitions take no time and hold nothing.
+  function fold(sec: (typeof sections.categories)[number]) {
+    markMotion(sec.items.map((c) => `fold:${c.channel.id}`), 600)
+    void toggle(sec.category.id, !sec.category.collapsed)
+  }
+  const folding = (id: string) => hasMotion(`fold:${id}`)
   // Drag a conversation onto a category, Pinned or the main list (#419; lib/dmDrag.ts). While one is lifted, an empty
   // Pinned and main list show as places to drop too.
   let lifted = $state(false)
@@ -149,7 +157,7 @@
   {@const badge = c.muted ? c.mentions : c.unread}
   {@const live = streamers(c.channel.id)}
   {@const custom = c.channel.kind === 'dm' && people[0] && !(c.unread > 0 && !c.muted) ? customStatusOf(app.state, people[0], clock.nowIso) : null}
-  <button class="row" data-conv={c.notes ? undefined : c.channel.id} class:active={c.channel.id === activeId} class:unread={c.unread > 0 && !c.muted} class:muted={c.muted}
+  <button class="row" in:rise|global={{ on: folding(c.channel.id) }} out:rise|global={{ on: folding(c.channel.id) }} data-conv={c.notes ? undefined : c.channel.id} class:active={c.channel.id === activeId} class:unread={c.unread > 0 && !c.muted} class:muted={c.muted}
     onclick={() => onOpen(c.channel.id)} onkeydown={(e) => rowKeys(e, c.channel.id)}
     onpointerenter={() => (hovered = c.channel.id)} onpointerleave={() => { if (hovered === c.channel.id) hovered = null }}
     oncontextmenu={(e) => { e.preventDefault(); if (c.notes) return; ctx ={ id: c.channel.id, x: e.clientX, y: Math.min(e.clientY, innerHeight - 250) } }}>
@@ -208,18 +216,16 @@
       {@const total = sec.items.reduce((n, c) => n + (c.muted ? c.mentions : c.unread), 0)}
       <div class="label caption-label">
         <button type="button" class="section" aria-expanded={!cat.collapsed} aria-haspopup="menu"
-          onclick={() => void toggle(cat.id, !cat.collapsed)} oncontextmenu={(e) => openCatMenu(e, cat)} onkeydown={(e) => catKey(e, cat)}>
+          onclick={() => fold(sec)} oncontextmenu={(e) => openCatMenu(e, cat)} onkeydown={(e) => catKey(e, cat)}>
           <span class="caret" class:shut={cat.collapsed}><Icon name="chevron" size={11} /></span>{cat.name}
         </button>
-        {#if cat.collapsed && total > 0}<span class="count-pill">{total > 99 ? '99+' : total}</span>{/if}
+        {#if cat.collapsed && total > 0}<span class="count-pill" in:pillIn>{total > 99 ? '99+' : total}</span>{/if}
       </div>
     {/if}
+    <!-- one list either way (#849): folded, only the one you're in stays in sight, without being drawn again -->
+    {#each sec.items as c (c.channel.id)}{#if !cat.collapsed || c.channel.id === activeId}{@render row(c)}{/if}{/each}
     {#if !cat.collapsed}
-      {#each sec.items as c (c.channel.id)}{@render row(c)}{/each}
       {#if !sec.items.length}<p class="none">Nothing here yet. <InfoTip inline label="How to fill a category" tip="Drag a conversation here, or right-click it to move it." /></p>{/if}
-    {:else}
-      <!-- folded: only the one you're in stays in sight -->
-      {#each sec.items.filter((c) => c.channel.id === activeId) as c (c.channel.id)}{@render row(c)}{/each}
     {/if}
     </div>
   {/each}

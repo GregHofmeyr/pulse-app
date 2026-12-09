@@ -344,3 +344,24 @@ describe('cards and voice settings (#845 overnight)', () => {
     expect(src('VoiceSettings').match(/in:rise out:rise/g)?.length).toBeGreaterThanOrEqual(3)
   })
 })
+
+describe('categories open and close row by row (#849)', () => {
+  it('ChannelList: a heading or Archived toggle marks just its rows; the rows rise, gated, and stay direct children for dragging', () => {
+    const s = src('ChannelList')
+    expect(s).toContain('onclick={() => fold(sec.channels.map((c) => c.id), () => toggleSection(sec.key))}')
+    expect(s).toContain('onclick={() => fold(layout.archived.map((c) => c.id), () => (archivedOpen = { ...archivedOpen, [serverId]: !open }))}')
+    expect(s.match(/in:rise\|global=\{\{ on: folding\(c\.id\) \}\} out:rise\|global=\{\{ on: folding\(c\.id\) \}\}/g)?.length).toBe(3)
+    expect(s).toContain("markMotion(ids.map((id) => `fold:${id}`), 600)")
+    expect(s).not.toContain('row-slot')
+  })
+})
+
+describe('DM categories open and close row by row (#849)', () => {
+  it('one keyed list either way, so the row you are in is not drawn again; rows rise, gated by the toggle', () => {
+    const s = src('ConversationList')
+    expect(s).toContain('{#each sec.items as c (c.channel.id)}{#if !cat.collapsed || c.channel.id === activeId}{@render row(c)}{/if}{/each}')
+    expect(s).not.toContain('sec.items.filter((c) => c.channel.id === activeId)')
+    expect(s).toContain('<button class="row" in:rise|global={{ on: folding(c.channel.id) }} out:rise|global={{ on: folding(c.channel.id) }}')
+    expect(s).toContain('onclick={() => fold(sec)}')
+  })
+})
