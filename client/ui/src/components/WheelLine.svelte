@@ -26,7 +26,7 @@
   import { windowFocus } from '../lib/windowFocus.svelte'
   import type { Message } from '../lib/protocol/Message'
   import type { WheelSpin } from '../lib/protocol/WheelSpin'
-  import { rise } from '../lib/motion'
+  import { popAway, rise } from '../lib/motion'
 
   let { message, serverId, time }: { message: Message; serverId: string | null; time: string } = $props()
 
@@ -171,7 +171,7 @@
   </div>
 {/if}
 {#if saving}
-  <div class="save-pop menu-surface pop-in" role="dialog" aria-label="Save as wheel" use:clickOutside={() => (saving = false)} style={saveStyle}>
+  <div class="save-pop menu-surface pop-in" out:popAway role="dialog" aria-label="Save as wheel" use:clickOutside={() => (saving = false)} style={saveStyle}>
     <SaveWheelForm {serverId} options={spin.options} onCancel={() => (saving = false)} onSaved={(w) => { saving = false; savedAs = w.name }} />
   </div>
 {/if}

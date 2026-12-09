@@ -1107,6 +1107,14 @@ textarea.input { height: auto; padding: 8px 10px; line-height: 1.4; }
 .pop-in { animation: pop-in var(--dur) var(--ease); will-change: opacity; transform-origin: var(--pop-origin); }
 .fade-in { animation: fade-in var(--dur) var(--ease); will-change: opacity; }
 .slide-in { animation: slide-in var(--dur-slow) var(--ease-overshoot); will-change: opacity; }
+/* Switching what a pane shows (a channel, a settings section, the right panel's view): what comes in settles in from
+   a little faded, instead of a hard cut (#845, day 2). It plays as each new child is drawn, so nothing to mark up; the
+   old one goes at once (two at once would jump the layout). Opacity only: the list's bottom pinning and the focus
+   moving into the composer stay instant. Specificity 0 (:where), so a child's own animation (MiniPreview) wins. */
+@keyframes view-in { from { opacity: .35; } }
+:where(main.panel.content, .right-view, .modal .content) > :where(*:not(.modal-close)) { animation: view-in var(--dur-fast) var(--ease); }
+:where(.streaming, .unfocused) :where(main.panel.content, .right-view, .modal .content) > :where(*) { animation: none; }
+@media (prefers-reduced-motion: reduce) { :where(main.panel.content, .right-view, .modal .content) > :where(*) { animation: none; } }
 /* WebKitGTK (the Linux app, lib/engine.ts): the same fade without the scale (#103). With the layer declared above, a
    fade is only a new opacity on it; the scale is a transform animation, which WebKit composites and overlap-tests
    on its own terms from its first frame to its last, the one change left at the entrance's two ends that a busy

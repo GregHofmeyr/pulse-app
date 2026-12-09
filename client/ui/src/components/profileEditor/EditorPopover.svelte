@@ -9,6 +9,7 @@
   // alone (the same as ImageMenu). It is placed inside the editor's own dialog (`portal`), over all of it.
   import { tick, type Snippet } from 'svelte'
   import { portal } from '../../lib/actions'
+  import { popAway } from '../../lib/motion'
 
   let { title, onCancel, onApply, tiles, preview }: {
     title: string
@@ -73,7 +74,7 @@
 
 <div bind:this={layer} class="layer" use:portal data-editor-layer role="dialog" aria-modal="true" aria-label={title}>
   <button type="button" class="scrim" tabindex="-1" aria-hidden="true" onclick={onCancel}></button>
-  <div class="panel pop-in">
+  <div class="panel pop-in" out:popAway>
     <h2 class="modal-title">{title}</h2>
     <div class="cols">
       <div class="tiles">{@render tiles()}</div>

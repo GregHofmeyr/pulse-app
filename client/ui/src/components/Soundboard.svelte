@@ -14,7 +14,7 @@
   import { loadAudioConfig } from '../lib/voiceui'
   import Icon from './Icon.svelte'
   import SoundEmoji from './SoundEmoji.svelte'
-  import { rise } from '../lib/motion'
+  import { popAway, rise } from '../lib/motion'
 
   let { onClose, onAdd, onEdit, onTidy, servers, memberOf }: {
     onClose: () => void
@@ -191,7 +191,7 @@
 
   {#if menu}
     {@const m = menu}
-    <div class="ctx menu-surface pop-in" role="menu" aria-label="Actions for {m.sound.name}" style:left="{m.x}px" style:top="{m.y}px">
+    <div class="ctx menu-surface pop-in" out:popAway role="menu" aria-label="Actions for {m.sound.name}" style:left="{m.x}px" style:top="{m.y}px">
       <button type="button" class="menu-item" role="menuitem" onclick={() => choose(favourite)}>{favourites.has(m.sound.id) ? 'Unfavourite' : 'Favourite'}</button>
       <button type="button" class="menu-item" role="menuitem" data-item="join-sound" onclick={() => choose(joinSound)}>{isMyJoinSound(m.sound) ? 'Clear my join sound' : 'Set as my join sound'}</button>
       <button type="button" class="menu-item" role="menuitem" onclick={() => choose(onEdit)}>Edit</button>
@@ -201,7 +201,7 @@
   {#if asking}
     {@const a = asking}
     <div class="scrim">
-      <div class="ask menu-surface pop-in" role="alertdialog" aria-label="Delete {a.name}">
+      <div class="ask menu-surface pop-in" out:popAway role="alertdialog" aria-label="Delete {a.name}">
         <p>Delete {a.name}?</p>
         <div class="btns">
           <button type="button" class="btn btn-secondary" onclick={() => (asking = null)}>Cancel</button>

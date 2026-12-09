@@ -4,7 +4,7 @@
   import { clickOutside } from '../lib/actions'
   import { api, errorText } from '../lib/tauri'
   import InfoTip from './InfoTip.svelte'
-  import { rise } from '../lib/motion'
+  import { popAway, rise } from '../lib/motion'
 
   let { channelId, onClose }: { channelId: string; onClose: () => void } = $props()
 
@@ -32,7 +32,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Esc closes it, as on every popover) -->
-<div class="share-box menu-surface pop-in" role="dialog" aria-label="Share Spotify to the stage" tabindex="-1" use:clickOutside={onClose}
+<div class="share-box menu-surface pop-in" out:popAway role="dialog" aria-label="Share Spotify to the stage" tabindex="-1" use:clickOutside={onClose}
   onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}>
   <h2 class="popover-title">Share to the stage <InfoTip inline label="About sharing to the stage" tip="A Spotify Jam invite, or a song, album, playlist or podcast link. Everyone in the call sees it." /></h2>
   <form class="row" onsubmit={submit}>

@@ -424,3 +424,29 @@ describe('day two, batch one (#845)', () => {
     expect(src('MessageItem')).toContain('  .actions { transition: opacity var(--dur) var(--ease); }')
   })
 })
+
+describe('day two, batch two (#845)', () => {
+  it('switching what a pane shows settles in from a little faded (CSS, no markup), off when streaming or unfocused', () => {
+    const css = readFileSync(resolve(__dirname, 'app.css'), 'utf8')
+    expect(css).toContain('@keyframes view-in { from { opacity: .35; } }')
+    expect(css).toContain(':where(main.panel.content, .right-view, .modal .content) > :where(*:not(.modal-close)) { animation: view-in var(--dur-fast) var(--ease); }')
+    expect(css).toContain(':where(.streaming, .unfocused) :where(main.panel.content, .right-view, .modal .content) > :where(*) { animation: none; }')
+  })
+  it('a message you delete closes its height', () => {
+    expect(src('TextChannel')).toContain('out:rise|global={{ on: hasMotion(`gone:${m.id}`) }}')
+    expect(src('TextChannel')).toContain('onDelete={() => (markMotion([`gone:${m.id}`]), api.deleteMessage(m.id))}')
+    expect(src('ThreadChat')).toContain('out:rise={{ on: hasMotion(`gone:${m.id}`) }}')
+  })
+  it.each([
+    ['BuildPeek', 'out:popAway={{ on: !docked }}'], ['EditHistoryDialog', 'out:popAway'], ['LinkStatsPanel', 'out:popAway'],
+    ['StageShareBox', 'out:popAway'], ['WheelLine', 'out:popAway'], ['profileEditor/EditorPopover', 'out:popAway'],
+    ['VoiceSettings', 'class="warn" in:rise out:rise data-mic-clipping'], ['GameActivitySettings', '<p class="seen" in:rise out:rise'],
+    ['KeybindSettings', '{#if recording}<small in:rise out:rise>'], ['FullView', '<div class="overlay fade-in" out:exitFade'],
+    ['StreamTile', '<div class="overlay fade-in" out:exitFade'], ['CrashReportPrompt', '<span class="prompt" in:chipIn'],
+  ])('%s: %s', (name, needle) => {
+    expect(src(name)).toContain(needle)
+  })
+  it('the soundboard menu and its delete prompt ease away', () => {
+    expect(src('Soundboard').match(/out:popAway/g)?.length).toBe(2)
+  })
+})

@@ -8,6 +8,7 @@
   import { api, errorText } from '../lib/tauri'
   import type { MessageVersion } from '../lib/protocol/MessageVersion'
   import Loading from './Loading.svelte'
+  import { popAway } from '../lib/motion'
 
   let { anchor, messageId, onClose }: {
     anchor: HTMLElement
@@ -41,7 +42,7 @@
   }
 </script>
 
-<div bind:this={el} class="history menu-surface pop-in" role="dialog" aria-label="Edit history" tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
+<div bind:this={el} class="history menu-surface pop-in" out:popAway role="dialog" aria-label="Edit history" tabindex="-1" use:clickOutside={onClose} onkeydown={key} {style}>
   <div class="head">
     <h3 class="popover-title">Edit history</h3>
     <button type="button" class="btn btn-quiet sm" onclick={close}>Close</button>

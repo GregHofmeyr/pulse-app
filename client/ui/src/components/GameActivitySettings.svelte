@@ -146,7 +146,7 @@
     </div>
   {/if}
   {#if gamePrefs.enabled && gameActivity.detecting}
-    <p class="seen" aria-live="polite">{gameActivity.playing ? `Pulse sees you playing ${gameActivity.playing}` : 'No game running right now.'}</p>
+    <p class="seen" in:rise out:rise aria-live="polite">{gameActivity.playing ? `Pulse sees you playing ${gameActivity.playing}` : 'No game running right now.'}</p>
   {/if}
 
   <h4 class="games-title">Games added by hand<InfoTip inline label="About games added by hand" tip="Steam games are found on their own. For anything else, pick its .exe: its location stays on this computer." /></h4>

@@ -12,6 +12,7 @@
   import { isPinned, pinBuild, unpinBuild } from '../lib/pinnedBuild.svelte'
   import { app } from '../lib/store.svelte'
   import type { Message } from '../lib/protocol/Message'
+  import { popAway } from '../lib/motion'
 
   let { message, serverId, anchor, docked = false, focus = false, onClose, onOpen, onEnter = () => {}, onLeave = () => {}, closeOnEscape = true, id }: {
     message: Message
@@ -91,7 +92,7 @@
 
 <svelte:window onkeydown={keys} />
 
-<div bind:this={el} {id} class="build-peek pop-in" class:menu-surface={!docked} class:docked role="dialog" tabindex="-1" aria-label={`Peek: ${b.title}`} style={place} use:float={!docked}
+<div bind:this={el} {id} class="build-peek pop-in" out:popAway={{ on: !docked }} class:menu-surface={!docked} class:docked role="dialog" tabindex="-1" aria-label={`Peek: ${b.title}`} style={place} use:float={!docked}
   onmouseenter={onEnter} onmouseleave={onLeave}>
   {#if game}<span class="caption caption-label">{game}{#if b.game_guessed}<span class="auto-picked">{' · auto picked'}</span>{/if}</span>{/if}
   <span class="title">{b.title}</span>

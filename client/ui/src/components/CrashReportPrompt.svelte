@@ -3,6 +3,7 @@
   // this computer, not sent. Ask once: Send, or Don't send (deleted either way once it's done).
   import { api, errorText } from '../lib/tauri'
   import { ui } from '../lib/store.svelte'
+  import { chipIn } from '../lib/motion'
 
   let busy = $state(false)
   let error = $state('')
@@ -40,13 +41,13 @@
 </script>
 
 {#if ui.heldReport}
-  <span class="prompt" role="status">{what} Send the crash report (with the app log)?
+  <span class="prompt" in:chipIn role="status">{what} Send the crash report (with the app log)?
     <button class="link" disabled={busy} onclick={send}>Send</button>
     <button class="link" disabled={busy} onclick={discard}>Don't send</button>
     {#if error}<span class="error-text" role="alert">{error}</span>{/if}
   </span>
 {:else if done}
-  <span class="prompt" role="status">{done}</span>
+  <span class="prompt" out:chipIn role="status">{done}</span>
 {/if}
 
 <style>

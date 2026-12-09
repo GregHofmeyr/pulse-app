@@ -3,6 +3,7 @@
   import { voice, voiceApi } from '../lib/voice.svelte'
   import { windowFocus } from '../lib/windowFocus.svelte'
   import { detailsText, jitterLevel, lossLevel, pingLevel, reading, sparklinePath, transportLabel } from '../lib/voicelink'
+  import { popAway } from '../lib/motion'
 
   let { channelName, onClose, triggerSelector }: { channelName: string; onClose: (refocus: boolean) => void; triggerSelector: string } = $props()
 
@@ -55,7 +56,7 @@
   }
 </script>
 
-<div class="panel menu-surface pop-in" role="dialog" aria-label="Connection details" tabindex="-1" bind:this={panel} {onkeydown}>
+<div class="panel menu-surface pop-in" out:popAway role="dialog" aria-label="Connection details" tabindex="-1" bind:this={panel} {onkeydown}>
   <dl>
     <dt>Ping</dt>
     <dd class="ping {ping.level}">{ping.text}</dd>

@@ -27,6 +27,7 @@
   import { barStreams } from '../lib/stream/viewer'
   import { getFullPanels, PANEL_ID, PANEL_TOGGLE_ID } from '../lib/stream/fullPanels'
   import { watchWindowFocus, windowFocus } from '../lib/windowFocus.svelte'
+  import { exitFade } from '../lib/exit'
 
   // #62: the parent keeps one instance while the focused stream changes (the bar's streams swap places with it), so
   // what follows the stream follows the `streamer` prop; full screen and the bar stay as they were.
@@ -284,7 +285,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="unfocus" onpointerdown={pressStream} onclick={clickStream} oncontextmenu={streamMenu}></div>
     <StreamDiagOverlay kind={mine ? 'out' : 'in'} />
-    {#if reconnecting}<div class="overlay" role="status">Reconnecting…</div>{/if}
+    {#if reconnecting}<div class="overlay fade-in" out:exitFade role="status">Reconnecting…</div>{/if}
   </div>
   <!-- hidden, not removed (#62): the bar's streams keep playing while it's out of sight -->
   <div class="strip" hidden={callView.barHidden}>

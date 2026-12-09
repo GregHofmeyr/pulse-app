@@ -125,7 +125,7 @@
     {:else}
       <label>Server <input class="input" bind:value={serverUrl} required autocomplete="url" /></label>
       {#if mode === 'register'}
-        <label>Invite code or link <input class="input" bind:value={inviteCode} oninput={inviteInput} required autocomplete="off" /></label>
+        <label in:rise out:rise>Invite code or link <input class="input" bind:value={inviteCode} oninput={inviteInput} required autocomplete="off" /></label>
         <input class="hp" type="text" name="website" bind:value={website} tabindex="-1" autocomplete="off" aria-hidden="true" />
       {/if}
       <label>Username <input class="input" bind:value={username} required autocomplete="username" autocapitalize="off" spellcheck="false" /></label>

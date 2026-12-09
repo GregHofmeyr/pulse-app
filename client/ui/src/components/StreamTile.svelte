@@ -17,6 +17,7 @@
   import { hostVideo } from '../lib/stream/videoHost'
   import { ghostCount, watchDisabledReason } from '../lib/stream/viewer'
   import { joinAndWatch, watchModeFor } from '../lib/stream/viewer.svelte'
+  import { exitFade } from '../lib/exit'
 
   let {
     channelId,
@@ -107,7 +108,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
   <div class="tile watching" data-stream={streamer} bind:this={tile} tabindex="-1" oncontextmenu={contextMenu} onkeydown={menuKey}>
     <div class="host" role="button" tabindex="0" aria-label="Open {name}'s stream in full view" onclick={(e) => { if (e.detail <= 1) full() }} onkeydown={hostKey} {@attach hostVideo(channelId, streamer)}></div>
-    {#if info?.status === 'reconnecting'}<div class="overlay" role="status">Reconnecting…</div>{/if}
+    {#if info?.status === 'reconnecting'}<div class="overlay fade-in" out:exitFade role="status">Reconnecting…</div>{/if}
     <div class="name-tag video-label">{name}</div>
     <div class="toolbar">
       <div class="vol">

@@ -253,10 +253,10 @@
   </div>
 {/if}
 {#if voice.micClipping && (testing || inCall)}
-  <p class="warn" data-mic-clipping role="status">Your mic is clipping. Turn it down in {linux ? 'your system sound settings' : 'Windows'} or your mic's app.</p>
+  <p class="warn" in:rise out:rise data-mic-clipping role="status">Your mic is clipping. Turn it down in {linux ? 'your system sound settings' : 'Windows'} or your mic's app.</p>
 {/if}
 {#if testing && silentFor > 3000}
-  <p class="warn" role="status" data-tip="Some Bluetooth headsets need a different headset codec.">No sound from your mic. Check it isn't muted, or pick another input.</p>
+  <p class="warn" in:rise out:rise role="status" data-tip="Some Bluetooth headsets need a different headset codec.">No sound from your mic. Check it isn't muted, or pick another input.</p>
 {/if}
 {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </div>

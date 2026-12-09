@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { rise, shouldRise } from '../lib/motion'
+  import { hasMotion, markMotion, rise, shouldRise } from '../lib/motion'
   // The chat about one message (a quote's or clip's replies, a build's comments): its replies, the unsent ones,
   // older pages on scroll up, and the box to write in. The caller shows the message itself above it.
   // Replies live in `app.state.threads[root]`, never in the channel's list.
@@ -187,13 +187,13 @@
       <p class="empty">{emptyText}</p>
     {/if}
     {#each replies as m, i (m.id)}
-      <div class="row" in:rise={{ on: shouldRise(m, meId, Date.now()) }}>
+      <div class="row" in:rise={{ on: shouldRise(m, meId, Date.now()) }} out:rise={{ on: hasMotion(`gone:${m.id}`) }}>
       <MessageItem message={m} serverId={serverId || null} name={nameOf(m.author_id)} {nameOf} grouped={groupedWith(replies, i)}
         replyTo={m.reply_to_id ? (byId.get(m.reply_to_id) ?? (m.reply_to_id === rootId ? root : null)) : null}
         mine={m.author_id === meId} {mentionNames} {meId} authorTag={!!authorTag && m.author_id === authorTag}
         onReply={() => (replyTo = m)}
         onEdit={async (c) => { await api.editMessage(m.id, c) }}
-        onDelete={() => api.deleteMessage(m.id)} onModerate={moderator ? () => api.deleteMessage(m.id) : undefined}
+        onDelete={() => (markMotion([`gone:${m.id}`]), api.deleteMessage(m.id))} onModerate={moderator ? () => (markMotion([`gone:${m.id}`]), api.deleteMessage(m.id)) : undefined}
         onEditClosed={() => composer?.focus()} />
       </div>
     {/each}

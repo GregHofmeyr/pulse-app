@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pillIn, rise, shouldRise, slideEdge } from '../lib/motion'
+  import { hasMotion, markMotion, pillIn, rise, shouldRise, slideEdge } from '../lib/motion'
   import { exitFade } from '../lib/exit'
   import { flushSync, onMount, tick, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
@@ -968,14 +968,16 @@
           onEdit={() => (editingQuote = m)} onDelete={() => api.deleteMessage(m.id)} />
       {:else}
       <!-- #845: a message that arrives while you're here rises into place -->
-      <div class="row" in:rise={{ on: shouldRise(m, app.state.me?.id, Date.now()) }}>
+      <!-- ...and one you delete closes its height (marked as you delete it; |global as it sits in this {#if}, gated so a
+           channel switch or a trimmed history takes no time) -->
+      <div class="row" in:rise={{ on: shouldRise(m, app.state.me?.id, Date.now()) }} out:rise|global={{ on: hasMotion(`gone:${m.id}`) }}>
       <MessageItem message={m} {serverId} name={nameOf(m.author_id)} {nameOf} grouped={groupedWith(messages, i)}
         replyTo={m.reply_to_id ? (byId.get(m.reply_to_id) ?? null) : null}
         mine={m.author_id === app.state.me?.id}
         {mentionNames} meId={app.state.me?.id ?? ''}
         onReply={() => (replyTo = m)}
         onEdit={async (c) => { await api.editMessage(m.id, c) }}
-        onDelete={() => api.deleteMessage(m.id)} onEditClosed={() => composer?.focus()} />
+        onDelete={() => (markMotion([`gone:${m.id}`]), api.deleteMessage(m.id))} onEditClosed={() => composer?.focus()} />
       </div>
       {/if}
       {/if}

@@ -5,7 +5,7 @@
 // background: the element just appears or goes (duration 0). Only transform, clip-path and a negative margin (the
 // space a newcomer makes, so its neighbours move instead of jumping) animate; nothing loops (#806).
 import { flip, type AnimationConfig } from 'svelte/animate'
-import { backOut, cubicOut } from 'svelte/easing'
+import { backOut, cubicIn, cubicOut } from 'svelte/easing'
 import type { TransitionConfig } from 'svelte/transition'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
@@ -489,6 +489,13 @@ export function unfold(details: HTMLDetailsElement) {
   details.addEventListener('toggle', onToggle)
   details.addEventListener('click', onClick)
   return { destroy() { details.removeEventListener('toggle', onToggle); details.removeEventListener('click', onClick); run?.cancel() } }
+}
+
+/** The way out for something that came in with the CSS `.pop-in` (a hover card, an in-place popover): it fades and
+ *  eases back toward where it grew from (`--pop-origin`). `scale`, not `transform`, so it leaves positioning alone. */
+export function popAway(node: Element, p: { on?: boolean } = {}): TransitionConfig {
+  if (p.on === false || !mayMove(node)) return NONE
+  return { duration: DUR_EXIT_MOVE, easing: cubicIn, css: (t) => `opacity: ${t}; scale: ${0.96 + 0.04 * t};` }
 }
 
 export function pillIn(node: Element, _p: unknown = {}, o: Dir = {}): TransitionConfig {

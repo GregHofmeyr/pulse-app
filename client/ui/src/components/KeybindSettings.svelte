@@ -158,8 +158,8 @@
         </div>
       {/each}
     </div>
-    {#if recording}<small>Press a key, a combination or a mouse button. Esc cancels.</small>{/if}
-    {#each problems as p}<p class="warn" role="status">{p}</p>{/each}
+    {#if recording}<small in:rise out:rise>Press a key, a combination or a mouse button. Esc cancels.</small>{/if}
+    {#each problems as p}<p class="warn" in:rise role="status">{p}</p>{/each}
   {/if}
   {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
 </section>
