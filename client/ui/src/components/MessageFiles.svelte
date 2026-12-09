@@ -19,6 +19,7 @@
   import ViewOnceFiles from './ViewOnceFiles.svelte'
   import ImageViewer from './ImageViewer.svelte'
   import Icon from './Icon.svelte'
+  import { fadeOnLoad } from '../lib/motion'
 
   let { message, onError }: { message: Message; onError?: (text: string) => void } = $props()
 
@@ -116,14 +117,14 @@
   {@const box = singleBox(a.width, a.height)}
   <button type="button" class="single" class:covered={covered(a)} use:thumb={a.id} style:visibility={shown === a.id ? 'hidden' : null} style:width="{box.width}px" style:aspect-ratio="{box.width} / {box.height}"
     aria-label={imageLabel(a)} onclick={() => openImage(a)}>
-    {#if urls[a.id]}<img src={urls[a.id]} alt={covered(a) ? '' : a.name} draggable="false" decoding="async" onerror={() => failed(a)} />{/if}
+    {#if urls[a.id]}<img src={urls[a.id]} alt={covered(a) ? '' : a.name} draggable="false" decoding="async" onerror={() => failed(a)} {@attach fadeOnLoad} />{/if}
     {#if covered(a)}{@render tag()}{/if}
   </button>
 {:else if images.length > 1}
   <div class="grid" style:--cols={cols}>
     {#each images as a (a.id)}
       <button type="button" class="tile" class:covered={covered(a)} use:thumb={a.id} style:visibility={shown === a.id ? 'hidden' : null} aria-label={imageLabel(a)} onclick={() => openImage(a)}>
-        {#if urls[a.id]}<img src={urls[a.id]} alt={covered(a) ? '' : a.name} draggable="false" decoding="async" loading="lazy" onerror={() => failed(a)} />{/if}
+        {#if urls[a.id]}<img src={urls[a.id]} alt={covered(a) ? '' : a.name} draggable="false" decoding="async" loading="lazy" onerror={() => failed(a)} {@attach fadeOnLoad} />{/if}
         {#if covered(a)}{@render tag()}{/if}
       </button>
     {/each}

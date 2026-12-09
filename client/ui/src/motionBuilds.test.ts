@@ -450,3 +450,14 @@ describe('day two, batch two (#845)', () => {
     expect(src('Soundboard').match(/out:popAway/g)?.length).toBe(2)
   })
 })
+
+describe('day two, batch three (#845)', () => {
+  it('segmented rows and the right panel tabs slide their pick', () => {
+    expect(src('Segmented')).toContain('if (el && on && lastOn !== on) slidePick(el, lastOn, on)')
+    expect(src('RightViewTabs')).toContain('slidePick(list, lastOn, on)')
+  })
+  it('avatars and message pictures fade in once decoded', () => {
+    expect(src('Avatar')).toContain('{@attach fadeOnLoad}')
+    expect(src('MessageFiles').match(/\{@attach fadeOnLoad\}/g)?.length).toBe(2)
+  })
+})

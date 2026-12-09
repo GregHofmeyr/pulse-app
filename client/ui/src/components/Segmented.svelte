@@ -8,6 +8,8 @@
   // Two looks, one per kind of choice: a setting's value is the bordered row with the pick in the accent; tabs that
   // switch what a panel shows (`track`, and always with `tabs`) are app.css's quieter `.tab-track`, as the right
   // panel's tabs and the leaderboard's periods are.
+  import { slidePick } from '../lib/motion'
+
   let { label, options, value, onchange, size = 'md', fill = false, tabs, track = false }: {
     label: string
     options: { value: T; label: string }[]
@@ -35,10 +37,14 @@
     more = { start: el.scrollLeft > 1, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 }
   }
 
+  // The picked look slides from the old option to the new one (#845, day 2)
+  let lastOn: HTMLElement | null = null
   // Keep the picked option in view: only the row's own scroll moves (scrollIntoView would scroll a settings pane).
   $effect(() => {
     void value
     const on = el?.querySelector<HTMLElement>('.on')
+    if (el && on && lastOn !== on) slidePick(el, lastOn, on)
+    lastOn = on ?? null
     if (el && on) {
       const l = on.offsetLeft
       const r = l + on.offsetWidth

@@ -4,6 +4,7 @@
   // wraps or spills: labels truncate with an ellipsis, and a narrow column shows icons only (named by aria-label and a
   // tooltip).
   import Icon, { type IconName } from './Icon.svelte'
+  import { slidePick } from '../lib/motion'
 
   /** `badge`: something new in a view that isn't showing (a dot; `label` is added to its name, ", unread messages"). */
   export type RightViewTab = { id: string; label: string; icon: IconName; badge?: { label: string } | null }
@@ -22,6 +23,14 @@
   const COMPACT_TAB = 84
   const compact = $derived(width > 0 && width / Math.max(1, views.length) < COMPACT_TAB)
   let list: HTMLElement | undefined = $state()
+  // the picked look slides from the old tab to the new one (#845, day 2)
+  let lastOn: HTMLElement | null = null
+  $effect(() => {
+    void current
+    const on = list?.querySelector<HTMLElement>('[aria-selected="true"]') ?? null
+    if (list && on && lastOn && lastOn !== on) slidePick(list, lastOn, on)
+    lastOn = on
+  })
 
   function keys(e: KeyboardEvent, i: number) {
     const n = views.length

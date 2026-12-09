@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dialogLeaves, menuLeaves, fillIn, unfold, noteBox, settleThenGrow, pillIn, removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
+import { fadeOnLoad, slidePick, dialogLeaves, menuLeaves, fillIn, unfold, noteBox, settleThenGrow, pillIn, removals, onlyMarkedMoved, closeBack, bumpWhen, dropIn, hasMotion, markMotion, popBack, popFrom, popOut, shrinkAway, chipIn, noteSource, takeSource, originIn, reveal, shouldRise, DUR_BOUNCE, DUR_EXIT_MOVE, DUR_SHARED, DUR_SLIDE, EASE_BOUNCE, bounce, flipDelta, fromOrigin, isFresh, mayMove, rise, shrinkTo, slideEdge } from './motion'
 import { motion } from './animate.svelte'
 import { windowFocus } from './windowFocus.svelte'
 
@@ -641,5 +641,49 @@ describe('dialogs and cursor menus play an exit (#845, day 2)', () => {
     expect(menu.parentElement).toBe(home)
     expect(menu.inert).toBe(true)
     home.remove()
+  })
+})
+
+describe('day two: picks slide, images fade in (#845)', () => {
+  const anim = () => vi.fn(() => ({ cancel: () => {}, finished: Promise.resolve(), onfinish: null, oncancel: null }))
+  it('slidePick lays a stand-in under the labels and holds the new option\'s own look until it lands', () => {
+    const row = document.body.appendChild(document.createElement('div'))
+    const a = row.appendChild(document.createElement('button'))
+    const b = row.appendChild(document.createElement('button'))
+    b.style.backgroundColor = 'rgb(1, 2, 3)'
+    const run: { onfinish: null | (() => void) } = { onfinish: null }
+    Object.defineProperty(HTMLElement.prototype, 'animate', { value: () => run, configurable: true, writable: true })
+    slidePick(row, a, b)
+    const thumb = row.firstElementChild as HTMLElement
+    expect(thumb.tagName).toBe('SPAN')
+    expect(thumb.style.background).toContain('rgb(1, 2, 3)')
+    expect(b.style.background).not.toBe('') // held off (jsdom reads transparent back as none)
+    run.onfinish!()
+    expect(row.querySelector('span')).toBeNull()
+    expect(b.style.background).toBe('')
+    delete (HTMLElement.prototype as { animate?: unknown }).animate
+    row.remove()
+  })
+
+  it('slidePick does nothing on first show or without motion', () => {
+    const row = document.createElement('div')
+    const b = row.appendChild(document.createElement('button'))
+    slidePick(row, null, b)
+    expect(row.children.length).toBe(1)
+  })
+
+  it('fadeOnLoad leaves a cached image alone, and never leaves a failed one hidden', () => {
+    const img = document.createElement('img')
+    Object.defineProperty(img, 'complete', { value: false })
+    Object.assign(img, { animate: anim() })
+    fadeOnLoad(img)
+    expect(img.style.opacity).toBe('0')
+    img.dispatchEvent(new Event('error'))
+    expect(img.style.opacity).toBe('')
+    const cached = document.createElement('img')
+    Object.defineProperty(cached, 'complete', { value: true })
+    Object.assign(cached, { animate: anim() })
+    fadeOnLoad(cached)
+    expect(cached.style.opacity).toBe('')
   })
 })

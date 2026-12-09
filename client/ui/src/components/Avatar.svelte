@@ -9,6 +9,7 @@
 
   import type { User } from '../lib/protocol/User'
   import type { Presence } from '../lib/presence'
+  import { fadeOnLoad } from '../lib/motion'
 
   let { id, name, size = 30, presence = null, place = 'list', interactive = false, serverId = null, hovered, user: shown }: {
     id: string
@@ -66,7 +67,7 @@
   <span class="av" style:width="{size}px" style:height="{size}px" style:font-size="{Math.round(size * 0.42)}px" style:background={hash ? undefined : avatarColor(id)} {@attach animated && track}>
     {#if hash}
       <!-- lazy: the member list and home grid draw every row, most of them off screen -->
-      <img src={stillSrc} alt="" draggable="false" loading="lazy" decoding="async" {@attach wire} />
+      <img src={stillSrc} alt="" draggable="false" loading="lazy" decoding="async" {@attach wire} {@attach fadeOnLoad} />
     {:else}
       {initial(name)}
     {/if}

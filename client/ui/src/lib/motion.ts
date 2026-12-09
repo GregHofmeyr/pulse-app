@@ -498,6 +498,65 @@ export function popAway(node: Element, p: { on?: boolean } = {}): TransitionConf
   return { duration: DUR_EXIT_MOVE, easing: cubicIn, css: (t) => `opacity: ${t}; scale: ${0.96 + 0.04 * t};` }
 }
 
+/** A segmented row or tab row picking another option (#845, day 2): the picked look slides from the old option to the
+ *  new one instead of jumping. A stand-in carries the new option's background, radius and shadow across, under the
+ *  labels, while the new option's own is held off; then it goes and the option's own look is back. Rows that scroll
+ *  sideways work too: it lives in the row and moves with its scroll. */
+export function slidePick(row: HTMLElement, from: HTMLElement | null | undefined, to: HTMLElement): void {
+  if (!from || from === to || !from.isConnected || !mayMove(row)) return
+  // buttons fade their background (app.css): read where it ends, and keep both from fading under the slide
+  const trans = { to: to.style.transition, from: from.style.transition }
+  to.style.transition = from.style.transition = 'none'
+  const unhold = (): void => void requestAnimationFrame(() => { to.style.transition = trans.to; from.style.transition = trans.from })
+  const look = getComputedStyle(to)
+  const bg = look.backgroundColor
+  // nothing to carry (a fully see-through pick): alpha 0 reads as `transparent` or a colour ending `, 0)`
+  if (!bg || bg === 'transparent' || /,\s*0\)$/.test(bg)) return void unhold()
+  const box = row.getBoundingClientRect()
+  const at = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left - box.left + row.scrollLeft - row.clientLeft, y: r.top - box.top + row.scrollTop - row.clientTop, w: r.width, h: r.height } }
+  const a = at(from)
+  const b = at(to)
+  const thumb = document.createElement('span')
+  thumb.setAttribute('aria-hidden', 'true')
+  Object.assign(thumb.style, {
+    position: 'absolute', left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`, zIndex: '-1',
+    background: bg, borderRadius: look.borderRadius, boxShadow: look.boxShadow, pointerEvents: 'none', transformOrigin: '0 0',
+  })
+  // placed in the row and under its labels: the row is what it's placed against, and its own stacking context
+  const rowHeld = { position: row.style.position, isolation: row.style.isolation }
+  if (getComputedStyle(row).position === 'static') row.style.position = 'relative'
+  row.style.isolation = 'isolate'
+  row.prepend(thumb)
+  const held = { background: to.style.background, boxShadow: to.style.boxShadow }
+  to.style.background = 'transparent'
+  to.style.boxShadow = 'none'
+  const done = () => { thumb.remove(); Object.assign(row.style, rowHeld); to.style.background = held.background; to.style.boxShadow = held.boxShadow; unhold() }
+  const run = thumb.animate(
+    [{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${a.w / b.w}, ${a.h / b.h})` }, { transform: 'none' }],
+    { duration: DUR_SLIDE, easing: EASE },
+  )
+  run.onfinish = run.oncancel = done
+}
+
+/** An image that decodes after it's drawn (an avatar scrolled to, a picture in a message): its pixels fade in instead
+ *  of popping (#845, day 2). One already decoded (cached) shows as it is; a failed one isn't left hidden. An attachment
+ *  (`{@attach fadeOnLoad}`) or an action. */
+export function fadeOnLoad(img: HTMLImageElement) {
+  if (img.complete || !mayMove(img)) return
+  img.style.opacity = '0'
+  const show = () => {
+    img.style.opacity = ''
+    if (img.isConnected && img.naturalWidth) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR_SLIDE, easing: EASE })
+  }
+  const failed = () => (img.style.opacity = '')
+  img.addEventListener('load', show, { once: true })
+  img.addEventListener('error', failed, { once: true })
+  return () => {
+    img.removeEventListener('load', show)
+    img.removeEventListener('error', failed)
+  }
+}
+
 export function pillIn(node: Element, _p: unknown = {}, o: Dir = {}): TransitionConfig {
   if (!mayMove(node)) return NONE
   if (o.direction === 'out') return { duration: DUR_EXIT_MOVE, easing: easeOut, css: (t) => `scale: ${t};` }
