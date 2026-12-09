@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { rise, shouldRise, slideEdge } from '../lib/motion'
+  import { pillIn, rise, shouldRise, slideEdge } from '../lib/motion'
+  import { exitFade } from '../lib/exit'
   import { flushSync, onMount, tick, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { provideTrimHold } from '../lib/trimHold'
@@ -992,12 +993,12 @@
       {#each quiet as q (q.spin.id)}<QuietSpinCard card={q} {serverId} />{/each}
     {/if}
   </div>
-  {#if backTo}<button class="jump" onclick={goBack}>Back to where you were</button>
-  {:else if detached}<button class="jump" onclick={toPresent}>{unreadHere > 0 ? `${unreadHere} new · Jump to latest` : 'Jump to present'}</button>
-  {:else if unreadBelow > 0}<button class="jump" onclick={jump}>{unreadBelow} new · Jump</button>
-  {:else if farUp}<button class="jump" onclick={jump}>Jump to present</button>{/if}
-  {#if jumpNotice}<p class="jump-notice" role="status">{jumpNotice}</p>{/if}
-  {#if dragging}<div class="drop-zone" aria-hidden="true"><span>Drop files to send them</span></div>{/if}
+  <!-- one pill whose words change (not four that swap): it pops in, and out when there's nothing to jump to -->
+  {#if backTo || detached || unreadBelow > 0 || farUp}
+    <button class="jump" in:pillIn out:pillIn onclick={backTo ? goBack : detached ? toPresent : jump}>{backTo ? 'Back to where you were' : detached ? (unreadHere > 0 ? `${unreadHere} new · Jump to latest` : 'Jump to present') : unreadBelow > 0 ? `${unreadBelow} new · Jump` : 'Jump to present'}</button>
+  {/if}
+  {#if jumpNotice}<p class="jump-notice" in:rise out:rise role="status">{jumpNotice}</p>{/if}
+  {#if dragging}<div class="drop-zone fade-in" aria-hidden="true" out:exitFade><span>Drop files to send them</span></div>{/if}
   <TypingIndicator line={typing} serverId={serverId || null} />
   {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   {#if isQuotes}
@@ -1022,7 +1023,7 @@
     <PersonMenu menu={blockedMenu} onClose={() => (blockedMenu = null)} />
   {:else}
   {#if scheduledHere.length}
-    <div class="sched-line">
+    <div class="sched-line" in:rise out:rise>
       <button bind:this={scheduledBtn} type="button" class="sched-btn" data-menu-toggle aria-haspopup="dialog" aria-expanded={scheduledOpen}
         onclick={() => (scheduledOpen = !scheduledOpen)}><Icon name="clock" size={14} />
         {scheduledHere.length === 1 ? '1 scheduled message' : `${scheduledHere.length} scheduled messages`}{#if scheduledHere.some((x) => x.failed)}<span class="sched-failed"> · couldn't send</span>{/if}</button>

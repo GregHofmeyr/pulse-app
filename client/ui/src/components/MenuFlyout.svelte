@@ -11,6 +11,7 @@
   import { placeFlyout } from '../lib/menuPlace'
   import type { Snippet } from 'svelte'
   import Icon, { type IconName } from './Icon.svelte'
+  import { popOut } from '../lib/motion'
 
   let { label, flyoutLabel, menuLeft, menuTop, choices, onPick, item = '', icon, lead }: {
     /** An icon before the label, in a menu whose items have them (a clip's menu, #257). */
@@ -120,7 +121,8 @@
   {#if icon}<Icon name={icon} size={14} />{/if}<span class="grow">{label}</span><Icon name={subSide === 'right' ? 'chevronRight' : 'chevronLeft'} size={14} />
 </button>
 {#if subOpen}
-  <div bind:this={sub} id={flyoutId} class="flyout menu-surface" data-side={subSide} role="menu" aria-label={flyoutLabel} tabindex="-1"
+  <!-- grows from its item; closes at once, as the pointer moves on to another item -->
+  <div bind:this={sub} id={flyoutId} class="flyout menu-surface" in:popOut={{ from: itemEl }} data-side={subSide} role="menu" aria-label={flyoutLabel} tabindex="-1"
     style:top="{subTop}px" style:margin-left={place.shift && subSide === 'right' ? `${-place.shift}px` : null}
     style:margin-right={place.shift && subSide === 'left' ? `${-place.shift}px` : null} onkeydown={subKeydown} onpointerenter={later.cancel}>
     {#each choices as c, i (c.label)}

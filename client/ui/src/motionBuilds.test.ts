@@ -396,3 +396,31 @@ describe('small leftovers (#852)', () => {
     expect(src('PatchNotes')).toContain('<details class="previous" use:unfold>')
   })
 })
+
+describe('day two, batch one (#845)', () => {
+  it.each([
+    ['MenuFlyout', 'class="flyout menu-surface" in:popOut={{ from: itemEl }}'],
+    ['Loading', '<p class="loading fade-in" role="status">'],
+    ['VoiceStatus', '<div class="vc-card" in:rise out:rise>'],
+    ['TextChannel', '<button class="jump" in:pillIn out:pillIn'],
+    ['TextChannel', '<div class="drop-zone fade-in" aria-hidden="true" out:exitFade>'],
+    ['TextChannel', '<div class="sched-line" in:rise out:rise>'],
+    ['Composer', '<div class="folder" in:rise out:rise role="status">'],
+    ['Composer', '<div class="temp" in:rise out:rise'],
+    ['MessageItem', '<div class="embed-slot" in:rise><LinkEmbed'],
+    ['MessageItem', '<div class="embed-slot" in:rise><ServerInviteCard'],
+    ['VoicePanel', '<div class="slot" out:shrinkAway'],
+    ['UpdateFailed', "in:slideEdge={{ side: 'bottom', past: 24 }} out:slideEdge={{ side: 'bottom', past: 24 }}"],
+    ['UpdateFailed', 'translate: -50% 0;'],
+    ['UserTile', '{:else if entry.muted}<span class="badge" in:pillIn>'],
+    ['CallBand', '{:else if p.muted}<span class="flag" in:pillIn>'],
+  ])('%s: %s', (name, needle) => {
+    expect(src(name)).toContain(needle)
+  })
+  it('every voice notice opens its height', () => {
+    expect(src('VoiceStatus').match(/<p class="vc-[^"]*" in:rise out:rise role="status">/g)?.length).toBe(7)
+  })
+  it('the message hover bar fades out as well as in', () => {
+    expect(src('MessageItem')).toContain('  .actions { transition: opacity var(--dur) var(--ease); }')
+  })
+})

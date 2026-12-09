@@ -13,6 +13,7 @@
   import { userOf } from '../lib/selectors'
   import { ringColorOf, speakCss } from '../lib/speakingRing'
   import { nameBg } from '../lib/theme.svelte'
+  import { pillIn } from '../lib/motion'
 
   let {
     entry,
@@ -84,9 +85,9 @@
     onkeydown={key} onclick={ask}>
     <Avatar id={entry.userId} name={entry.name} {size} hovered={() => over} />
     <SpeakingRing userId={entry.userId} d={size} speaking={lit} place={compact ? 'strip' : 'stage'} />
-    {#if serverTip}<span class="badge server" data-tip={serverTip}><Icon name={entry.serverDeafenedBy ? 'headphonesOff' : 'micOff'} size={badgeIcon} label={serverTip} /></span>
-    {:else if entry.deafened}<span class="badge"><Icon name="headphonesOff" size={badgeIcon} label="Deafened" /></span>
-    {:else if entry.muted}<span class="badge"><Icon name="micOff" size={badgeIcon} label="Muted" /></span>{/if}
+    {#if serverTip}<span class="badge server" in:pillIn data-tip={serverTip}><Icon name={entry.serverDeafenedBy ? 'headphonesOff' : 'micOff'} size={badgeIcon} label={serverTip} /></span>
+    {:else if entry.deafened}<span class="badge" in:pillIn><Icon name="headphonesOff" size={badgeIcon} label="Deafened" /></span>
+    {:else if entry.muted}<span class="badge" in:pillIn><Icon name="micOff" size={badgeIcon} label="Muted" /></span>{/if}
   </button>
   <div class="name" style:font-size={scale ? `${scale.font}px` : undefined}>
     <span class="text name-room"><Name userId={entry.userId} {serverId} text={entry.name} surface="side" /></span>

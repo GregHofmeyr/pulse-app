@@ -36,7 +36,7 @@
   import { modeFor, setMode } from '../lib/stageShareView.svelte'
   import WatchPartyPanel from './WatchPartyPanel.svelte'
   import { partyIn, watchPrefs } from '../lib/watchParty.svelte'
-  import { rise } from '../lib/motion'
+  import { rise, shrinkAway } from '../lib/motion'
 
   let { channelId, serverId, onMessage, onVoiceSettings }: {
     channelId: string
@@ -287,7 +287,7 @@
         <div class="stage" class:measuring={!measured} bind:this={innerEl} style:height="{layout.height}px">
           {#each tiles as t, i (tileKey(t))}
             {@const r = layout.rects[i]}
-            <div class="slot" style:left="{r.x}px" style:top="{r.y}px" style:width="{r.w}px" style:height="{r.h}px" {@attach slot(tileKey(t))}>
+            <div class="slot" out:shrinkAway style:left="{r.x}px" style:top="{r.y}px" style:width="{r.w}px" style:height="{r.h}px" {@attach slot(tileKey(t))}>
               {#if t.kind === 'user'}
                 <UserTile entry={t.entry} {serverId} height={r.h} onMenu={(e, a) => openMenu(t.entry.userId, e, a)} />
               {:else}

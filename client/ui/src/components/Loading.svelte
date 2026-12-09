@@ -13,4 +13,4 @@
   })
 </script>
 
-{#if slow}<p class="loading" role="status">{label}</p>{/if}
+{#if slow}<p class="loading fade-in" role="status">{label}</p>{/if}

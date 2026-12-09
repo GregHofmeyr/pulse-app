@@ -26,7 +26,7 @@
   import { findWatch, stream } from '../lib/stream/stream.svelte'
   import { watchDisabledReason } from '../lib/stream/viewer'
   import { openFull, watchModeFor, watchStream } from '../lib/stream/viewer.svelte'
-  import { chipIn, rise } from '../lib/motion'
+  import { chipIn, pillIn, rise } from '../lib/motion'
 
   let { channelId, onVoiceSettings = () => {} }: { channelId: string; onVoiceSettings?: () => void } = $props()
 
@@ -71,8 +71,8 @@
           aria-label={p.name} data-tip={p.name} oncontextmenu={(e) => openMenu(p.userId, e, e.currentTarget)}>
           <Avatar id={p.userId} name={p.name} size={34} />
           <SpeakingRing userId={p.userId} d={34} speaking={lit} place="band" />
-          {#if p.deafened}<span class="flag"><Icon name="headphonesOff" size={11} /></span>
-          {:else if p.muted}<span class="flag"><Icon name="micOff" size={11} /></span>{/if}
+          {#if p.deafened}<span class="flag" in:pillIn><Icon name="headphonesOff" size={11} /></span>
+          {:else if p.muted}<span class="flag" in:pillIn><Icon name="micOff" size={11} /></span>{/if}
         </button>
       {/each}
       {#if ring && !inHere && !roster.some((p) => p.userId === ring.caller_id)}

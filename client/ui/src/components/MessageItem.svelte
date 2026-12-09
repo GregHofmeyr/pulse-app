@@ -503,8 +503,9 @@
         {:else if !pending && !message.deleted && !message.forwarded && message.attachments?.length}
           <MessageFiles {message} onError={showError} />
         {/if}
-        {#each inviteCodes as c (c)}<ServerInviteCard code={c} />{/each}
-        {#each embeds as e (e.url)}<LinkEmbed embed={e} messageId={message.id} channelId={message.channel_id} mine={mine && !archived} onError={showError} />{/each}
+        <!-- a preview that arrives after its message opens its height (local: not as history loads with it) -->
+        {#each inviteCodes as c (c)}<div class="embed-slot" in:rise><ServerInviteCard code={c} /></div>{/each}
+        {#each embeds as e (e.url)}<div class="embed-slot" in:rise><LinkEmbed embed={e} messageId={message.id} channelId={message.channel_id} mine={mine && !archived} onError={showError} /></div>{/each}
         {#if !pending}<ReactionRow {message} {meId} {nameOf} onError={showError} />{/if}
         {#if inlineError.text}<p class="error-text" in:rise out:rise role="alert">{inlineError.text}</p>{/if}
       </div>
@@ -624,7 +625,9 @@
   .snippet { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .actions { position: absolute; top: calc(-10px + 1.5 * var(--bar-room)); right: 18px; display: flex; opacity: 0; pointer-events: none; background: var(--bg-3); border: 1px solid var(--bg-4); border-radius: var(--radius-sm); will-change: opacity; }
   /* fades in, hides at once (#173): sweeping down a channel never leaves half-faded bars behind */
-  .msg:hover .actions, .actions.open { opacity: 1; pointer-events: auto; transition: opacity var(--dur) var(--ease); }
+  /* fades out too, not only in: the transition sits on the bar itself */
+  .actions { transition: opacity var(--dur) var(--ease); }
+  .msg:hover .actions, .actions.open { opacity: 1; pointer-events: auto; }
   .actions button { width: 30px; height: 28px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-2); display: grid; place-items: center; }
   .actions button:hover { background: var(--bg-4); color: var(--text); }
   /* about two lines to start, grows with what's in it (images included) up to 200px, then scrolls */

@@ -10,6 +10,7 @@
   import { stageLabel } from '../lib/voicestage'
   import { END_TEXT, loadAudioConfig, noMicTip, noSoundTip } from '../lib/voiceui'
   import { isWindows } from '../lib/stream/platform'
+  import { rise } from '../lib/motion'
 
   // during a switch, the channel being joined
   const channelId = $derived(voice.joining ?? voice.channelId ?? voice.joinFailed?.channelId ?? null)
@@ -68,13 +69,13 @@
 </script>
 
 {#if kicked}
-  <p class="vc-note vc-kicked" role="status">
+  <p class="vc-note vc-kicked" in:rise out:rise role="status">
     <PersonZone userId={kicked.by} channelId={kicked.channelId}><span>{kickedText} You can join again.</span></PersonZone>
     <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissDisconnected()}><Icon name="x" size={16} /></button>
   </p>
 {/if}
 {#if ended}
-  <p class="vc-note vc-ended" role="status">
+  <p class="vc-note vc-ended" in:rise out:rise role="status">
     <span>{END_TEXT[ended.reason]}</span>
     {#if ended.reason === 'connection_lost'}<button class="btn btn-primary" onclick={() => voiceApi.join(ended.channelId)}>Rejoin</button>{/if}
     <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissEnded()}><Icon name="x" size={16} /></button>
@@ -83,25 +84,25 @@
 {#if visible}
   <!-- above the call row (#139): the notice grows upward, so the row and hang-up button don't move -->
   {#if serverNotice && voice.channelId}
-    <p class="vc-note vc-server" role="status">
+    <p class="vc-note vc-server" in:rise out:rise role="status">
       <Icon name={held?.deafened_by ? 'headphonesOff' : 'micOff'} size={14} />
       <PersonZone userId={held?.deafened_by ?? held?.muted_by} serverId={callServer}><span><strong>{serverNotice}</strong> Someone else in the server can undo it.</span></PersonZone>
     </p>
   {/if}
   {#if voice.micSilent && voice.channelId}
-    <p class="vc-mic" role="status">
+    <p class="vc-mic" in:rise out:rise role="status">
       <strong>No sound from your mic.</strong>
       Check it isn't muted on the headset{isWindows() ? ", and that Windows lets apps use the microphone (Settings → Privacy → Microphone)" : ''}.
     </p>
   {/if}
   {#if voice.echoDetected && !voice.echoHintDismissed && voice.channelId}
-    <p class="vc-mic vc-echo" role="status">
+    <p class="vc-mic vc-echo" in:rise out:rise role="status">
       <span>Echo detected — try headphones or lower your speaker volume.</span>
       <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissEchoHint()}><Icon name="x" size={16} /></button>
     </p>
   {/if}
   {#if voice.micQuiet && !voice.quietHintDismissed && voice.channelId && !loadAudioConfig().auto_gain}
-    <p class="vc-mic vc-echo vc-quiet" role="status">
+    <p class="vc-mic vc-echo vc-quiet" in:rise out:rise role="status">
       <span>You sound quiet.</span>
       <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissQuietHint()}><Icon name="x" size={16} /></button>
       <button class="btn btn-secondary vc-agc" data-tip="Turn on Automatic gain control" onclick={() => void voiceApi.turnOnAutoGain().catch(() => {})}>Turn on auto gain</button>
@@ -109,7 +110,7 @@
   {/if}
   {#if voice.healGaveUp && !voice.healHintDismissed && voice.channelId}
     <!-- #793: the self-heal won't fix someone's stalled audio; a rejoin of your own may -->
-    <p class="vc-mic vc-echo vc-heal" role="status">
+    <p class="vc-mic vc-echo vc-heal" in:rise out:rise role="status">
       <span>Can't hear someone?</span>
       <button class="icon-btn icon-btn-sm" aria-label="Dismiss" onclick={() => voiceApi.dismissHealHint()}><Icon name="x" size={16} /></button>
       <button class="btn btn-secondary vc-rejoin" data-tip="Leave and join this channel again" onclick={() => void voiceApi.rejoin().catch(() => {})}>Rejoin</button>
@@ -117,7 +118,7 @@
   {/if}
   <!-- the call card: its connection details, then (in a call) Go Live and Soundboard (#221), right above the account
        row's mute and deafen -->
-  <div class="vc-card">
+  <div class="vc-card" in:rise out:rise>
   <div class="vc" bind:this={box}>
     {#if failed}
       <span class="vc-bars warn"><span></span><span></span><span></span></span>

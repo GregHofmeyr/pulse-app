@@ -614,7 +614,7 @@
   {/if}
   {#if folderOffers.length}
     <!-- a folder can't go as it is: zip it, and the zip joins the queued files (#57) -->
-    <div class="folder" role="status">
+    <div class="folder" in:rise out:rise role="status">
       <span>{folderNote}</span>
       <button type="button" class="btn btn-sm btn-quiet" disabled={!!zipping} onclick={() => void zipFolders()}>{zipping ? `Zipping ${zipping}…` : zipLabel}</button>
       <button type="button" class="icon-btn icon-btn-xs" aria-label="Dismiss" onclick={() => (folderOffers = [])}><Icon name="x" size={14} /></button>
@@ -622,7 +622,7 @@
   {/if}
   {#if hasBig}
     <!-- big files (over 50 MB) are temporary sends: how long they last (#57) -->
-    <div class="temp" role="group" aria-label="Big files expire in">
+    <div class="temp" in:rise out:rise role="group" aria-label="Big files expire in">
       <span>Big files expire in</span>
       {#each TEMP_DAYS as d (d)}
         <button type="button" class="btn btn-sm btn-quiet" aria-pressed={tempDays === d} onclick={() => (tempDays = d)}>{d === 1 ? '1 day' : `${d} days`}</button>
