@@ -24,6 +24,28 @@ export type PatchNotes = {
 }
 
 export const patchNotes: PatchNotes = {
+  id: '0.2.30',
+  version: '0.2.30',
+  date: '10 December 2026',
+  new: [
+    'Conversations slide to the top as messages arrive, and people slide between Online and Offline',
+    'The stream mini-preview has its own mute button',
+  ],
+  fixes: [
+    'Stopping all your streams no longer sharpens one of them for a moment on its way out',
+    'A stream\'s right-click menu in full view\'s bar closes when that stream leaves the bar',
+    'Full view\'s bar lists streams in the same order as the call',
+  ],
+  qol: [
+    'Editing a message opens and closes the edit box smoothly instead of jumping the chat',
+    'Switching servers, or between your DMs and a server, fades the channel list in',
+    'The app fades in when you sign in',
+  ],
+  message: 'The last of the smoothing, plus some stream polish 💜',
+}
+
+/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
+export const previousPatchNotes: PatchNotes | null = {
   id: '0.2.29',
   version: '0.2.29',
   date: '9 December 2026',
@@ -44,30 +66,4 @@ export const patchNotes: PatchNotes = {
     'Call notices (muted, echo, quiet mic) slide in above the call card',
   ],
   message: 'The whole app got smoothed out ✨\nTell us if anything feels slow or off 💜',
-}
-
-/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
-export const previousPatchNotes: PatchNotes | null = {
-  id: '0.2.28',
-  version: '0.2.28',
-  date: '8 December 2026',
-  new: [
-    'Watch up to four streams at once: they all play side by side in the call, with sound',
-    'Click a stream to focus it: the other streams keep playing in the bar underneath, then everyone in the call. Click one to switch',
-    'Watch more streams straight from that bar without leaving the one you\'re focused on',
-    'Hide the bar to make the focused stream bigger (the hidden streams keep playing)',
-    'Every stream has its own mute button, and unmuting brings back the volume it had',
-    'Everything moves now: images grow out of the message and shrink back, panels slide in from their side, the profile card unfolds from the avatar you clicked',
-    'New messages rise into place, new reactions slide in, and a reaction getting another tap gives a little bounce',
-  ],
-  fixes: [],
-  qol: [
-    'Full screen stays on when you switch to another stream',
-    'Stop the stream you\'re focused on and Pulse moves you to the next one you\'re watching',
-    'The mini-preview shows the stream you were focused on, with "+2" for the others. Its ✕ stops them all',
-    'At four streams, Watch tells you which stream it will stop to make room',
-    'A stream grows out of its tile when you focus it, and the bar\'s streams rise in underneath',
-    'Toasts and the mini-preview slide in from their corner. Reduce motion (or going live) turns all of it off',
-  ],
-  message: 'Squad streams night 📺📺 and everything got smooth ✨\nTell us how it runs with four 💜',
 }
