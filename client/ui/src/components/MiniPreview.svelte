@@ -6,7 +6,7 @@
   import { app } from '../lib/store.svelte'
   import { displayName } from '../lib/selectors'
   import { loadMiniCorner, saveMiniCorner, type Corner } from '../lib/stream/prefs'
-  import { findWatch, streamApi } from '../lib/stream/stream.svelte'
+  import { findWatch, stream, streamApi } from '../lib/stream/stream.svelte'
   import { hostVideo } from '../lib/stream/videoHost'
   import { callView, openFull } from '../lib/stream/viewer.svelte'
 
@@ -34,7 +34,7 @@
   })
 
   function down(e: PointerEvent) {
-    if (e.button !== 0 || (e.target as Element).closest('.x')) return
+    if (e.button !== 0 || (e.target as Element).closest('.x, .mute')) return
     // no capture yet: it would retarget a plain click's click event away from the open button
     press = { x: e.clientX, y: e.clientY, id: e.pointerId }
     dragged = false
@@ -118,9 +118,11 @@
     if (!app.state.channels[channelId]?.server_id) openFull({ channelId, streamer })
     callView.goTo = channelId
   }
+  // the stream it shows, muted or back to its volume (#841), as a grid tile's or the bar's speaker does
+  const muted = $derived((stream.volumes[streamer] ?? 100) === 0)
 </script>
 
-<!-- a plain box: dragging is a pointer shortcut; the controls are the open button and the ✕ -->
+<!-- a plain box: dragging is a pointer shortcut; the controls are the open button, the speaker and the ✕ -->
 <!-- #845: slides in from the side of its corner and back out -->
 <div bind:this={box} class="mini-preview {corner}" in:slideEdge={{ side: corner.endsWith('l') ? 'left' : 'right', past: 16 }} out:slideEdge={{ side: corner.endsWith('l') ? 'left' : 'right', past: 16 }} class:dragging={!!offset} role="group" aria-label="{name}'s stream"
   style:translate={offset ? `${offset.x}px ${offset.y}px` : undefined}
@@ -130,6 +132,8 @@
   <button type="button" class="open" aria-label="Back to {name}'s stream" onclick={open}></button>
   <span class="name video-label">{name}</span>
   {#if more > 0}<span class="more video-label" data-tip="{more} more {more === 1 ? 'stream' : 'streams'} watched">+{more}</span>{/if}
+  <button type="button" class="mute icon-btn icon-btn-xs round icon-btn-overlay" aria-label="{muted ? 'Unmute' : 'Mute'} {name}'s stream" aria-pressed={muted}
+    data-tip={muted ? 'Unmute' : 'Mute'} onclick={() => streamApi.toggleMute(streamer)}><Icon name={muted ? 'volumeOff' : 'volume'} size={14} /></button>
   <!-- with several watched, the ✕ stops them all (#62): the mini-preview stands for all of them -->
   <button type="button" class="x icon-btn icon-btn-xs round icon-btn-overlay" aria-label={more > 0 ? 'Stop watching all' : 'Stop watching'}
     onclick={() => void (more > 0 ? streamApi.unwatchAll() : streamApi.unwatch(channelId, streamer))}>
@@ -153,7 +157,9 @@
   .name { position: absolute; left: 8px; bottom: 6px; max-width: calc(100% - 56px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .more { position: absolute; right: 8px; bottom: 6px; pointer-events: none; }
   /* the shared overlay icon button (app.css .icon-btn-overlay), shown on hover */
-  .x { position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
-  .mini-preview:hover .x, .mini-preview:focus-within .x { opacity: 1; }
+  .x, .mute { position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+  .mute { right: 34px; }
+  /* muted stays in sight, so a silent preview says why */
+  .mini-preview:hover :is(.x, .mute), .mini-preview:focus-within :is(.x, .mute), .mute[aria-pressed='true'] { opacity: 1; }
   .dragging .open { cursor: grabbing; }
 </style>

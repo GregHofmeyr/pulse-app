@@ -829,4 +829,31 @@ describe('the bar with several streams (#62)', () => {
     flushSync()
     expect(q('[role="menu"]')).not.toBeNull()
   })
+
+  it('a bar stream’s menu closes when its tile leaves the bar (swapped into focus) (#842)', async () => {
+    await threeLive()
+    barTile('U3')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    flushSync()
+    expect(q('[role="menu"]')).not.toBeNull()
+    openFull(KIM)
+    await settleTask()
+    expect(barTile('U3')).toBeNull()
+    expect(q('[role="menu"]')).toBeNull()
+  })
+
+  it('the bar lists streams in the grid’s order (the call’s), not the order they started (#842)', async () => {
+    app.state = applyReady(emptyState(), {
+      ...ready,
+      members: [{ server_id: 'S1', members: [me, sam, kim, jo].map((user) => ({ user, nickname: null })) }],
+      voice: [{ channel_id: 'V1', members: ['U1', 'U2', 'U3', 'U4'].map((user_id) => ({ user_id, flags })) }],
+      // jo went live before kim
+      streams: [samStream, live('U4'), live('U3')],
+    })
+    cmp = mount(VoicePanel, { target: document.body, props: { channelId: 'V1', serverId: 'S1', onMessage: () => {}, onVoiceSettings: () => {} } })
+    for (const s of ['U2', 'U4', 'U3']) await streamApi.watch('V1', s)
+    openFull(SAM)
+    await settleTask()
+    const kids = [...q('.full-view .strip')!.children] as HTMLElement[]
+    expect(kids.slice(0, 2).map((k) => k.dataset.barStream)).toEqual(['U3', 'U4'])
+  })
 })

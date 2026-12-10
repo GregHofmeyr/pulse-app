@@ -4,7 +4,7 @@ import { liveIn } from '../selectors'
 import { app } from '../store.svelte'
 import { voice, voiceApi } from '../voice.svelte'
 import { stream, streamApi } from './stream.svelte'
-import { dropToast, miniPick, nextFocus, pushToast, TOAST_MS, watchMode, type Toast, type WatchKey } from './viewer'
+import { dropToast, nextFocus, pushToast, TOAST_MS, watchMode, type Toast, type WatchKey } from './viewer'
 import { watchHooks } from './watchHooks'
 import { toastShown } from '../toastPrefs.svelte'
 
@@ -24,7 +24,7 @@ export const callView = $state({
   /** Full views on screen (not just remembered for the mini-preview): the shell makes room while > 0. A count,
    *  so swapping the stream (one unmounts as the next mounts, in one flush) never reads as leaving. */
   fullViews: 0,
-  /** The stream the mini-preview showed last (#62): it stays on it while it's watched, see `miniWatch`. */
+  /** The stream the mini-preview showed last (#62): it stays on it while it's watched, Shell's `miniKey`. */
   mini: null as WatchKey | null,
   /** Full view's bottom bar is hidden (#62), remembered. */
   barHidden: loadBarHidden(),
@@ -51,20 +51,13 @@ export function toggleBar() {
 
 const same = (a: WatchKey | null, b: WatchKey | null) => !!a && !!b && a.channelId === b.channelId && a.streamer === b.streamer
 
-/** The stream the mini-preview shows (#62): the focused one, else the one it showed before, else the newest. */
-export function miniWatch(): WatchKey | null {
-  const k = miniPick(stream.watching, callView.full, callView.mini)
-  const pick = k && { channelId: k.channelId, streamer: k.streamer }
-  if (!same(pick, callView.mini) && (pick || callView.mini)) callView.mini = pick
-  return pick
-}
-
 // the cap never drops the focused stream or the mini-preview's (#62)
 watchHooks.keep = (w) => same(w, callView.full) || same(w, callView.mini)
 // the focused stream ending (stopped here, or by its streamer) moves focus to the newest other watch, or to none
-watchHooks.ended = (gone) => {
+watchHooks.ended = (gone, ending) => {
   if (!same(gone, callView.full)) return
-  const next = nextFocus(stream.watching, gone)
+  // not to one ending in the same batch (stop all, leaving the call): it would ask for its high layer for nothing
+  const next = nextFocus(stream.watching.filter((w) => !ending(w)), gone)
   callView.full = next && { channelId: next.channelId, streamer: next.streamer }
   if (next) streamApi.setView(next.channelId, next.streamer, 'full')
 }

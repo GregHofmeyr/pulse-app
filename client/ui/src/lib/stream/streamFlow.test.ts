@@ -1484,8 +1484,8 @@ describe('watching several streams (#62)', () => {
   })
 
   it('a_fifth_watch_drops_the_oldest_that_is_not_kept', async () => {
-    const { streamApi, stream, room, setWatchKeep } = await room4()
-    setWatchKeep((w) => w.streamer === 'alex')
+    const { streamApi, stream, room } = await room4()
+    ;(await import('./watchHooks')).watchHooks.keep = (w) => w.streamer === 'alex'
     for (const s of ['alex', 'sam', 'kim', 'jo', 'u5']) await streamApi.watch('c1', s)
     expect(names(stream.watching)).toEqual(['alex', 'kim', 'jo', 'u5'])
     expect(room.unwatch).toHaveBeenCalledWith('sam')
@@ -1493,8 +1493,8 @@ describe('watching several streams (#62)', () => {
   })
 
   it('five_quick_watches_never_pass_four_and_keep_the_kept_one', async () => {
-    const { streamApi, stream, setWatchKeep } = await room4()
-    setWatchKeep((w) => w.streamer === 'alex')
+    const { streamApi, stream } = await room4()
+    ;(await import('./watchHooks')).watchHooks.keep = (w) => w.streamer === 'alex'
     await Promise.all(['alex', 'sam', 'kim', 'jo', 'u5'].map((s) => streamApi.watch('c1', s)))
     expect(stream.watching.length).toBe(4)
     expect(names(stream.watching)).toContain('alex')
@@ -1609,10 +1609,29 @@ describe('focus and the mini-preview with several streams (#62)', () => {
   })
 
   it('the_mini_preview_sticks_to_its_pick_when_another_stream_starts', async () => {
-    const { streamApi, miniWatch } = await viewing('alex', 'sam')
-    expect(miniWatch()).toEqual(k('sam'))
+    const { streamApi, stream, callView } = await viewing('alex', 'sam')
+    const { miniPick } = await import('./viewer')
+    // as Shell does: what it picks is remembered in callView.mini
+    const pick = () => miniPick(stream.watching, callView.full, callView.mini)
+    callView.mini = pick()
+    expect(callView.mini).toMatchObject(k('sam'))
     await streamApi.watch('c1', 'kim')
-    expect(miniWatch()).toEqual(k('sam'))
+    expect(pick()).toMatchObject(k('sam'))
+  })
+
+  it('stopping_all_doesnt_hand_focus_to_streams_ending_with_it', async () => {
+    const { streamApi, openFull, callView } = await viewing('alex', 'sam', 'kim')
+    openFull(k('alex'))
+    const views: string[] = []
+    const set = streamApi.setView.bind(streamApi)
+    streamApi.setView = (c, s, v) => { views.push(`${s}:${v}`); set(c, s, v) }
+    try {
+      await streamApi.unwatchAll()
+    } finally {
+      streamApi.setView = set
+    }
+    expect(views.filter((v) => v.endsWith(':full'))).toEqual([])
+    expect(callView.full).toBeNull()
   })
 
   it('the_bar_state_is_remembered', async () => {

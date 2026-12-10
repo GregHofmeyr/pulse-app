@@ -18,7 +18,7 @@ import { loadAudioMuted, loadGoLive, loadStreamVolumes, saveAudioMuted, saveGoLi
 import type { StreamRoom } from './room'
 import { motion } from '../animate.svelte'
 import { watchHooks } from './watchHooks'
-import { admit, followAlert, layerFor, muteToggle, liveEndSound, liveQuiet, toastFor, voiceOnlyStreamer, type Layer, type Quality, type View } from './viewer'
+import { admit, followAlert, layerFor, muteToggle, liveEndSound, liveQuiet, toastFor, voiceOnlyStreamer, type Layer, type Quality, type View, type WatchKey } from './viewer'
 import { observeFit } from './fit'
 import { frameOf } from './ownCapture'
 import { removeToast, showToast } from './viewer.svelte'
@@ -504,14 +504,6 @@ function reaimAll() {
   for (const w of stream.watching) if (up.has(streamKey(w.channelId, w.streamer))) applyLayer(w)
 }
 
-/** Which watches the cap must not drop (#62); `viewer.svelte` sets the real rule through `watchHooks`. */
-export function setWatchKeep(f: (w: Watching) => boolean) {
-  watchHooks.keep = (w) => {
-    const x = findWatch(w.channelId, w.streamer)
-    return !!x && f(x)
-  }
-}
-
 /** The volume a stream had before its mute button muted it (#62), for this session. */
 const mutedFrom = new Map<string, number>()
 
@@ -519,11 +511,11 @@ const mutedFrom = new Map<string, number>()
  * Stops watching locally; `announce` false when the stream is already gone on the server. Supersedes
  * the watch's calls in flight, and its `<video>` goes (out of the DOM, `srcObject` cleared).
  */
-async function endWatch(channelId: string, streamer: string, announce: boolean) {
+async function endWatch(channelId: string, streamer: string, announce: boolean, ending: (w: WatchKey) => boolean = () => false) {
   const k = streamKey(channelId, streamer)
   if (!findWatch(channelId, streamer)) return
   stream.watching = stream.watching.filter((w) => streamKey(w.channelId, w.streamer) !== k)
-  watchHooks.ended({ channelId, streamer })
+  watchHooks.ended({ channelId, streamer }, ending)
   reaimAll()
   watchGens.get(k)?.cancel()
   watchGens.delete(k)
@@ -592,8 +584,13 @@ async function voiceOnly(channelId: string, streamer: string) {
 }
 
 /** A snapshot of the watches matching `pred`, ended one by one. */
+/** Ends a batch one at a time; while it does, the focused one ending doesn't hand focus (and the high layer) to
+ *  another that's about to end too (#842). */
 async function endWatches(pred: (w: Watching) => boolean, announce: boolean) {
-  for (const { channelId, streamer } of stream.watching.filter(pred)) await endWatch(channelId, streamer, announce)
+  const batch = stream.watching.filter(pred)
+  const keys = new Set(batch.map((w) => streamKey(w.channelId, w.streamer)))
+  const ending = (w: WatchKey) => keys.has(streamKey(w.channelId, w.streamer))
+  for (const { channelId, streamer } of batch) await endWatch(channelId, streamer, announce, ending)
 }
 
 /** Watches `streamer` in `channelId`: as yourself in that call, else as a ghost (the caller has

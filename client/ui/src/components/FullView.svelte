@@ -25,6 +25,7 @@
   import { hostVideo } from '../lib/stream/videoHost'
   import { callView, closeFull, closeOwnFull, toggleBar } from '../lib/stream/viewer.svelte'
   import { barStreams } from '../lib/stream/viewer'
+  import { gridTiles } from '../lib/callgrid'
   import { getFullPanels, PANEL_ID, PANEL_TOGGLE_ID } from '../lib/stream/fullPanels'
   import { watchWindowFocus, windowFocus } from '../lib/windowFocus.svelte'
   import { exitFade } from '../lib/exit'
@@ -56,8 +57,11 @@
     const q = findWatch(channelId, streamer)?.quality ?? 'auto'
     untrack(() => (quality = q))
   })
-  /** #62: the other streams live here, watched ones first, for the bar under this one. */
-  const others = $derived(mine ? [] : barStreams(Object.keys(liveIn(app.state, channelId)).filter((id) => id !== app.state.me?.id), (s) => !!findWatch(channelId, s), streamer))
+  /** #62: the other streams live here, watched ones first, for the bar under this one, each group in the grid's order
+   *  (the call's roster, #842), as gridTiles lays them out. */
+  const liveInGridOrder = $derived(gridTiles({ roster, streams: liveIn(app.state, channelId), meId: app.state.me?.id ?? '', showEveryone: false })
+    .flatMap((t) => (t.kind === 'stream' && !t.mine ? [t.streamer] : [])))
+  const others = $derived(mine ? [] : barStreams(liveInGridOrder, (s) => !!findWatch(channelId, s), streamer))
 
   // Shown here: the full layer (under Auto) and the diagnostics, also when coming back from the
   // mini-preview. Leaving sets the preview again: Back (`closeFull`) or the mini-preview, not a teardown
@@ -173,6 +177,15 @@
     back()
   }
   let menu = $state<{ userId: string; x: number; y: number; opener: HTMLElement } | null>(null)
+  // a menu whose tile has left (its streamer stopped, it was swapped into focus, they left the call) closes rather
+  // than staying open anchored to nothing (#842)
+  $effect(() => {
+    void others
+    void roster
+    untrack(() => {
+      if (menu && !menu.opener.isConnected) menu = null
+    })
+  })
 
   // Clicking the stream itself goes back to every tile, but only a plain, deliberate click: not the
   // second of a double-click, a drag, a press that closed a menu or list, or the click that brought

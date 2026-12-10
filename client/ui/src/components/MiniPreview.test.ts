@@ -266,6 +266,21 @@ describe('mini-preview', () => {
     expect(callView.goTo).toBeNull()
   })
 
+  it('its speaker mutes the stream it shows, and again brings it back, without opening it (#841)', async () => {
+    await streamApi.watch('V1', 'U2')
+    streamApi.setStreamVolume('U2', 80)
+    mountMini()
+    q('.mini-preview button[aria-label="Mute sam\'s stream"]')!.click()
+    flushSync()
+    expect(stream.volumes.U2).toBe(0)
+    const unmute = q('.mini-preview button[aria-label="Unmute sam\'s stream"]')!
+    expect(unmute.getAttribute('aria-pressed')).toBe('true')
+    unmute.click()
+    flushSync()
+    expect(stream.volumes.U2).toBe(80)
+    expect(callView.goTo).toBeNull()
+  })
+
   /** A mouse click (detail 1); `el.click()` has detail 0, like a keyboard activation. */
   const mouseClick = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
   /** A pointer event with the primary button held (`buttons` 1) until the release. */
