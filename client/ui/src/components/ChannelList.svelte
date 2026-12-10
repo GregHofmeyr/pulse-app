@@ -36,6 +36,7 @@
   import ChannelSettingsDialog from './ChannelSettingsDialog.svelte'
   import { menuPoint } from '../lib/participantMenu'
   import { bumpOnRise, hasMotion, markMotion, pillIn, rise } from '../lib/motion'
+  import { fadeOn } from '../lib/motionOn.svelte'
   import { selfVoice, voice, voiceApi } from '../lib/voice.svelte'
   import { hoverPrefetch } from '../lib/hoverPrefetch'
 
@@ -543,6 +544,9 @@
   const shown = (c: Channel, key: string | null) =>
     !key || !isCollapsed(key) || c.id === activeChannelId ||
     (c.kind === 'voice' && c.id === voiceChannelId) || ((app.state.reads[c.id]?.unread ?? 0) > 0 && !isMuted(app.state, c, clock.nowIso))
+  // another server's channels settle in from a little faded, as a pane's new view does (#855): the same list, so a
+  // drag or a fold under way isn't lost
+  fadeOn(() => listEl, () => serverId)
 </script>
 
 {#snippet heading(sec: Section, first: boolean)}

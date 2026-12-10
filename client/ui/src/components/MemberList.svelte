@@ -19,6 +19,7 @@
   import { loadDeadlockRanks, rankOf } from '../lib/deadlock.svelte'
   import { rankText } from '../lib/deadlock'
   import { thumbUrl } from '../lib/achievements'
+  import { glideOn } from '../lib/motionOn.svelte'
 
   let { serverId, onMessage }: { serverId: string; onMessage?: (userId: string) => void } = $props()
   // someone blocked with Hide completely (#474) isn't listed or counted
@@ -57,6 +58,11 @@
   $effect(() => {
     void loadDeadlockRanks(serverId)
   })
+  // someone going online or offline glides between the sections rather than jumping (#854): only what's in sight
+  // moves, and a server switch (the same person in both lists) just draws
+  let listEl: HTMLElement | undefined = $state()
+  const order = $derived(sections.map((g) => g.list.map((m) => m.user.id).join(' ')).join('|'))
+  glideOn(() => listEl, () => order, '.row', 'data-member', { scope: () => serverId })
   // the row under the pointer: its avatar animates
   let hovered = $state<string | null>(null)
 
@@ -74,7 +80,7 @@
   }
 </script>
 
-<aside class="members" aria-label="Members">
+<aside class="members" aria-label="Members" bind:this={listEl}>
   <!-- Invite people (#80): any member, from the top of the list -->
   {#if isMember(app.state, serverId)}
     <button type="button" class="invite" onclick={() => (ui.inviteTo = serverId)}><Icon name="plus" size={14} /> Invite</button>
@@ -92,7 +98,7 @@
     <!-- the context menu and a click on the row (their card, #182) are pointer shortcuts; the keyboard route is the
          row's buttons (Enter on the name, ContextMenu / Shift+F10) -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div class="row hover-row" class:off={g.key === 'offline'} data-section={g.key} data-card-anchor role="presentation"
+    <div class="row hover-row" class:off={g.key === 'offline'} data-section={g.key} data-member={m.user.id} data-card-anchor role="presentation"
       onclick={(e) => { if (!(e.target as Element).closest('button')) openCard(m.user.id, serverId, e.currentTarget) }} onpointerenter={() => (hovered = m.user.id)} onpointerleave={() => { if (hovered === m.user.id) hovered = null }}
       oncontextmenu={(e) => { e.preventDefault(); openMenu(m.user.id, e, e.currentTarget) }} onkeydown={(e) => rowKey(m.user.id, e)}>
       <Avatar id={m.user.id} {name} size={32} presence={presenceOf(app.state, m.user.id, clock.nowIso, serverId)} interactive {serverId} hovered={() => hovered === m.user.id} />

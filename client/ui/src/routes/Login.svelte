@@ -6,7 +6,7 @@
   import type { User } from '../lib/protocol/User'
   import ReportBug from '../components/ReportBug.svelte'
   import { inviteLinks, splitInviteLink } from '../lib/inviteLinks.svelte'
-  import { rise } from '../lib/motion'
+  import { rise, settleIn } from '../lib/motion'
 
   let { notice = '', onAuthed }: { notice?: string; onAuthed: (u: User) => void } = $props()
 
@@ -103,7 +103,7 @@
   }
 </script>
 
-<main data-tauri-drag-region>
+<main data-tauri-drag-region {@attach settleIn}>
   <form class="card" onsubmit={step === 'code' ? verify : submit}>
     <div class="brand">
       <span class="logo" aria-hidden="true">

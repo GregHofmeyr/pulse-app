@@ -62,7 +62,7 @@
   import { myServerTips, voice, voiceApi } from '../lib/voice.svelte'
   import { soundboard } from '../lib/soundboard.svelte'
   import { findWatch, followLiveFreeze, stream, streamApi } from '../lib/stream/stream.svelte'
-  import { bumpOnRise, chipIn, pillIn, popOut, reveal, rise, slideEdge } from '../lib/motion'
+  import { bumpOnRise, chipIn, pillIn, popOut, reveal, rise, settleIn, slideEdge } from '../lib/motion'
   import { miniPick, pendingWatchReady } from '../lib/stream/viewer'
   import { callView, openFull } from '../lib/stream/viewer.svelte'
   import { PANEL_ID, PANEL_TOGGLE_ID, setFullPanels } from '../lib/stream/fullPanels'
@@ -867,7 +867,7 @@
 
 {#snippet callBadge()}<span class="call-badge" aria-hidden="true"><Icon name="speaker" size={10} /></span>{/snippet}
 
-<div class="app">
+<div class="app" {@attach settleIn}>
   <header data-tauri-drag-region>
     <!-- the logo egg (#49): 7 quick clicks; hidden on purpose, so no button or keyboard path -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

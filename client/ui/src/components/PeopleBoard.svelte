@@ -19,6 +19,7 @@
   import { customStatusOf } from '../lib/customStatus'
   import { api } from '../lib/tauri'
   import { rise } from '../lib/motion'
+  import { glideOn } from '../lib/motionOn.svelte'
 
   let { onOpen, onJoinVoice }: {
     onOpen: (channelId: string) => void
@@ -41,6 +42,11 @@
   )
   const online = $derived(people.filter((p) => isOn(p.presence)))
   const offline = $derived(people.filter((p) => !isOn(p.presence)))
+  // someone coming online or going offline glides to their new place rather than jumping (#854); cards out of sight
+  // just land
+  let boardEl: HTMLElement | undefined = $state()
+  const order = $derived(`${online.map((p) => p.user.id).join(' ')}|${offline.map((p) => p.user.id).join(' ')}`)
+  glideOn(() => boardEl, () => order, '.card', 'data-person')
 
   /** A server voice room this person is in (DM/group calls never show here). */
   function voiceOf(userId: string): { channelId: string; serverId: string; label: string } | null {
@@ -104,7 +110,7 @@
   }
 </script>
 
-<div class="board">
+<div class="board" bind:this={boardEl}>
   <div class="head">Your people</div>
   {#if error}<p class="error-text" in:rise out:rise role="alert">{error}</p>{/if}
   {#each [{ label: 'ONLINE', list: online }, { label: 'OFFLINE', list: offline }] as section (section.label)}
@@ -116,7 +122,7 @@
           {@const unread = dmUnread(p.user.id)}
           {@const game = joinOf(app.state, p.user.id)}
           {@const custom = customStatusOf(app.state, p.user.id, clock.nowIso)}
-          <div class="card" class:unread={unread > 0} class:away={!isOn(p.presence)} role="presentation"
+          <div class="card" data-person={p.user.id} class:unread={unread > 0} class:away={!isOn(p.presence)} role="presentation"
             onpointerenter={() => (hovered = p.user.id)} onpointerleave={() => { if (hovered === p.user.id) hovered = null }}
             oncontextmenu={(e) => openMenu(p.user.id, e, e.currentTarget)} onkeydown={(e) => { if (isMenuKey(e)) openMenu(p.user.id, e, e.currentTarget) }}>
             <div class="who">

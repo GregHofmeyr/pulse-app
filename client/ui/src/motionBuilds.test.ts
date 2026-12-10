@@ -431,9 +431,10 @@ describe('day two, batch two (#845)', () => {
   it('switching what a pane shows settles in from a little faded (CSS, no markup), off when streaming or unfocused', () => {
     const css = readFileSync(resolve(__dirname, 'app.css'), 'utf8')
     expect(css).toContain('@keyframes view-in { from { opacity: .35; } }')
-    expect(css).toContain(':where(main.panel.content, .right-view, .modal .content) > :where(*:not(.modal-close)) { animation: view-in var(--dur-fast) var(--ease); }')
+    expect(css).toContain(':where(main.panel.content, .right-view, .modal .content) > :where(*:not(.modal-close)), :where(.panel.side) > :where(.list) { animation: view-in var(--dur-fast) var(--ease); }')
     // not one that finished: focus coming back mustn't replay it (review)
-    expect(css).toContain(':where(.streaming, .unfocused) :where(main.panel.content, .right-view, .modal .content) > :where(*:not(.entered)) { animation: none; }')
+    expect(css).toContain(':where(.streaming, .unfocused) :where(main.panel.content, .right-view, .modal .content, .panel.side) > :where(*:not(.entered)) { animation: none; }')
+    expect(css).toContain('@media (prefers-reduced-motion: reduce) { :where(main.panel.content, .right-view, .modal .content, .panel.side) > :where(*) { animation: none; } }')
     expect(css).toContain('.leaving, .leaving * { animation: none !important; }')
     expect(readFileSync(resolve(__dirname, 'lib/entrances.ts'), 'utf8')).toContain("'view-in'")
   })
@@ -471,5 +472,26 @@ describe('day two, batch four (#845)', () => {
   it('search results settle in; servers you join or leave open or close their place in the rail', () => {
     expect(src('SearchResults')).toContain('<button type="button" class="result fade-in"')
     expect(readFileSync(resolve(__dirname, 'routes/Shell.svelte'), 'utf8')).toContain('<button class="tab" in:rise out:rise data-server={s.id}')
+  })
+})
+
+describe('the last of the motion (#853, #854, #855)', () => {
+  it('opening or closing the edit box eases the message body\'s height', () => {
+    expect(src('MessageItem')).toContain('tweenHeightOn(() => bodyEl, () => editing)')
+    expect(src('MessageItem')).toContain('<div class="body" bind:this={bodyEl}>')
+  })
+  it('conversations and people glide to their new places, not while dragging, not across servers', () => {
+    expect(src('ConversationList')).toContain("glideOn(() => listEl, () => order, '.row', 'data-conv', { off: () => lifted })")
+    expect(src('MemberList')).toContain("glideOn(() => listEl, () => order, '.row', 'data-member', { scope: () => serverId })")
+    expect(src('MemberList')).toContain('data-member={m.user.id}')
+    expect(src('PeopleBoard')).toContain("glideOn(() => boardEl, () => order, '.card', 'data-person')")
+  })
+  it('another server\'s channels settle in; the app and sign-in settle in once, with nothing left on the tree', () => {
+    expect(src('ChannelList')).toContain('fadeOn(() => listEl, () => serverId)')
+    const shell = readFileSync(resolve(__dirname, 'routes/Shell.svelte'), 'utf8')
+    const login = readFileSync(resolve(__dirname, 'routes/Login.svelte'), 'utf8')
+    expect(shell).toContain('<div class="app" {@attach settleIn}>')
+    expect(login).toContain('<main data-tauri-drag-region {@attach settleIn}>')
+    expect(shell).not.toMatch(/<div class="app"[^>]*fade-in/)
   })
 })

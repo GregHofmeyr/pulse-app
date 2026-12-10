@@ -74,6 +74,7 @@
   import type { Pending } from '../lib/state'
   import { sharePhrase } from '../lib/stageShare'
   import { rise } from '../lib/motion'
+  import { tweenHeightOn } from '../lib/motionOn.svelte'
 
   let {
     message,
@@ -328,6 +329,9 @@
   const time = $derived(new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
 
   let editBox: EmojiBox | undefined = $state()
+  // opening or closing the edit box eases the body's height rather than jumping the rows below (#853)
+  let bodyEl: HTMLElement | undefined = $state()
+  tweenHeightOn(() => bodyEl, () => editing)
   // #460: an open edit with changes holds an update's idle install back (that text lives only in this box)
   const editKey = Symbol('edit')
   $effect(() => {
@@ -461,7 +465,7 @@
         <!-- the author menu is a pointer shortcut; the keyboard route is ContextMenu / Shift+F10 on the avatar or name -->
         <span class="author" role="presentation" oncontextmenu={(e) => openAuthorMenu(e, e.currentTarget)} onkeydown={authorKey}><Avatar id={message.author_id ?? ''} {name} size={40} interactive={!!message.author_id} {serverId} hovered={() => rowHover} /></span>
       {/if}
-      <div class="body">
+      <div class="body" bind:this={bodyEl}>
         {#if !grouped || replyTo}<div class="meta"><strong role="presentation" oncontextmenu={(e) => openAuthorMenu(e, e.currentTarget)} onkeydown={authorKey}>{#if message.author_id}<Name userId={message.author_id} {serverId} text={name} />{:else}{name}{/if}</strong>{#if authorTag}<span class="author-tag">author</span>{/if}<span class="time">{time}</span>{#if pin}<span class="pin-mark" data-tip={pinMark}><Icon name="pin" size={14} /></span>{/if}</div>{/if}
         {#if message.deleted}
           <p class="deleted">message deleted</p>

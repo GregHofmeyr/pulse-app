@@ -24,6 +24,7 @@
   import { isMenuKey, menuPoint } from '../lib/participantMenu'
   import type { DmCategory } from '../lib/protocol/DmCategory'
   import { bumpOnRise, hasMotion, markMotion, pillIn, rise } from '../lib/motion'
+  import { glideOn } from '../lib/motionOn.svelte'
 
   let { activeId, onOpen, onNew, onLeft }: {
     activeId: string | null
@@ -50,6 +51,11 @@
   // Your pins and categories (#305): Pinned, then each of your categories (folded open or shut, from its heading;
   // right-click it to rename or delete it), then the rest. Moving a conversation is in its right-click menu.
   const sections = $derived(dmSections(list, app.state.dmLayout))
+  // a conversation that moves (a message bringing it to the top, a layout change from your other device) glides to
+  // its new place rather than jumping (#854); not while one is being dragged, where the drop itself is the move
+  let listEl: HTMLElement | undefined = $state()
+  const order = $derived([...sections.notes, ...sections.pinned, ...sections.categories.flatMap((s) => s.items), ...sections.rest].map((c) => c.channel.id).join(' '))
+  glideOn(() => listEl, () => order, '.row', 'data-conv', { off: () => lifted })
   let layoutError = $state('')
   const report = (f: () => Promise<unknown>) => {
     layoutError = ''
@@ -189,7 +195,7 @@
 
 <button class="btn btn-lg btn-quiet new" onclick={onNew}><Icon name="plus" size={16} /> New message</button>
 
-<div class="list" use:convDrag={{ onDrop: dropped, onLift: (on) => (lifted = on), disabled: !canDrag }}>
+<div class="list" bind:this={listEl} use:convDrag={{ onDrop: dropped, onLift: (on) => (lifted = on), disabled: !canDrag }}>
   {#if !hasNotes}
     <button class="row" onclick={openNotes}>
       {@render notesPicture()}

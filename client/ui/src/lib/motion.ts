@@ -626,3 +626,35 @@ export function settleThenGrow(el: HTMLElement, from: Box | null | undefined): v
   }
   requestAnimationFrame(step)
 }
+
+const tweening = new WeakMap<HTMLElement, Animation>()
+
+/** `el` changed height in one go (a message's text swapped for its edit box, and back): it opens or closes from the
+ *  height it had (`from`, measured before the change) to the one it has now, clipped meanwhile so nothing spills over
+ *  the row below (#853). The list's bottom pinning follows each frame (it watches the rows' sizes). A run already
+ *  going is cut short first, from where it had got to. */
+export function tweenHeight(el: HTMLElement | null | undefined, from: number): void {
+  if (!el || !mayMove(el) || !from) return
+  const running = tweening.get(el)
+  if (running) {
+    running.cancel()
+    tweening.delete(el)
+  }
+  const to = el.offsetHeight
+  if (Math.abs(to - from) < 2) return
+  const a = el.animate([{ height: `${from}px`, overflow: 'clip' }, { height: `${to}px`, overflow: 'clip' }], { duration: DUR_SLIDE, easing: EASE })
+  tweening.set(el, a)
+  const done = () => {
+    if (tweening.get(el) === a) tweening.delete(el)
+  }
+  a.onfinish = done
+  a.oncancel = done
+}
+
+/** A whole screen arriving in one go (boot or sign-in into the app, sign-out back to the sign-in page): it settles in
+ *  from a little faded rather than cutting (#855). An attachment, played once on mount by the Web Animations API, so
+ *  nothing lingers on the tree afterwards (no will-change on a whole shell). */
+export function settleIn(el: HTMLElement): void {
+  if (!mayMove(el)) return
+  el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 140, easing: EASE })
+}
