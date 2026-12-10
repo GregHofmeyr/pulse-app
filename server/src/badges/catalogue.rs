@@ -695,9 +695,9 @@ pub static HAND_GIVEN: &[Def] = &[
     },
 ];
 
-/// Badges taken out of the catalogue: Podium Prophet (F1) and Squad Win (Deadlock), benched with their features. The
-/// rows of whoever earned them stay in `user_badges` (and their counters in `badge_stats`) so they can come back, but a
-/// key [`find`] doesn't know is never shown, counted or showcased. Never reuse one of these keys for another badge.
+/// Badges taken out of the catalogue: Podium Prophet (F1) and Squad Win (Deadlock), benched with their features. Their
+/// rows were dropped in migration 0093 (#808); a key [`find`] doesn't know is never shown, counted or showcased anyway.
+/// Never reuse one of these keys for another badge.
 pub const RETIRED: &[&str] = &["podium_prophet", "squad_win"];
 
 /// The definition of `key`, earnable or hand-given.
