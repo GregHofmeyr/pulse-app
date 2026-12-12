@@ -36,8 +36,45 @@ import { planPrefs } from './planPrefs.svelte'
 // The reducer (state.ts) is pure and never mutates: hold its output as-is (`$state.raw`) instead
 // of deep-proxying it. Reassigning `app.state` is the only way to change it, and the only way that
 // re-renders; unchanged slices keep their identity, so deriveds over them stop there.
+//
+// Each top-level slice is its own signal: assigning a new state writes only the slices whose identity changed, so a
+// Typing event wakes what reads `typing`, not every message, name and avatar that reads `people` or `channels`.
+// `app.state` is a stable read-only view whose getters read those signals (spreading it copies the current slices, so
+// the reducer can still be handed `app.state`).
+class Slice<T> {
+  v = $state.raw() as T
+  constructor(v: T) {
+    this.v = v
+  }
+}
+const OPTIONAL_KEYS = ['shown', 'trimmable'] as const
 class AppStore {
-  state = $state.raw<AppState>(emptyState())
+  #slices = new Map<string, Slice<unknown>>()
+  #view = {} as AppState
+  constructor() {
+    const init = emptyState() as unknown as Record<string, unknown>
+    for (const k of [...Object.keys(init), ...OPTIONAL_KEYS]) this.#slice(k, init[k])
+  }
+  get state(): AppState {
+    return this.#view
+  }
+  set state(next: AppState) {
+    if (next === this.#view) return
+    const n = next as unknown as Record<string, unknown>
+    for (const [k, s] of this.#slices) if (s.v !== n[k]) s.v = n[k]
+    for (const k in n) {
+      if (this.#slices.has(k)) continue
+      // a key missing from emptyState(): a bug (what read it before now won't wake), so tests fail on it; shipped, it
+      // still gets a slice rather than being dropped
+      if (import.meta.env.DEV) throw new Error(`AppStore: unknown state key ${k} (add it to emptyState or OPTIONAL_KEYS)`)
+      this.#slice(k, n[k])
+    }
+  }
+  #slice(k: string, v: unknown) {
+    const s = new Slice<unknown>(v)
+    this.#slices.set(k, s)
+    Object.defineProperty(this.#view, k, { get: () => s.v, set: (x) => (s.v = x), enumerable: true, configurable: true })
+  }
   /** When the last connection state arrived (ms): the start of a "retrying in Ns" countdown. */
   connAt = $state(0)
 }
