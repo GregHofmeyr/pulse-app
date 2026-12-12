@@ -287,6 +287,8 @@ export const api = {
     invoke<User>('register', { serverUrl, inviteCode, username, password, website }),
   /** The `pulse://invite/<code>` link that started the app, once (#476). */
   takeInviteLink: () => invoke<string | null>('take_invite_link'),
+  /** The `pulse://build/<channel>/<message>` link that started the app, once, as `<channel>/<message>` (#621). */
+  takeBuildLink: () => invoke<string | null>('take_build_link'),
   restoreSession: () => invoke<Restored>('restore_session'),
   logout: () => invoke<void>('logout'),
   /** Sign out every other device of this account; resolves to how many were signed out. */

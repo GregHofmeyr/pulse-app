@@ -138,6 +138,7 @@ macro_rules! app_commands {
     ($then:ident) => {
         $then! {
             invite_links::take_invite_link,
+            invite_links::take_build_link,
             commands::login,
             commands::login_mfa,
             commands::cancel_login,
@@ -525,11 +526,13 @@ pub fn run() {
         Box::new(app_commands!(handler_of));
     builder
         .plugin(tauri_plugin_dialog::init())
-        // `pulse://invite/<code>` links (#476); a second launch's link arrives through single-instance
+        // `pulse://invite/<code>` (#476) and `pulse://build/<channel>/<message>` (#621) links; a second launch's link arrives
+        // through single-instance
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
             use tauri::Manager;
             app.manage(invite_links::Pending::default());
+            app.manage(invite_links::PendingBuild::default());
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
                 // the installed app answers `pulse://` for this user; a dev build leaves the registration alone. A few

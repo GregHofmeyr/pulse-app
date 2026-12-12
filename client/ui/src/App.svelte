@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import { startInviteLinks } from './lib/inviteLinks.svelte'
+  import { startBuildLinks } from './lib/buildLinks.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { api, errorText } from './lib/tauri'
   import { app, resetState, startListening } from './lib/store.svelte'
@@ -95,8 +96,10 @@
       const unlistenSounds = startSoundboardListening()
       const unlistenSteam = startSteamListening()
       const invites = startInviteLinks().catch(() => () => {})
+      const builds = startBuildLinks().catch(() => () => {})
       off = () => {
         void invites.then((f) => f())
+        void builds.then((f) => f())
         unlisten()
         unlistenVoice()
         unlistenUpdates()

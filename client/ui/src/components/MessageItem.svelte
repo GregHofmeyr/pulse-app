@@ -41,6 +41,8 @@
   import PlanCard from './PlanCard.svelte'
   import GameInviteCard from './GameInviteCard.svelte'
   import ServerInviteCard from './ServerInviteCard.svelte'
+  import BuildLinkCard from './BuildLinkCard.svelte'
+  import { buildLinksIn } from '../lib/buildLinks'
   import { inviteCodesIn } from '../lib/serverInvites'
   import { loadServerOrigin, serverOrigin } from '../lib/invitePreviews.svelte'
   import PlanComposer from './PlanComposer.svelte'
@@ -319,6 +321,8 @@
     if (mayHaveInvites) loadServerOrigin()
   })
   const inviteCodes = $derived(mayHaveInvites ? inviteCodesIn(message.content, serverOrigin.origin) : [])
+  // build links (#621) show as build cards
+  const buildRefs = $derived(!pending && !message.deleted && message.content.includes('pulse://build/') ? buildLinksIn(message.content) : [])
   const embeds = $derived(!pending && !message.deleted && previews.show ? (message.embeds ?? []).filter((e) => !gifIdOf(e.url) && !inviteCodesIn(e.url, serverOrigin.origin).length) : [])
   // GIFs (#58): a picked one, or the GIPHY links in the text; a message that is only the link shows only the GIF
   // a pasted link's GIF is a link preview: it follows "Show link previews" (a picked GIF always shows); one GIPHY
@@ -509,6 +513,7 @@
         {/if}
         <!-- a preview that arrives after its message opens its height (local: not as history loads with it) -->
         {#each inviteCodes as c (c)}<div class="embed-slot" in:rise><ServerInviteCard code={c} /></div>{/each}
+        {#each buildRefs as b (`${b.channelId}/${b.messageId}`)}<div class="embed-slot" in:rise><BuildLinkCard build={b} /></div>{/each}
         {#each embeds as e (e.url)}<div class="embed-slot" in:rise><LinkEmbed embed={e} messageId={message.id} channelId={message.channel_id} mine={mine && !archived} onError={showError} /></div>{/each}
         {#if !pending}<ReactionRow {message} {meId} {nameOf} onError={showError} />{/if}
         {#if inlineError.text}<p class="error-text" in:rise out:rise role="alert">{inlineError.text}</p>{/if}
