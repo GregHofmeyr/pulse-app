@@ -41,7 +41,7 @@ pub fn code_in(url: &str) -> Option<String> {
 /// announced.
 pub fn opened(app: &AppHandle, urls: impl IntoIterator<Item = String>) {
     let urls: Vec<String> = urls.into_iter().collect();
-    if let Some(build) = urls.iter().filter_map(|u| build_in(u)).last() {
+    if let Some(build) = urls.iter().rev().find_map(|u| build_in(u)) {
         tracing::info!("build link opened");
         if let Some(p) = app.try_state::<PendingBuild>() {
             *p.0.lock().unwrap() = Some(build.clone());
@@ -49,7 +49,7 @@ pub fn opened(app: &AppHandle, urls: impl IntoIterator<Item = String>) {
         let _ = app.emit_to("main", "build-link", build);
         crate::bring_to_front(app);
     }
-    let Some(code) = urls.iter().filter_map(|u| code_in(u)).last() else {
+    let Some(code) = urls.iter().rev().find_map(|u| code_in(u)) else {
         return;
     };
     tracing::info!("invite link opened");
