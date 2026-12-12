@@ -53,7 +53,7 @@
       <span class="dot"></span>
       <strong>You're live</strong>
       {#if live.reconnecting}<span class="pill" role="status" data-tip="The connection dropped: your share goes out again as soon as it's back">Reconnecting…</span>{/if}
-      <span class="meta">{live.res}p{live.fps}{#if sound}{' · '}<span data-tip={stream.sound?.tier === 'lastResort' && live.audio ? LAST_RESORT_TIP : undefined}>{sound}</span>{/if}</span>
+      <span class="meta" class:video-label={tile}>{live.res}p{live.fps}{#if sound}{' · '}<span data-tip={stream.sound?.tier === 'lastResort' && live.audio ? LAST_RESORT_TIP : undefined}>{sound}</span>{/if}</span>
       <span class="spacer"></span>
       {#if !hidden}<button type="button" class="btn btn-secondary ghost" data-own-full aria-label="Open your stream in full view" data-tip="Check what you're sending, larger or full screen" onclick={openFull}>Full view</button>{/if}
       <button type="button" class="btn btn-secondary ghost" data-hide-preview data-tip={tile ? 'Take your stream off your grid. It keeps going for everyone watching' : undefined} onclick={toggleHidden}>{hidden ? 'Show preview' : 'Hide preview'}</button>
@@ -129,5 +129,7 @@
   .tile .warn { font-size: 12px; }
   /* over the video: white, and shorter to fit the bars */
   .tile .ghost { color: var(--on-video); border-color: var(--island-line); height: 26px; }
-  .tile .meta { color: var(--island-text-2); }
+  /* over a bright picture the gradient alone left it faint (#826): on video it's a chip like a clip's duration
+     (app.css .video-label), still hoverable for the sound's tip */
+  .tile .meta { color: var(--on-video); pointer-events: auto; }
 </style>

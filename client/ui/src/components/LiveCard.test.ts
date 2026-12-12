@@ -49,6 +49,21 @@ describe('LiveCard sound', () => {
     expect(meta()).toBe('720p60 · Sound: everything except Pulse and Discord')
   })
 
+  it('over_video_the_quality_is_a_chip_you_can_read_and_hover', () => {
+    stream.live = live()
+    stream.sound = status({})
+    c = mount(LiveCard, { target: document.body, props: { channelId: 'V1', serverId: null, tile: true } })
+    flushSync()
+    // #826: a chip on the video (app.css .video-label), not faint text on the gradient
+    expect(document.querySelector('.meta')!.classList.contains('video-label')).toBe(true)
+  })
+
+  it('on_the_card_the_quality_stays_plain_text', () => {
+    stream.live = live()
+    open()
+    expect(document.querySelector('.meta')!.classList.contains('video-label')).toBe(false)
+  })
+
   it('says_when_the_last_resort_is_in_use', () => {
     stream.live = live()
     stream.sound = status({ tier: 'lastResort', app: null })
