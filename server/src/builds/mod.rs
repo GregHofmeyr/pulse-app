@@ -30,7 +30,7 @@ const _: () = assert!(NOTES_MAX == crate::messages::MAX_LEN);
 /// `builds` columns as [`attach`] reads them, with the thumbnail's size from `media`.
 pub(crate) const ROW_COLS: &str = "b.message_id, b.title, b.title_auto, b.game_id, b.game_guessed, b.link_url, \
      b.link_title, b.link_thumb, t.width, t.height, b.link_provider, b.link_provider_id, b.notes, b.quick_drop, \
-     b.updated_at, b.archived_at, b.archived_by";
+     b.updated_at, b.archived_at, b.archived_by, b.cover_id";
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct BuildRow {
@@ -51,6 +51,7 @@ pub(crate) struct BuildRow {
     pub updated_at: Option<String>,
     pub archived_at: Option<String>,
     pub archived_by: Option<String>,
+    pub cover_id: Option<String>,
 }
 
 impl BuildRow {
@@ -100,6 +101,11 @@ impl BuildRow {
             last_reply_id: thread.as_ref().and_then(|t| t.last_reply_id),
             replies_seen: thread.and_then(|t| t.replies_seen),
             favourite,
+            cover: self
+                .cover_id
+                .map(|a| a.parse())
+                .transpose()
+                .map_err(anyhow::Error::from)?,
         })
     }
 }

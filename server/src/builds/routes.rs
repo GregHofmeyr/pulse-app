@@ -4,9 +4,9 @@ use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use pulse_protocol::gateway::Event;
-use pulse_protocol::ids::{ChannelId, GameId, MessageId, UserId};
+use pulse_protocol::ids::{AttachmentId, ChannelId, GameId, MessageId, UserId};
 use pulse_protocol::rest::{AttachmentKind, Channel, ChannelKind, CreateBuildRequest, Message};
-use pulse_protocol::rest::{BuildGameEdit, BuildSort, UpdateBuildRequest};
+use pulse_protocol::rest::{BuildCoverEdit, BuildGameEdit, BuildSort, UpdateBuildRequest};
 use serde::Deserialize;
 
 use super::{
@@ -127,6 +127,7 @@ async fn create(
     let link = req.link_url.as_deref().map(clean_link).transpose()?;
     let notes = clean_notes(req.notes.as_deref())?;
     let game = checked_game(&s, &ch, req.game_id).await?;
+    let cover = cover_at(&req.attachments, req.cover)?;
     let mut shots = claim_shots(&s, me, channel, &req.attachments).await?;
     let (title, title_auto) = match (typed, &link) {
         (Some(t), _) => (t, false),
@@ -167,8 +168,8 @@ async fn create(
     .execute(&mut *tx)
     .await?;
     sqlx::query(
-        "INSERT INTO builds (message_id, channel_id, title, title_auto, game_id, link_url, notes, quick_drop)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO builds (message_id, channel_id, title, title_auto, game_id, link_url, notes, quick_drop, cover_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(id.to_string())
     .bind(channel.to_string())
@@ -178,6 +179,7 @@ async fn create(
     .bind(&link)
     .bind(&notes)
     .bind(quick_drop)
+    .bind(cover.map(|a| a.to_string()))
     .execute(&mut *tx)
     .await?;
     crate::attachments::bind(&mut tx, me, id, &req.attachments, &mut shots).await?;
@@ -461,6 +463,12 @@ async fn edit(
     if req.attachments.len() > MAX_SCREENSHOTS {
         return Err(bad("Up to 10 screenshots."));
     }
+    // its picture: as asked, else the one it has while that screenshot stays (an older client's edit)
+    let cover = match req.cover {
+        Some(BuildCoverEdit::Default) => None,
+        Some(BuildCoverEdit::Shot(i)) => cover_at(&req.attachments, Some(i))?,
+        None => build.cover.filter(|c| req.attachments.contains(c)),
+    };
     claim_shots(&s, me, ch.id, &new).await?;
     let old_link = build.link.as_ref().map(|l| l.url.as_str());
     let link_changed = link.as_deref() != old_link;
@@ -521,6 +529,11 @@ async fn edit(
         .await?;
     let gone =
         crate::attachments::set_message_files(&mut tx, me, id, &req.attachments, &new).await?;
+    sqlx::query("UPDATE builds SET cover_id = ? WHERE message_id = ?")
+        .bind(cover.map(|a| a.to_string()))
+        .bind(id.to_string())
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     // Events carry nobody's comment seen point; the answer carries mine.
     if let Some(message) = load(&s.db, None, id).await? {
@@ -535,6 +548,17 @@ async fn edit(
     }
     let msg = load(&s.db, Some(me), id).await?.ok_or(AppError::NotFound)?;
     Ok(Json(msg))
+}
+
+/// The screenshot at place `i` of `shots`, as a build's picture (#644).
+fn cover_at(shots: &[AttachmentId], i: Option<u32>) -> AppResult<Option<AttachmentId>> {
+    i.map(|i| {
+        shots
+            .get(i as usize)
+            .copied()
+            .ok_or_else(|| bad("Its thumbnail must be one of its screenshots."))
+    })
+    .transpose()
 }
 
 /// The most builds one search answers.

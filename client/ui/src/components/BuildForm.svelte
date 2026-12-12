@@ -2,7 +2,9 @@
   // A build's full form (#618, spec §4.3), for a new build ("Add details") and for Edit: Title (required), Game (the
   // registry, or "+ Use 'X' as a new game"), Build link, Screenshots (paste, drop or pick; drag or the arrows to
   // reorder; × to remove; at most 10) and Notes. An image pasted anywhere on the form, even while typing in Notes, goes
-  // to Screenshots; pasted text stays text. "Mark as sorted" ends a quick drop that has no game or notes.
+  // to Screenshots; pasted text stays text. "Mark as sorted" ends a quick drop that has no game or notes. A screenshot's
+  // image button makes it the build's thumbnail (#644); pressed again (or the screenshot removed), the default is back:
+  // its YouTube video's thumbnail, else its first screenshot.
   import { tick, untrack } from 'svelte'
   import GamePicker from './GamePicker.svelte'
   import Icon from './Icon.svelte'
@@ -48,6 +50,10 @@
     ...(editing ? buildShots(editing).map((a): Shot => ({ key: `id:${a.id}`, kind: 'kept', attachment: a, url: null })) : []),
     ...(start?.files ?? []).map((f): Shot => ({ key: `staged:${f.id}`, kind: 'staged', file: f })),
   ])
+  // the screenshot picked as its thumbnail (#644), by key; none (or one since removed): the default
+  let coverKey = $state<string | null>(editing?.build?.cover ? `id:${editing.build.cover}` : null)
+  const coverAt = $derived(coverKey ? shots.findIndex((s) => s.key === coverKey) : -1)
+  const videoLink = $derived(/^https?:\/\/([a-z0-9-]+\.)*(youtube\.com|youtu\.be)\//i.test(link.trim()))
   let shotsNote = $state('')
   let busy = $state(false)
   let error = $state('')
@@ -170,8 +176,8 @@
     const fields = { title: title.trim(), game_id: game, link_url: link.trim() || null, notes: notes.trim() || null, attachments: [] as string[] }
     try {
       const m = editing
-        ? await api.updateBuild(editing.id, channelId, { ...fields, game: gameEdit(), mark_sorted: offerSorted && sorted }, shots.map((s) => s.key))
-        : await api.createBuild(channelId, { ...fields, nonce }, shots.map((s) => (s.kind === 'staged' ? s.file.id : '')).filter(Boolean))
+        ? await api.updateBuild(editing.id, channelId, { ...fields, game: gameEdit(), mark_sorted: offerSorted && sorted, cover: coverAt >= 0 ? { shot: coverAt } : 'default' }, shots.map((s) => s.key))
+        : await api.createBuild(channelId, { ...fields, nonce, ...(coverAt >= 0 ? { cover: coverAt } : {}) }, shots.map((s) => (s.kind === 'staged' ? s.file.id : '')).filter(Boolean))
       onSaved(m)
       onClose()
     } catch (e) {
@@ -219,14 +225,17 @@
       <input class="input" type="url" aria-label="Build link" placeholder="A video or a build planner (optional)" maxlength={BUILD_LIMITS.linkChars} bind:value={link} disabled={busy} />
     </label>
     <div class="field">
-      <span class="label settings-label">Screenshots <InfoTip inline label="About screenshots" tip="Paste, drop or pick them. Drag to reorder." /></span>
+      <span class="label settings-label">Screenshots <InfoTip inline label="About screenshots" tip="Paste, drop or pick them. Drag to reorder. The image button makes one the build's thumbnail." /></span>
       <ul class="shots">
         {#each shots as s, i (s.key)}
-          <li draggable="true" in:pillIn out:pillIn class:dragging={dragging === i} ondragstart={(e) => { dragging = i; e.dataTransfer?.setData('text/plain', s.key) }}
+          <li draggable="true" in:pillIn out:pillIn class:dragging={dragging === i} class:cover={coverAt === i} ondragstart={(e) => { dragging = i; e.dataTransfer?.setData('text/plain', s.key) }}
             ondragover={(e) => dragOver(e, i)} ondragend={() => (dragging = null)}>
-            <span class="pic">{#if shotSrc(s)}<img src={shotSrc(s)} alt="" draggable="false" />{/if}</span>
+            <span class="pic">{#if shotSrc(s)}<img src={shotSrc(s)} alt="" draggable="false" />{/if}{#if coverAt === i}<span class="cover-tag">Thumbnail</span>{/if}</span>
             <span class="name">{shotName(s)}</span>
             <span class="tools">
+              <button type="button" class="icon-btn icon-btn-sm thumb-pick" aria-pressed={coverAt === i} aria-label="Use as thumbnail: {shotName(s)}"
+                data-tip={coverAt === i ? (videoLink ? "Use the video's thumbnail" : 'Use the default thumbnail') : 'Use as thumbnail'}
+                onclick={() => (coverKey = coverAt === i ? null : s.key)}><Icon name="image" size={16} /></button>
               <button type="button" class="icon-btn icon-btn-sm" aria-label="Move earlier: {shotName(s)}" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="chevronLeft" size={16} /></button>
               <button type="button" class="icon-btn icon-btn-sm" aria-label="Move later: {shotName(s)}" disabled={i === shots.length - 1} onclick={() => move(i, 1)}><Icon name="chevronRight" size={16} /></button>
               <button type="button" class="icon-btn icon-btn-sm" aria-label="Remove {shotName(s)}" onclick={() => remove(i)}><Icon name="x" size={16} /></button>
@@ -238,6 +247,7 @@
         {/if}
       </ul>
       {#if shotsNote}<p class="shots-note" role="status">{shotsNote}</p>{/if}
+      {#if shots.length && coverAt < 0}<p class="shots-note">Thumbnail: {videoLink ? "the video's" : 'the first screenshot'}.</p>{/if}
     </div>
     <label class="field">
       <span class="label settings-label">Notes</span>
@@ -272,6 +282,10 @@
   .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .name { font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tools { display: flex; justify-content: flex-end; gap: 2px; }
+  .pic { position: relative; }
+  .shots li.cover { border-color: var(--focus-ring); }
+  .cover-tag { position: absolute; left: 4px; top: 4px; padding: 1px 6px; border-radius: var(--radius-xs); font-size: 10px; font-weight: 600; background: var(--accent); color: var(--on-accent); }
+  .thumb-pick[aria-pressed='true'] { color: var(--accent-text); }
   .shots-note { margin: 2px 0 0; font-size: 12px; color: var(--text-2); }
   .guess { margin: 2px 0 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
   .sorted { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }

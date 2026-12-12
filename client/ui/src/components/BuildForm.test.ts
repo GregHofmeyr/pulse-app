@@ -133,6 +133,53 @@ describe('BuildForm', () => {
     expect((calls('update_build')[0][1] as { order: string[] }).order).toEqual(['id:A3', 'id:A2', 'staged:st1'])
   })
 
+  // #644
+  it("a screenshot's image button makes it the thumbnail, by its place when saved", async () => {
+    await form({ build: build({}, { attachments: [1, 2].map(shotAtt) }) })
+    const lis = () => [...document.querySelectorAll<HTMLElement>('.build-form .shots li:not(.add)')]
+    const pick = (i: number) => lis()[i].querySelector<HTMLButtonElement>('button.thumb-pick')!
+    expect(q('.shots-note')!.textContent).toContain("the video's")
+    pick(1).click()
+    flushSync()
+    expect(pick(1).getAttribute('aria-pressed')).toBe('true')
+    expect(lis()[1].querySelector('.cover-tag')).not.toBeNull()
+    // it follows the screenshot as the order changes
+    lis()[1].querySelector<HTMLButtonElement>('button[aria-label^="Move earlier"]')!.click()
+    flushSync()
+    save().click()
+    await flush()
+    const args = calls('update_build')[0][1] as { body: { cover: unknown }; order: string[] }
+    expect(args.order).toEqual(['id:A2', 'id:A1'])
+    expect(args.body.cover).toEqual({ shot: 0 })
+  })
+
+  it('pressed again, or its screenshot removed, the thumbnail is the default', async () => {
+    await form({ build: build({ cover: 'A2' }, { attachments: [1, 2].map(shotAtt) }) })
+    const lis = () => [...document.querySelectorAll<HTMLElement>('.build-form .shots li:not(.add)')]
+    expect(lis()[1].querySelector('button.thumb-pick')!.getAttribute('aria-pressed')).toBe('true')
+    lis()[1].querySelector<HTMLButtonElement>('button[aria-label^="Remove"]')!.click()
+    flushSync()
+    expect(document.querySelector('.build-form .cover-tag')).toBeNull()
+    save().click()
+    await flush()
+    expect((calls('update_build')[0][1] as { body: { cover: unknown } }).body.cover).toBe('default')
+  })
+
+  it("a new build's picked thumbnail goes by its place among the uploads", async () => {
+    await form()
+    typeIn(q<HTMLInputElement>('input[aria-label="Title"]'), 'Fresh')
+    paste(q('textarea[aria-label="Notes"]'), { files: [png()] })
+    await flush()
+    paste(q('textarea[aria-label="Notes"]'), { files: [png()] })
+    await flush()
+    expect(q('.shots-note')!.textContent).toContain('the first screenshot')
+    document.querySelectorAll<HTMLElement>('.build-form .shots li:not(.add)')[1].querySelector<HTMLButtonElement>('button.thumb-pick')!.click()
+    flushSync()
+    save().click()
+    await flush()
+    expect((calls('create_build')[0][1] as { body: { cover?: number } }).body.cover).toBe(1)
+  })
+
   it('an 11th screenshot is refused with a note', async () => {
     await form({ build: build({}, { attachments: Array.from({ length: 10 }, (_, i) => shotAtt(i)) }) })
     expect(shotNames()).toHaveLength(10)
@@ -193,7 +240,7 @@ describe('BuildForm', () => {
     await flush()
     expect(calls('update_build')[0][1]).toEqual({
       messageId: 'M001', channelId: 'B1',
-      body: { title: 'Raven bunny v2', game_id: 'G1', game: { set: 'G1' }, link_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', notes: 'Max crit', attachments: [], mark_sorted: false },
+      body: { title: 'Raven bunny v2', game_id: 'G1', game: { set: 'G1' }, link_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', notes: 'Max crit', attachments: [], mark_sorted: false, cover: 'default' },
       order: ['id:A1'],
     })
     expect(document.querySelector('.build-form')).toBeNull()

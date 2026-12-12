@@ -1102,6 +1102,93 @@ async fn an_edit_keeps_the_builds_place_in_the_list() {
     assert_eq!(ids, vec![c.id, b.id, a.id]);
 }
 
+/// A build's own thumbnail (#644): a screenshot picked by its place, kept by an edit that doesn't say, cleared with its
+/// screenshot or back to the default; one that isn't among its screenshots is refused.
+#[tokio::test]
+async fn a_build_keeps_the_thumbnail_its_author_picked() {
+    let w = world().await;
+    let a = shot(&w.app, &w.alex.1, w.ch.id).await;
+    let b = shot(&w.app, &w.alex.1, w.ch.id).await;
+    let m = build_ok(
+        &w.app,
+        &w.alex.1,
+        w.ch.id,
+        json!({ "title": "Cover", "attachments": [a, b], "cover": 1 }),
+    )
+    .await;
+    assert_eq!(m.build.as_ref().unwrap().cover, Some(b));
+    // an edit that doesn't say keeps it, by id, wherever it moved
+    let e = edit_ok(
+        &w.app,
+        &w.alex.1,
+        m.id,
+        json!({ "title": "Cover", "attachments": [b, a] }),
+    )
+    .await;
+    assert_eq!(e.build.as_ref().unwrap().cover, Some(b));
+    // picked by its place in the edit
+    let e = edit_ok(
+        &w.app,
+        &w.alex.1,
+        m.id,
+        json!({ "title": "Cover", "attachments": [b, a], "cover": { "shot": 1 } }),
+    )
+    .await;
+    assert_eq!(e.build.as_ref().unwrap().cover, Some(a));
+    // its screenshot removed: back to the default
+    let e = edit_ok(
+        &w.app,
+        &w.alex.1,
+        m.id,
+        json!({ "title": "Cover", "attachments": [b] }),
+    )
+    .await;
+    assert_eq!(e.build.as_ref().unwrap().cover, None);
+    let e = edit_ok(
+        &w.app,
+        &w.alex.1,
+        m.id,
+        json!({ "title": "Cover", "attachments": [b], "cover": { "shot": 0 } }),
+    )
+    .await;
+    assert_eq!(e.build.as_ref().unwrap().cover, Some(b));
+    let e = edit_ok(
+        &w.app,
+        &w.alex.1,
+        m.id,
+        json!({ "title": "Cover", "attachments": [b], "cover": "default" }),
+    )
+    .await;
+    assert_eq!(e.build.as_ref().unwrap().cover, None);
+    // out of range
+    let r = put_build(
+        &w.app,
+        &w.alex.1,
+        m.id,
+        json!({ "title": "Cover", "attachments": [b], "cover": { "shot": 1 } }),
+    )
+    .await;
+    assert_eq!(r.status(), 400);
+    let r = post_build(
+        &w.app,
+        &w.alex.1,
+        w.ch.id,
+        json!({ "title": "Nope", "cover": 0 }),
+    )
+    .await;
+    assert_eq!(r.status(), 400);
+    // others see it too
+    edit_ok(
+        &w.app,
+        &w.alex.1,
+        m.id,
+        json!({ "title": "Cover", "attachments": [b], "cover": { "shot": 0 } }),
+    )
+    .await;
+    let listed = list(&w.app, &w.sam.1, w.ch.id, "").await;
+    assert_eq!(listed[0].build.as_ref().unwrap().cover, Some(b));
+}
+
 #[tokio::test]
 async fn edit_reorders_adds_and_removes_screenshots() {
     let w = world().await;

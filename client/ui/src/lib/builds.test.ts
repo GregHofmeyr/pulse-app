@@ -374,6 +374,10 @@ describe('build helpers', () => {
     expect(buildThumb(build('M1', { link: page }))).toEqual({ kind: 'video', thumb })
     expect(buildThumb(build('M1', { link: { ...(yt as object), thumb: null } as never }))).toEqual({ kind: 'none' })
     expect(buildThumb(build('M1'))).toEqual({ kind: 'none' })
+    // the author's pick wins over the video (#644); one that's gone or expired falls back to the default
+    expect(buildThumb(build('M1', { link: yt, cover: 'A2' }, { attachments: [shot, shot2] }))).toEqual({ kind: 'shot', attachment: shot2 })
+    expect(buildThumb(build('M1', { link: yt, cover: 'A9' }, { attachments: [shot, shot2] }))).toEqual({ kind: 'video', thumb })
+    expect(buildThumb(build('M1', { cover: 'A0' }, { attachments: [gone, shot] }))).toEqual({ kind: 'shot', attachment: shot })
   })
 })
 

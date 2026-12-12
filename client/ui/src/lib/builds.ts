@@ -111,12 +111,14 @@ export function matchesBuildFilter(m: Message, f: BuildFilter): boolean {
 export const isQuickDrop = (m: Message): boolean => !!m.build?.quick_drop
 export const isArchived = (m: Message): boolean => !!m.build?.archived_at
 
-/** What a build shows as its picture: its YouTube video's thumbnail, else the first screenshot, else another link's
- *  preview image, else a plain tile. */
+/** What a build shows as its picture: the screenshot its author picked (#644), else its YouTube video's thumbnail,
+ *  else the first screenshot, else another link's preview image, else a plain tile. */
 export type BuildThumb = { kind: 'shot'; attachment: Attachment } | { kind: 'video'; thumb: EmbedThumb } | { kind: 'none' }
 
 export function buildThumb(m: Message): BuildThumb {
   const link = m.build?.link
+  const cover = m.build?.cover && m.attachments?.find((a) => a.id === m.build!.cover && a.kind === 'image' && !a.expired)
+  if (cover) return { kind: 'shot', attachment: cover }
   if (link?.provider === 'youtube' && link.thumb) return { kind: 'video', thumb: link.thumb }
   const shot = m.attachments?.find((a) => a.kind === 'image' && !a.expired)
   if (shot) return { kind: 'shot', attachment: shot }

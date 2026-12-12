@@ -3323,6 +3323,11 @@ pub struct Build {
     #[serde(default)]
     #[ts(as = "Option<bool>", optional)]
     pub favourite: bool,
+    /// The screenshot its author picked as its picture (#644); absent: the default (its YouTube video's thumbnail,
+    /// else its first screenshot).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cover: Option<AttachmentId>,
 }
 
 /// A build's link, with what the server fetched of its page (absent until it lands, or when it couldn't be fetched).
@@ -3352,6 +3357,20 @@ pub struct CreateBuildRequest {
     pub attachments: Vec<AttachmentId>,
     #[serde(default)]
     pub nonce: Option<String>,
+    /// Its picture (#644): the screenshot at this place in `attachments`; absent, the default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cover: Option<u32>,
+}
+
+/// What a build edit does to its picture (#644).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum BuildCoverEdit {
+    /// The default: its YouTube video's thumbnail, else its first screenshot.
+    Default,
+    /// The screenshot at this place in the edit's `attachments`.
+    Shot(u32),
 }
 
 /// What a build edit does to its game (#618).
@@ -3388,6 +3407,10 @@ pub struct UpdateBuildRequest {
     /// End its quick drop with no game or notes ("Mark as sorted").
     #[serde(default)]
     pub mark_sorted: bool,
+    /// Its picture (#644); absent (an older client), it keeps the one it has while that screenshot stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cover: Option<BuildCoverEdit>,
 }
 
 /// `PUT /builds/{message_id}/archived`: archive or restore one build.

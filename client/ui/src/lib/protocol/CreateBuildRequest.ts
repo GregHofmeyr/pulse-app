@@ -9,4 +9,8 @@ export type CreateBuildRequest = { title: string | null, game_id: GameId | null,
 /**
  * Uploaded screenshots (images only), in order; at most 10.
  */
-attachments: Array<AttachmentId>, nonce: string | null, };
+attachments: Array<AttachmentId>, nonce: string | null, 
+/**
+ * Its picture (#644): the screenshot at this place in `attachments`; absent, the default.
+ */
+cover?: number, };
