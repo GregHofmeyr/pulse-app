@@ -2517,8 +2517,9 @@ impl VoiceManager {
                             if !controls.lock().unwrap().playout_on() || !connected {
                                 continue;
                             }
-                            // still stalled: the further resubscribes, as their back-off allows
-                            for (track, publication) in stalls.all() {
+                            // still stalled: the further resubscribes, as their back-off allows (none
+                            // while they settle after a reconnect or deafen toggle, #799)
+                            for (track, publication) in stalls.resubscribable(now) {
                                 if !publication.is_muted() && resubscribes.allow(&track, connected, now) {
                                     tracing::warn!(%track, "voice: resubscribing a stalled track again (#217)");
                                     resubscribed.fetch_add(1, Ordering::Relaxed);

@@ -26,6 +26,9 @@ pub const HEAL_EVERY: Duration = Duration::from_secs(10 * 60);
 pub const PROBE_WINDOW: Duration = Duration::from_secs(2);
 /// The wait before a stalled track whose packets didn't qualify is counted again.
 pub const PROBE_AGAIN: Duration = Duration::from_secs(5);
+/// After a reconnect or a deafen toggle, the wait before stalled tracks are resubscribed again:
+/// they are still resuming, and a resubscribe then only restarts them (#799).
+pub const SETTLE: Duration = Duration::from_secs(5);
 /// Packets per second that mean the peer is talking. Opus DTX sends ~2.5/s while someone is
 /// silent, speech 50/s: a stall during silence isn't heard, so it waits until they talk.
 pub const MIN_PPS: f64 = 10.0;
@@ -101,12 +104,15 @@ struct Stall<T> {
 /// publication.
 pub struct Stalls<T> {
     map: HashMap<String, Stall<T>>,
+    /// No resubscribes before then: the tracks are resuming after a restart (#799).
+    settle_until: Option<Instant>,
 }
 
 impl<T> Default for Stalls<T> {
     fn default() -> Self {
         Stalls {
             map: HashMap::new(),
+            settle_until: None,
         }
     }
 }
@@ -151,8 +157,10 @@ impl<T: Clone> Stalls<T> {
 
     /// Deafened or undeafened at `now`: a paused track stalls on purpose, so every stall is timed
     /// afresh from here (one still stalled once resumed is healed `after` that). A receive task
-    /// reports a stall once, so the entries are kept rather than dropped.
+    /// reports a stall once, so the entries are kept rather than dropped. They aren't resubscribed
+    /// for [`SETTLE`] (#799).
     pub fn restart(&mut self, now: Instant) {
+        self.settle_until = Some(now + SETTLE);
         for s in self.map.values_mut() {
             s.since = now;
             s.next_probe = now;
@@ -161,8 +169,12 @@ impl<T: Clone> Stalls<T> {
         }
     }
 
-    /// The stalled tracks (SID, publication), for driving resubscribes while they stay stalled.
-    pub fn all(&self) -> Vec<(String, T)> {
+    /// The stalled tracks (SID, publication), for driving resubscribes while they stay stalled; none
+    /// while they settle after a restart (#799).
+    pub fn resubscribable(&self, now: Instant) -> Vec<(String, T)> {
+        if self.settle_until.is_some_and(|t| now < t) {
+            return Vec::new();
+        }
         self.map
             .iter()
             .map(|(k, s)| (k.clone(), s.item.clone()))
@@ -425,6 +437,26 @@ mod tests {
         s.restart(undeafened);
         assert!(s.due(undeafened + AFTER / 2, AFTER).is_empty());
         assert_eq!(s.due(undeafened + AFTER, AFTER).len(), 1);
+    }
+
+    /// Right after a reconnect (or a deafen toggle) the stalled tracks are resuming: none is
+    /// resubscribed again until they've had [`SETTLE`] to (#799).
+    #[test]
+    fn stalled_tracks_settle_after_a_restart_before_resubscribing() {
+        let t0 = Instant::now();
+        let mut s = Stalls::<u8>::default();
+        s.stalled("TR_a", "sam", 1, t0);
+        assert_eq!(s.resubscribable(t0), vec![("TR_a".into(), 1)]);
+        let back = t0 + Duration::from_secs(20);
+        s.restart(back);
+        assert!(s.resubscribable(back).is_empty());
+        assert!(s.resubscribable(back + SETTLE / 2).is_empty());
+        assert_eq!(s.resubscribable(back + SETTLE), vec![("TR_a".into(), 1)]);
+        // a new stall reported meanwhile still gets its first resubscribe from its own report;
+        // the tick's further ones wait the same
+        s.restart(back + SETTLE);
+        s.stalled("TR_b", "kim", 2, back + SETTLE);
+        assert!(s.resubscribable(back + SETTLE).is_empty());
     }
 
     const EVERY: Duration = HEAL_EVERY;
