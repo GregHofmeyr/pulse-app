@@ -29,6 +29,7 @@
   import InviteDialog from '../components/InviteDialog.svelte'
   import ServerActionDialog from '../components/ServerActionDialog.svelte'
   import InviteLinkDialog from '../components/InviteLinkDialog.svelte'
+  import BuildLinkDenied from '../components/BuildLinkDenied.svelte'
   import { inviteLinks } from '../lib/inviteLinks.svelte'
   import { requestCreateCategory } from '../lib/categoryUi.svelte'
   import { clickOutside, containsOwned, modal, narrowerThan } from '../lib/actions'
@@ -1034,6 +1035,8 @@
 {#if ui.serverAction}<ServerActionDialog action={ui.serverAction} onClose={() => (ui.serverAction = null)} />{/if}
 {#if ui.blockAsk}{#key ui.blockAsk}<BlockDialog userId={ui.blockAsk} onClose={() => (ui.blockAsk = null)} />{/key}{/if}
 {#if inviteLinks.code}{#key inviteLinks.code}<InviteLinkDialog code={inviteLinks.code} onClose={() => (inviteLinks.code = null)} />{/key}{/if}
+<!-- a build's link (#621): opens its page, or says it's in a server you're not in -->
+<BuildLinkDenied />
 {#if ui.inviteTo}{#key ui.inviteTo}<InviteDialog serverId={ui.inviteTo} onClose={() => (ui.inviteTo = null)} />{/key}{/if}
 {#if settingsOpen}<Settings section={settingsSection} onLogout={logout} onClose={() => { settingsOpen = false; void checkKeybinds() }} />{/if}
 {#if goLiveUi.picked && goLiveUi.channelId}<GoLiveDialog channelId={goLiveUi.channelId} bind:picked={goLiveUi.picked} onClose={closeGoLive} />{/if}

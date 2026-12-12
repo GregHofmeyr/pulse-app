@@ -1,12 +1,13 @@
 <script lang="ts">
   // A build page's Actions menu (#618): Pin to side (#619) for anyone, Edit for its author, Archive (or Restore) and Delete for its author or the
   // server's owner (spec §5.1; the server refuses anyone else anyway). Delete asks first. It sits in the build page's top row. `items` adds the quick-access
-  // entries (Pin to side #619, Pop out #620) above them; with nothing to offer the menu isn't drawn at all.
+  // entries (Pin to side #619, Pop out #620) above them. Copy link (#621) is there for everyone, so the menu always is.
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import { clickOutside } from '../lib/actions'
   import { popOut } from '../lib/motion'
   import { isArchived, type BuildActionItem } from '../lib/builds'
+  import { buildLink } from '../lib/buildLinks'
   import { isPinned } from '../lib/pinnedBuild.svelte'
   import { api, errorText } from '../lib/tauri'
   import type { Message } from '../lib/protocol/Message'
@@ -38,7 +39,16 @@
   let error = $state('')
   const archived = $derived(isArchived(message))
   const pinned = $derived(isPinned(message.id))
-  const any = $derived(items.length > 0 || canEdit || canArchive || canDelete)
+  // Copy link (#621): `pulse://build/…`, opens in Pulse for anyone in this server; the Actions button says so for a moment
+  let copied = $state(false)
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined
+  $effect(() => () => clearTimeout(copiedTimer))
+  const copyLink = () => pick(() => void run(async () => {
+    await navigator.clipboard.writeText(buildLink(message.channel_id, message.id))
+    copied = true
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => (copied = false), 2000)
+  }))
 
   function closeMenu(e?: Event) {
     menu = false
@@ -83,46 +93,45 @@
   })
 </script>
 
-{#if any}
-  <div class="build-actions">
-    <button bind:this={opener} type="button" class="btn btn-secondary" aria-haspopup="menu" aria-expanded={menu} data-menu-toggle
-      onclick={() => (menu = !menu)}>Actions</button>
-    {#if menu}
-      <div class="menu menu-surface" role="menu" tabindex="-1" in:popOut={{ from: opener }} out:popOut={{ from: opener }} use:clickOutside={closeMenu}
-        onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(e) } }}>
-        {#each items as it (it)}
-          <button type="button" class="menu-item" role="menuitem" onclick={() => pick(() => onItem(it))}><Icon name={ITEM[it].icon} size={14} />{it === 'pin' && pinned ? 'Unpin' : ITEM[it].label}</button>
-        {/each}
-        {#if canEdit}
-          <button type="button" class="menu-item" role="menuitem" onclick={() => pick(onEdit)}><Icon name="pencil" size={14} />Edit</button>
-        {/if}
-        {#if canArchive}
-          <button type="button" class="menu-item" role="menuitem" onclick={archive}><Icon name="inbox" size={14} />{archived ? 'Restore' : 'Archive'}</button>
-        {/if}
-        {#if canDelete}
-          <button type="button" class="menu-item danger" role="menuitem" onclick={() => void askDelete()}><Icon name="trash" size={14} />Delete</button>
-        {/if}
-      </div>
-    {/if}
-    {#if asking}
-      <div class="ask menu-surface" role="alertdialog" in:popOut={{ from: opener }} out:popOut={{ from: opener }} aria-label="Delete build" tabindex="-1"
-        use:clickOutside={() => { if (!busy) asking = false }} onkeydown={askKey}>
-        <p>Delete this build? Its screenshots and comments go too.</p>
-        {#if error}<p class="ask-err" role="alert">{error}</p>{/if}
-        <button bind:this={keep} type="button" class="btn btn-secondary" disabled={busy} onclick={() => (asking = false)}>Cancel</button>
-        <button type="button" class="btn btn-danger" disabled={busy} onclick={() => void remove()}>Delete</button>
-      </div>
-    {/if}
-    <!-- over the page, not in the row: the top row never grows (#618 testing); the question shows its own. Escape
-         (clickOutside's), a click away or its close button dismisses it (#645 review) -->
-    {#if error && !asking}
-      <div class="err menu-surface" role="alert" use:clickOutside={() => (error = '')}>
-        <span class="err-text">{error}</span>
-        <button type="button" class="icon-btn icon-btn-xs" aria-label="Dismiss error" data-tip="Dismiss" onclick={() => (error = '')}><Icon name="x" size={12} /></button>
-      </div>
-    {/if}
-  </div>
-{/if}
+<div class="build-actions">
+  <button bind:this={opener} type="button" class="btn btn-secondary" aria-haspopup="menu" aria-expanded={menu} data-menu-toggle
+    onclick={() => (menu = !menu)}>{copied ? 'Link copied' : 'Actions'}</button>
+  {#if menu}
+    <div class="menu menu-surface" role="menu" tabindex="-1" in:popOut={{ from: opener }} out:popOut={{ from: opener }} use:clickOutside={closeMenu}
+      onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(e) } }}>
+      {#each items as it (it)}
+        <button type="button" class="menu-item" role="menuitem" onclick={() => pick(() => onItem(it))}><Icon name={ITEM[it].icon} size={14} />{it === 'pin' && pinned ? 'Unpin' : ITEM[it].label}</button>
+      {/each}
+      <button type="button" class="menu-item" role="menuitem" onclick={copyLink}><Icon name="copy" size={14} />Copy link</button>
+      {#if canEdit}
+        <button type="button" class="menu-item" role="menuitem" onclick={() => pick(onEdit)}><Icon name="pencil" size={14} />Edit</button>
+      {/if}
+      {#if canArchive}
+        <button type="button" class="menu-item" role="menuitem" onclick={archive}><Icon name="inbox" size={14} />{archived ? 'Restore' : 'Archive'}</button>
+      {/if}
+      {#if canDelete}
+        <button type="button" class="menu-item danger" role="menuitem" onclick={() => void askDelete()}><Icon name="trash" size={14} />Delete</button>
+      {/if}
+    </div>
+  {/if}
+  {#if asking}
+    <div class="ask menu-surface" role="alertdialog" in:popOut={{ from: opener }} out:popOut={{ from: opener }} aria-label="Delete build" tabindex="-1"
+      use:clickOutside={() => { if (!busy) asking = false }} onkeydown={askKey}>
+      <p>Delete this build? Its screenshots and comments go too.</p>
+      {#if error}<p class="ask-err" role="alert">{error}</p>{/if}
+      <button bind:this={keep} type="button" class="btn btn-secondary" disabled={busy} onclick={() => (asking = false)}>Cancel</button>
+      <button type="button" class="btn btn-danger" disabled={busy} onclick={() => void remove()}>Delete</button>
+    </div>
+  {/if}
+  <!-- over the page, not in the row: the top row never grows (#618 testing); the question shows its own. Escape
+       (clickOutside's), a click away or its close button dismisses it (#645 review) -->
+  {#if error && !asking}
+    <div class="err menu-surface" role="alert" use:clickOutside={() => (error = '')}>
+      <span class="err-text">{error}</span>
+      <button type="button" class="icon-btn icon-btn-xs" aria-label="Dismiss error" data-tip="Dismiss" onclick={() => (error = '')}><Icon name="x" size={12} /></button>
+    </div>
+  {/if}
+</div>
 
 <style>
   .build-actions { position: relative; display: flex; align-items: center; }
