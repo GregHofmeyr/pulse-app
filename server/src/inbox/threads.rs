@@ -24,10 +24,9 @@ pub const MAX_WATCHING: i64 = 500;
 
 /// The live quotes, clips and builds (#616) `me` is part of, in chats they can see (a server's only while they're in it) and haven't
 /// muted. Binds: me, me, now.
-const WATCHED: &str = concat!(
-    // Driven from the roots (quotes, clips, builds), never from all of `messages`: without the CROSS JOIN the
-    // planner walks the whole table in id order to serve `ORDER BY root_id DESC LIMIT`.
-    "SELECT r.id AS root_id, r.channel_id AS channel_id, COALESCE(r.author_id = ?1, 0) AS started
+/// Driven from the roots (quotes, clips, builds), never from all of `messages`: without the CROSS JOIN the planner
+/// walks the whole table in id order to serve `ORDER BY root_id DESC LIMIT`.
+const WATCHED: &str = "SELECT r.id AS root_id, r.channel_id AS channel_id, COALESCE(r.author_id = ?1, 0) AS started
     FROM (SELECT message_id AS id FROM quotes UNION SELECT message_id FROM clips
           UNION SELECT message_id FROM builds) k
     CROSS JOIN messages r ON r.id = k.id
@@ -46,8 +45,7 @@ const WATCHED: &str = concat!(
             WHERE np.user_id = ?1 AND np.muted = 1
               AND (np.muted_until IS NULL OR np.muted_until > ?2)
               AND (np.target_kind = 'channel' AND np.target_id = c.id
-                   OR np.target_kind = 'server' AND np.target_id = c.server_id))"
-);
+                   OR np.target_kind = 'server' AND np.target_id = c.server_id))";
 
 /// How many of `me`'s threads have new replies (at most [`MAX_THREADS`], among the [`MAX_WATCHING`] newest they're
 /// part of): what [`list`] lists, counted, for the inbox's unread count (#419). A subquery for [`super::unread`], with
