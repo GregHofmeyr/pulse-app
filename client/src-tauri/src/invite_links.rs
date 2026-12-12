@@ -79,7 +79,8 @@ mod tests {
     #[test]
     fn a_build_link_is_a_channel_and_a_message() {
         assert_eq!(
-            build_in("pulse://build/01JCHANNEL0000000000000000/01JMESSAGE0000000000000000").as_deref(),
+            build_in("pulse://build/01JCHANNEL0000000000000000/01JMESSAGE0000000000000000")
+                .as_deref(),
             Some("01JCHANNEL0000000000000000/01JMESSAGE0000000000000000")
         );
         assert_eq!(build_in("pulse://build/C1/M1/").as_deref(), Some("C1/M1"));
@@ -95,7 +96,10 @@ mod tests {
         ] {
             assert_eq!(build_in(bad), None, "{bad}");
         }
-        assert_eq!(build_in(&format!("pulse://build/C1/{}", "a".repeat(33))), None);
+        assert_eq!(
+            build_in(&format!("pulse://build/C1/{}", "a".repeat(33))),
+            None
+        );
     }
 
     #[test]
