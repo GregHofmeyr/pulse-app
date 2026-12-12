@@ -73,21 +73,27 @@ export async function moveToNewCategory(channelId: string, name: string): Promis
 
 export const renameCategory = async (id: string, name: string): Promise<DmLayout> => put(await dmLayoutCmd.update(id, { name: name.trim() }))
 
-/** Move a category up (-1) or down (+1) among yours (#419): at once, put back when refused. */
-export async function moveCategory(id: string, by: -1 | 1): Promise<void> {
+/** Put a category at `to` among yours (#764: a drag of its heading): at once, saved to your account (your other devices
+ *  follow), put back when refused unless something newer landed since. */
+export async function placeCategory(id: string, to: number): Promise<void> {
   const was = app.state.dmLayout
   const from = was.categories.findIndex((c) => c.id === id)
-  const to = from + by
-  if (from < 0 || to < 0 || to >= was.categories.length) return
+  if (from < 0 || to < 0 || to >= was.categories.length || to === from) return
   const categories = [...was.categories]
   categories.splice(to, 0, ...categories.splice(from, 1))
-  put({ ...was, categories })
+  const next = put({ ...was, categories })
   try {
     put(await dmLayoutCmd.update(id, { position: to }))
   } catch (e) {
-    put(was)
+    if (app.state.dmLayout === next) put(was)
     throw e
   }
+}
+
+/** Move a category up (-1) or down (+1) among yours (#419). */
+export function moveCategory(id: string, by: -1 | 1): Promise<void> {
+  const from = app.state.dmLayout.categories.findIndex((c) => c.id === id)
+  return from < 0 ? Promise.resolve() : placeCategory(id, from + by)
 }
 
 /** Delete a category: its conversations go back to the main list (pinned ones stay pinned). */

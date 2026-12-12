@@ -5,6 +5,10 @@
 // still opens the conversation and right-click still opens its menu; the click a drag ends with is swallowed. The
 // lifted row follows the pointer; the section under it is marked (`drop-here` on its `[data-drop]` element). Escape
 // or a lost pointer puts it back. The right-click menu's Move to category stays the keyboard's way.
+//
+// A category's heading (`[data-cat]`) drags the same way to reorder your categories (#764): a line shows the place it
+// goes among the others, above the heading it lands before, or under the last category when it goes last. Its menu's
+// Move up / Move down stay the keyboard's way.
 import { DRAG_THRESHOLD } from './drag'
 
 /** Where a conversation can be dropped: a category of yours (by id), Pinned, or the main list. */
@@ -32,7 +36,10 @@ export function dropPlacement(now: Placement, target: DropTarget): Placement | n
 export type ConvDragOptions = {
   /** `id` was dropped on `target`. Not called for a drop outside every section. */
   onDrop: (id: string, target: DropTarget) => void
-  /** A drag started (true) or ended (false), to show the drop sections that are empty. */
+  /** A category was dropped at `index` among your categories (#764). Not called for a drop that leaves it where it was. */
+  onCategoryDrop?: (id: string, index: number) => void
+  /** A conversation's drag started (true) or ended (false), to show the drop sections that are empty. A category's
+   *  drag doesn't call it: those sections aren't places a category goes. */
   onLift?: (lifted: boolean) => void
   /** No dragging (nowhere to drop: no categories and nothing pinned). */
   disabled?: boolean
@@ -42,6 +49,8 @@ export type ConvDragOptions = {
 
 type Drag = {
   id: string
+  /** a category's heading (#764), not a conversation */
+  cat: boolean
   pointerId: number
   startX: number
   startY: number
@@ -81,8 +90,26 @@ export function convDrag(node: HTMLElement, options: ConvDragOptions) {
     drag.line?.classList.add(index !== null && index < rows.length ? 'insert-before' : 'insert-after')
   }
 
+  /** A category's place (#764): `index` among the other headings; the line goes above that heading, or under the
+   *  last shown element of the last category when it goes last. */
+  function catLine(index: number | null, heads: HTMLElement[]) {
+    if (!drag) return
+    drag.line?.classList.remove('insert-before', 'insert-after')
+    drag.index = index
+    if (index === null || !heads.length) return void (drag.line = null)
+    if (index < heads.length) {
+      drag.line = heads[index]
+      drag.line.classList.add('insert-before')
+      return
+    }
+    const block = heads.at(-1)!.closest<HTMLElement>('[data-drop]')
+    const shown = [...(block?.children ?? [])].filter((el): el is HTMLElement => el instanceof HTMLElement && el.getClientRects().length > 0)
+    drag.line = shown.at(-1) ?? heads.at(-1)!
+    drag.line.classList.add('insert-after')
+  }
+
   function clear() {
-    if (drag?.live) opts.onLift?.(false)
+    if (drag?.live && !drag.cat) opts.onLift?.(false)
     if (drag) {
       drag.row.classList.remove('lifted')
       drag.row.style.transform = ''
@@ -104,7 +131,7 @@ export function convDrag(node: HTMLElement, options: ConvDragOptions) {
       // a synthetic pointer (tests) can't be captured: the node still gets its moves
     }
     window.addEventListener('keydown', escape, true)
-    opts.onLift?.(true)
+    if (!d.cat) opts.onLift?.(true)
   }
 
   function move(e: PointerEvent) {
@@ -114,6 +141,17 @@ export function convDrag(node: HTMLElement, options: ConvDragOptions) {
     if (!drag.live) {
       if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
       start(drag)
+    }
+    if (drag.cat) {
+      // a heading only moves up and down
+      drag.row.style.transform = `translate(0px, ${dy}px)`
+      const row = drag.row
+      const all = [...node.querySelectorAll<HTMLElement>('[data-cat]')]
+      const heads = all.filter((h) => h !== row)
+      const slot = pinnedSlot(heads.map((h) => h.getBoundingClientRect()), e.clientY)
+      // where it is now: no line, and no drop
+      catLine(slot === all.indexOf(row) ? null : slot, heads)
+      return
     }
     drag.row.style.transform = `translate(${dx}px, ${dy}px)`
     // what's under the lifted row (it's on top, and keeps the pointer capture, so it isn't made pointer-transparent)
@@ -137,6 +175,13 @@ export function convDrag(node: HTMLElement, options: ConvDragOptions) {
     // the click this press ends with is the drag's, not a click on the conversation
     window.addEventListener('click', swallow, { capture: true, once: true })
     setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0)
+    if (d.cat) {
+      const index = d.index
+      const from = [...node.querySelectorAll<HTMLElement>('[data-cat]')].indexOf(d.row)
+      clear()
+      if (index !== null && index !== from) opts.onCategoryDrop?.(d.id, index)
+      return
+    }
     const parsed = parseDrop(d.over?.dataset.drop)
     const target = parsed?.kind === 'pinned' && d.index !== null ? { ...parsed, index: d.index } : parsed
     clear()
@@ -157,9 +202,14 @@ export function convDrag(node: HTMLElement, options: ConvDragOptions) {
 
   function down(e: PointerEvent) {
     if (opts.disabled || e.button !== 0 || drag) return
+    const head = (e.target as Element).closest?.<HTMLElement>('[data-cat]')
+    if (head && node.contains(head) && opts.onCategoryDrop) {
+      drag = { id: head.dataset.cat!, cat: true, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, row: head, live: false, over: null, index: null, line: null }
+      return
+    }
     const row = (e.target as Element).closest?.<HTMLElement>('[data-conv]')
     if (!row || !node.contains(row)) return
-    drag = { id: row.dataset.conv!, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, row, live: false, over: null, index: null, line: null }
+    drag = { id: row.dataset.conv!, cat: false, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, row, live: false, over: null, index: null, line: null }
   }
 
   function cancel(e: PointerEvent) {

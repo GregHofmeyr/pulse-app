@@ -18,7 +18,7 @@
   import { errorText } from '../lib/tauri'
   import DmCategoryMenu from './DmCategoryMenu.svelte'
   import { DM_CATEGORY_CHARS, categoryNameOk, categoryNameReserved, dmSections } from '../lib/dmLayout'
-  import { pinAt, placeConversation, renameCategory, setCategoryCollapsed, stepPinned } from '../lib/dmLayout.svelte'
+  import { pinAt, placeCategory, placeConversation, renameCategory, setCategoryCollapsed, stepPinned } from '../lib/dmLayout.svelte'
   import { placementOf } from '../lib/dmLayout'
   import { convDrag, dropPlacement, type DropTarget } from '../lib/dmDrag'
   import { isMenuKey, menuPoint } from '../lib/participantMenu'
@@ -195,7 +195,7 @@
 
 <button class="btn btn-lg btn-quiet new" onclick={onNew}><Icon name="plus" size={16} /> New message</button>
 
-<div class="list" bind:this={listEl} use:convDrag={{ onDrop: dropped, onLift: (on) => (lifted = on), disabled: !canDrag }}>
+<div class="list" bind:this={listEl} use:convDrag={{ onDrop: dropped, onCategoryDrop: (id, index) => void report(() => placeCategory(id, index)), onLift: (on) => (lifted = on), disabled: !canDrag }}>
   {#if !hasNotes}
     <button class="row" onclick={openNotes}>
       {@render notesPicture()}
@@ -220,7 +220,8 @@
       </div>
     {:else}
       {@const total = sec.items.reduce((n, c) => n + (c.muted ? c.mentions : c.unread), 0)}
-      <div class="label caption-label">
+      <!-- the heading drags to reorder your categories (#764; lib/dmDrag.ts); its menu's Move up / Move down are the keyboard's way -->
+      <div class="label caption-label" data-cat={cat.id}>
         <button type="button" class="section" aria-expanded={!cat.collapsed} aria-haspopup="menu"
           onclick={() => fold(sec)} oncontextmenu={(e) => openCatMenu(e, cat)} onkeydown={(e) => catKey(e, cat)}>
           <span class="caret" class:shut={cat.collapsed}><Icon name="chevron" size={11} /></span>{cat.name}
@@ -317,4 +318,11 @@
   .row:global(.insert-before)::before, .row:global(.insert-after)::after { content: ''; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
   .row:global(.insert-before)::before { top: -2px; }
   .row:global(.insert-after)::after { bottom: -2px; }
+  /* a category's heading dragged to a new place (#764): lifted like a row; the line is drawn above the heading it goes
+     before, or under the last category's last row (or its heading, or its "nothing here" line) */
+  .label:global(.lifted) { position: relative; z-index: 5; opacity: .85; background: var(--bg-3); box-shadow: var(--shadow-2); border-radius: var(--radius-sm); }
+  :is(.label, .none):global(.insert-before), :is(.label, .none):global(.insert-after) { position: relative; }
+  :is(.label, .none):global(.insert-before)::before, :is(.label, .none):global(.insert-after)::after { content: ''; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
+  :is(.label, .none):global(.insert-before)::before { top: -2px; }
+  :is(.label, .none):global(.insert-after)::after { bottom: -2px; }
 </style>

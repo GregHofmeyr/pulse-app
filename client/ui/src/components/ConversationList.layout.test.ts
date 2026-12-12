@@ -274,6 +274,65 @@ describe('drag onto a section (#419)', () => {
     expect(invoke).not.toHaveBeenCalledWith('place_dm', expect.anything())
   })
 
+  describe('a category heading (#764)', () => {
+    const MATES = { id: 'K2', name: 'Mates', collapsed: false }
+    const WORK = { id: 'K3', name: 'Work', collapsed: false }
+    const head = (id: string) => document.querySelector<HTMLElement>(`[data-cat="${id}"]`)!
+    const real = HTMLElement.prototype.getBoundingClientRect
+    beforeEach(() => {
+      // headings stacked 100px apart (jsdom lays nothing out)
+      HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+        const i = ['K1', 'K2', 'K3'].indexOf(this.dataset.cat ?? '')
+        return { top: i * 100, height: 20, bottom: i * 100 + 20, left: 0, right: 200, width: 200, x: 0, y: i * 100 } as DOMRect
+      }
+    })
+    afterEach(() => {
+      HTMLElement.prototype.getBoundingClientRect = real
+    })
+
+    it('drags to a new place among your categories, with a line where it goes, and saves that place', async () => {
+      show({ categories: [FRIENDS, MATES, WORK], placements: [] })
+      const k1 = head('K1')
+      ev(k1.querySelector('button')!, 'pointerdown', 10, 5)
+      ev(k1, 'pointermove', 10, 250)
+      expect(k1.classList.contains('lifted')).toBe(true)
+      // a category isn't dropped on Pinned or the main list: those don't open up for it
+      expect(document.querySelector('[data-drop="pinned"]')).toBeNull()
+      // last: the line is under the last category (Work's heading: it has nothing in it)
+      expect(document.querySelector('.insert-after')).not.toBeNull()
+      ev(k1, 'pointermove', 10, 150)
+      // between Mates and Work: above Work's heading
+      expect(head('K3').classList.contains('insert-before')).toBe(true)
+      answer = { categories: [MATES, FRIENDS, WORK], placements: [] }
+      ev(k1, 'pointerup', 10, 150)
+      await flushMicrotasks(6)
+      expect(invoke).toHaveBeenCalledWith('update_dm_category', { id: 'K1', request: { position: 1 } })
+      expect(outline().filter((t) => t.startsWith('#')).slice(0, 3)).toEqual(['# Mates', '# Friends', '# Work'])
+      expect(document.querySelector('.insert-before, .insert-after, .lifted')).toBeNull()
+    })
+
+    it('where it already is asks nothing, and a press that doesn\'t move still folds it', async () => {
+      show({ categories: [FRIENDS, MATES, WORK], placements: [] })
+      const k2 = head('K2')
+      ev(k2, 'pointerdown', 10, 105)
+      ev(k2, 'pointermove', 10, 120)
+      expect(document.querySelector('.insert-before, .insert-after')).toBeNull()
+      ev(k2, 'pointerup', 10, 120)
+      await flushMicrotasks(6)
+      expect(invoke).not.toHaveBeenCalledWith('update_dm_category', expect.anything())
+      // the drag's own click has been swallowed by now
+      await new Promise((r) => setTimeout(r, 0))
+      // a plain click on the heading folds it as before
+      answer = { categories: [FRIENDS, { ...MATES, collapsed: true }, WORK], placements: [] }
+      const btn = k2.querySelector('button')!
+      ev(btn, 'pointerdown', 10, 105)
+      ev(btn, 'pointerup', 10, 105)
+      btn.click()
+      await flushMicrotasks(6)
+      expect(invoke).toHaveBeenCalledWith('update_dm_category', { id: 'K2', request: { collapsed: true } })
+    })
+  })
+
   it('with no categories and nothing pinned there is nowhere to drop: no drag', () => {
     show({ categories: [], placements: [] })
     const row = rowFor('sam')
