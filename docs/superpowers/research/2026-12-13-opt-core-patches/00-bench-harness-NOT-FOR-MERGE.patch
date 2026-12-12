@@ -1,0 +1,461 @@
+--- a/client/src-tauri/src/lib.rs
++++ b/client/src-tauri/src/lib.rs
+@@ -40,6 +40,8 @@
+ pub mod updater;
+ pub mod video;
+ pub mod voice;
++#[cfg(test)]
++mod zz_bench;
+ pub mod webview_crash;
+ pub mod webview_memory;
+ pub mod window_bg;
+--- a/client/src-tauri/Cargo.toml
++++ b/client/src-tauri/Cargo.toml
+@@ -21,6 +21,9 @@
+ [build-dependencies]
+ tauri-build = { version = "2", features = [] }
+ 
++[features]
++mibench = ["dep:mimalloc"]
++
+ [dependencies]
+ pulse-protocol.workspace = true
+ serde.workspace = true
+@@ -88,6 +91,7 @@
+ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+ # App updates (updater.rs, #82): comparing the offered version with ours (the updater's own semver).
+ semver = "1"
++mimalloc = { version = "0.1", optional = true, default-features = false }
+ 
+ [dev-dependencies]
+ tempfile = "3"
+--- /dev/null
++++ b/client/src-tauri/src/zz_bench.rs
+@@ -0,0 +1,427 @@
++//! SCRATCH ONLY (night opt review 2026-12-13): counting allocator + micro-benchmarks. Not for the repo.
++#![allow(dead_code)]
++
++use std::alloc::{GlobalAlloc, Layout, System};
++use std::cell::Cell;
++use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
++
++pub struct Counting;
++#[cfg(feature = "mibench")]
++static BACK: mimalloc::MiMalloc = mimalloc::MiMalloc;
++#[cfg(not(feature = "mibench"))]
++static BACK: System = System;
++pub static ALLOCS: AtomicU64 = AtomicU64::new(0);
++pub static BYTES: AtomicU64 = AtomicU64::new(0);
++/// allocations of >= 64 KiB, >= 512 KiB (Windows' heap hands >= ~508 KiB straight to VirtualAlloc)
++pub static BIG64: AtomicU64 = AtomicU64::new(0);
++pub static BIG512: AtomicU64 = AtomicU64::new(0);
++pub static MAXSZ: AtomicU64 = AtomicU64::new(0);
++fn note(n: usize) {
++    if n >= 64 * 1024 { BIG64.fetch_add(1, Relaxed); }
++    if n >= 508 * 1024 { BIG512.fetch_add(1, Relaxed); }
++    MAXSZ.fetch_max(n as u64, Relaxed);
++}
++thread_local! {
++    pub static T_ALLOCS: Cell<u64> = const { Cell::new(0) };
++}
++
++unsafe impl GlobalAlloc for Counting {
++    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
++        ALLOCS.fetch_add(1, Relaxed);
++        BYTES.fetch_add(l.size() as u64, Relaxed); note(l.size());
++        let _ = T_ALLOCS.try_with(|c| c.set(c.get() + 1));
++        unsafe { BACK.alloc(l) }
++    }
++    unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
++        ALLOCS.fetch_add(1, Relaxed);
++        BYTES.fetch_add(l.size() as u64, Relaxed); note(l.size());
++        let _ = T_ALLOCS.try_with(|c| c.set(c.get() + 1));
++        unsafe { BACK.alloc_zeroed(l) }
++    }
++    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
++        unsafe { BACK.dealloc(p, l) }
++    }
++    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
++        ALLOCS.fetch_add(1, Relaxed);
++        BYTES.fetch_add(n as u64, Relaxed); note(n);
++        let _ = T_ALLOCS.try_with(|c| c.set(c.get() + 1));
++        unsafe { BACK.realloc(p, l, n) }
++    }
++}
++
++#[global_allocator]
++static A: Counting = Counting;
++
++pub fn t_allocs() -> u64 {
++    T_ALLOCS.with(|c| c.get())
++}
++
++pub fn cpu_ns() -> u64 {
++    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
++    unsafe { libc::clock_gettime(libc::CLOCK_PROCESS_CPUTIME_ID, &mut ts) };
++    ts.tv_sec as u64 * 1_000_000_000 + ts.tv_nsec as u64
++}
++
++pub fn stats(mut v: Vec<f64>) -> String {
++    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
++    let n = v.len();
++    let mean = v.iter().sum::<f64>() / n as f64;
++    format!(
++        "n={n} mean={mean:.1} p50={:.1} p99={:.1} max={:.1}",
++        v[n / 2],
++        v[(n * 99) / 100],
++        v[n - 1]
++    )
++}
++
++/// Speech-ish test signal: a 140 Hz harmonic stack, syllable-rate AM, plus low noise. 10 ms blocks at 48 kHz.
++pub fn signal_block(k: usize, rng: &mut u32) -> Vec<f32> {
++    let mut out = Vec::with_capacity(480);
++    for i in 0..480 {
++        let t = (k * 480 + i) as f32 / 48_000.0;
++        let env = 0.5 + 0.5 * (2.0 * std::f32::consts::PI * 4.0 * t).sin();
++        let mut s = 0.0;
++        for h in 1..8 {
++            s += (2.0 * std::f32::consts::PI * 140.0 * h as f32 * t).sin() / h as f32;
++        }
++        *rng ^= *rng << 13;
++        *rng ^= *rng >> 17;
++        *rng ^= *rng << 5;
++        let noise = ((*rng >> 8) as f32 / 16_777_216.0 - 0.5) * 0.01;
++        out.push(0.08 * env * s + noise);
++    }
++    out
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::voice::denoise::{DeepFilter, Denoiser, NsLevel, Passthrough, Rnnoise};
++    use crate::voice::processor::MicChain;
++    use std::time::Instant;
++
++    fn run_chain(name: &str, level: NsLevel, d: Box<dyn Denoiser>, global: bool) {
++        let mut chain = MicChain::new(level, true, 0.0, 1.0);
++        chain.set_tone(true);
++        chain.set_denoiser(level, d);
++        let mut rng = 0x1234_5678u32;
++        let blocks: Vec<Vec<f32>> = (0..3200).map(|k| signal_block(k, &mut rng)).collect();
++        let mut b = vec![0.0f32; 480];
++        for blk in &blocks[..200] {
++            b.copy_from_slice(blk);
++            chain.process(&mut b, true, Instant::now());
++        }
++        let mut times = Vec::with_capacity(3000);
++        let (a0, g0, c0) = (t_allocs(), ALLOCS.load(Relaxed), cpu_ns());
++        for blk in &blocks[200..] {
++            b.copy_from_slice(blk);
++            let t = Instant::now();
++            chain.process(&mut b, true, Instant::now());
++            times.push(t.elapsed().as_nanos() as f64 / 1000.0);
++        }
++        let n = 3000.0;
++        let (a1, g1, c1) = (t_allocs(), ALLOCS.load(Relaxed), cpu_ns());
++        println!(
++            "BENCH chain {name}: wall us/block {} | allocs/block this thread {:.2}{} | process cpu us/block {:.1}",
++            stats(times),
++            (a1 - a0) as f64 / n,
++            if global { format!(" all threads {:.2}", (g1 - g0) as f64 / n) } else { String::new() },
++            (c1 - c0) as f64 / n / 1000.0
++        );
++    }
++
++    #[test]
++    fn zz_bench_chain() {
++        run_chain("off(passthrough)+dyn+tone", NsLevel::Off, Box::new(Passthrough), false);
++        run_chain("standard(rnnoise)", NsLevel::Standard, Box::new(Rnnoise::new()), false);
++        run_chain("strong(DeepFilter inline)", NsLevel::Strong, Box::new(DeepFilter::new().unwrap()), false);
++        let (tx, rx) = std::sync::mpsc::channel();
++        crate::voice::processor::start_strong(0, crate::voice::processor::Model::Normal, None, tx);
++        let (_, _, w) = rx.recv().unwrap();
++        run_chain("strong(StrongWorker thread hop)", NsLevel::Strong, Box::new(w.unwrap()), true);
++    }
++
++    /// DeepFilter alone vs its RNNoise VAD, to split Strong's cost.
++    #[test]
++    fn zz_bench_df_parts() {
++        let mut rng = 0x1234_5678u32;
++        let blocks: Vec<Vec<f32>> = (0..2200).map(|k| signal_block(k, &mut rng)).collect();
++        let mut df = DeepFilter::new().unwrap();
++        let mut rn = Rnnoise::new();
++        let mut b = vec![0.0f32; 480];
++        for (name, d) in [("rnnoise", &mut rn as &mut dyn Denoiser), ("deepfilter(+rnnoise vad)", &mut df)] {
++            for blk in &blocks[..200] {
++                b.copy_from_slice(blk);
++                d.process(&mut b);
++            }
++            let a0 = t_allocs();
++            let (h0, h1) = (BIG64.load(Relaxed), BIG512.load(Relaxed));
++            MAXSZ.store(0, Relaxed);
++            let mut times = Vec::new();
++            for blk in &blocks[200..] {
++                b.copy_from_slice(blk);
++                let t = Instant::now();
++                d.process(&mut b);
++                times.push(t.elapsed().as_nanos() as f64 / 1000.0);
++            }
++            println!(
++                "BENCH denoiser {name}: us/block {} allocs/block {:.1} | >=64KiB/block {:.2} >=508KiB/block {:.2} largest {} B",
++                stats(times),
++                (t_allocs() - a0) as f64 / 2000.0,
++                (BIG64.load(Relaxed) - h0) as f64 / 2000.0,
++                (BIG512.load(Relaxed) - h1) as f64 / 2000.0,
++                MAXSZ.load(Relaxed)
++            );
++        }
++    }
++
++    struct CountSink(std::sync::Arc<AtomicU64>);
++    impl crate::voice::processor::FrameSink for CountSink {
++        fn send(&mut self, _f: &[i16]) -> bool {
++            self.0.fetch_add(1, Relaxed);
++            true
++        }
++    }
++
++    fn run_processor(name: &str, level: NsLevel) {
++        use crate::voice::devices::{AudioConfig, Shared};
++        let cfg = AudioConfig { noise_suppression: level, ..Default::default() };
++        let sh = Shared::new(&cfg, Default::default(), 200);
++        let sent = std::sync::Arc::new(AtomicU64::new(0));
++        sh.set_mic_sink(Some(Box::new(CountSink(sent.clone()))));
++        let (tx, _h) = crate::voice::processor::spawn(sh.clone());
++        let mut rng = 0x1234_5678u32;
++        let blocks: Vec<Vec<f32>> = (0..1700).map(|k| signal_block(k, &mut rng)).collect();
++        let mut buf: Vec<f32> = Vec::with_capacity(480);
++        // warm up (Strong loads its model on its own thread meanwhile)
++        let start = Instant::now();
++        for (k, blk) in blocks[..500].iter().enumerate() {
++            buf.clear(); buf.extend_from_slice(blk);
++            tx.hand_over(48_000, &mut buf, Instant::now());
++            let next = start + std::time::Duration::from_millis(10 * (k as u64 + 1));
++            std::thread::sleep(next.saturating_duration_since(Instant::now()));
++        }
++        let (g0, b0, c0, s0) = (ALLOCS.load(Relaxed), BYTES.load(Relaxed), cpu_ns(), sent.load(Relaxed));
++        let start = Instant::now();
++        for (k, blk) in blocks[500..].iter().enumerate() {
++            buf.clear(); buf.extend_from_slice(blk);
++            tx.hand_over(48_000, &mut buf, Instant::now());
++            let next = start + std::time::Duration::from_millis(10 * (k as u64 + 1));
++            std::thread::sleep(next.saturating_duration_since(Instant::now()));
++        }
++        std::thread::sleep(std::time::Duration::from_millis(50));
++        let (g1, b1, c1, s1) = (ALLOCS.load(Relaxed), BYTES.load(Relaxed), cpu_ns(), sent.load(Relaxed));
++        let n = (s1 - s0).max(1) as f64;
++        println!(
++            "BENCH processor thread {name}: frames={} allocs/frame {:.2} bytes/frame {:.0} process cpu us/frame {:.1} ({:.2}% of a core)",
++            s1 - s0, (g1 - g0) as f64 / n, (b1 - b0) as f64 / n, (c1 - c0) as f64 / n / 1000.0,
++            (c1 - c0) as f64 / n / 1000.0 / 100.0
++        );
++    }
++
++    #[test]
++    fn zz_bench_processor() {
++        run_processor("off", NsLevel::Off);
++        run_processor("standard", NsLevel::Standard);
++        run_processor("strong", NsLevel::Strong);
++    }
++}
++
++#[cfg(test)]
++mod ipc {
++    use super::*;
++    use crate::gateway::{GatewayHandle, GatewayUpdate};
++    use pulse_server::testing;
++    use std::time::{Duration, Instant};
++
++    fn time_n<F: FnMut()>(n: usize, mut f: F) -> String {
++        let mut v = Vec::with_capacity(n);
++        for _ in 0..n {
++            let t = Instant::now();
++            f();
++            v.push(t.elapsed().as_nanos() as f64 / 1000.0);
++        }
++        stats(v)
++    }
++
++    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
++    async fn zz_bench_ipc_payloads() {
++        let app = testing::spawn().await;
++        let (_, alex) = testing::register(&app, "alex").await;
++        let names: Vec<String> = (0..24).map(|i| format!("user{i:02}")).collect();
++        let mut others = Vec::new();
++        for n in &names {
++            others.push(testing::register(&app, n).await);
++        }
++        let s1 = testing::create_server(&app, &alex, "Main").await;
++        let s2 = testing::create_server(&app, &alex, "Games").await;
++        for (_, t) in &others {
++            assert_eq!(testing::join_server(&app, t, s1.id).await.status(), 200);
++            assert_eq!(testing::join_server(&app, t, s2.id).await.status(), 200);
++        }
++        for i in 0..20 {
++            let s = if i % 2 == 0 { s1.id } else { s2.id };
++            let kind = if i % 4 == 0 { "voice" } else { "text" };
++            let r = testing::post_json(&app, &alex, &format!("/servers/{s}/channels"),
++                serde_json::json!({"kind": kind, "name": format!("chan-{i}")})).await;
++            assert!(r.status().is_success(), "channel {}", r.status());
++        }
++        for (uid, t) in others.iter().take(12) {
++            let dm = testing::create_dm(&app, &alex, &[*uid]).await;
++            testing::send(&app, t, dm.id, "hey, are you on tonight? bringing the usual crew").await;
++        }
++        let g = testing::general(&app, &alex, s1.id).await;
++        let line = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. https://example.com/x";
++        for i in 0..120 {
++            let t = if i % 2 == 0 { &alex } else { &others[i % 24].1 };
++            testing::send(&app, t, g.id, &format!("{i} {line}")).await;
++        }
++
++        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
++        let _gw = GatewayHandle::spawn_with(format!("http://{}", app.addr), alex.clone(), tx, Duration::from_millis(50));
++        let ready = loop {
++            if let Some(GatewayUpdate::Ready(r)) = rx.recv().await { break *r; }
++        };
++        let json = serde_json::to_string(&ready).unwrap();
++        println!("BENCH ready: servers={} channels={} people={} latest={} bytes={}",
++            ready.servers.len(), ready.channels.len(), ready.people.len(), ready.latest.len(), json.len());
++        println!("BENCH ready to_string us: {}", time_n(200, || { std::hint::black_box(serde_json::to_string(&ready).unwrap()); }));
++        println!("BENCH ready from_str us: {}", time_n(200, || { std::hint::black_box(serde_json::from_str::<pulse_protocol::gateway::Ready>(&json).unwrap()); }));
++        // tauri's emit_js_script: payload formatted into a JS source string
++        println!("BENCH ready emit script format us: {}", time_n(200, || {
++            std::hint::black_box(format!("(function () {{ const fn = window['{}']; fn && fn({{event: '{}', payload: {}}}, {ids}) }})()", "__x", "pulse://ready", json, ids = "[1]"));
++        }));
++        // 2 x serialize when the startup log records Ready's size (gateway.rs:523)
++
++        let api = crate::api::Api::new(&format!("http://{}", app.addr));
++        let page = api.messages(&alex, g.id, None).await.unwrap();
++        let pj = serde_json::to_string(&page).unwrap();
++        println!("BENCH messages page: n={} bytes={} per msg={}", page.len(), pj.len(), pj.len() / page.len().max(1));
++        println!("BENCH messages page to_string us: {}", time_n(500, || { std::hint::black_box(serde_json::to_string(&page).unwrap()); }));
++        let ev = pulse_protocol::gateway::Event::MessageCreated { message: page[0].clone(), nonce: Some("n".into()) };
++        let ej = serde_json::to_string(&ev).unwrap();
++        println!("BENCH MessageCreated event bytes={} to_string us: {}", ej.len(), time_n(2000, || { std::hint::black_box(serde_json::to_string(&ev).unwrap()); }));
++        println!("BENCH MessageCreated event from_str us: {}", time_n(2000, || { std::hint::black_box(serde_json::from_str::<pulse_protocol::gateway::Event>(&ej).unwrap()); }));
++    }
++}
++
++#[cfg(test)]
++mod mem {
++    use super::*;
++
++    fn status() -> (u64, u64) {
++        let s = std::fs::read_to_string("/proc/self/status").unwrap();
++        let get = |k: &str| s.lines().find(|l| l.starts_with(k)).unwrap().split_whitespace().nth(1).unwrap().parse::<u64>().unwrap();
++        println!("BENCH   (RssAnon={} MB RssFile={} MB)", get("RssAnon:") / 1024, get("RssFile:") / 1024);
++        (get("VmRSS:") / 1024, get("Threads:"))
++    }
++    fn heap_live() -> u64 {
++        BYTES.load(Relaxed)
++    }
++
++    #[test]
++    fn zz_bench_memory() {
++        let settle = || std::thread::sleep(std::time::Duration::from_millis(500));
++        crate::memory::release_freed();
++        let (r0, t0) = status();
++        println!("BENCH mem start: rss={r0} MB threads={t0}");
++        let b0 = heap_live();
++        let df = crate::voice::denoise::DeepFilter::new().unwrap();
++        settle();
++        let (r1, t1) = status();
++        println!("BENCH mem DeepFilter (Strong) loaded: rss={r1} MB (+{}) threads={t1} heap bytes allocated during load={} MB", r1 as i64 - r0 as i64, (heap_live() - b0) / 1_048_576);
++        drop(df);
++        crate::memory::release_freed();
++        settle();
++        let (r2, _) = status();
++        println!("BENCH mem DeepFilter dropped+trim: rss={r2} MB");
++        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
++        let lk = rt.block_on(async { livekit::rtc_engine::lk_runtime::LkRuntime::instance() });
++        settle();
++        let (r3, t3) = status();
++        println!("BENCH mem LkRuntime (factory) warm: rss={r3} MB (+{}) threads={t3} (+{})", r3 as i64 - r2 as i64, t3 as i64 - t1 as i64);
++        drop(lk);
++        settle();
++        crate::memory::release_freed();
++        let (r4, t4) = status();
++        println!("BENCH mem LkRuntime dropped: rss={r4} MB threads={t4}");
++    }
++}
++
++#[cfg(test)]
++mod misc {
++    use super::*;
++    use std::time::Instant;
++    fn time_n<F: FnMut()>(n: usize, mut f: F) -> String {
++        let mut v = Vec::with_capacity(n);
++        for _ in 0..n { let t = Instant::now(); f(); v.push(t.elapsed().as_nanos() as f64 / 1000.0); }
++        stats(v)
++    }
++
++    #[test]
++    fn zz_bench_media_verify() {
++        use sha2::{Digest, Sha256};
++        for kb in [8usize, 32, 256] {
++            let bytes: Vec<u8> = (0..kb * 1024).map(|i| (i * 31 % 251) as u8).collect();
++            let hash: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
++            let a0 = t_allocs();
++            let s = time_n(300, || { assert!(crate::media::verify(&hash, &bytes)); });
++            println!("BENCH media verify {kb} KB: us {s} allocs/call {:.1}", (t_allocs() - a0) as f64 / 300.0);
++        }
++    }
++
++    #[test]
++    fn zz_bench_share_audio_chunk() {
++        // the Windows capture loop's per-10 ms work (loopback.rs wasapi_capture) + Summer + Outlet's silence check
++        use std::collections::VecDeque;
++        let mut q: VecDeque<u8> = VecDeque::new();
++        let mut summer = crate::stream::summer::Summer::new(30);
++        let id = crate::stream::plan::Capture::Exclude(1);
++        let raw: Vec<u8> = (0..1920).map(|i| (i % 255) as u8).collect();
++        let a0 = t_allocs();
++        let s = time_n(5000, || {
++            q.extend(raw.iter().copied());
++            while q.len() >= 960 * 2 {
++                let bytes: Vec<u8> = q.drain(..960 * 2).collect();
++                let chunk: Vec<i16> = bytes.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b)).collect();
++                summer.push(id, &chunk);
++            }
++            while let Some(c) = summer.pop() {
++                std::hint::black_box(c.iter().all(|s| *s == 0));
++            }
++        });
++        println!("BENCH share audio per 10 ms chunk: us {s} allocs/chunk {:.1}", (t_allocs() - a0) as f64 / 5000.0);
++    }
++
++    #[test]
++    fn zz_bench_capture_plan() {
++        use crate::stream::plan::{capture_plan, PlanInput, Proc, Sound, Source};
++        // a busy gaming PC: 400 processes, a few chains, 6 audio sessions
++        let mut procs = Vec::new();
++        for pid in 1..=400u32 {
++            let parent = if pid < 10 { 0 } else { pid / 3 };
++            let exe = match pid {
++                50 => r"C:\Program Files\Pulse\pulse-app.exe".to_string(),
++                150 | 151 | 152 | 153 => r"C:\Program Files (x86)\Microsoft\EdgeWebView\msedgewebview2.exe".to_string(),
++                200 => r"C:\Games\Game\game.exe".to_string(),
++                300 => r"C:\Users\x\AppData\Local\Discord\Discord.exe".to_string(),
++                _ => format!(r"C:\Windows\System32\svc{pid}.exe"),
++            };
++            procs.push(Proc { pid, parent, exe });
++        }
++        let pulse = vec![50, 150, 151, 152, 153];
++        let sessions = vec![200, 300, 77, 88, 99, 150];
++        for (name, source, sound) in [
++            ("window/app", Source::Window(vec![200]), Sound::App),
++            ("screen/everything", Source::Screen, Sound::Everything),
++        ] {
++            let s = time_n(500, || {
++                std::hint::black_box(capture_plan(&PlanInput {
++                    own_pid: 50, pulse_pids: &pulse, pulse_roots: &[50], session_pids: &sessions,
++                    procs: &procs, source: source.clone(), sound,
++                }));
++            });
++            println!("BENCH capture_plan {name} (400 procs): us {s}");
++        }
++    }
++}

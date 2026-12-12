@@ -1,0 +1,83 @@
+--- a/client/src-tauri/src/voice/processor.rs
++++ b/client/src-tauri/src/voice/processor.rs
+@@ -805,6 +805,9 @@
+ const STRONG_WEDGED: Duration = Duration::from_millis(100);
+ 
+ pub struct StrongWorker {
++    /// The buffer the next block goes over in: each one comes back with the cleaned block and is kept for the next,
++    /// so a block costs no allocation.
++    spare: Vec<f32>,
+     tx: std_mpsc::Sender<Vec<f32>>,
+     rx: std_mpsc::Receiver<(Vec<f32>, Option<f32>, Option<f32>)>,
+     /// The worker thread is gone (it panicked or was killed) or stopped answering: audio passes through until
+@@ -821,7 +824,10 @@
+ impl Denoiser for StrongWorker {
+     fn process(&mut self, block: &mut [f32]) -> Option<f32> {
+         // dead: the block passes raw, so the gate judges its own level (not the worker's last)
+-        if self.dead || self.tx.send(block.to_vec()).is_err() {
++        let mut buf = std::mem::take(&mut self.spare);
++        buf.clear();
++        buf.extend_from_slice(block);
++        if self.dead || self.tx.send(buf).is_err() {
+             self.dead = true;
+             self.level = None;
+             return None;
+@@ -829,6 +835,7 @@
+         match self.rx.recv_timeout(STRONG_WEDGED) {
+             Ok((out, p, level)) => {
+                 block.copy_from_slice(&out);
++                self.spare = out;
+                 self.level = level;
+                 p
+             }
+@@ -898,6 +905,7 @@
+                 let (in_tx, in_rx) = std_mpsc::channel::<Vec<f32>>();
+                 let (out_tx, out_rx) = std_mpsc::channel();
+                 let handle = StrongWorker {
++                    spare: Vec::with_capacity(FRAME),
+                     tx: in_tx,
+                     rx: out_rx,
+                     dead: false,
+@@ -1088,6 +1096,8 @@
+     // the raw block kept for a mic sample's raw tap (APM works on `block` in place); allocated once
+     let mut raw_copy: Vec<f32> = Vec::with_capacity(FRAME);
+     let (mut gap, silence) = (GapFill::new(Instant::now()), vec![0i16; FRAME]);
++    // the 10 ms block being processed: allocated once, not per block
++    let mut block: Vec<f32> = Vec::with_capacity(FRAME);
+ 
+     loop {
+         let first = match rx.recv_timeout(GAP_CHECK) {
+@@ -1150,7 +1160,8 @@
+         }
+ 
+         while pending.len() >= FRAME {
+-            let mut block: Vec<f32> = pending.drain(..FRAME).collect();
++            block.clear();
++            block.extend(pending.drain(..FRAME));
+             // raw, before any processing: AGC would lift a near-silent mic
+             let raw_peak = micsilence::peak(&block);
+             let recording = RECORDER.armed();
+@@ -2026,6 +2037,7 @@
+         drop(worker_in); // the worker thread is gone
+         let (_out_tx, rx) = std::sync::mpsc::channel();
+         let mut w = StrongWorker {
++            spare: Vec::new(),
+             tx,
+             rx,
+             dead: false,
+@@ -2047,6 +2059,7 @@
+         let (tx, _worker_in) = std::sync::mpsc::channel::<Vec<f32>>(); // alive, never answers
+         let (_out_tx, rx) = std::sync::mpsc::channel();
+         let mut w = StrongWorker {
++            spare: Vec::new(),
+             tx,
+             rx,
+             dead: false,
+@@ -2083,6 +2096,7 @@
+         drop(worker_in);
+         let (_out_tx, rx) = std::sync::mpsc::channel();
+         let mut w = StrongWorker {
++            spare: Vec::new(),
+             tx,
+             rx,
+             dead: false,

@@ -1,0 +1,15 @@
+diff --git a/client/ui/src/components/MessageItem.svelte b/client/ui/src/components/MessageItem.svelte
+index 08026e6..44b092d 100644
+--- a/client/ui/src/components/MessageItem.svelte
++++ b/client/ui/src/components/MessageItem.svelte
+@@ -518,7 +518,9 @@
+         {#if !pending}<ReactionRow {message} {meId} {nameOf} onError={showError} />{/if}
+         {#if inlineError.text}<p class="error-text" in:rise out:rise role="alert">{inlineError.text}</p>{/if}
+       </div>
+-      {#if !pending && !message.deleted && !editing}
++      <!-- the hover bar is built only while it can show (the pointer over the row, keyboard focus in it, or one of its
++           popovers open): hundreds of rows then hold no buttons, icons or delete confirms they aren't showing -->
++      {#if !pending && !message.deleted && !editing && (rowHover || focusIn || picking || !!msgMenu)}
+         <div class="actions" class:open={picking || focusIn || !!msgMenu}>
+           <!-- an archived channel (#303) is read-only: no reacting, replying or editing there -->
+           {#if !archived}

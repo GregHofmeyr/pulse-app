@@ -1,0 +1,83 @@
+diff --git a/client/ui/src/lib/store.svelte.test.ts b/client/ui/src/lib/store.svelte.test.ts
+index 3d1bfd2..ccdfaef 100644
+--- a/client/ui/src/lib/store.svelte.test.ts
++++ b/client/ui/src/lib/store.svelte.test.ts
+@@ -21,8 +21,33 @@ describe('app store', () => {
+   it('holds the reducer output as-is (no deep proxy)', () => {
+     const s = emptyState()
+     app.state = s
+-    expect(app.state).toBe(s)
+     expect(app.state.channels).toBe(s.channels)
++    expect(app.state.people).toBe(s.people)
++  })
++
++  it('wakes only what reads a slice that changed', () => {
++    app.state = emptyState()
++    let typingRuns = 0
++    let peopleRuns = 0
++    const stop = $effect.root(() => {
++      $effect(() => {
++        void app.state.typing
++        typingRuns++
++      })
++      $effect(() => {
++        void app.state.people
++        peopleRuns++
++      })
++    })
++    flushSync()
++    app.state = { ...app.state, typing: { C1: { U2: 1 } } }
++    flushSync()
++    expect([typingRuns, peopleRuns]).toEqual([2, 1])
++    // handing back the same state (a reducer with nothing to do) wakes nothing
++    app.state = app.state
++    flushSync()
++    expect([typingRuns, peopleRuns]).toEqual([2, 1])
++    stop()
+   })
+ 
+   it('still re-runs effects when a new state is assigned', () => {
+diff --git a/client/ui/src/lib/store.svelte.ts b/client/ui/src/lib/store.svelte.ts
+index db28410..1d96313 100644
+--- a/client/ui/src/lib/store.svelte.ts
++++ b/client/ui/src/lib/store.svelte.ts
+@@ -36,8 +36,38 @@ import { planPrefs } from './planPrefs.svelte'
+ // The reducer (state.ts) is pure and never mutates: hold its output as-is (`$state.raw`) instead
+ // of deep-proxying it. Reassigning `app.state` is the only way to change it, and the only way that
+ // re-renders; unchanged slices keep their identity, so deriveds over them stop there.
++//
++// Each top-level slice is its own signal: assigning a new state writes only the slices whose identity changed, so a
++// Typing event wakes what reads `typing`, not every message, name and avatar that reads `people` or `channels`.
++// `app.state` is a stable read-only view whose getters read those signals (spreading it copies the current slices, so
++// the reducer can still be handed `app.state`).
++class Slice<T> {
++  v = $state.raw() as T
++  constructor(v: T) {
++    this.v = v
++  }
++}
++const OPTIONAL_KEYS = ['shown', 'trimmable'] as const
+ class AppStore {
+-  state = $state.raw<AppState>(emptyState())
++  #slices = new Map<string, Slice<unknown>>()
++  #view = {} as AppState
++  constructor() {
++    const init = emptyState() as unknown as Record<string, unknown>
++    for (const k of [...Object.keys(init), ...OPTIONAL_KEYS]) {
++      const s = new Slice<unknown>(init[k])
++      this.#slices.set(k, s)
++      Object.defineProperty(this.#view, k, { get: () => s.v, set: (v) => (s.v = v), enumerable: true })
++    }
++  }
++  get state(): AppState {
++    return this.#view
++  }
++  set state(next: AppState) {
++    if (next === this.#view) return
++    const n = next as unknown as Record<string, unknown>
++    for (const [k, s] of this.#slices) if (s.v !== n[k]) s.v = n[k]
++    if (import.meta.env.DEV) for (const k in n) if (!this.#slices.has(k)) throw new Error(`AppStore: unknown state key ${k}`)
++  }
+   /** When the last connection state arrived (ms): the start of a "retrying in Ns" countdown. */
+   connAt = $state(0)
+ }

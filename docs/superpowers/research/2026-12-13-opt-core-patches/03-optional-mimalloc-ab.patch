@@ -1,0 +1,30 @@
+--- a/client/src-tauri/Cargo.toml
++++ b/client/src-tauri/Cargo.toml
+@@ -21,7 +21,14 @@
+ [build-dependencies]
+ tauri-build = { version = "2", features = [] }
+ 
++[features]
++# A/B build only (docs/superpowers/research/2026-12-13-opt-core.md, finding 2): mimalloc as the global allocator.
++# Strong's DeepFilterNet (tract) makes ~2,100 heap allocations (~1 MB) per 10 ms block; Windows' heap may cost more
++# per allocation than glibc's. Off by default; ship only if the Windows A/B shows a win on the `ns+gate` figure.
++mimalloc = ["dep:mimalloc"]
++
+ [dependencies]
++mimalloc = { version = "0.1", optional = true, default-features = false }
+ pulse-protocol.workspace = true
+ serde.workspace = true
+ serde_json.workspace = true
+--- a/client/src-tauri/src/main.rs
++++ b/client/src-tauri/src/main.rs
+@@ -1,6 +1,10 @@
+ // No console window on Windows release builds.
+ #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+ 
++#[cfg(feature = "mimalloc")]
++#[global_allocator]
++static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
++
+ fn main() {
+     // `pulse-app --toggle-mute` / `--toggle-deafen` / `--quick-switch`: poke the running app and exit
+     // (Linux hotkeys).

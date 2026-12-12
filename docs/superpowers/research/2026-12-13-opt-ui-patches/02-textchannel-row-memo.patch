@@ -1,0 +1,51 @@
+diff --git a/client/ui/src/components/TextChannel.svelte b/client/ui/src/components/TextChannel.svelte
+index 919cf00..be269cd 100644
+--- a/client/ui/src/components/TextChannel.svelte
++++ b/client/ui/src/components/TextChannel.svelte
+@@ -7,7 +7,7 @@
+   import Icon from './Icon.svelte'
+   import TypingIndicator from './TypingIndicator.svelte'
+   import { typingLine } from '../lib/typingLine'
+-  import { blockedCountText, isBlocked, listRows } from '../lib/blocks'
++  import { blockedCountText, isBlocked, listRows, type ListRow } from '../lib/blocks'
+   import PersonMenu from './PersonMenu.svelte'
+   import { personMenuAt, type PersonMenuAt } from '../lib/participantMenu'
+   import MessageItem from './MessageItem.svelte'
+@@ -278,7 +278,25 @@
+   // ones aren't drawn at all.
+   let shownBlocked = $state<Set<string>>(new Set())
+   const showBlocked = (key: string) => (shownBlocked = new Set([...shownBlocked, key]))
+-  const rows = $derived(listRows(app.state, shown, shownBlocked))
++  // Each message row carries what it draws from its neighbours (grouping, the replied-to message), and a row whose
++  // message, place and neighbours didn't change is the same object as before: the keyed each then skips it, so a
++  // reaction or a new message re-runs one or two rows, not every row's grouping and reply lookups.
++  type DrawRow = ListRow | (Extract<ListRow, { kind: 'message' }> & { grouped: boolean; replyTo: Message | null })
++  let rowMemo = new Map<string, DrawRow>()
++  const rows = $derived.by(() => {
++    const next = new Map<string, DrawRow>()
++    const out = listRows(app.state, shown, shownBlocked).map((r): DrawRow => {
++      if (r.kind !== 'message') return r
++      const grouped = groupedWith(messages, from + r.index)
++      const replyTo = r.message.reply_to_id ? (byId.get(r.message.reply_to_id) ?? null) : null
++      const old = rowMemo.get(r.message.id) as (DrawRow & { grouped?: boolean; replyTo?: Message | null }) | undefined
++      const row = old && old.kind === 'message' && old.message === r.message && old.index === r.index && old.grouped === grouped && old.replyTo === replyTo ? old : { ...r, grouped, replyTo }
++      next.set(r.message.id, row)
++      return row
++    })
++    rowMemo = next
++    return out
++  })
+   let drawTimer: ReturnType<typeof setTimeout> | undefined
+   let drawFrame = 0
+   const nextFrame = () => (drawFrame = requestAnimationFrame(() => (drawTimer = setTimeout(drawMore))))
+@@ -971,8 +989,8 @@
+       <!-- ...and one you delete closes its height (marked as you delete it; |global as it sits in this {#if}, gated so a
+            channel switch or a trimmed history takes no time) -->
+       <div class="row" in:rise={{ on: shouldRise(m, app.state.me?.id, Date.now()) }} out:rise|global={{ on: hasMotion(`gone:${m.id}`) }}>
+-      <MessageItem message={m} {serverId} name={nameOf(m.author_id)} {nameOf} grouped={groupedWith(messages, i)}
+-        replyTo={m.reply_to_id ? (byId.get(m.reply_to_id) ?? null) : null}
++      <MessageItem message={m} {serverId} name={nameOf(m.author_id)} {nameOf} grouped={'grouped' in row ? row.grouped : groupedWith(messages, i)}
++        replyTo={'replyTo' in row ? row.replyTo : m.reply_to_id ? (byId.get(m.reply_to_id) ?? null) : null}
+         mine={m.author_id === app.state.me?.id}
+         {mentionNames} meId={app.state.me?.id ?? ''}
+         onReply={() => (replyTo = m)}

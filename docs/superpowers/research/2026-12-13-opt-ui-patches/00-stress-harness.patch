@@ -1,0 +1,566 @@
+diff --git a/client/ui/stress/drive/bench.mjs b/client/ui/stress/drive/bench.mjs
+new file mode 100644
+index 0000000..9b83f01
+--- /dev/null
++++ b/client/ui/stress/drive/bench.mjs
+@@ -0,0 +1,37 @@
++// node bench.mjs --n 50,600 --kinds Typing,PresenceChanged,MessageOther,ReactionAdded,MessageOpen --secs 15 --rate 5 --rounds 2 label=url ...
++import { launch, openTab, metrics, click, sleep } from './cdp.mjs'
++const argv = process.argv.slice(2)
++const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv.splice(i, 2)[1] : d }
++const Ns = opt('n', '50,600').split(',').map(Number), kinds = opt('kinds', 'Typing,PresenceChanged,MessageOther,ReactionAdded,MessageOpen').split(',')
++const secs = +opt('secs', 15), rate = +opt('rate', 5), rounds = +opt('rounds', 2), port = +opt('port', 18440), throttle = +opt('throttle', 1)
++const inject = opt('inject', '')
++const builds = argv.map((a) => { const i = a.indexOf('='); return { label: a.slice(0, i), url: a.slice(i + 1) } })
++const { json } = await launch(`${process.env.HOME}/.cache/ms-playwright/chromium-1217/chrome-linux64/chrome`, port); json.port = port
++const R = {}
++for (let round = 0; round < rounds; round++) for (const b of round % 2 ? [...builds].reverse() : builds) for (const n of Ns) {
++  const tab = await openTab(json, `${b.url}?page=${n}`)
++  for (let i = 0; i < 10; i++) { await sleep(1000); await click(tab, 'tab:Main').catch(() => {}); if (await tab.evaluate(`document.querySelectorAll('[data-message-id^="S1-C000-M"]').length >= ${Math.min(n, 50)}`)) break }
++  await tab.evaluate(`new Promise((r) => { const t = setInterval(() => { if (document.querySelectorAll('[data-message-id^="S1-C000-M"]').length >= ${n}) { clearInterval(t); r() } }, 100) })`)
++  if (inject) await tab.evaluate(`(() => { const st = document.createElement('style'); st.textContent = ${JSON.stringify(inject)}; document.head.append(st) })()`)
++  await sleep(2000)
++  if (argv.includes('--layers') || process.env.LAYERS) { let n = 0; tab.on('LayerTree.layerTreeDidChange', (p) => { if (p.layers) n = p.layers.length }); await tab.send('LayerTree.enable'); await sleep(1500); process.stderr.write(`${b.label} n=${n} layers=` + n + '\n'); await tab.send('LayerTree.disable') }
++  if (throttle > 1) await tab.send('Emulation.setCPUThrottlingRate', { rate: throttle })
++  for (const k of kinds) {
++    const m0 = await metrics(tab)
++    await tab.evaluate(`window.__counts && Object.keys(window.__counts).forEach((x) => delete window.__counts[x]); window.__stream(${rate}, 'S1-C000', '${k}')`)
++    await sleep(secs * 1000)
++    await tab.evaluate(`window.__stream(0)`)
++    await sleep(700)
++    const m1 = await metrics(tab)
++    const ev = await tab.evaluate(`Object.values(window.__counts).reduce((a, b) => a + b, 0)`)
++    const per = (x) => ((m1[x] - m0[x]) * 1000) / ev
++    const row = (((R[b.label] ??= {})[k] ??= {})[n] ??= { script: [], task: [], style: [], layout: [] })
++    row.script.push(per('ScriptDuration')); row.task.push(per('TaskDuration')); row.style.push(per('RecalcStyleDuration')); row.layout.push(per('LayoutDuration'))
++    process.stderr.write(`${b.label} n=${n} ${k}: ev=${ev} script/ev=${per('ScriptDuration').toFixed(2)} task/ev=${per('TaskDuration').toFixed(2)} msgs=${await tab.evaluate(`document.querySelectorAll('[data-message-id]').length`)}\n`)
++  }
++  await tab.close()
++}
++const med = (a) => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
++const rows = []
++for (const k of kinds) for (const n of Ns) for (const b of builds) { const r = R[b.label][k][n]; rows.push({ kind: k, n, build: b.label, 'script ms/ev': +med(r.script).toFixed(2), 'task ms/ev': +med(r.task).toFixed(2), 'style ms/ev': +med(r.style).toFixed(2), 'layout ms/ev': +med(r.layout).toFixed(2) }) }
++console.table(rows); console.log(JSON.stringify(R)); process.exit(0)
+diff --git a/client/ui/stress/drive/boot.mjs b/client/ui/stress/drive/boot.mjs
+new file mode 100644
+index 0000000..3d02e1a
+--- /dev/null
++++ b/client/ui/stress/drive/boot.mjs
+@@ -0,0 +1,32 @@
++// node boot.mjs url rounds throttle
++import { launch, openTab, sleep } from './cdp.mjs'
++const [url, rounds = 5, throttle = 1] = process.argv.slice(2)
++const port = 18480 + Math.floor(Math.random() * 10)
++const { json } = await launch(`${process.env.HOME}/.cache/ms-playwright/chromium-1217/chrome-linux64/chrome`, port); json.port = port
++const res = []
++for (let r = 0; r < +rounds; r++) {
++  const t = await json(`/json/new?about:blank`, 'PUT')
++  const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((ok) => (ws.onopen = ok))
++  let id = 0; const wait = new Map(); const evs = []; let done
++  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.method === 'Tracing.dataCollected') evs.push(...m.params.value); if (m.method === 'Tracing.tracingComplete') done(); if (m.id && wait.has(m.id)) { wait.get(m.id)(m.result); wait.delete(m.id) } }
++  const send = (method, params = {}) => new Promise((ok) => { const i = ++id; wait.set(i, ok); ws.send(JSON.stringify({ id: i, method, params })) })
++  await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: false })
++  if (+throttle > 1) await send('Emulation.setCPUThrottlingRate', { rate: +throttle })
++  await send('Tracing.start', { categories: 'devtools.timeline,v8,disabled-by-default-v8.compile,blink', transferMode: 'ReportEvents' })
++  await send('Page.navigate', { url })
++  let shown = null
++  for (let i = 0; i < 300; i++) { await sleep(50); const v = await send('Runtime.evaluate', { expression: `document.querySelector('.tab') ? performance.now() : null`, returnByValue: true }); if (v?.result?.value) { shown = v.result.value; break } }
++  if (!shown) console.error('never shown', JSON.stringify(await send('Runtime.evaluate', { expression: 'location.href + " " + document.querySelectorAll("*").length', returnByValue: true })))
++  await sleep(500)
++  await new Promise((ok) => { done = ok; void send('Tracing.end') })
++  const main = evs.filter((e) => e.name === 'thread_name' && e.args?.name === 'CrRendererMain')
++  let best = null, n = 0; for (const m of main) { const c = evs.filter((e) => e.pid === m.pid && e.tid === m.tid && e.ph === 'X').length; if (c > n) { n = c; best = m } }
++  const on = evs.filter((e) => e.pid === best.pid && e.tid === best.tid && e.ph === 'X')
++  const sum = (names) => on.filter((e) => names.includes(e.name)).reduce((a, e) => a + (e.dur ?? 0), 0) / 1000
++  const top = (nm) => on.filter((e) => e.name === nm).reduce((a, e) => a + (e.dur ?? 0), 0) / 1000
++  res.push({ shown: Math.round(shown), compile: +sum(['V8.CompileCode', 'v8.compile', 'V8.CompileLazy', 'v8.compileModule']).toFixed(1), evalScript: +top('EvaluateScript').toFixed(1), parseCss: +top('ParseAuthorStyleSheet').toFixed(1), style: +top('UpdateLayoutTree').toFixed(1), layout: +top('Layout').toFixed(1), task: +top('RunTask').toFixed(1) })
++  ws.close(); await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`)
++}
++const med = (k) => { const s = res.map((r) => r[k]).sort((a, b) => a - b); return s[s.length >> 1] }
++console.log(JSON.stringify(res)); console.log('median', Object.fromEntries(Object.keys(res[0]).map((k) => [k, med(k)])))
++process.exit(0)
+diff --git a/client/ui/stress/drive/cdp.mjs b/client/ui/stress/drive/cdp.mjs
+new file mode 100644
+index 0000000..8802a11
+--- /dev/null
++++ b/client/ui/stress/drive/cdp.mjs
+@@ -0,0 +1,51 @@
++// minimal CDP helper (Node 22 WebSocket), headless chrome
++import { spawn } from 'node:child_process'
++import { mkdtempSync } from 'node:fs'
++import { tmpdir } from 'node:os'
++import { join } from 'node:path'
++export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
++export async function launch(bin, port) {
++  const chrome = spawn(bin, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'pulse-uiopt-'))}`,
++    '--window-size=1600,1000', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio',
++    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--enable-precise-memory-info', 'about:blank'], { stdio: 'ignore' })
++  process.on('exit', () => chrome.kill())
++  const json = async (path, method = 'GET') => { for (let i = 0; ; i++) { try { return await (await fetch(`http://127.0.0.1:${port}${path}`, { method })).json() } catch (e) { if (i > 80) throw e; await sleep(100) } } }
++  await json('/json/version')
++  return { chrome, json }
++}
++export async function openTab(json, url, preload) {
++  const t = await json(`/json/new?about:blank`, 'PUT')
++  const ws = new WebSocket(t.webSocketDebuggerUrl)
++  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j })
++  let id = 0; const waiting = new Map(); const handlers = {}
++  ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.method) (handlers[m.method] ?? []).forEach((h) => h(m.params)); if (m.id && waiting.has(m.id)) { const w = waiting.get(m.id); waiting.delete(m.id); m.error ? w.j(new Error(JSON.stringify(m.error))) : w.r(m.result) } }
++  const send = (method, params = {}) => new Promise((r, j) => { const i = ++id; waiting.set(i, { r, j }); ws.send(JSON.stringify({ id: i, method, params })) })
++  const on = (m, h) => ((handlers[m] ??= []).push(h))
++  const evaluate = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value }
++  await send('Page.enable'); await send('Runtime.enable'); await send('Performance.enable', { timeDomain: 'timeTicks' })
++  if (preload) await send('Page.addScriptToEvaluateOnNewDocument', { source: preload })
++  await send('Page.navigate', { url })
++  return { send, on, evaluate, ws, close: () => { ws.close(); return fetch(`http://127.0.0.1:${json.port}/json/close/${t.id}`).catch(() => {}) } }
++}
++export async function metrics(tab) { const m = {}; for (const x of (await tab.send('Performance.getMetrics')).metrics) m[x.name] = x.value; return m }
++export async function click(tab, selector) {
++  const find = selector.startsWith('tab:') ? `[...document.querySelectorAll('.tab')].find((t) => t.textContent.includes(${JSON.stringify(selector.slice(4))}))` : `document.querySelector(${JSON.stringify(selector)})`
++  const r = await tab.evaluate(`(() => { const el = ${find}; if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const b = el.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] })()`)
++  if (!r) throw new Error(`no ${selector}`)
++  const [x, y] = r
++  await tab.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
++  await tab.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 })
++  await tab.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 })
++}
++// counts timer/rAF callbacks by caller stack top, observers
++export const PRELOAD = `(() => {
++  const C = (window.__tc = { st: {}, si: {}, raf: 0, rafBy: {}, ro: 0, mo: 0, io: 0 })
++  const site = () => { const s = new Error().stack.split('\\n')[3] || ''; return s.trim().replace(/\\?[^:)]*/, '').slice(0, 160) }
++  const st = window.setTimeout, si = window.setInterval, raf = window.requestAnimationFrame
++  window.setTimeout = function (f, ms, ...a) { const k = site() + ' @' + (ms|0); return st.call(window, typeof f === 'function' ? (...b) => { C.st[k] = (C.st[k] || 0) + 1; return f(...b) } : f, ms, ...a) }
++  window.setInterval = function (f, ms, ...a) { const k = site() + ' @' + (ms|0); return si.call(window, typeof f === 'function' ? (...b) => { C.si[k] = (C.si[k] || 0) + 1; return f(...b) } : f, ms, ...a) }
++  window.requestAnimationFrame = function (f) { const k = site(); return raf.call(window, (t) => { C.raf++; C.rafBy[k] = (C.rafBy[k] || 0) + 1; return f(t) }) }
++  for (const [n, key] of [['ResizeObserver','ro'],['MutationObserver','mo'],['IntersectionObserver','io']]) { const O = window[n]; window[n] = class extends O { constructor(cb, o) { C[key]++; super(cb, o) } } }
++  window.__long = []
++  new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push([Math.round(e.startTime), Math.round(e.duration)]) }).observe({ type: 'longtask', buffered: true })
++})()`
+diff --git a/client/ui/stress/drive/heap.mjs b/client/ui/stress/drive/heap.mjs
+new file mode 100644
+index 0000000..022101e
+--- /dev/null
++++ b/client/ui/stress/drive/heap.mjs
+@@ -0,0 +1,28 @@
++// node heap.mjs url n out.heapsummary  -- takes a heap snapshot after n messages are drawn, summarises by constructor
++import { writeFileSync } from 'node:fs'
++import { launch, openTab, click, sleep } from './cdp.mjs'
++const [url, n, out] = process.argv.slice(2)
++const port = 18490
++const { json } = await launch(`${process.env.HOME}/.cache/ms-playwright/chromium-1217/chrome-linux64/chrome`, port); json.port = port
++const tab = await openTab(json, `${url}?page=${n}`)
++for (let i = 0; i < 10; i++) { await sleep(1000); await click(tab, 'tab:Main').catch(() => {}); if (await tab.evaluate(`document.querySelectorAll('[data-message-id^="S1-C000-M"]').length >= ${Math.min(50, n)}`)) break }
++await tab.evaluate(`new Promise((r) => { const t = setInterval(() => { if (document.querySelectorAll('[data-message-id^="S1-C000-M"]').length >= ${n}) { clearInterval(t); r() } }, 100) })`)
++await sleep(3000)
++await tab.send('HeapProfiler.enable'); await tab.send('HeapProfiler.collectGarbage')
++const chunks = []; tab.on('HeapProfiler.addHeapSnapshotChunk', (p) => chunks.push(p.chunk))
++await tab.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false, captureNumericValue: false })
++const snap = JSON.parse(chunks.join(''))
++const m = snap.snapshot.meta, nf = m.node_fields, nt = m.node_types[0], F = nf.length
++const iType = nf.indexOf('type'), iName = nf.indexOf('name'), iSize = nf.indexOf('self_size'), iDet = nf.indexOf('detachedness')
++const by = {}; let total = 0, detached = 0, detN = 0
++for (let i = 0; i < snap.nodes.length; i += F) {
++  const type = nt[snap.nodes[i + iType]]; let name = snap.strings[snap.nodes[i + iName]]; const sz = snap.nodes[i + iSize]
++  total += sz
++  if (iDet >= 0 && snap.nodes[i + iDet] === 2) { detached += sz; detN++ }
++  const k = type === 'object' || type === 'native' ? `${type}:${name.slice(0, 50)}` : type
++  const b = (by[k] ??= [0, 0]); b[0] += sz; b[1]++
++}
++const top = Object.entries(by).sort((a, b) => b[1][0] - a[1][0]).slice(0, 30)
++const lines = [`messages=${n} total=${(total / 1048576).toFixed(1)}MB detached=${(detached / 1048576).toFixed(2)}MB (${detN} nodes)`, ...top.map(([k, [s, c]]) => `${(s / 1048576).toFixed(2).padStart(7)} MB ${String(c).padStart(8)}  ${k}`)]
++console.log(lines.join('\n')); if (out) writeFileSync(out, lines.join('\n'))
++process.exit(0)
+diff --git a/client/ui/stress/drive/run.mjs b/client/ui/stress/drive/run.mjs
+new file mode 100644
+index 0000000..df68105
+--- /dev/null
++++ b/client/ui/stress/drive/run.mjs
+@@ -0,0 +1,111 @@
++// node run.mjs --url http://127.0.0.1:18421/stress/ --idle 60 --stream 600 --rate 10 --sample 30 [--instrument] [--profile 20] [--out file.json]
++import { writeFileSync } from 'node:fs'
++import { launch, openTab, metrics, click, sleep, PRELOAD } from './cdp.mjs'
++const argv = process.argv.slice(2)
++const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d }
++const has = (k) => argv.includes(`--${k}`)
++const url = opt('url'), idle = +opt('idle', 60), streamS = +opt('stream', 120), rate = +opt('rate', 10), sampleS = +opt('sample', 30)
++const profS = +opt('profile', 0), out = opt('out', null), port = +opt('port', 18431)
++const bin = opt('chrome', `${process.env.HOME}/.cache/ms-playwright/chromium-1217/chrome-linux64/chrome`)
++const { json } = await launch(bin, port); json.port = port
++const tab = await openTab(json, url, has('instrument') ? PRELOAD : `window.__long=[];new PerformanceObserver((l)=>{for(const e of l.getEntries())window.__long.push([Math.round(e.startTime),Math.round(e.duration)])}).observe({type:'longtask',buffered:true})`)
++const until = (cond, ms = 30000) => tab.evaluate(`new Promise((r, j) => { const t0 = Date.now(); const t = setInterval(() => { if (${cond}) { clearInterval(t); r(true) } else if (Date.now() - t0 > ${ms}) { clearInterval(t); j(new Error('timeout: ' + ${JSON.stringify(cond)})) } }, 50) })`)
++const res = { url, rate, samples: [], idle: {}, after: {} }
++await until(`document.querySelector('.tab')`)
++const tBoot = await tab.evaluate('performance.now()')
++for (let i = 0; ; i++) {
++  await sleep(1000)
++  await click(tab, 'tab:Main').catch(() => {})
++  try { await until(`document.querySelector('.content .list [data-message-id^="S1-C000-M"]')`, 4000); break } catch (e) { if (i > 5) throw e }
++}
++await sleep(3000)
++await tab.send('HeapProfiler.enable')
++let gcTask = 0, gcScript = 0
++const snap = async (label) => {
++  const g0 = await metrics(tab)
++  await tab.send('HeapProfiler.collectGarbage')
++  const m = await metrics(tab)
++  gcTask += m.TaskDuration - g0.TaskDuration; gcScript += m.ScriptDuration - g0.ScriptDuration
++  m.TaskDuration -= gcTask; m.ScriptDuration -= gcScript
++  const dom = await tab.send('Memory.getDOMCounters')
++  const live = await tab.evaluate(`({ dom: document.getElementsByTagName('*').length, msgs: document.querySelectorAll('[data-message-id]').length, long: window.__long.length, longMs: window.__long.reduce((a, l) => a + l[1], 0), counts: window.__counts ? { ...window.__counts } : {} })`)
++  const s = { label, t: Math.round(m.Timestamp), heapMB: +(m.JSHeapUsedSize / 1048576).toFixed(2), heapTotMB: +(m.JSHeapTotalSize / 1048576).toFixed(2), nodes: dom.nodes, docs: dom.documents, listeners: dom.jsEventListeners, liveDom: live.dom, msgs: live.msgs, task: +(m.TaskDuration * 1000).toFixed(0), script: +(m.ScriptDuration * 1000).toFixed(0), layout: +(m.LayoutDuration * 1000).toFixed(0), style: +(m.RecalcStyleDuration * 1000).toFixed(0), layoutN: m.LayoutCount, styleN: m.RecalcStyleCount, long: live.long, longMs: live.longMs, events: Object.values(live.counts).reduce((a, b) => a + b, 0) }
++  res.samples.push(s); console.log(JSON.stringify(s)); return s
++}
++const delta = (a, b) => Object.fromEntries(['task', 'script', 'layout', 'style', 'layoutN', 'styleN', 'long', 'longMs', 'events'].map((k) => [k, +(b[k] - a[k]).toFixed(1)]))
++// idle phase
++if (has('instrument')) await tab.evaluate(`(() => { const C = window.__tc; C.st = {}; C.si = {}; C.raf = 0; C.rafBy = {} })()`)
++const i0 = await snap('idle-start'); await sleep(idle * 1000); const i1 = await snap('idle-end')
++res.idle = { seconds: idle, ...delta(i0, i1) }
++if (has('instrument')) res.idle.timers = await tab.evaluate('window.__tc')
++console.log('IDLE', JSON.stringify(res.idle))
++// stream phase
++await tab.evaluate(`window.__stream(${rate}, 'S1-C000')`)
++const s0 = await snap('stream-0')
++let profiled = false
++for (let t = sampleS; t <= streamS; t += sampleS) {
++  if (profS && !profiled && t >= Math.min(60, streamS)) {
++    profiled = true
++    await tab.send('Profiler.enable'); await tab.send('Profiler.setSamplingInterval', { interval: 200 }); await tab.send('Profiler.start')
++    const p0 = await metrics(tab)
++    await sleep(profS * 1000)
++    const { profile } = await tab.send('Profiler.stop')
++    const p1 = await metrics(tab)
++    res.profile = summarize(profile); res.profileWindow = { seconds: profS, scriptMs: +((p1.ScriptDuration - p0.ScriptDuration) * 1000).toFixed(0), taskMs: +((p1.TaskDuration - p0.TaskDuration) * 1000).toFixed(0) }
++    if (out) writeFileSync(out.replace(/\.json$/, '.cpuprofile'), JSON.stringify(profile))
++    await sleep(Math.max(0, sampleS - profS) * 1000)
++  } else if (has('trace') && !res.trace && t >= Math.min(60, streamS)) {
++    const evs = []; let done; tab.on('Tracing.dataCollected', (p) => evs.push(...p.value)); tab.on('Tracing.tracingComplete', () => done())
++    await tab.send('Tracing.start', { categories: 'devtools.timeline,disabled-by-default-devtools.timeline,v8.execute,blink.user_timing', transferMode: 'ReportEvents' })
++    await sleep(10000)
++    await new Promise((r) => { done = r; void tab.send('Tracing.end') })
++    res.trace = traceSummary(evs); console.log('TRACE', JSON.stringify(res.trace))
++    await sleep(Math.max(0, sampleS - 12) * 1000)
++  } else await sleep(sampleS * 1000)
++  await snap(`stream-${t}`)
++}
++const s1 = res.samples.at(-1)
++res.stream = { seconds: streamS, ...delta(s0, s1) }
++res.stream.perEvent = { taskMs: +(res.stream.task / res.stream.events).toFixed(2), scriptMs: +(res.stream.script / res.stream.events).toFixed(2), styleMs: +(res.stream.style / res.stream.events).toFixed(2), layoutMs: +(res.stream.layout / res.stream.events).toFixed(2) }
++console.log('STREAM', JSON.stringify(res.stream))
++await tab.evaluate(`window.__stream(0)`)
++await sleep(3000)
++if (has('instrument')) await tab.evaluate(`(() => { const C = window.__tc; C.st = {}; C.si = {}; C.raf = 0; C.rafBy = {} })()`)
++const a0 = await snap('after-start'); await sleep(Math.min(idle, 60) * 1000); const a1 = await snap('after-end')
++res.after = { seconds: Math.min(idle, 60), ...delta(a0, a1) }
++if (has('instrument')) res.after.timers = await tab.evaluate('window.__tc')
++console.log('AFTER', JSON.stringify(res.after))
++res.bootMs = tBoot
++if (out) writeFileSync(out, JSON.stringify(res, null, 1))
++if (res.profile) { console.log('PROFILE top self (ms):'); res.profile.self.slice(0, 40).forEach((r) => console.log(r.ms.toFixed(1).padStart(8), r.key)) }
++await tab.close(); process.exit(0)
++
++function summarize(p) {
++  const byId = new Map(p.nodes.map((n) => [n.id, n])); const self = new Map()
++  const dt = p.timeDeltas; const counts = new Map()
++  for (let i = 0; i < p.samples.length; i++) { const id = p.samples[i]; counts.set(id, (counts.get(id) ?? 0) + (dt[i] ?? 0)) }
++  for (const [id, us] of counts) { const n = byId.get(id); const cf = n.callFrame; const key = `${cf.functionName || '(anon)'} ${cf.url.split('/').pop()}:${cf.lineNumber + 1}`; self.set(key, (self.get(key) ?? 0) + us / 1000) }
++  // inclusive by function for app frames
++  const parent = new Map(); for (const n of p.nodes) for (const c of n.children ?? []) parent.set(c, n.id)
++  const incl = new Map()
++  for (const [id, us] of counts) { const seen = new Set(); let cur = id; while (cur) { const n = byId.get(cur); const cf = n.callFrame; const key = `${cf.functionName || '(anon)'} ${cf.url.split('/').pop()}:${cf.lineNumber + 1}`; if (!seen.has(key)) { seen.add(key); incl.set(key, (incl.get(key) ?? 0) + us / 1000) } cur = parent.get(cur) } }
++  const sort = (m) => [...m].map(([key, ms]) => ({ key, ms })).sort((a, b) => b.ms - a.ms)
++  return { self: sort(self).slice(0, 80), incl: sort(incl).slice(0, 120) }
++}
++
++function traceSummary(events) {
++  const mains = events.filter((e) => e.name === 'thread_name' && e.args?.name === 'CrRendererMain')
++  let best = null, bestN = 0
++  for (const m of mains) { const n = events.filter((e) => e.pid === m.pid && e.tid === m.tid && e.ph === 'X').length; if (n > bestN) { best = m; bestN = n } }
++  const on = events.filter((e) => e.pid === best.pid && e.tid === best.tid && e.ph === 'X' && e.dur).sort((a, b) => a.ts - b.ts || b.dur - a.dur)
++  // self time per name via a stack
++  const self = {}; const stack = []
++  for (const e of on) {
++    while (stack.length && stack.at(-1).ts + stack.at(-1).dur <= e.ts) stack.pop()
++    if (stack.length) { const p = stack.at(-1); self[p.name] = (self[p.name] ?? 0) - Math.min(e.dur, p.ts + p.dur - e.ts) }
++    self[e.name] = (self[e.name] ?? 0) + e.dur; stack.push(e)
++  }
++  const tasks = on.filter((e) => e.name === 'RunTask')
++  const total = tasks.reduce((a, t) => a + t.dur, 0)
++  return { tasks: tasks.length, taskMs: +(total / 1000).toFixed(0), over16: tasks.filter((t) => t.dur > 16000).length, over50: tasks.filter((t) => t.dur > 50000).length, maxMs: +(Math.max(...tasks.map((t) => t.dur)) / 1000).toFixed(1), self: Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => [k, +(v / 1000).toFixed(1)]) }
++}
+diff --git a/client/ui/stress/drive/trace.mjs b/client/ui/stress/drive/trace.mjs
+new file mode 100644
+index 0000000..5fec87b
+--- /dev/null
++++ b/client/ui/stress/drive/trace.mjs
+@@ -0,0 +1,28 @@
++// node trace.mjs url n kind [injectCss]
++import { launch, openTab, click, sleep } from './cdp.mjs'
++const [url, n, kind, inject] = process.argv.slice(2)
++const port = 18460
++const { json } = await launch(`${process.env.HOME}/.cache/ms-playwright/chromium-1217/chrome-linux64/chrome`, port); json.port = port
++const tab = await openTab(json, `${url}?page=${n}`)
++for (let i = 0; i < 10; i++) { await sleep(1000); await click(tab, 'tab:Main').catch(() => {}); if (await tab.evaluate(`document.querySelectorAll('[data-message-id^="S1-C000-M"]').length >= 50`)) break }
++await tab.evaluate(`new Promise((r) => { const t = setInterval(() => { if (document.querySelectorAll('[data-message-id^="S1-C000-M"]').length >= ${n}) { clearInterval(t); r() } }, 100) })`)
++if (inject) await tab.evaluate(`(() => { const st = document.createElement('style'); st.textContent = ${JSON.stringify(inject)}; document.head.append(st) })()`)
++await sleep(2000)
++const evs = []; let done; tab.on('Tracing.dataCollected', (p) => evs.push(...p.value)); tab.on('Tracing.tracingComplete', () => done())
++await tab.send('Tracing.start', { categories: 'devtools.timeline,disabled-by-default-devtools.timeline,cc,disabled-by-default-devtools.timeline.frame', transferMode: 'ReportEvents' })
++await tab.evaluate(`window.__stream(${kind === 'none' ? 0 : 5}, 'S1-C000', '${kind}')`)
++await sleep(8000)
++await tab.evaluate(`window.__stream(0)`)
++await new Promise((r) => { done = r; void tab.send('Tracing.end') })
++const mains = evs.filter((e) => e.name === 'thread_name' && e.args?.name === 'CrRendererMain')
++let best = null, bestN = 0
++for (const m of mains) { const c = evs.filter((e) => e.pid === m.pid && e.tid === m.tid && e.ph === 'X').length; if (c > bestN) { best = m; bestN = c } }
++const on = evs.filter((e) => e.pid === best.pid && e.tid === best.tid && e.ph === 'X' && e.dur).sort((a, b) => a.ts - b.ts || b.dur - a.dur)
++const self = {}, cnt = {}; const stack = []
++for (const e of on) { while (stack.length && stack.at(-1).ts + stack.at(-1).dur <= e.ts) stack.pop(); if (stack.length) { const p = stack.at(-1); self[p.name] = (self[p.name] ?? 0) - Math.min(e.dur, p.ts + p.dur - e.ts) } self[e.name] = (self[e.name] ?? 0) + e.dur; cnt[e.name] = (cnt[e.name] ?? 0) + 1; stack.push(e) }
++const tasks = on.filter((e) => e.name === 'RunTask'); const total = tasks.reduce((a, t) => a + t.dur, 0)
++console.log(`tasks=${tasks.length} busy=${(total / 1000).toFixed(0)}ms over 8s; frames(Paint count)=${cnt.Paint ?? 0} Layerize=${cnt.Layerize ?? 0}`)
++Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, 14).forEach(([k, v]) => console.log((v / 1000).toFixed(1).padStart(8), String(cnt[k]).padStart(6), k))
++const lay = on.filter((e) => e.name === 'Layerize'); if (lay.length) console.log('Layerize avg ms', (lay.reduce((a, e) => a + e.dur, 0) / lay.length / 1000).toFixed(2))
++const pnt = on.filter((e) => e.name === 'Paint'); if (pnt.length) console.log('Paint avg ms', (pnt.reduce((a, e) => a + e.dur, 0) / pnt.length / 1000).toFixed(2))
++process.exit(0)
+diff --git a/client/ui/stress/fixtures.ts b/client/ui/stress/fixtures.ts
+new file mode 100644
+index 0000000..cae284c
+--- /dev/null
++++ b/client/ui/stress/fixtures.ts
+@@ -0,0 +1,108 @@
++// Realistic volumes for the perf harness (#238): two servers with many channels and members, and channels whose
++// history has ~200 messages with markdown, mentions, embeds, reactions, replies and quotes. Test people only.
++import type { Channel } from '../src/lib/protocol/Channel'
++import type { Message } from '../src/lib/protocol/Message'
++import type { Member } from '../src/lib/protocol/Member'
++import type { Person } from '../src/lib/protocol/Person'
++import type { Ready } from '../src/lib/protocol/Ready'
++import type { User } from '../src/lib/protocol/User'
++import { testReady } from '../src/lib/testReady'
++
++const NAMES = ['alex', 'sam', 'kim', 'jo']
++const FONTS = [null, null, 'pacifico', 'orbitron', 'caveat']
++const pad = (n: number, w = 8) => String(n).padStart(w, '0')
++
++export const me: User = { id: 'U0000', username: 'alex', display_name: 'alex', avatar_hash: null, avatar_still: null, style: { font: null, colors: [] } }
++
++/** 400 people: the test names with a number. A few have name styles. */
++export const users: User[] = [me]
++for (let i = 1; i < 30; i++) {
++  const base = NAMES[i % NAMES.length]
++  users.push({
++    id: `U${pad(i, 4)}`, username: `${base}${i}`, display_name: `${base} ${i}`, avatar_hash: null, avatar_still: null,
++    style: i % 7 === 0 ? { font: FONTS[i % FONTS.length], colors: i % 14 === 0 ? ['#ff6b6b', '#4dabf7'] : ['#ffa94d'] } : { font: null, colors: [] },
++  })
++}
++
++function channelsFor(server: string, n: number): Channel[] {
++  const out: Channel[] = []
++  for (let i = 0; i < n; i++) {
++    const kind = i === 3 ? 'quotes' : i % 6 === 5 ? 'voice' : 'text'
++    out.push({ id: `${server}-C${pad(i, 3)}`, server_id: server, kind, name: kind === 'quotes' ? 'quotes' : `${kind === 'voice' ? 'voice' : 'chan'}-${i}`, position: i })
++  }
++  return out
++}
++export const channels: Channel[] = [...channelsFor('S1', 30), ...channelsFor('S2', 10)]
++
++const people: Person[] = users.map((user, i) => ({ user, online: i % 3 !== 0, last_seen_at: null, status: i % 3 === 0 ? 'offline' : i % 5 === 0 ? 'idle' : 'online' }) as Person)
++const members = (from: number, to: number): Member[] => users.slice(from, to).map((user) => ({ user, nickname: null }))
++
++export const ready: Ready = testReady(channels, {
++  me,
++  servers: [{ id: 'S1', name: 'Main', icon_hash: null }, { id: 'S2', name: 'Games', icon_hash: null }],
++  members: [{ server_id: 'S1', members: members(0, 30) }, { server_id: 'S2', members: members(0, 20) }],
++  people,
++  read_states: channels.map((c) => ({ channel_id: c.id, last_read_message_id: msgId(c.id, 190), unread: 10, mentions: 0 })),
++})
++
++function msgId(channel: string, i: number) {
++  // sortable, like the server's ids
++  return `${channel}-M${pad(i)}`
++}
++
++const HASH = 'a'.repeat(64)
++const TEXTS = [
++  'ok sounds good',
++  'did anyone try the new patch? the **voice** feels a lot smoother on my end',
++  'here: https://example.com/articles/how-to-tune-noise-suppression and the `--strong` flag',
++  'lol 😂😂',
++  '@sam can you check this when you get a sec?',
++  '```rust\nfn main() {\n    println!("hello");\n}\n```',
++  '> quoting the docs here\nwhich says it should *just work*',
++  'Three things:\n- first\n- second, with a [link](https://example.org/a)\n- third ~~struck~~',
++  'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
++  'brb',
++  "that's a long message that wraps over a couple of lines so the layout has some real work to do, with **bold**, _italics_, `code` and an emoji 🎉 near the end",
++  '@kim @jo meeting at 8?',
++]
++
++function message(channel: string, i: number, quotes: boolean): Message {
++  const author = users[1 + ((i * 7) % 29)]
++  const text = TEXTS[i % TEXTS.length]
++  const m: Message = {
++    id: msgId(channel, i), channel_id: channel, author_id: author.id, kind: 'normal', content: text,
++    reply_to_id: i % 10 === 4 && i > 2 ? msgId(channel, i - 2) : null,
++    created_at: new Date(Date.UTC(2026, 10, 1, 10, 0, 0) + i * 47_000).toISOString(), edited_at: i % 17 === 0 ? new Date(Date.UTC(2026, 10, 1, 12)).toISOString() : null,
++    deleted: false, mentions: text.includes('@') ? ['U0002'] : [],
++    reactions: i % 3 === 0 ? [{ emoji: '👍', count: 1 + (i % 4), me: i % 2 === 0 }, ...(i % 6 === 0 ? [{ emoji: '😂', count: 2, me: false }, { emoji: '🎉', count: 1, me: false }] : [])] : [],
++    thread_root_id: null, quote: null, qoty_card: null, clip: null, embeds: [],
++  }
++  if (text.includes('example.com/articles')) {
++    m.embeds = [{ url: 'https://example.com/articles/how-to-tune-noise-suppression', provider: 'generic', kind: 'card', provider_id: null, title: 'How to tune noise suppression', description: 'A long description of the article that goes on for a while, as these do, so it wraps over two lines in the card.', site_name: 'Example', author: null, thumb: { hash: HASH, width: 400, height: 225 }, start: null, vertical: false }]
++  } else if (text.includes('youtube')) {
++    m.embeds = [{ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', provider: 'youtube', kind: 'player', provider_id: 'dQw4w9WgXcQ', title: 'A video', description: null, site_name: 'YouTube', author: 'someone', thumb: { hash: HASH, width: 480, height: 360 }, start: null, vertical: false }]
++  }
++  if (quotes) {
++    m.content = ''
++    m.quote = {
++      lines: [
++        { id: `${m.id}-L1`, speaker_id: author.id, speaker_name: null, text: TEXTS[(i + 3) % TEXTS.length].replace(/```[^]*```/, 'code'), media: null, caption: null, awards: i % 4, awarders: [], awarded: false },
++        ...(i % 2 ? [{ id: `${m.id}-L2`, speaker_id: null, speaker_name: 'jo', text: 'no way', media: null, caption: null, awards: 0, awarders: [], awarded: false }] : []),
++      ],
++      year: 2026, said_on: null, reply_count: i % 5, last_reply_id: null, replies_seen: null, wins: [],
++    }
++  }
++  return m
++}
++
++/** Each channel's history: `count` messages, newest last. */
++const histories = new Map<string, Message[]>()
++export function history(channel: string, count: number): Message[] {
++  let h = histories.get(channel)
++  if (!h) {
++    const quotes = channels.find((c) => c.id === channel)?.kind === 'quotes'
++    h = Array.from({ length: count }, (_, i) => message(channel, i, quotes))
++    histories.set(channel, h)
++  }
++  return h
++}
+diff --git a/client/ui/stress/index.html b/client/ui/stress/index.html
+new file mode 100644
+index 0000000..8288b6d
+--- /dev/null
++++ b/client/ui/stress/index.html
+@@ -0,0 +1,3 @@
++<!doctype html>
++<html lang="en"><head><meta charset="UTF-8" /><title>Pulse stress harness</title></head>
++<body><div id="app"></div><script type="module" src="/stress/main.ts"></script></body></html>
+diff --git a/client/ui/stress/main.ts b/client/ui/stress/main.ts
+new file mode 100644
+index 0000000..28a17e2
+--- /dev/null
++++ b/client/ui/stress/main.ts
+@@ -0,0 +1,100 @@
++// Stress harness (2026-12-13 UI optimisation research), built on the perf harness (#238): the real app in a browser, over a mocked Tauri core with realistic volumes, so channel
++// switches and Settings can be traced with CPU throttling (perf/measure.mjs). Dev only: `pnpm dev`, then open
++// http://localhost:1420/perf/?page=200 (`page`: messages in the first page of a channel's history, default 50).
++import { emit } from '@tauri-apps/api/event'
++import { mockConvertFileSrc, mockIPC, mockWindows } from '@tauri-apps/api/mocks'
++import { history, me, ready } from './fixtures'
++import { profile } from '../visual/fixtures'
++
++const firstPage = Number(new URLSearchParams(location.search).get('page') ?? 50)
++const unknown = new Set<string>()
++
++mockWindows('main')
++mockConvertFileSrc('linux')
++mockIPC(
++  (cmd, args) => {
++    const a = (args ?? {}) as Record<string, unknown>
++    switch (cmd) {
++      case 'restore_session':
++        // after App's listeners are in: Ready, then connected
++        setTimeout(() => {
++          void emit('pulse://ready', ready)
++          void emit('pulse://conn', 'connected')
++        }, 0)
++        return { status: 'ready', user: me }
++      case 'update_launch':
++        return null
++      // `full=<ms>`: your full profile opens that long after load, with the visual harness's profile (its `banner`,
++      // `avatar` and `glow` query apply)
++      case 'get_profile':
++        return { ...profile, user: me }
++      case 'plugin:window|is_focused':
++        return true
++      case 'list_messages': {
++        const all = history(a.channelId as string, 5000)
++        const before = a.before as string | null
++        const end = before ? all.findIndex((m) => m.id === before) : all.length
++        const size = before ? 50 : firstPage
++        return all.slice(Math.max(0, end - size), end)
++      }
++      case 'list_messages_after':
++      case 'list_pins':
++        return []
++      default:
++        if (!unknown.has(cmd)) {
++          unknown.add(cmd)
++          console.debug('[perf] unmocked', cmd)
++        }
++        return null
++    }
++  },
++  { shouldMockEvents: true },
++)
++
++await import('../src/main')
++const full = new URLSearchParams(location.search).get('full')
++if (full !== null) {
++  const { profileUi } = await import('../src/lib/profileCard.svelte')
++  setTimeout(() => (profileUi.full = { userId: me.id, serverId: null }), Number(full) || 0)
++}
++
++// ---- stress stream (scratch, not part of the repo) ----
++import { users, channels, history as hist } from './fixtures'
++const w = window as any
++w.__emit = emit
++let seq = 0
++const pad = (n: number, wd = 8) => String(n).padStart(wd, '0')
++const textCh = channels.filter((c) => c.kind === 'text').map((c) => c.id)
++const counts: Record<string, number> = {}
++function pick<T>(a: T[]) { return a[Math.floor(Math.random() * a.length)] }
++let only: string | null = null
++function one(open: string) {
++  let r = Math.random()
++  if (only === 'Typing') r = 0.1
++  else if (only === 'PresenceChanged') r = 0.4
++  else if (only === 'MessageOther') r = 0.6
++  else if (only === 'MessageOpen') r = 0.6
++  else if (only === 'ReactionAdded') r = 0.9
++  let ev: any
++  if (r < 0.35) ev = { t: 'Typing', d: { channel_id: only === 'Typing' || Math.random() < 0.7 ? open : pick(textCh), user_id: pick(users.slice(1, 6)).id } }
++  else if (r < 0.55) { const u = pick(users.slice(1)); ev = { t: 'PresenceChanged', d: { user_id: u.id, online: Math.random() < 0.8, last_seen_at: null, status: pick(['online', 'idle', 'dnd']), idle: false } } }
++  else if (r < 0.80) {
++    const ch = only === 'MessageOther' ? pick(textCh.filter((c) => c !== open)) : only === 'MessageOpen' ? open : Math.random() < 0.5 ? open : pick(textCh)
++    const n = 5000 + ++seq
++    const base = hist(ch, 5000)[n % 200]
++    const m = { ...base, id: `${ch}-M${pad(n)}`, channel_id: ch, author_id: pick(users.slice(1)).id, created_at: new Date().toISOString(), reply_to_id: null, reactions: [] }
++    ev = { t: 'MessageCreated', d: { message: m, nonce: null } }
++  } else if (r < 0.95) {
++    const msgs = hist(open, 5000).slice(-20).map((m) => m.id)
++    if (!msgs.length) return
++    ev = { t: 'ReactionAdded', d: { channel_id: open, message_id: pick(msgs), emoji: pick(['👍', '😂', '🎉', '🔥']), user_id: pick(users.slice(1)).id, count: 1 + Math.floor(Math.random() * 5) } }
++  } else {
++    ev = { t: 'PresenceChanged', d: { user_id: pick(users.slice(1)).id, online: true, last_seen_at: null, status: 'online', idle: Math.random() < 0.5 } }
++  }
++  counts[ev.t] = (counts[ev.t] ?? 0) + 1
++  void emit('pulse://event', ev)
++}
++let timer: any = null
++w.__stream = (perSec: number, open: string, kind: string | null = null) => { only = kind; clearInterval(timer); if (perSec > 0) timer = setInterval(() => one(open), 1000 / perSec) }
++w.__counts = counts
++w.__one = one
+diff --git a/client/ui/stress/vite.config.ts b/client/ui/stress/vite.config.ts
+new file mode 100644
+index 0000000..9faf13d
+--- /dev/null
++++ b/client/ui/stress/vite.config.ts
+@@ -0,0 +1,8 @@
++import { fileURLToPath } from 'node:url'
++import { defineConfig, mergeConfig } from 'vite'
++import base from '../vite.config.ts'
++export default mergeConfig(base, defineConfig({
++  root: fileURLToPath(new URL('..', import.meta.url)),
++  build: { target: 'esnext', minify: process.env.NOMINIFY ? false : true, sourcemap: true, rollupOptions: { input: fileURLToPath(new URL('./index.html', import.meta.url)) } },
++  preview: { port: 18421, strictPort: true },
++}))

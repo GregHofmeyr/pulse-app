@@ -1,0 +1,138 @@
+--- a/client/src-tauri/src/stream/procs.rs
++++ b/client/src-tauri/src/stream/procs.rs
+@@ -21,6 +21,26 @@
+     Vec::new()
+ }
+ 
++/// One read of the process table (#opt-core): Pulse's main processes, its whole tree, and every process. A capture
++/// rescan (every 2 s while live) used to take three snapshots for these, and open every process each time for its
++/// image path; this is one snapshot, and (`with_paths`) each process is opened once while it runs.
++#[derive(Default)]
++pub struct Table {
++    pub roots: Vec<u32>,
++    pub pulse: Vec<u32>,
++    pub procs: Vec<Proc>,
++}
++
++pub fn table(with_paths: bool) -> Table {
++    #[cfg(windows)]
++    return win::table(with_paths);
++    #[cfg(not(windows))]
++    {
++        let _ = with_paths;
++        Table::default()
++    }
++}
++
+ /// Processes with an Active render session on the default output device (pid 0, the system
+ /// sounds session, left out).
+ pub fn audio_session_pids() -> Vec<u32> {
+@@ -372,14 +392,53 @@
+ 
+     /// Every process, with its image path where readable (two apps can share an exe name).
+     pub fn processes_with_paths() -> Vec<Proc> {
+-        processes()
++        with_paths(processes())
++    }
++
++    /// `rows` with their image paths. A running process's path never changes, so each is read once and remembered
++    /// by (pid, parent pid, exe name) for as long as that process is in the table; the map holds the last table's
++    /// processes only. A reused pid under the same parent with the same exe name would keep the old path: the same
++    /// app as far as the capture plan can tell.
++    fn with_paths(rows: Vec<(u32, u32, String)>) -> Vec<Proc> {
++        use std::collections::HashMap;
++        use std::sync::{Mutex, OnceLock};
++        type Key = (u32, u32, String);
++        static PATHS: OnceLock<Mutex<HashMap<Key, Option<String>>>> = OnceLock::new();
++        let mut known = PATHS
++            .get_or_init(Default::default)
++            .lock()
++            .unwrap_or_else(|e| e.into_inner());
++        let mut next = HashMap::with_capacity(rows.len());
++        let out = rows
+             .into_iter()
+-            .map(|(pid, parent, name)| Proc {
+-                pid,
+-                parent,
+-                exe: image_path(pid).unwrap_or(name),
++            .map(|(pid, parent, name)| {
++                let key = (pid, parent, name);
++                let path = known.remove(&key).unwrap_or_else(|| image_path(pid));
++                let exe = path.clone().unwrap_or_else(|| key.2.clone());
++                next.insert(key, path);
++                Proc { pid, parent, exe }
+             })
+-            .collect()
++            .collect();
++        *known = next;
++        out
++    }
++
++    /// See [`super::table`].
++    pub fn table(paths: bool) -> super::Table {
++        let rows = processes();
++        let (roots, pulse) = tree(&rows);
++        let procs = if paths {
++            with_paths(rows)
++        } else {
++            rows.into_iter()
++                .map(|(pid, parent, exe)| Proc { pid, parent, exe })
++                .collect()
++        };
++        super::Table {
++            roots,
++            pulse,
++            procs,
++        }
+     }
+ 
+     /// The process owning top-level window `hwnd`, if it is still a window. For a UWP window
+@@ -430,11 +489,16 @@
+ 
+     /// (roots, all) as in `pulse_tree`, for our own exe name.
+     pub fn pulse() -> (Vec<u32>, Vec<u32>) {
++        tree(&processes())
++    }
++
++    /// (roots, all) of our own exe name in `rows`.
++    fn tree(rows: &[(u32, u32, String)]) -> (Vec<u32>, Vec<u32>) {
+         let exe = std::env::current_exe()
+             .ok()
+             .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
+         match exe {
+-            Some(exe) => super::pulse_tree(&processes(), &exe),
++            Some(exe) => super::pulse_tree(rows, &exe),
+             // Without our own name, at least we are Pulse.
+             None => (vec![std::process::id()], vec![std::process::id()]),
+         }
+--- a/client/src-tauri/src/stream/audio.rs
++++ b/client/src-tauri/src/stream/audio.rs
+@@ -721,22 +721,16 @@
+ 
+ /// The capture plan for `target` and `sound` now, and its tier. Blocking.
+ fn plan_now(target: &Target, sound: Sound) -> (Vec<Capture>, Tier) {
+-    let pulse_pids = procs::pulse_pids();
+-    let pulse_roots = procs::pulse_roots();
++    // One snapshot per rescan (every 2 s while live). Image paths only where a tier reads them (each process opened
++    // once while it runs); Everything tells Discord apart by exe name alone (#458).
++    let table = procs::table(target.window && sound == Sound::App);
+     let session_pids = procs::audio_session_pids();
+-    // the process table (one open per process) only where a tier reads it; Everything tells Discord apart by exe
+-    // name alone (#458)
+-    let all = if target.window && sound == Sound::App {
+-        procs::processes()
+-    } else {
+-        procs::process_names()
+-    };
+     capture_plan(&PlanInput {
+         own_pid: std::process::id(),
+-        pulse_pids: &pulse_pids,
+-        pulse_roots: &pulse_roots,
++        pulse_pids: &table.pulse,
++        pulse_roots: &table.roots,
+         session_pids: &session_pids,
+-        procs: &all,
++        procs: &table.procs,
+         source: target.source(),
+         sound,
+     })
