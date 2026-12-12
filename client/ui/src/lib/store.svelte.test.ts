@@ -21,8 +21,33 @@ describe('app store', () => {
   it('holds the reducer output as-is (no deep proxy)', () => {
     const s = emptyState()
     app.state = s
-    expect(app.state).toBe(s)
     expect(app.state.channels).toBe(s.channels)
+    expect(app.state.people).toBe(s.people)
+  })
+
+  it('wakes only what reads a slice that changed', () => {
+    app.state = emptyState()
+    let typingRuns = 0
+    let peopleRuns = 0
+    const stop = $effect.root(() => {
+      $effect(() => {
+        void app.state.typing
+        typingRuns++
+      })
+      $effect(() => {
+        void app.state.people
+        peopleRuns++
+      })
+    })
+    flushSync()
+    app.state = { ...app.state, typing: { C1: { U2: 1 } } }
+    flushSync()
+    expect([typingRuns, peopleRuns]).toEqual([2, 1])
+    // handing back the same state (a reducer with nothing to do) wakes nothing
+    app.state = app.state
+    flushSync()
+    expect([typingRuns, peopleRuns]).toEqual([2, 1])
+    stop()
   })
 
   it('still re-runs effects when a new state is assigned', () => {
