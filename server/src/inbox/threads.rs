@@ -17,7 +17,6 @@ use super::{cutoff, snippets};
 use crate::db::now;
 use crate::error::AppResult;
 use crate::messages::routes::{COLS, Row, fill};
-use crate::messages::threads::thread_root;
 
 /// The most threads listed, and watched.
 pub const MAX_THREADS: i64 = 50;
@@ -26,14 +25,16 @@ pub const MAX_WATCHING: i64 = 500;
 /// The live quotes, clips and builds (#616) `me` is part of, in chats they can see (a server's only while they're in it) and haven't
 /// muted. Binds: me, me, now.
 const WATCHED: &str = concat!(
+    // Driven from the roots (quotes, clips, builds), never from all of `messages`: without the CROSS JOIN the
+    // planner walks the whole table in id order to serve `ORDER BY root_id DESC LIMIT`.
     "SELECT r.id AS root_id, r.channel_id AS channel_id, COALESCE(r.author_id = ?1, 0) AS started
-    FROM messages r JOIN channels c ON c.id = r.channel_id
+    FROM (SELECT message_id AS id FROM quotes UNION SELECT message_id FROM clips
+          UNION SELECT message_id FROM builds) k
+    CROSS JOIN messages r ON r.id = k.id
+    JOIN channels c ON c.id = r.channel_id
     WHERE r.deleted_at IS NULL
-      AND ",
-    thread_root!("r"),
-    "
-      AND (r.author_id = ?1 OR r.id IN (SELECT thread_root_id FROM messages
-                                        WHERE author_id = ?1 AND thread_root_id IS NOT NULL AND deleted_at IS NULL))
+      AND (r.author_id = ?1 OR EXISTS (SELECT 1 FROM messages y WHERE y.thread_root_id = r.id
+                                        AND y.author_id = ?1 AND y.deleted_at IS NULL))
       AND c.deleted_at IS NULL
       AND (c.server_id IS NULL OR c.server_id NOT IN (SELECT id FROM servers WHERE deleted_at IS NOT NULL))
       AND (c.server_id IS NOT NULL OR EXISTS (SELECT 1 FROM channel_members cm
