@@ -36,7 +36,7 @@ index (L2) and the lack of `PRAGMA optimize` (L2).
 
 ## Setup (reproducible)
 
-Everything is in `/tmp/pulse-night/server-opt/` (scratch; it goes when the machine reboots).
+The scripts are in `2026-12-13-opt-server-scripts/` (the seeded DB and binaries were scratch and are gone; `seed.py` rebuilds the DB).
 
 ```sh
 # 1. build (package pulse-server, binary pulse-app-server)
@@ -303,7 +303,7 @@ send p50; base 63-67 ms vs patched 205-216 ms mark-read p50. The SQL trace shows
 - **Builds `sort=updated` and `sort=comments`** (`builds/routes.rs:273`) sort by an expression over the whole
   channel (temp B-tree; comments as a correlated count per build): 8.7-10 ms SQL for 3k builds. That's fine
   until a channel has tens of thousands.
-- **EXPLAIN over all 225 distinct statements** seen in the traces is in `/tmp/pulse-night/server-opt/eqp-all.txt`.
+- **EXPLAIN over all 225 distinct statements** seen in the traces is in `2026-12-13-opt-server-scripts/eqp-all.txt`.
   Apart from the above, the flagged lines are scans of tiny whole tables read for Ready (blocks, status,
   `presence_hidden`, and so on) and temp B-trees ordering a handful of rows. None of them matter at this size.
 

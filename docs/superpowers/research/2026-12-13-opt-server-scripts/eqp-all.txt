@@ -1,0 +1,207 @@
+225 distinct statements; 85 flagged
+--- seen 947x: SELECT (SELECT COUNT(*) FROM mentions mn JOIN messages m ON m.id = mn.message_id JOIN channels c ON c.id = m.channel_id JOIN read_states rs ON rs.user_id = mn.user_id AND rs.channel_id = m.channel_id LEFT JOIN thread_reads tr ON tr.user_id = mn.user_id AND tr.root_id = m.thread_root_id LEFT JOIN mes
+      SCAN quotes USING COVERING INDEX sqlite_autoindex_quotes_1
+      USE TEMP B-TREE FOR ORDER BY
+      SCAN clips USING COVERING INDEX sqlite_autoindex_clips_1
+      USE TEMP B-TREE FOR ORDER BY
+      SCAN builds USING COVERING INDEX sqlite_autoindex_builds_1
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 701x: SELECT rs.channel_id, rs.last_read_message_id, (SELECT COUNT(*) FROM messages m WHERE m.channel_id = rs.channel_id AND m.id > COALESCE(rs.last_read_message_id, '') AND m.deleted_at IS NULL AND m.thread_root_id IS NULL AND (m.withheld_from IS NULL OR m.withheld_from != rs.user_id) AND (m.kind = 'norm
+      USE TEMP B-TREE FOR GROUP BY
+      USE TEMP B-TREE FOR GROUP BY
+      SEARCH mm USING AUTOMATIC COVERING INDEX (channel_id=?) LEFT-JOIN
+      SEARCH tm USING AUTOMATIC COVERING INDEX (channel_id=?) LEFT-JOIN
+--- seen 256x: SELECT b.user_id FROM server_members a JOIN server_members b ON b.server_id = a.server_id JOIN servers sv ON sv.id = a.server_id AND sv.deleted_at IS NULL WHERE a.user_id = ?1 UNION SELECT y.user_id FROM channel_members x JOIN channel_members y ON y.channel_id = x.channel_id WHERE x.user_id = ?1
+      SCAN a USING COVERING INDEX sqlite_autoindex_server_members_1
+      USE TEMP B-TREE FOR ORDER BY
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 246x: SELECT message_id, emoji, COUNT(*), GROUP_CONCAT(user_id), MAX(user_id = ?) FROM reactions WHERE message_id IN (?) GROUP BY message_id, emoji ORDER BY MIN(created_at), MIN(rowid)
+      USE TEMP B-TREE FOR GROUP BY
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 246x: SELECT message_id, url, provider, provider_id, kind, title, description, site_name, author, thumb_hash, thumb_width, thumb_height, start_secs, vertical, hidden FROM link_embeds WHERE message_id IN (?) ORDER BY message_id, position
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 216x: SELECT m.server_id FROM server_members m JOIN servers s ON s.id = m.server_id AND s.deleted_at IS NULL WHERE m.user_id = ?
+      SCAN m USING COVERING INDEX sqlite_autoindex_server_members_1
+--- seen 108x: SELECT id, server_id, kind, name, position, category_id, icon_hash, (SELECT m.still_hash FROM media m WHERE m.hash = icon_hash) AS icon_still, bitrate, archived_at FROM channels WHERE server_id IS NOT NULL AND deleted_at IS NULL AND server_id NOT IN (SELECT id FROM servers WHERE deleted_at IS NOT NU
+      USE TEMP B-TREE FOR LAST 3 TERMS OF ORDER BY
+--- seen 108x: SELECT id, server_id, name, position, default_kind FROM categories ORDER BY server_id, position, id
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 108x: SELECT m.server_id, u.id, u.username, u.display_name, u.avatar_hash, av.still_hash, u.name_font, u.name_color, u.name_effect, u.typing_text, u.ring_style, u.ring_color, m.nickname, m.join_sound_id, m.joined_at FROM server_members m JOIN users u ON u.id = m.user_id LEFT JOIN media av ON av.hash = u.a
+      SCAN m USING INDEX sqlite_autoindex_server_members_1
+      USE TEMP B-TREE FOR LAST 2 TERMS OF ORDER BY
+--- seen 108x: SELECT cm.channel_id, cm.user_id FROM channel_members cm JOIN channel_members mine ON mine.channel_id = cm.channel_id AND mine.user_id = ? ORDER BY cm.channel_id, cm.user_id
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 108x: SELECT u.id, u.username, u.display_name, u.avatar_hash, av.still_hash, u.name_font, u.name_color, u.name_effect, u.typing_text, u.ring_style, u.ring_color, u.last_seen_at FROM users u LEFT JOIN media av ON av.hash = u.avatar_hash ORDER BY u.username
+      SCAN u USING INDEX sqlite_autoindex_users_2
+--- seen 108x: SELECT owner_id, target_id, hidden_at, active FROM presence_hidden
+      SCAN presence_hidden
+--- seen 108x: SELECT user_id, target_id FROM activity_hidden
+      SCAN activity_hidden USING COVERING INDEX sqlite_autoindex_activity_hidden_1
+--- seen 108x: SELECT user_id, server_id, status, set_at FROM server_status
+      SCAN server_status
+--- seen 108x: SELECT blocker_id, target_id FROM blocks
+      SCAN blocks USING COVERING INDEX sqlite_autoindex_blocks_1
+--- seen 108x: SELECT e.id, e.server_id, e.name, e.media_hash, m.still_hash, e.animated, e.added_by, e.created_at FROM custom_emoji e LEFT JOIN media m ON m.hash = e.media_hash ORDER BY e.id
+      SCAN e USING INDEX sqlite_autoindex_custom_emoji_1
+--- seen 108x: SELECT id, server_id, year, started_by, started_at, ends_at, ended_at, ended_by, end_reason FROM qoty_events WHERE (ended_at IS NULL OR (end_reason = 'early' AND ended_at > ?)) AND server_id NOT IN (SELECT id FROM servers WHERE deleted_at IS NOT NULL) ORDER BY started_at, id
+      SCAN qoty_events
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 108x: SELECT server_id, name_key, name, user_id, linked_by, linked_at FROM speaker_links WHERE server_id NOT IN (SELECT id FROM servers WHERE deleted_at IS NOT NULL) ORDER BY server_id, name_key
+      SCAN speaker_links USING INDEX sqlite_autoindex_speaker_links_1
+--- seen 108x: SELECT DISTINCT m.thread_root_id, tr.last_seen_id FROM mentions mn JOIN messages m ON m.id = mn.message_id JOIN messages root ON root.id = m.thread_root_id JOIN read_states rs0 ON rs0.user_id = mn.user_id AND rs0.channel_id = m.channel_id LEFT JOIN thread_reads tr ON tr.user_id = mn.user_id AND tr.r
+      USE TEMP B-TREE FOR DISTINCT
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 108x: SELECT id, server_id, name, created_by, created_at FROM games WHERE server_id NOT IN (SELECT id FROM servers WHERE deleted_at IS NOT NULL) ORDER BY name_key, id
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 108x: SELECT sound_id FROM sound_favourites WHERE user_id = ? ORDER BY created_at, sound_id
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 108x: SELECT server_id, user_id, muted_by, deafened_by FROM voice_moderation WHERE (muted_by IS NOT NULL OR deafened_by IS NOT NULL) AND server_id NOT IN (SELECT id FROM servers WHERE deleted_at IS NOT NULL) ORDER BY server_id, user_id
+      SCAN voice_moderation USING INDEX sqlite_autoindex_voice_moderation_1
+--- seen 108x: SELECT text, emoji FROM custom_status_recent WHERE user_id = ? ORDER BY used_at DESC, rowid DESC LIMIT ?
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 108x: SELECT target_id FROM presence_hidden WHERE owner_id = ? AND active = 1 ORDER BY hidden_at
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 108x: SELECT target_id FROM live_notify WHERE owner_id = ? ORDER BY created_at, rowid
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 108x: SELECT o.server_id FROM server_order o JOIN servers s ON s.id = o.server_id WHERE o.user_id = ? AND s.deleted_at IS NULL ORDER BY o.position, o.server_id
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 108x: SELECT id, channel_id, content, reply_to_id, send_at, created_at, edited_at, failed FROM scheduled_messages WHERE author_id = ? ORDER BY send_at, id
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 108x: SELECT r.id, r.message_id, m.channel_id, m.thread_root_id, r.remind_at, r.created_at, r.fired_at IS NOT NULL, r.seen_at IS NOT NULL, r.fired_at IS NOT NULL AND r.seen_at IS NULL AND r.alerted_at IS NULL, m.author_id, m.content FROM message_reminders r JOIN messages m ON m.id = r.message_id JOIN chan
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 108x: SELECT b.id, b.message_id, b.note, b.created_at, (m.id IS NOT NULL AND m.deleted_at IS NULL AND c.id IS NOT NULL AND c.deleted_at IS NULL AND (c.server_id IS NULL OR c.server_id NOT IN (SELECT id FROM servers WHERE deleted_at IS NOT NULL)) AND (c.server_id IS NOT NULL OR EXISTS (SELECT 1 FROM channe
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 108x: SELECT id, name, collapsed FROM dm_categories WHERE user_id = ? ORDER BY position, id
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 108x: SELECT target_id, dms_only, until FROM person_dnd WHERE user_id = ? AND (until IS NULL OR until > ?) ORDER BY created_at, rowid
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 108x: SELECT target_id FROM activity_hidden WHERE user_id = ? ORDER BY created_at, rowid
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 108x: SELECT target_id, mode FROM blocks WHERE blocker_id = ? ORDER BY created_at, rowid
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 42x: SELECT id, server_id, kind, name, position, category_id, icon_hash, (SELECT m.still_hash FROM media m WHERE m.hash = icon_hash) AS icon_still, bitrate, archived_at FROM channels WHERE server_id = ? AND deleted_at IS NULL ORDER BY position, id
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 41x: SELECT s.rowid, m.id FROM message_search s CROSS JOIN search_docs d ON d.doc = s.rowid CROSS JOIN messages m ON m.id = d.message_id CROSS JOIN channels c ON c.id = m.channel_id WHERE message_search MATCH ? AND +d.channel_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ORDER BY s.rowid DESC LIMIT ?
+      SCAN s VIRTUAL TABLE INDEX 192:M1
+--- seen 32x: SELECT message_id, user_id FROM mentions WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ORDER BY rowid
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 32x: SELECT message_id, emoji, COUNT(*), GROUP_CONCAT(user_id), MAX(user_id = ?) FROM reactions WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) GROUP BY message_id, emoji ORDER BY MIN(created_at), MIN(rowid)
+      USE TEMP B-TREE FOR GROUP BY
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 32x: SELECT message_id, url, provider, provider_id, kind, title, description, site_name, author, thumb_hash, thumb_width, thumb_height, start_secs, vertical, hidden FROM link_embeds WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ORDER BY message_id, positi
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 31x: SELECT COUNT(*) FROM (SELECT 1 FROM message_search s CROSS JOIN search_docs d ON d.doc = s.rowid CROSS JOIN messages m ON m.id = d.message_id CROSS JOIN channels c ON c.id = m.channel_id WHERE message_search MATCH ? AND +d.channel_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) LIMIT ?)
+      SCAN s VIRTUAL TABLE INDEX 0:M1
+--- seen 21x: SELECT message_id, user_id FROM mentions WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ORDER BY rowid
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 21x: SELECT message_id, emoji, COUNT(*), GROUP_CONCAT(user_id), MAX(user_id = ?) FROM reactions WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) GROUP BY message_id, emoji ORDER BY MIN(created_at), MIN(rowid)
+      USE TEMP B-TREE FOR GROUP BY
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 21x: SELECT message_id, url, provider, provider_id, kind, title, description, site_name, author, thumb_hash, thumb_width, thumb_height, start_secs, vertical, hidden FROM link_embeds WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ORDER BY message_id, position
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 17x: SELECT id FROM qoty_events WHERE ended_at IS NULL AND ends_at IS NOT NULL AND ends_at <= ? AND server_id NOT IN (SELECT id FROM servers WHERE deleted_at IS NOT NULL) LIMIT 1
+      SCAN qoty_events USING INDEX qoty_events_open
+--- seen 14x: SELECT id, joined_sid FROM livekit_grants WHERE joined_sid IS NOT NULL AND left_at IS NULL
+      SCAN livekit_grants
+--- seen 13x: SELECT (SELECT COUNT(*) FROM mentions mn JOIN messages m ON m.id = mn.message_id JOIN channels c ON c.id = m.channel_id JOIN read_states rs ON rs.user_id = mn.user_id AND rs.channel_id = m.channel_id LEFT JOIN thread_reads tr ON tr.user_id = mn.user_id AND tr.root_id = m.thread_root_id LEFT JOIN mes
+      SCAN r USING INDEX sqlite_autoindex_messages_1
+--- seen 11x: SELECT message_id, user_id FROM mentions WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ORDER BY rowid
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 11x: SELECT message_id, emoji, COUNT(*), GROUP_CONCAT(user_id), MAX(user_id = ?) FROM reactions WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) GROUP BY message_id, emoji ORDER BY MIN(created_at), MIN(rowid)
+      USE TEMP B-TREE FOR GROUP BY
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 11x: SELECT message_id, url, provider, provider_id, kind, title, description, site_name, author, thumb_hash, thumb_width, thumb_height, start_secs, vertical, hidden FROM link_embeds WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ORDER BY message_id, position
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 11x: SELECT rs.channel_id, rs.last_read_message_id, (SELECT COUNT(*) FROM messages m WHERE m.channel_id = rs.channel_id AND m.id > COALESCE(rs.last_read_message_id, '') AND m.deleted_at IS NULL AND m.thread_root_id IS NULL AND (m.withheld_from IS NULL OR m.withheld_from != rs.user_id) AND (m.kind = 'norm
+      USE TEMP B-TREE FOR GROUP BY
+      SEARCH tm USING AUTOMATIC COVERING INDEX (channel_id=?) LEFT-JOIN
+--- seen 9x: DELETE FROM revoked_grants RETURNING id, room
+      SCAN revoked_grants
+--- seen 9x: DELETE FROM revoked_sessions RETURNING token_hash
+      SCAN revoked_sessions
+--- seen 9x: SELECT id, author_id FROM scheduled_messages WHERE failed_at IS NULL AND send_at <= ? ORDER BY send_at, id LIMIT ?
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 9x: DELETE FROM message_reminders WHERE (fired_at IS NOT NULL AND fired_at < ?1) OR (fired_at IS NULL AND failures >= ?2 AND remind_at < ?1)
+      SCAN message_reminders
+--- seen 9x: SELECT id, user_id FROM message_reminders WHERE fired_at IS NULL AND remind_at <= ? AND failures < ? ORDER BY remind_at, id LIMIT ?
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 8x: SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations'
+      SCAN sqlite_master
+--- seen 8x: SELECT version FROM _sqlx_migrations WHERE success = false ORDER BY version LIMIT 1
+      SCAN _sqlx_migrations
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 8x: SELECT version, checksum FROM _sqlx_migrations ORDER BY version
+      SCAN _sqlx_migrations USING INDEX sqlite_autoindex__sqlx_migrations_1
+--- seen 8x: SELECT user_id, secret_enc FROM user_totp WHERE enabled_at IS NOT NULL
+      SCAN user_totp
+--- seen 8x: SELECT id, channel_id, started_by, started_at, line_id FROM calls WHERE ended_at IS NULL
+      SCAN calls USING INDEX calls_one_open
+--- seen 8x: DELETE FROM media WHERE created_at <= ?1 AND location = 'disk' AND hash NOT IN (SELECT thumb_hash FROM clips) AND hash NOT IN (SELECT media_hash FROM custom_emoji WHERE media_hash IS NOT NULL) AND hash NOT IN (SELECT media_hash FROM quote_lines WHERE media_hash IS NOT NULL) AND hash NOT IN (SELECT m
+      SCAN media
+      SCAN clips
+      SCAN quote_lines
+      SCAN builds
+      SCAN badge_art
+      SCAN deadlock_media
+      SCAN quote_lines
+      SCAN clips
+      SCAN badge_art
+      SCAN builds
+--- seen 8x: UPDATE voice_sessions SET left_at = joined_at WHERE left_at IS NULL
+      SCAN voice_sessions
+--- seen 8x: UPDATE stream_sessions SET ended_at = started_at WHERE ended_at IS NULL
+      SCAN stream_sessions
+--- seen 8x: UPDATE game_invites SET ended_at = ?, join_info = NULL, restart_grace_until = ? WHERE ended_at IS NULL
+      SCAN game_invites USING INDEX game_invites_live
+--- seen 8x: DELETE FROM invites WHERE created_at <= ?
+      SCAN invites
+--- seen 8x: SELECT id FROM channels WHERE server_id IS NULL AND deleted_at IS NOT NULL ORDER BY deleted_at
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 8x: SELECT (SELECT COUNT(*) FROM steam_links) + (SELECT COUNT(*) FROM server_deadlock_channels)
+      SCAN steam_links USING COVERING INDEX sqlite_autoindex_steam_links_2
+      SCAN server_deadlock_channels USING COVERING INDEX sqlite_autoindex_server_deadlock_channels_1
+--- seen 8x: DELETE FROM mfa_tickets WHERE expires_at <= ?
+      SCAN mfa_tickets
+--- seen 8x: DELETE FROM server_invites WHERE revoked_at <= ?1 OR expires_at <= ?1 OR (max_uses IS NOT NULL AND uses >= max_uses AND (SELECT MAX(u.used_at) FROM server_invite_uses u WHERE u.code = server_invites.code) <= ?1)
+      SCAN server_invites
+--- seen 5x: SELECT message_id, user_id FROM mentions WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ORDER BY rowid
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 5x: SELECT message_id, emoji, COUNT(*), GROUP_CONCAT(user_id), MAX(user_id = ?) FROM reactions WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) GROUP BY message_id, emoji ORDER BY MIN(created_at), MIN(rowid)
+      USE TEMP B-TREE FOR GROUP BY
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 5x: SELECT message_id, url, provider, provider_id, kind, title, description, site_name, author, thumb_hash, thumb_width, thumb_height, start_secs, vertical, hidden FROM link_embeds WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ORDER BY mes
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+--- seen 5x: SELECT rs.channel_id, rs.last_read_message_id, (SELECT COUNT(*) FROM messages m WHERE m.channel_id = rs.channel_id AND m.id > COALESCE(rs.last_read_message_id, '') AND m.deleted_at IS NULL AND m.thread_root_id IS NULL AND (m.withheld_from IS NULL OR m.withheld_from != rs.user_id) AND (m.kind = 'norm
+      USE TEMP B-TREE FOR GROUP BY
+      USE TEMP B-TREE FOR GROUP BY
+      SEARCH mm USING AUTOMATIC COVERING INDEX (channel_id=?) LEFT-JOIN
+      SEARCH tm USING AUTOMATIC COVERING INDEX (channel_id=?) LEFT-JOIN
+--- seen 1x: SELECT d.doc, m.id FROM search_docs d CROSS JOIN messages m ON m.id = d.message_id CROSS JOIN channels c ON c.id = m.channel_id WHERE 1 = 1 AND +d.channel_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AND (m.author_id = ? OR (c.kind = 'quotes' AND EXISTS (SELECT 1 FROM quote_lines l WHERE l.message_
+      SCAN d
+--- seen 1x: SELECT COUNT(*) FROM (SELECT 1 FROM search_docs d CROSS JOIN messages m ON m.id = d.message_id CROSS JOIN channels c ON c.id = m.channel_id WHERE 1 = 1 AND +d.channel_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AND (m.author_id = ? OR (c.kind = 'quotes' AND EXISTS (SELECT 1 FROM quote_lines l WHER
+      SCAN d
+--- seen 1x: SELECT m.id, m.channel_id, m.author_id, m.kind, m.content, m.reply_to_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.system_payload, m.gif FROM builds b JOIN messages m ON m.id = b.message_id WHERE b.channel_id = ? AND m.deleted_at IS NULL AND b.archived_at IS NULL ORDER BY COALESC
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 1x: SELECT m.id, m.channel_id, m.author_id, m.kind, m.content, m.reply_to_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.system_payload, m.gif FROM builds b JOIN messages m ON m.id = b.message_id WHERE b.channel_id = ? AND m.deleted_at IS NULL AND b.archived_at IS NULL ORDER BY (SELECT
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 1x: SELECT m.id, m.channel_id, m.author_id, m.kind, m.content, m.reply_to_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.system_payload, m.gif FROM builds b JOIN messages m ON m.id = b.message_id WHERE b.channel_id = ? AND m.deleted_at IS NULL AND b.archived_at IS NULL ORDER BY b.title
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 1x: SELECT b.game_id, COUNT(*) AS n FROM builds b JOIN messages m ON m.id = b.message_id AND m.deleted_at IS NULL JOIN games g ON g.id = b.game_id WHERE b.channel_id = ? AND b.archived_at IS NULL GROUP BY b.game_id ORDER BY n DESC, g.name_key, g.id
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 1x: SELECT COUNT(*) FROM builds b JOIN messages m ON m.id = b.message_id AND m.deleted_at IS NULL WHERE b.channel_id = ? AND b.archived_at IS NULL AND b.message_id IN (SELECT d.message_id FROM search_docs d WHERE d.doc IN (SELECT rowid FROM message_search WHERE message_search MATCH ?))
+      SCAN message_search VIRTUAL TABLE INDEX 0:M1
+--- seen 1x: SELECT b.game_id, COUNT(*) AS n FROM builds b JOIN messages m ON m.id = b.message_id AND m.deleted_at IS NULL JOIN games g ON g.id = b.game_id WHERE b.channel_id = ? AND b.archived_at IS NULL AND b.message_id IN (SELECT d.message_id FROM search_docs d WHERE d.doc IN (SELECT rowid FROM message_search
+      SCAN message_search VIRTUAL TABLE INDEX 0:M1
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 1x: SELECT m.id, m.channel_id, m.author_id, m.kind, m.content, m.reply_to_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.system_payload, m.gif FROM builds b JOIN messages m ON m.id = b.message_id WHERE b.channel_id = ? AND m.deleted_at IS NULL AND b.archived_at IS NULL AND b.message_id
+      SCAN message_search VIRTUAL TABLE INDEX 0:M1
+--- seen 1x: SELECT m.id, m.channel_id, m.author_id, m.kind, m.content, m.reply_to_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.system_payload, m.gif FROM builds b JOIN messages m ON m.id = b.message_id AND m.deleted_at IS NULL JOIN channels c ON c.id = b.channel_id AND c.deleted_at IS NULL A
+      SCAN message_search VIRTUAL TABLE INDEX 0:M1
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 1x: SELECT message_id, user_id FROM mentions WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ORDER BY rowid
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 1x: SELECT message_id, emoji, COUNT(*), GROUP_CONCAT(user_id), MAX(user_id = ?) FROM reactions WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) GROUP BY message_id, emoji ORDER BY MI
+      USE TEMP B-TREE FOR GROUP BY
+      USE TEMP B-TREE FOR ORDER BY
+--- seen 1x: SELECT message_id, url, provider, provider_id, kind, title, description, site_name, author, thumb_hash, thumb_width, thumb_height, start_secs, vertical, hidden FROM link_embeds WHERE message_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 
+      USE TEMP B-TREE FOR LAST TERM OF ORDER BY
