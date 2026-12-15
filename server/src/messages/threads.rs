@@ -42,7 +42,6 @@ macro_rules! thread_root {
         )
     };
 }
-pub(crate) use thread_root;
 
 /// Is `root` a live quote, clip or build in `channel`?
 pub(crate) async fn is_live_root(

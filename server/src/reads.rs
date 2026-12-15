@@ -133,12 +133,23 @@ async fn read_states(
                AND (m.kind = 'normal' AND COALESCE(m.author_id, '') != rs.user_id
                     OR m.kind = 'system' AND json_extract(m.system_payload, '$.type') = 'call'
                        AND COALESCE(json_extract(m.system_payload, '$.started_by'), '') != rs.user_id)),
-            (SELECT COUNT(*) FROM mentions mn JOIN messages m ON m.id = mn.message_id
-               WHERE mn.user_id = rs.user_id AND m.channel_id = rs.channel_id
-               AND m.deleted_at IS NULL AND m.thread_root_id IS NULL
-               AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE bk.blocker_id = rs.user_id AND bk.target_id = m.author_id)
-               AND m.id > COALESCE(rs.last_read_message_id, '')) + COALESCE(tm.n, 0)
+            COALESCE(mm.n, 0) + COALESCE(tm.n, 0)
          FROM read_states rs
+         -- main-list mentions after each read point, from the user's mentions in one pass (a per-channel subquery
+         -- walked every message after the point to find them)
+         LEFT JOIN (
+            SELECT m.channel_id AS channel_id, COUNT(*) AS n
+            FROM mentions mn JOIN messages m ON m.id = mn.message_id
+            JOIN read_states rs1 ON rs1.user_id = mn.user_id AND rs1.channel_id = m.channel_id
+            WHERE mn.user_id = ? AND (? IS NULL OR m.channel_id = ?)
+              -- only mentions after the oldest of the asked points: one channel's count reads a handful
+              AND mn.message_id > (SELECT COALESCE(MIN(COALESCE(p.last_read_message_id, '')), '~') FROM read_states p
+                                   WHERE p.user_id = mn.user_id AND (? IS NULL OR p.channel_id = ?))
+              AND m.deleted_at IS NULL AND m.thread_root_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE bk.blocker_id = mn.user_id AND bk.target_id = m.author_id)
+              AND m.id > COALESCE(rs1.last_read_message_id, '')
+            GROUP BY m.channel_id
+         ) mm ON mm.channel_id = rs.channel_id
          LEFT JOIN (
             SELECT m.channel_id AS channel_id, COUNT(*) AS n
             {COUNTED_REPLY_MENTIONS}
@@ -153,6 +164,13 @@ async fn read_states(
     );
     let only = only.map(|c| c.to_string());
     let rows: Vec<(String, Option<String>, i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        // mentions after the points (`mm`): user, channel twice, channel twice for the oldest point
+        .bind(me.to_string())
+        .bind(&only)
+        .bind(&only)
+        .bind(&only)
+        .bind(&only)
+        // reply mentions (`tm`), then the points themselves
         .bind(me.to_string())
         .bind(&only)
         .bind(&only)
@@ -213,14 +231,19 @@ pub async fn latest_for(db: &SqlitePool, me: UserId) -> AppResult<Vec<Message>> 
     .into_iter()
     .flatten()
     .collect();
-    let mut out = Vec::new();
-    for id in ids {
-        if let Some(m) =
-            crate::messages::routes::load(db, None, id.parse().map_err(anyhow::Error::from)?)
-                .await?
-        {
-            out.push(m);
-        }
+    if ids.is_empty() {
+        return Ok(vec![]);
     }
-    Ok(out)
+    // One page for all of them (what `load` does one message at a time: about 19 statements each).
+    let mut q = sqlx::QueryBuilder::new(format!(
+        "SELECT {} FROM messages WHERE id IN (",
+        crate::messages::routes::COLS
+    ));
+    let mut list = q.separated(", ");
+    for id in &ids {
+        list.push_bind(id);
+    }
+    q.push(") ORDER BY id");
+    let rows: Vec<crate::messages::routes::Row> = q.build_query_as().fetch_all(db).await?;
+    crate::messages::routes::fill(db, None, rows).await
 }
