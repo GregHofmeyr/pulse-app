@@ -132,7 +132,7 @@ wayland-protocols = { version = "0.32", default-features = false, features = ["c
 cpal = { version = "0.18.2", features = ["realtime"] }
 # MMCSS for our own audio threads (voice/rtprio.rs); already in the tree via tauri and cpal.
 # + low-level keyboard/mouse hooks for pass-through keybinds (hotkeys.rs).
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
     # owner-only session.json fallback (session.rs): DACL from SDDL, created with it.
