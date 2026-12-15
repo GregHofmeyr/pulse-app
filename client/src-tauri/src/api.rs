@@ -6626,12 +6626,15 @@ mod tests {
         let req = pulse_protocol::rest::ChannelOrderRequest {
             uncategorised: vec![g.id],
             categories: vec![],
+            hidden: vec![g.id],
         };
         let kept = api
             .set_channel_order(&alex, s.id, Some(&req))
             .await
             .unwrap();
-        assert_eq!(kept.unwrap().uncategorised, vec![g.id]);
+        let kept = kept.unwrap();
+        assert_eq!(kept.uncategorised, vec![g.id]);
+        assert_eq!(kept.hidden, vec![g.id]);
         assert!(
             api.set_channel_order(&alex, s.id, None)
                 .await

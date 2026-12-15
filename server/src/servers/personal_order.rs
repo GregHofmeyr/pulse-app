@@ -5,7 +5,8 @@
 //! `ChannelOrderChanged`). Delete it to go back to the server's order.
 //!
 //! What's kept is cleaned against the server as it is when you save: channels and categories of that server only,
-//! live and not archived, each once. Later changes to the server (new channels, deleted ones) aren't written back:
+//! live and not archived, each once. The channels you hide (#426) are cleaned the same way, as their own list: a
+//! hidden channel keeps its place in the order, for when it comes back. Bodies stored before #426 have no `hidden`. Later changes to the server (new channels, deleted ones) aren't written back:
 //! the client draws whatever the order doesn't name in the server's order, after what it does.
 
 use std::collections::HashSet;
@@ -34,6 +35,8 @@ pub fn router() -> Router<AppState> {
 struct Stored {
     uncategorised: Vec<pulse_protocol::ids::ChannelId>,
     categories: Vec<LayoutCategory>,
+    #[serde(default)]
+    hidden: Vec<pulse_protocol::ids::ChannelId>,
 }
 
 /// `user`'s orders, for servers they're still in (and that aren't deleted).
@@ -54,6 +57,7 @@ pub async fn list_for(db: &SqlitePool, user: UserId) -> AppResult<Vec<ChannelOrd
                 server_id: server.parse().map_err(anyhow::Error::from)?,
                 uncategorised: b.uncategorised,
                 categories: b.categories,
+                hidden: b.hidden,
             })
         })
         .collect()
@@ -84,7 +88,7 @@ async fn set(
             .iter()
             .map(|c| c.channels.len())
             .sum::<usize>();
-    if named > MAX_NAMED || req.categories.len() > MAX_NAMED {
+    if named > MAX_NAMED || req.categories.len() > MAX_NAMED || req.hidden.len() > MAX_NAMED {
         return Err(AppError::BadRequest("that's too many channels".into()));
     }
     member(&s, me, server).await?;
@@ -119,9 +123,16 @@ async fn set(
             });
         }
     }
+    let mut seen_hidden = HashSet::new();
+    let hidden: Vec<_> = req
+        .hidden
+        .into_iter()
+        .filter(|c| channels.contains(&c.to_string()) && seen_hidden.insert(*c))
+        .collect();
     let body = serde_json::to_string(&Stored {
         uncategorised: uncategorised.clone(),
         categories: categories.clone(),
+        hidden: hidden.clone(),
     })
     .map_err(anyhow::Error::from)?;
     sqlx::query(
@@ -138,6 +149,7 @@ async fn set(
         server_id: server,
         uncategorised,
         categories,
+        hidden,
     };
     tell(&s, me, server, Some(order.clone())).await;
     Ok(Json(order))

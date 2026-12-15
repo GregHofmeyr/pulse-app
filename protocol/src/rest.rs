@@ -1020,11 +1020,18 @@ pub struct LayoutCategory {
 /// outside any category, then the categories, each with its channels, all in your order. Channels and categories it
 /// doesn't name (new since) follow the ones it does, in the server's order; ones gone since are skipped. Archived
 /// channels are never in it. Yours only, on every device.
+///
+/// `hidden` (#426): channels you've hidden from the list. They show in a collapsed Hidden group at the bottom (a
+/// mention still shows its channel), apart from the order, which keeps their place for when they come back. An order
+/// may hide channels and name nothing else: the list then keeps the server's order.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ChannelOrder {
     pub server_id: ServerId,
     pub uncategorised: Vec<ChannelId>,
     pub categories: Vec<LayoutCategory>,
+    /// Older servers and stored orders from before #426 have none.
+    #[serde(default)]
+    pub hidden: Vec<ChannelId>,
 }
 
 /// `PUT /me/channel-orders/{server_id}` (#304): your own order of that server's list (replacing any you had).
@@ -1032,6 +1039,9 @@ pub struct ChannelOrder {
 pub struct ChannelOrderRequest {
     pub uncategorised: Vec<ChannelId>,
     pub categories: Vec<LayoutCategory>,
+    /// The channels you hide (#426); older apps send none.
+    #[serde(default)]
+    pub hidden: Vec<ChannelId>,
 }
 
 /// One other user → a 1:1 `dm` (reused if it exists); 2..=9 others → a new `group`; only yourself →
