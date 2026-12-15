@@ -10,6 +10,7 @@
 // goes among the others, above the heading it lands before, or under the last category when it goes last. Its menu's
 // Move up / Move down stay the keyboard's way.
 import { DRAG_THRESHOLD } from './drag'
+import { capturePointer } from './pointerCapture'
 
 /** Where a conversation can be dropped: a category of yours (by id), Pinned, or the main list. */
 export type DropTarget = { kind: 'category'; id: string } | { kind: 'pinned'; index?: number } | { kind: 'rest' }
@@ -126,7 +127,7 @@ export function convDrag(node: HTMLElement, options: ConvDragOptions) {
     node.classList.add('dragging')
     d.row.classList.add('lifted')
     try {
-      d.row.setPointerCapture(d.pointerId)
+      capturePointer(d.row, d.pointerId)
     } catch {
       // a synthetic pointer (tests) can't be captured: the node still gets its moves
     }

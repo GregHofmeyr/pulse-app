@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { capturePointer, releasePointer } from '../lib/pointerCapture'
   // The editor's timeline: the filmstrip stretched over the whole length, time ticks, the pieces (dropped ones hatched
   // red, the selected one outlined), draggable inner edges and the playhead. Times are source milliseconds.
   import { convertFileSrc } from '@tauri-apps/api/core'
@@ -56,7 +57,7 @@
   function press(e: PointerEvent, i: number) {
     if (e.button !== 0) return
     scrubbing = true
-    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+    capturePointer(e.currentTarget as HTMLElement, e.pointerId)
     onSelect(i)
     onSeek(timeAt(e.clientX) ?? cut.pieces[i].start)
   }
@@ -68,7 +69,7 @@
   function release(e: PointerEvent) {
     if (!scrubbing) return
     scrubbing = false
-    ;(e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId)
+    releasePointer(e.currentTarget as HTMLElement, e.pointerId)
   }
   function click(e: MouseEvent, i: number) {
     if (e.detail !== 0) return
@@ -81,7 +82,7 @@
     e.preventDefault()
     e.stopPropagation()
     dragging = edge
-    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+    capturePointer(e.currentTarget as HTMLElement, e.pointerId)
   }
   function move(e: PointerEvent) {
     if (dragging === null) return
@@ -98,7 +99,7 @@
   }
   function up(e: PointerEvent) {
     if (dragging === null) return
-    ;(e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId)
+    releasePointer(e.currentTarget as HTMLElement, e.pointerId)
     dragging = null
     onDragEnd()
   }

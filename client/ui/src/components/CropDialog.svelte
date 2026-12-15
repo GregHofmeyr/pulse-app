@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { capturePointer } from '../lib/pointerCapture'
   import { onMount } from 'svelte'
   import { modal } from '../lib/actions'
   import { ASPECT, initialCrop, panCrop, roundCrop, withoutPngExif, zoomCrop, type CropRect } from '../lib/crop'
@@ -64,7 +65,7 @@
 
   function down(e: PointerEvent) {
     drag = { x: e.clientX, y: e.clientY }
-    stage?.setPointerCapture?.(e.pointerId)
+    capturePointer(stage, e.pointerId)
   }
   function move(e: PointerEvent) {
     if (!drag || !crop) return

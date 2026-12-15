@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { capturePointer } from '../lib/pointerCapture'
   // Add a sound (pick a file, trim it to 6 s or less on the waveform, name it, preview, save) or edit
   // one (name, emoji and boost only: the audio is fixed once uploaded). The server has the last word
   // on the name and emoji, and what it says is shown inline. The emoji comes from the chat's picker
@@ -193,7 +194,7 @@
     stopPlaying()
     dragging = which
     grab = which === 'span' ? { ms: msFromPointer(e), span } : null
-    ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
+    capturePointer(e.currentTarget as Element, e.pointerId)
   }
   function move(which: 'start' | 'end' | 'span', e: PointerEvent) {
     if (dragging !== which || !clip) return
