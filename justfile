@@ -216,7 +216,7 @@ smoke:
 clips-check:
     ssh {{prod}} 'cd /srv/pulse && docker compose exec -T pulse-server pulse-app-server clips-check'
 
-# what the bucket holds by kind (message files, temporary files, unsent uploads, clips) and on disk (thumbnails, sounds, emoji, avatars, …), with the cost (#57)
+# what the bucket holds by kind (message files, temporary files, unsent uploads, clips) and on disk (thumbnails, sounds, emoji, avatars, …), with the cost (#57), then the top ten people by sent files kept (#291)
 storage:
     ssh {{prod}} 'cd /srv/pulse && docker compose exec -T pulse-server pulse-app-server storage'
 
@@ -227,6 +227,10 @@ clips-storage:
 # who's on which app version: each person's version, last update check (and what it was told) and last seen (#534)
 versions:
     ssh {{prod}} 'cd /srv/pulse && docker compose exec -T pulse-server pulse-app-server versions'
+
+# who keeps trying invite codes that don't work (#485): each address/account with its failures by kind, codes cut to 4 characters, blocked or not; unknown codes and traps first. Flags: --days N (default 30), --raw (each failure)
+invite-failures *flags:
+    ssh {{prod}} 'cd /srv/pulse && docker compose exec -T pulse-server pulse-app-server invite-failures {{flags}}'
 
 # a single-use invite on the live server (valid 24 h)
 invite-prod:

@@ -54,6 +54,15 @@ describe('parseBuildsQuery', () => {
     expect(parseBuildsQuery('builds: the raven', games)).toEqual({ only: true, gameKey: null, text: 'the raven' })
   })
 
+  // #624
+  it('a `#tag` filters by its key, with or without a game and text', () => {
+    expect(parseBuildsQuery('builds: #Boss', games)).toEqual({ only: true, gameKey: null, text: '', tagKey: 'boss' })
+    expect(parseBuildsQuery('builds: tfd #boss raven', games)).toEqual({ only: true, gameKey: 'the first descendant', text: 'raven', tagKey: 'boss' })
+    expect(parseBuildsQuery('builds: # raven', games)).toEqual({ only: true, gameKey: null, text: 'raven' })
+    // a plain query never reads tags
+    expect(parseBuildsQuery('#boss', games)).toEqual({ only: false, gameKey: null, text: '#boss' })
+  })
+
   it('no game matching: all text', () => {
     expect(parseBuildsQuery('builds: raven bunny', games)).toEqual({ only: true, gameKey: null, text: 'raven bunny' })
   })
@@ -69,6 +78,9 @@ describe('buildsQuery', () => {
     expect(buildsQuery({ only: true, gameKey: null, text: '' })).toBeNull()
     expect(buildsQuery({ only: true, gameKey: 'warframe', text: '' })).toEqual({ q: '', game: 'warframe' })
     expect(buildsQuery({ only: false, gameKey: null, text: 'raven' })).toEqual({ q: 'raven', game: null })
+    // a tag alone is enough (#624)
+    expect(buildsQuery({ only: true, gameKey: null, text: '', tagKey: 'boss' })).toEqual({ q: '', game: null, tag: 'boss' })
+    expect(buildsQuery({ only: true, gameKey: 'warframe', text: 'x', tagKey: 'boss' })).toEqual({ q: '', game: 'warframe', tag: 'boss' })
   })
 })
 

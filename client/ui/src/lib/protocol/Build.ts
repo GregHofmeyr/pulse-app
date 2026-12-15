@@ -52,4 +52,8 @@ favourite?: boolean,
  * The screenshot its author picked as its picture (#644); absent: the default (its YouTube video's thumbnail,
  * else its first screenshot).
  */
-cover?: AttachmentId, };
+cover?: AttachmentId, 
+/**
+ * Its tags (#624), as they show, in the author's order. Absent with none (and from older servers).
+ */
+tags?: Array<string>, };

@@ -20,14 +20,15 @@ use crate::commands::Core;
 impl Api {
     /// A page of a builds channel's builds (30), newest first by when they were saved or in `sort` (#623); `before` (the
     /// last one before) pages on, from `before_key` (its sort key as fetched, #786) in a sorted list. Archived
-    /// ones only with `archived`; `game` narrows to one game, `favourite` to your starred ones, `q` to builds with those
-    /// words.
+    /// ones only with `archived`; `game` narrows to one game, `tags` to builds carrying all of them (#624, keys),
+    /// `favourite` to your starred ones, `q` to builds with those words.
     #[allow(clippy::too_many_arguments)]
     pub async fn list_builds(
         &self,
         token: &str,
         channel: ChannelId,
         game: Option<GameId>,
+        tags: &[String],
         archived: bool,
         favourite: bool,
         q: Option<&str>,
@@ -45,6 +46,9 @@ impl Api {
         }
         if let Some(g) = game {
             req = req.query(&[("game", g.to_string())]);
+        }
+        if let Some(t) = tag_list(tags) {
+            req = req.query(&[("tags", t)]);
         }
         if archived {
             req = req.query(&[("archived", "true")]);
@@ -111,13 +115,16 @@ impl Api {
         .await
     }
 
-    /// The channel's builds counted per game (archived ones too with `archived`; only those matching `q`, #664).
+    /// The channel's builds counted per game and per tag (archived ones too with `archived`; only those matching `q`,
+    /// #664). `game` and `tags` (#624) are the filter in view: each side is counted under the other's.
     pub async fn build_facets(
         &self,
         token: &str,
         channel: ChannelId,
         archived: bool,
         q: Option<&str>,
+        game: Option<GameId>,
+        tags: &[String],
     ) -> Result<BuildFacets, ApiError> {
         let mut req = self
             .http
@@ -125,6 +132,12 @@ impl Api {
             .bearer_auth(token);
         if archived {
             req = req.query(&[("archived", "true")]);
+        }
+        if let Some(g) = game {
+            req = req.query(&[("game", g.to_string())]);
+        }
+        if let Some(t) = tag_list(tags) {
+            req = req.query(&[("tags", t)]);
         }
         if let Some(q) = q.map(str::trim).filter(|q| !q.is_empty()) {
             req = req.query(&[("q", q)]);
@@ -251,12 +264,13 @@ impl Api {
     }
 
     /// Builds across every builds channel the caller can read with these words, of one game (its normalised name)
-    /// when given: current ones first, then archived.
+    /// and carrying one tag (its key, #624) when given: current ones first, then archived.
     pub async fn search_builds(
         &self,
         token: &str,
         q: &str,
         game: Option<&str>,
+        tag: Option<&str>,
     ) -> Result<Vec<Message>, ApiError> {
         let mut req = self
             .http
@@ -268,8 +282,21 @@ impl Api {
         if let Some(g) = game.filter(|g| !g.is_empty()) {
             req = req.query(&[("game", g)]);
         }
+        if let Some(t) = tag.map(str::trim).filter(|t| !t.is_empty()) {
+            req = req.query(&[("tag", t)]);
+        }
         Self::clip_parse(req.send().await).await
     }
+}
+
+/// A `tags` filter (#624) as its query value: the non-blank keys, comma-joined; `None` with none.
+fn tag_list(tags: &[String]) -> Option<String> {
+    let keys: Vec<&str> = tags
+        .iter()
+        .map(|t| t.trim())
+        .filter(|t| !t.is_empty())
+        .collect();
+    (!keys.is_empty()).then(|| keys.join(","))
 }
 
 /// One place in an edit's screenshot order: a file the build already has, or a staged one to upload.
@@ -517,6 +544,7 @@ pub async fn list_builds(
     core: State<'_, Core>,
     channel_id: ChannelId,
     game: Option<GameId>,
+    tags: Option<Vec<String>>,
     archived: bool,
     favourite: Option<bool>,
     q: Option<String>,
@@ -532,6 +560,7 @@ pub async fn list_builds(
             &token,
             channel_id,
             game,
+            &tags.unwrap_or_default(),
             archived,
             favourite,
             q.as_deref(),
@@ -560,12 +589,21 @@ pub async fn build_facets(
     channel_id: ChannelId,
     archived: bool,
     q: Option<String>,
+    game: Option<GameId>,
+    tags: Option<Vec<String>>,
 ) -> Result<BuildFacets, ApiError> {
     let (api, token) = core.current()?;
     core.check(
         &app,
-        api.build_facets(&token, channel_id, archived, q.as_deref())
-            .await,
+        api.build_facets(
+            &token,
+            channel_id,
+            archived,
+            q.as_deref(),
+            game,
+            &tags.unwrap_or_default(),
+        )
+        .await,
     )
 }
 
@@ -669,9 +707,14 @@ pub async fn search_builds(
     core: State<'_, Core>,
     q: String,
     game: Option<String>,
+    tag: Option<String>,
 ) -> Result<Vec<Message>, ApiError> {
     let (api, token) = core.current()?;
-    core.check(&app, api.search_builds(&token, &q, game.as_deref()).await)
+    core.check(
+        &app,
+        api.search_builds(&token, &q, game.as_deref(), tag.as_deref())
+            .await,
+    )
 }
 
 #[cfg(test)]
@@ -750,6 +793,7 @@ mod tests {
                 "t",
                 ch,
                 Some(game),
+                &["boss".into(), "end game".into()],
                 true,
                 true,
                 Some("raven build"),
@@ -773,6 +817,7 @@ mod tests {
         assert!(line.contains(&format!("before={before}")), "{line}");
         assert!(line.contains("sort=comments"), "{line}");
         assert!(line.contains("before_key=12"), "{line}");
+        assert!(line.contains("tags=boss%2Cend+game"), "{line}");
     }
 
     /// Newest first pages by id alone: no key goes.
@@ -784,6 +829,7 @@ mod tests {
             "t",
             ch,
             None,
+            &[],
             false,
             false,
             None,
@@ -807,6 +853,7 @@ mod tests {
             "t",
             ch,
             None,
+            &[],
             false,
             false,
             None,
@@ -948,7 +995,9 @@ mod tests {
     async fn the_other_calls_reach_their_routes() {
         let (api, seen) = capture(r#"{"total":0,"games":[]}"#).await;
         let ch = ChannelId::new();
-        api.build_facets("t", ch, true, None).await.unwrap();
+        api.build_facets("t", ch, true, None, None, &[])
+            .await
+            .unwrap();
         let req = first(&seen);
         assert!(
             req.starts_with(&format!("GET /channels/{ch}/builds/facets?archived=true ")),
@@ -956,7 +1005,7 @@ mod tests {
         );
 
         let (api, seen) = capture(r#"{"total":0,"games":[]}"#).await;
-        api.build_facets("t", ch, false, Some(" raven gley "))
+        api.build_facets("t", ch, false, Some(" raven gley "), None, &[])
             .await
             .unwrap();
         let req = first(&seen);
@@ -966,15 +1015,37 @@ mod tests {
         );
         // blank words: no search sent
         let (api, seen) = capture(r#"{"total":0,"games":[]}"#).await;
-        api.build_facets("t", ch, false, Some("  ")).await.unwrap();
+        api.build_facets("t", ch, false, Some("  "), None, &[" ".into()])
+            .await
+            .unwrap();
         let req = first(&seen);
         assert!(
             req.starts_with(&format!("GET /channels/{ch}/builds/facets ")),
             "{req}"
         );
+        // the filter in view (#624)
+        let (api, seen) = capture(r#"{"total":0,"games":[]}"#).await;
+        let game = GameId::new();
+        api.build_facets(
+            "t",
+            ch,
+            false,
+            None,
+            Some(game),
+            &["boss".into(), "pvp".into()],
+        )
+        .await
+        .unwrap();
+        let req = first(&seen);
+        assert!(
+            req.starts_with(&format!(
+                "GET /channels/{ch}/builds/facets?game={game}&tags=boss%2Cpvp "
+            )),
+            "{req}"
+        );
 
         let (api, seen) = capture("[]").await;
-        api.search_builds("t", "raven", Some("the first descendant"))
+        api.search_builds("t", "raven", Some("the first descendant"), Some("boss"))
             .await
             .unwrap();
         let req = first(&seen);
@@ -982,6 +1053,7 @@ mod tests {
         assert!(line.starts_with("GET /builds/search?"), "{line}");
         assert!(line.contains("q=raven"), "{line}");
         assert!(line.contains("game=the+first+descendant"), "{line}");
+        assert!(line.contains("tag=boss"), "{line}");
 
         // set_build_archived answers the build; a canned message isn't worth building here, so a parse failure after
         // the request went out is fine: the request is what's under test

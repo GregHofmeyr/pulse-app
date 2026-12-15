@@ -3300,6 +3300,22 @@ pub async fn add_game(
     core.check(&app, api.add_game(&token, server_id, &name).await)
 }
 
+/// A game's build notes template (#626): `body` sets it, none (or blank) clears it.
+#[tauri::command]
+pub async fn set_build_template(
+    app: AppHandle,
+    core: State<'_, Core>,
+    game_id: GameId,
+    body: Option<String>,
+) -> Result<Game, ApiError> {
+    let (api, token) = core.current()?;
+    core.check(
+        &app,
+        api.set_build_template(&token, game_id, body.as_deref())
+            .await,
+    )
+}
+
 #[tauri::command]
 pub async fn edit_clip(
     app: AppHandle,

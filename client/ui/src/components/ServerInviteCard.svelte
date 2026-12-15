@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { capturePointer } from '../lib/pointerCapture'
   // An invite to a server (#80), as a card pack (#511): a direct invite's message, or an invite link pasted in a
   // message. Someone it's for gets it sealed: a foil pack in the server's colours, crimped and shaded, with its icon in
   // a window, "PULSE · SERVER PACK", its name and who it's from. Holding and dragging across the top tears it (a
@@ -101,7 +102,7 @@
     const { x, y } = rel(e)
     const t = press(x, y)
     if (!t) return
-    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+    capturePointer(e.currentTarget as HTMLElement, e.pointerId)
     tear = t
   }
   function move(e: PointerEvent) {

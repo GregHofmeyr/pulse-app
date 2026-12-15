@@ -13,7 +13,10 @@ vi.stubGlobal('matchMedia', fakeMatchMedia(false).matchMedia)
 
 import BuildForm from './BuildForm.svelte'
 import BuildPage from './BuildPage.svelte'
-import { handleReady, resetState } from '../lib/store.svelte'
+import { app, handleReady, resetState } from '../lib/store.svelte'
+import { setBuildFacets } from '../lib/builds'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { testMe, testReady } from '../lib/testReady'
 import { nextTask } from '../lib/testSettle'
 
@@ -329,5 +332,182 @@ describe('BuildForm', () => {
     unmount(cmp!)
     await form({ build: build() })
     expect(document.querySelector('.build-form input[name=sorted]')).toBeNull()
+  })
+
+  describe('tags (#624)', () => {
+    const withTags = (tags = [{ key: 'boss', name: 'Boss', count: 5 }, { key: 'farming', name: 'farming', count: 2 }, { key: 'pvp', name: 'PvP', count: 1 }]) => {
+      app.state = setBuildFacets(app.state, 'B1', false, { total: 3, games: [], tags })
+    }
+    const tagBox = () => q<HTMLInputElement>('input[aria-label="Tags"]')
+    const tokens = () => [...document.querySelectorAll('.build-form .token .text')].map((t) => t.textContent)
+    const suggested = () => [...document.querySelectorAll('.build-form .tag-input [role=option] .name')].map((t) => t.textContent)
+    const key = (k: string, init: KeyboardEventInit = {}) => {
+      tagBox().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }))
+      flushSync()
+    }
+
+    it('hidden while the server is older than tags (no tag counts held)', async () => {
+      await form()
+      expect(document.querySelector('.build-form input[aria-label="Tags"]')).toBeNull()
+      typeIn(q<HTMLInputElement>('input[aria-label="Title"]'), 'Raven')
+      save().click()
+      await flush()
+      expect((calls('create_build')[0][1] as { body: Record<string, unknown> }).body).not.toHaveProperty('tags')
+    })
+
+    it('Enter or a comma makes a token, Backspace removes the last, the channel spelling wins', async () => {
+      withTags()
+      await form()
+      tagBox().focus()
+      typeIn(tagBox(), 'boss')
+      key('Enter')
+      expect(tokens()).toEqual(['#Boss'])
+      typeIn(tagBox(), 'end   game,')
+      expect(tokens()).toEqual(['#Boss', '#end game'])
+      expect(tagBox().value).toBe('')
+      typeIn(tagBox(), 'BOSS')
+      key('Enter')
+      expect(tokens()).toEqual(['#Boss', '#end game']) // a repeat is dropped
+      key('Backspace')
+      expect(tokens()).toEqual(['#Boss'])
+      typeIn(tagBox(), '#nope')
+      key('Enter')
+      expect(tokens()).toEqual(['#Boss'])
+      expect(q('.tag-input .note').textContent).toMatch(/only/)
+      // a tag typed but not entered goes on Save
+      typeIn(tagBox(), 'pvp')
+      typeIn(q<HTMLInputElement>('input[aria-label="Title"]'), 'Raven')
+      save().click()
+      await flush()
+      expect((calls('create_build')[0][1] as { body: { tags: string[] } }).body.tags).toEqual(['Boss', 'PvP'])
+    })
+
+    it("suggests the channel's tags, most used first, filtered as typed, none already used", async () => {
+      withTags()
+      await form()
+      tagBox().focus()
+      flushSync()
+      expect(suggested()).toEqual(['#Boss', '#farming', '#PvP'])
+      typeIn(tagBox(), 'p')
+      expect(suggested()).toEqual(['#PvP'])
+      document.querySelector<HTMLElement>('.build-form .tag-input [role=option]')!.click()
+      flushSync()
+      expect(tokens()).toEqual(['#PvP'])
+      tagBox().focus()
+      typeIn(tagBox(), '')
+      expect(suggested()).toEqual(['#Boss', '#farming'])
+    })
+
+    it('stops at 8 with a note', async () => {
+      withTags([])
+      await form()
+      for (let i = 0; i < 8; i++) {
+        typeIn(tagBox(), `t${i}`)
+        key('Enter')
+      }
+      expect(tokens()).toHaveLength(8)
+      expect(tagBox().disabled).toBe(true)
+      expect(q('.tag-input .note').textContent).toBe('8 tags: the most a build has.')
+    })
+
+    it("an edit sends its tags (removing them all clears them); the form never spills", async () => {
+      withTags()
+      await form({ build: build({ tags: ['Boss', 'farming'] }) })
+      expect(tokens()).toEqual(['#Boss', '#farming'])
+      document.querySelector<HTMLButtonElement>('.build-form .token .x')!.click()
+      flushSync()
+      save().click()
+      await flush()
+      expect((calls('update_build')[0][1] as { body: { tags: string[] } }).body.tags).toEqual(['farming'])
+      const css = readFileSync(resolve(__dirname, 'BuildTagInput.svelte'), 'utf8').split('<style>')[1]
+      expect(css).toMatch(/\.box \{[^}]*flex-wrap: wrap[^}]*min-width: 0/)
+      expect(css).toMatch(/\.text \{[^}]*text-overflow: ellipsis/)
+    })
+
+    it('an edit of a build with tags shows them even if the server sent no counts yet', async () => {
+      await form({ build: build({ tags: ['Boss'] }) })
+      expect(tokens()).toEqual(['#Boss'])
+    })
+  })
+
+  describe("a game's notes template (#626)", () => {
+    const TEMPLATE = '**Descendant:**\n**Weapon:**'
+    const withTemplate = (gameId = 'G1', body: string | undefined = TEMPLATE) => {
+      app.state = { ...app.state, games: { ...app.state.games, S1: (app.state.games.S1 ?? []).map((g) => (g.id === gameId ? { ...g, build_template: body } : g)) } }
+    }
+    const notes = () => q<HTMLTextAreaElement>('textarea[aria-label="Notes"]')
+    function pick(name: string) {
+      const game = q<HTMLInputElement>('input[aria-label="Game"]')
+      game.focus()
+      typeIn(game, name)
+    }
+
+    it('picking a game with empty notes fills its template; untouched, it swaps for the next game and is saved as no notes', async () => {
+      withTemplate()
+      app.state = { ...app.state, games: { ...app.state.games, S1: [...app.state.games.S1, { id: 'G3', server_id: 'S1', name: 'Warframe', created_by: null, created_at: '2026-10-01T00:00:00Z', build_template: '**Frame:**' }] } }
+      await form()
+      pick('The First Descendant')
+      expect(notes().value).toBe(TEMPLATE)
+      expect(q('.template-line .from').textContent).toBe('Template from The First Descendant')
+      pick('Warframe')
+      expect(notes().value).toBe('**Frame:**')
+      typeIn(q<HTMLInputElement>('input[aria-label="Title"]'), 'Excalibur')
+      save().click()
+      await flush()
+      expect((calls('create_build')[0][1] as { body: { notes: string | null } }).body.notes).toBeNull()
+    })
+
+    it('never touches notes someone typed, and Clear empties an untouched one', async () => {
+      withTemplate()
+      await form()
+      typeIn(notes(), 'my own notes')
+      pick('The First Descendant')
+      expect(notes().value).toBe('my own notes')
+      expect(document.querySelector('.build-form .template-line .from')).toBeNull()
+      typeIn(notes(), '')
+      pick('')
+      pick('The First Descendant')
+      expect(notes().value).toBe(TEMPLATE)
+      ;[...document.querySelectorAll<HTMLButtonElement>('.build-form .template-line .link-btn')].find((b) => b.textContent === 'Clear')!.click()
+      flushSync()
+      expect(notes().value).toBe('')
+    })
+
+    it('a filled-in template is kept as notes', async () => {
+      withTemplate()
+      await form()
+      pick('The First Descendant')
+      typeIn(notes(), `${TEMPLATE} Bunny`)
+      expect(document.querySelector('.build-form .template-line .from')).toBeNull()
+      typeIn(q<HTMLInputElement>('input[aria-label="Title"]'), 'Bunny')
+      save().click()
+      await flush()
+      expect((calls('create_build')[0][1] as { body: { notes: string | null } }).body.notes).toBe(`${TEMPLATE} Bunny`)
+    })
+
+    it('a game with no template offers one; the dialog saves it, previews it, and fills the empty notes', async () => {
+      invoke.mockImplementation(async (cmd: string, args?: unknown) => {
+        if (cmd === 'set_build_template') {
+          const a = args as { gameId: string; body: string | null }
+          return { id: a.gameId, server_id: 'S1', name: 'The First Descendant', created_by: 'U1', created_at: '2026-10-01T00:00:00Z', build_template: a.body, build_template_by: 'U1', build_template_at: '2026-12-15T08:00:00Z' }
+        }
+        return undefined
+      })
+      await form()
+      pick('The First Descendant')
+      const offer = q<HTMLButtonElement>('.template-line .link-btn')
+      expect(offer.textContent).toBe('Add a notes template for The First Descendant')
+      offer.click()
+      await flush()
+      const dialog = document.querySelector<HTMLElement>('[role=dialog][aria-label="Build template"]')!
+      const area = dialog.querySelector<HTMLTextAreaElement>('textarea')!
+      typeIn(area, '**Weapon:**')
+      expect(dialog.querySelector('.preview strong')?.textContent).toBe('Weapon:')
+      dialog.querySelector<HTMLButtonElement>('button[type=submit]')!.click()
+      await flush()
+      expect(calls('set_build_template')[0][1]).toEqual({ gameId: 'G1', body: '**Weapon:**' })
+      expect(document.querySelector('[aria-label="Build template"]')).toBeNull()
+      expect(notes().value).toBe('**Weapon:**')
+    })
   })
 })

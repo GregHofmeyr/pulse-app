@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { capturePointer } from '../lib/pointerCapture'
   // Edit a queued image before it's sent (#290): crop (free or a ratio), turn it a quarter either way, or draw on it.
   // All on this device, on a canvas; Save hands back a PNG, which the composer queues in place of the original (and
   // converts to WebP, as every queued image is). The geometry is lib/imageEdit.ts.
@@ -147,7 +148,7 @@
     } else if (p.x >= crop.x && p.x <= crop.x + crop.w && p.y >= crop.y && p.y <= crop.y + crop.h) {
       gesture = { kind: 'move', last: p }
     } else return
-    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+    capturePointer(e.currentTarget as HTMLElement, e.pointerId)
     e.preventDefault()
   }
 

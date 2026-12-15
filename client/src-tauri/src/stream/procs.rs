@@ -446,7 +446,9 @@ mod win {
         let com = wasapi::initialize_mta();
         let r = sessions();
         if com.is_ok() {
-            wasapi::deinitialize();
+            // SAFETY: balances our own successful initialize_mta above on this thread, and every COM
+            // object the call made was dropped inside it (only plain values come back).
+            unsafe { wasapi::deinitialize() };
         }
         r
     }

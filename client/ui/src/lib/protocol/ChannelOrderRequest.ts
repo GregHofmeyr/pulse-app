@@ -5,4 +5,8 @@ import type { LayoutCategory } from "./LayoutCategory";
 /**
  * `PUT /me/channel-orders/{server_id}` (#304): your own order of that server's list (replacing any you had).
  */
-export type ChannelOrderRequest = { uncategorised: Array<ChannelId>, categories: Array<LayoutCategory>, };
+export type ChannelOrderRequest = { uncategorised: Array<ChannelId>, categories: Array<LayoutCategory>, 
+/**
+ * The channels you hide (#426); older apps send none.
+ */
+hidden: Array<ChannelId>, };

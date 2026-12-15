@@ -28,4 +28,8 @@ mark_sorted: boolean,
 /**
  * Its picture (#644); absent (an older client), it keeps the one it has while that screenshot stays.
  */
-cover?: BuildCoverEdit, };
+cover?: BuildCoverEdit, 
+/**
+ * Its tags in their new order (#624); empty clears them. Absent (an older client), it keeps the ones it has.
+ */
+tags?: Array<string>, };

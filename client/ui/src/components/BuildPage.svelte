@@ -29,11 +29,13 @@
   import type { Message } from '../lib/protocol/Message'
   import { rise } from '../lib/motion'
 
-  let { message, serverId, onBack }: {
+  let { message, serverId, onBack, onTag }: {
     /** The build (kept current by the caller). */
     message: Message
     serverId: string
     onBack: () => void
+    /** One of its tags was clicked (#624): the browse view, filtered by it. */
+    onTag?: (name: string) => void
   } = $props()
 
   const b = $derived(message.build!)
@@ -125,7 +127,7 @@
   {:else}
     <div class="body" class:stack bind:this={body}>
       <div class="main">
-        <BuildView {layout} {fill} videoEnlarged={enlarged && layout === 'wide' && !!b.link} title={b.title} gameName={buildGameName(app.state, serverId, message)} guessed={b.game_guessed} authorName={nameOf(message.author_id)} onAuthorMenu={(e) => (authorMenu = personMenuAt(e, message.author_id, serverId, e.currentTarget as HTMLElement) ?? authorMenu)}
+        <BuildView {layout} {fill} videoEnlarged={enlarged && layout === 'wide' && !!b.link} title={b.title} tags={b.tags} {onTag} gameName={buildGameName(app.state, serverId, message)} guessed={b.game_guessed} authorName={nameOf(message.author_id)} onAuthorMenu={(e) => (authorMenu = personMenuAt(e, message.author_id, serverId, e.currentTarget as HTMLElement) ?? authorMenu)}
           savedAt={relativeTime(message.created_at, now)} updatedAt={b.updated_at ? relativeTime(b.updated_at, now) : null} notes={b.notes}
           {screenshots} link={b.link} archived={isArchived(message)} quickDrop={isQuickDrop(message)} onImage={(i) => (viewing = i)}>
           {#snippet video()}

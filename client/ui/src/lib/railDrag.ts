@@ -9,6 +9,7 @@
 // (`settling` turns transitions off for it), so nothing slides from the wrong place.
 import { flushSync } from 'svelte'
 import { DRAG_THRESHOLD, shiftsFor, slotFor } from './drag'
+import { capturePointer } from './pointerCapture'
 
 export type RailDragOptions = {
   /** `id` was dropped at `index` among the tabs (counted without it). Not called for a drop where it started. */
@@ -68,7 +69,7 @@ export function railDrag(node: HTMLElement, options: RailDragOptions) {
     node.classList.add('dragging')
     d.tab.classList.add('lifted')
     try {
-      d.tab.setPointerCapture(d.pointerId)
+      capturePointer(d.tab, d.pointerId)
     } catch {
       // a synthetic pointer (tests) can't be captured: the node still gets its moves
     }

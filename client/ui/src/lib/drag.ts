@@ -14,6 +14,7 @@
 // scrollTop write plus the usual transforms; the dragged item keeps to the pointer. A drop or Escape stops it.
 import { flushSync } from 'svelte'
 import { motion } from './animate.svelte'
+import { capturePointer, releasePointer } from './pointerCapture'
 
 export type Drop =
   | { kind: 'channel'; id: string; to: { category: string | null; index: number } }
@@ -351,7 +352,7 @@ export function sortableList(list: HTMLElement, opts: Opts): { update(o: Opts): 
     if (!me) return false
     drag = d
     try {
-      list.setPointerCapture(p.pointerId)
+      capturePointer(list, p.pointerId)
     } catch {
       // not a live pointer (tests, or it went away): the window listeners still follow it
     }
@@ -378,7 +379,7 @@ export function sortableList(list: HTMLElement, opts: Opts): { update(o: Opts): 
     d.line.remove()
     list.classList.remove('dragging')
     try {
-      if (list.hasPointerCapture?.(d.pointerId)) list.releasePointerCapture(d.pointerId)
+      releasePointer(list, d.pointerId)
     } catch {
       // already gone
     }

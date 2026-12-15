@@ -13,4 +13,8 @@ attachments: Array<AttachmentId>, nonce: string | null,
 /**
  * Its picture (#644): the screenshot at this place in `attachments`; absent, the default.
  */
-cover?: number, };
+cover?: number, 
+/**
+ * Its tags (#624), at most 8; a tag the channel already has is saved in the channel's spelling.
+ */
+tags?: Array<string>, };

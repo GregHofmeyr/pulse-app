@@ -2,6 +2,7 @@
   // One build in the list (#617): thumbnail, game caption, title, "who · when · N comments" and a notes snippet.
   import PersonZone from './PersonZone.svelte'
   import BuildPeek from './BuildPeek.svelte'
+  import BuildTags from './BuildTags.svelte'
   import BuildThumb from './BuildThumb.svelte'
   import Icon from './Icon.svelte'
   import { isMenuKey } from '../lib/participantMenu'
@@ -106,6 +107,7 @@
         {#if isArchived(message)}<span class="badge">ARCHIVED</span>{/if}
       </span>
       <PersonZone userId={message.author_id} channelId={message.channel_id}><span class="meta">{meta}</span></PersonZone>
+      <BuildTags tags={b.tags} />
     </div>
     {#if b.notes}<span class="notes">{b.notes}</span>{/if}
   </svelte:element>

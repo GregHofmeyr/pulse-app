@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { capturePointer } from '../lib/pointerCapture'
   import { flushSync, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import { glideFrom } from '../lib/flip'
@@ -49,7 +50,7 @@
       if (Math.hypot(dx, dy) < DRAG_PX) return
       // a drag: moves and the release come here even off the box (or the window)
       try {
-        box?.setPointerCapture?.(press.id)
+        capturePointer(box, press.id)
       } catch {
         /* no such pointer (synthetic events) */
       }

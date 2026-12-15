@@ -34,7 +34,7 @@
   import { requestCreateCategory } from '../lib/categoryUi.svelte'
   import { clickOutside, containsOwned, modal, narrowerThan } from '../lib/actions'
   import { NARROW_BODY, orderOf, searchMakesRoom, sidebarLayout } from '../lib/layout'
-  import { resetPersonalOrder, savePersonalOrder } from '../lib/channelOrder.svelte'
+  import { hasPersonalOrder, resetPersonalOrder, savePersonalOrder } from '../lib/channelOrder.svelte'
   import { COLUMNS, fitColumns, RIGHT_DEFAULT, RIGHT_MIN } from '../lib/columns'
   import { columns, resetColumn, setColumn } from '../lib/columns.svelte'
   import { CHAT_TOGGLE_ID, setVoiceChat, voiceChat } from '../lib/voiceChat.svelte'
@@ -805,7 +805,7 @@
   })
   /** Its Builds section (#619): builds across your servers; one opens on its page, in its channel. */
   const quickBuilds = {
-    search: (q: string, game: string | null) => api.searchBuilds(q, game ?? undefined),
+    search: (q: string, game: string | null, tag?: string) => api.searchBuilds(q, game ?? undefined, tag),
     open: (m: Message) => void openMessage(m),
   }
   /** Its "Messages everywhere" section (#331): every server you're in, your DMs, groups and notes, less `quickScope`. */
@@ -944,7 +944,7 @@
                 {@const sid = activeServerId}
                 <button class="menu-item" role="menuitem" onclick={() => { serverMenuOpen = false; if (activeServerId) requestCreateCategory(activeServerId) }}>Create category</button>
                 <!-- your own channel order (#304) -->
-                {#if app.state.channelOrders[sid]}
+                {#if hasPersonalOrder(sid)}
                   <button class="menu-item" role="menuitem" onclick={() => { serverMenuOpen = false; resetPersonalOrder(sid).catch((e: unknown) => say(errorText(e))) }}>Reset to server order</button>
                 {:else}
                   <button class="menu-item" role="menuitem" onclick={() => { serverMenuOpen = false; savePersonalOrder(sid, orderOf(sidebarLayout(app.state, sid))).catch((e: unknown) => say(errorText(e))) }}>Arrange channels just for me</button>

@@ -8,7 +8,7 @@
   import { slideEdge } from '../lib/motion'
   import type { GameCount } from '../lib/protocol/GameCount'
 
-  let { serverId, games, total, selected, onSelect, label = 'Games', class: cls = '', id, children }: {
+  let { serverId, games, total, selected, onSelect, onGameMenu, label = 'Games', class: cls = '', id, children }: {
     serverId: string
     /** Counts per game, in the server's order (most first); undefined until loaded. */
     games: GameCount[] | undefined
@@ -17,6 +17,8 @@
     /** The picked game's id (undefined: all games). */
     selected: string | undefined
     onSelect: (id: string | undefined) => void
+    /** A game row's right-click: its own menu (Builds' "Build template…", #626). */
+    onGameMenu?: (id: string, e: MouseEvent | KeyboardEvent, opener: HTMLElement) => void
     /** The panel's accessible name. */
     label?: string
     /** The channel's own class for the panel (`builds-panel`, `clips-panel`). */
@@ -40,7 +42,7 @@
 </script>
 
 <aside class="filter-panel {cls}" aria-label={label} {id} in:slideEdge={{ side: 'right', space: true }} out:slideEdge={{ side: 'right', space: true }}>
-  <FilterList heading="Games" kind="games" allLabel="All games" allCount={total} {rows} {selected} {onSelect} />
+  <FilterList heading="Games" kind="games" allLabel="All games" allCount={total} {rows} {selected} {onSelect} onRowMenu={onGameMenu} />
   {#if children}
     <div class="sep" role="separator"></div>
     {@render children()}

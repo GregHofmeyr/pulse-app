@@ -5,7 +5,7 @@
   // server may rename (in the row, #55), move it to another category (#55: a flyout; dragging reorders, so there's no
   // Move up / Move down) and delete (v1 trust model), and open a voice channel's settings (#75); those are handed back
   // to the list, which edits in the row and asks in a dialog. The server's owner may archive or unarchive a text
-  // channel (#303).
+  // channel (#303). Members may hide a channel from their own list, or bring it back (#426).
   import { onMount, untrack } from 'svelte'
   import { app, clock } from '../lib/store.svelte'
   import { placeMenu } from '../lib/menuPlace'
@@ -21,7 +21,7 @@
   import type { Channel } from '../lib/protocol/Channel'
   import { markMotion } from '../lib/motion'
 
-  let { channel, member, x, y, opener, onClose, onRename, onDelete, onJoin, onError, onSettings = () => {}, categories, onMoveTo }: {
+  let { channel, member, x, y, opener, onClose, onRename, onDelete, onJoin, onError, onSettings = () => {}, categories, onMoveTo, hidden, onHide }: {
     channel: Channel
     /** You're in the channel's server: you may rename, delete and join. */
     member: boolean
@@ -41,6 +41,9 @@
      *  only to members on a server with categories. */
     categories?: { id: string | null; name: string; current: boolean }[]
     onMoveTo?: (categoryId: string | null) => void
+    /** Hide channel (#426): whether it's hidden from your list now; not given for an archived channel. */
+    hidden?: boolean
+    onHide?: (hide: boolean) => Promise<unknown>
   } = $props()
 
   const isVoice = $derived(channel.kind === 'voice')
@@ -59,6 +62,8 @@
   )
   // #850: its row closes as it goes into Archived, or opens as it comes back (ChannelList's `moving`)
   const setArchived = (on: boolean) => report(() => (markMotion([`fold:${channel.id}`]), api.setChannelArchived(channel.id, on)))
+  // ...and likewise into Hidden, or back (#426)
+  const setHidden = (hide: boolean) => report(() => (markMotion([`fold:${channel.id}`]), onHide?.(hide) ?? Promise.resolve()))
 
   let el = $state<HTMLElement>()
   let left = $state(untrack(() => x))
@@ -174,6 +179,13 @@
     {#if categories?.length && onMoveTo}
       <MenuFlyout bind:this={moveFlyout} label="Move to category" flyoutLabel="Move {label} to" menuLeft={left} menuTop={top}
         choices={moveChoices} onPick={pickMove} />
+    {/if}
+    {#if hidden !== undefined && onHide}
+      {#if hidden}
+        <button type="button" class="menu-item" role="menuitem" data-item="unhide" onclick={() => pick(setHidden(false))}>Unhide channel</button>
+      {:else}
+        <button type="button" class="menu-item" role="menuitem" data-item="hide" onclick={() => pick(setHidden(true))}>Hide channel</button>
+      {/if}
     {/if}
     {#if canArchive}
       {#if channel.archived_at}

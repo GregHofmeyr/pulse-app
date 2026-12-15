@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 use pulse_protocol::rest::{
     ArchiveBuildsRequest, BuildBrief, BuildFacets, BuildsBatchResult, BulkArchiveRequest,
     BulkArchiveResult, Channel, DeleteBuildsRequest, GameCount, Message, SetBuildArchivedRequest,
+    TagCount,
 };
 use serde::Deserialize;
 use sqlx::SqliteConnection;
@@ -476,11 +477,20 @@ struct FacetsQuery {
     archived: bool,
     /// The list's search words (#664): counts only the builds the search finds, as `GET /channels/{id}/builds` does.
     q: Option<String>,
+    /// The game in view (#624): the tags are counted among its builds.
+    game: Option<GameId>,
+    /// The tags in view (#624), keys comma-joined: the games, `total` and the other tags are counted among builds
+    /// carrying all of them.
+    tags: Option<String>,
 }
 
-/// `GET /channels/{id}/builds/facets`: the channel's live builds counted per game (most first), and in all (`total`
-/// counts the ones with no game too). Archived ones only with `archived=true`; `q` counts only the builds matching
-/// its words, so a game's count is what picking it would show under that search.
+/// The most tags the counts list.
+const FACET_TAGS: i64 = 50;
+
+/// `GET /channels/{id}/builds/facets`: the channel's live builds counted per game (most first), in all (`total` counts
+/// the ones with no game too) and per tag (#624). Archived ones only with `archived=true`; `q` counts only the builds
+/// matching its words. Each count has every other filter applied but its own, so it's what clicking it would show: the
+/// games and `total` follow `tags`, the tags follow `game` and `tags`. A selected tag always has a row.
 async fn facets(
     State(s): State<AppState>,
     AuthUser(me): AuthUser,
@@ -489,26 +499,68 @@ async fn facets(
 ) -> AppResult<Json<BuildFacets>> {
     builds_channel(&s, me, id).await?;
     let fts = super::routes::words(q.q.as_deref());
-    let narrow = |qb: &mut sqlx::QueryBuilder<sqlx::Sqlite>| {
-        qb.push(" WHERE b.channel_id = ").push_bind(id.to_string());
+    let keys = super::routes::tag_keys(q.tags.as_deref());
+    let channel = id.to_string();
+    let narrow = |qb: &mut sqlx::QueryBuilder<sqlx::Sqlite>, game: bool| {
+        qb.push(" WHERE b.channel_id = ").push_bind(channel.clone());
         if !q.archived {
             qb.push(" AND b.archived_at IS NULL");
         }
+        if game && let Some(g) = q.game {
+            qb.push(" AND b.game_id = ").push_bind(g.to_string());
+        }
+        super::routes::push_tags(qb, &channel, &keys);
         if let Some(fts) = fts.clone() {
-            super::routes::push_match(qb, fts, Some(id.to_string()));
+            super::routes::push_match(qb, fts, Some(channel.clone()));
         }
     };
     const FROM: &str =
         " FROM builds b JOIN messages m ON m.id = b.message_id AND m.deleted_at IS NULL";
     let mut qb = sqlx::QueryBuilder::new(format!("SELECT COUNT(*){FROM}"));
-    narrow(&mut qb);
+    narrow(&mut qb, false);
     let total: i64 = qb.build_query_scalar().fetch_one(&s.db).await?;
     let mut qb = sqlx::QueryBuilder::new(format!(
         "SELECT b.game_id, COUNT(*) AS n{FROM} JOIN games g ON g.id = b.game_id"
     ));
-    narrow(&mut qb);
+    narrow(&mut qb, false);
     qb.push(" GROUP BY b.game_id ORDER BY n DESC, g.name_key, g.id");
     let games: Vec<(String, i64)> = qb.build_query_as().fetch_all(&s.db).await?;
+    // A tag's count among the builds with the game and the other selected tags is the same as among those with all of
+    // them: a build counted for an unselected tag needs every selected one, and a selected tag is on all of them.
+    let mut qb = sqlx::QueryBuilder::new(format!(
+        "SELECT t.key, MIN(t.name), COUNT(*) AS n{FROM} JOIN build_tags t ON t.message_id = b.message_id"
+    ));
+    narrow(&mut qb, true);
+    qb.push(" GROUP BY t.key ORDER BY n DESC, t.key LIMIT ")
+        .push_bind(FACET_TAGS);
+    let mut tags: Vec<TagCount> = qb
+        .build_query_as::<(String, String, i64)>()
+        .fetch_all(&s.db)
+        .await?
+        .into_iter()
+        .map(|(key, name, n)| TagCount {
+            key,
+            name,
+            count: n as u32,
+        })
+        .collect();
+    for k in &keys {
+        if tags.iter().any(|t| &t.key == k) {
+            continue;
+        }
+        let name: Option<String> = sqlx::query_scalar(
+            "SELECT name FROM build_tags WHERE channel_id = ? AND key = ? LIMIT 1",
+        )
+        .bind(&channel)
+        .bind(k)
+        .fetch_optional(&s.db)
+        .await?;
+        tags.push(TagCount {
+            key: k.clone(),
+            name: name.unwrap_or_else(|| k.clone()),
+            count: 0,
+        });
+    }
     Ok(Json(BuildFacets {
         total: total as u32,
         games: games
@@ -520,5 +572,6 @@ async fn facets(
                 })
             })
             .collect::<AppResult<_>>()?,
+        tags,
     }))
 }

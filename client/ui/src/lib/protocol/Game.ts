@@ -6,4 +6,13 @@ import type { UserId } from "./UserId";
 /**
  * A game in a server's registry; clips are tagged with one.
  */
-export type Game = { id: GameId, server_id: ServerId, name: string, created_by: UserId | null, created_at: string, };
+export type Game = { id: GameId, server_id: ServerId, name: string, created_by: UserId | null, created_at: string, 
+/**
+ * The notes a new build of this game starts from (#626), markdown, at most 1000 characters. Absent with none (and
+ * from older servers).
+ */
+build_template?: string, 
+/**
+ * Who last set or cleared the template, and when.
+ */
+build_template_by?: UserId, build_template_at?: string, };

@@ -56,7 +56,7 @@
     </div>
   {:else if message && b}
     <div class="scroll">
-      <BuildView title={b.title} gameName={buildGameName(app.state, serverId, message)} guessed={b.game_guessed} authorName={nameOf(message.author_id)} onAuthorMenu={(e) => (authorMenu = personMenuAt(e, message.author_id, serverId || null, e.currentTarget as HTMLElement) ?? authorMenu)}
+      <BuildView title={b.title} tags={b.tags} gameName={buildGameName(app.state, serverId, message)} guessed={b.game_guessed} authorName={nameOf(message.author_id)} onAuthorMenu={(e) => (authorMenu = personMenuAt(e, message.author_id, serverId || null, e.currentTarget as HTMLElement) ?? authorMenu)}
         savedAt={relativeTime(message.created_at, now)} updatedAt={b.updated_at ? relativeTime(b.updated_at, now) : null} notes={b.notes}
         {screenshots} link={b.link} archived={isArchived(message)} quickDrop={isQuickDrop(message)} onImage={(i) => (viewing = i)} />
     </div>
