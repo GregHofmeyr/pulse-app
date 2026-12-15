@@ -669,7 +669,7 @@ export const api = {
    *  before) pages on; `favourite`: only your starred ones (#617). */
   listBuilds: (
     channelId: string,
-    f: { game?: string; archived?: boolean; q?: string; favourite?: boolean; sort?: BuildSort } = {},
+    f: { game?: string; tags?: string[]; archived?: boolean; q?: string; favourite?: boolean; sort?: BuildSort } = {},
     before?: string,
     /** `before`'s sort key as fetched (#786): a sorted list pages on from it even once that build is gone or changed. */
     beforeKey?: string | number | null,
@@ -677,6 +677,7 @@ export const api = {
     invoke<Message[]>('list_builds', {
       channelId,
       game: f.game ?? null,
+      ...(f.tags?.length ? { tags: f.tags } : {}),
       archived: f.archived ?? false,
       favourite: f.favourite ?? false,
       q: f.q ?? null,
@@ -685,8 +686,12 @@ export const api = {
       ...(before && beforeKey != null ? { beforeKey: String(beforeKey) } : {}),
     }),
   getBuild: (messageId: string) => invoke<Message>('get_build', { messageId }),
-  /** A builds channel's counts per game; `q` counts only the builds its words find (#664). */
-  buildFacets: (channelId: string, archived = false, q?: string) => invoke<BuildFacets>('build_facets', { channelId, archived, q: q?.trim() || undefined }),
+  /** A builds channel's counts per game and per tag; `q` counts only the builds its words find (#664); `game` and `tags`
+   *  are the filter in view (#624), each side counted under the other's. */
+  buildFacets: (channelId: string, archived = false, q?: string, game?: string, tags?: string[]) =>
+    invoke<BuildFacets>('build_facets', { channelId, archived, q: q?.trim() || undefined, ...(game ? { game } : {}), ...(tags?.length ? { tags } : {}) }),
+  /** Sets (or with null, clears) a game's build notes template (#626). */
+  setBuildTemplate: (gameId: string, body: string | null) => invoke<Game>('set_build_template', { gameId, body }),
   setBuildArchived: (messageId: string, archived: boolean) =>
     invoke<Message>('set_build_archived', { messageId, archived }),
   /** `dry_run` lists what it would archive without archiving. */
@@ -722,7 +727,7 @@ export const api = {
    *  by its `body.nonce`, an edit's by `build-edit:<message id>`. Staged files are the caller's to unstage. */
   cancelBuildSave: (nonce: string) => invoke<void>('cancel_build_save', { nonce }),
   /** Builds across every builds channel you can read; `game` is a game's normalised name. */
-  searchBuilds: (q: string, game?: string) => invoke<Message[]>('search_builds', { q, game: game ?? null }),
+  searchBuilds: (q: string, game?: string, tag?: string) => invoke<Message[]>('search_builds', { q, game: game ?? null, ...(tag ? { tag } : {}) }),
   clipStorage: (serverId: string) => invoke<ClipStorage>('clip_storage', { serverId }),
   /** Whether this install can send clips (Windows, ffmpeg bundled); `reason` says why not. */
   clipSupport: () => invoke<ClipSupport>('clip_support'),

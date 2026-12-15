@@ -2,7 +2,7 @@
   // One section of a filter panel (#663): a header, the "all" row, then one row per choice with its count; the picked
   // one is pressed. Builds' and Clips' Games, and Clips' People, are each one of these.
 
-  let { heading, kind, allLabel, allCount, rows, selected, onSelect }: {
+  let { heading, kind, allLabel, allCount, rows, selected, onSelect, onRowMenu }: {
     heading: string
     /** Names the list (`.games`, `.people`): a class for styling hooks and tests. */
     kind: string
@@ -13,7 +13,15 @@
     rows: { id: string; name: string; count: number | null }[]
     selected: string | undefined
     onSelect: (id: string | undefined) => void
+    /** A row's right-click (or the menu key on it): its own menu (Builds' games, #626); none, the browser's. */
+    onRowMenu?: (id: string, e: MouseEvent | KeyboardEvent, opener: HTMLElement) => void
   } = $props()
+
+  function rowKey(id: string, e: KeyboardEvent) {
+    if (!onRowMenu || !(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) return
+    e.preventDefault()
+    onRowMenu(id, e, e.currentTarget as HTMLElement)
+  }
 
   const uid = $props.id()
 </script>
@@ -25,7 +33,8 @@
       <span class="name">{allLabel}</span><span class="n">{allCount ?? ''}</span>
     </button>
     {#each rows as r (r.id)}
-      <button type="button" aria-pressed={selected === r.id} onclick={() => onSelect(r.id)}>
+      <button type="button" aria-pressed={selected === r.id} onclick={() => onSelect(r.id)}
+        oncontextmenu={onRowMenu ? (e) => { e.preventDefault(); onRowMenu(r.id, e, e.currentTarget) } : undefined} onkeydown={(e) => rowKey(r.id, e)}>
         <span class="name">{r.name}</span><span class="n">{r.count ?? ''}</span>
       </button>
     {/each}

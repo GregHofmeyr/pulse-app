@@ -788,6 +788,10 @@ pub enum Event {
     GameAdded {
         game: Game,
     },
+    /// A game of a server's registry changed: its build notes template (#626) (its members).
+    GameUpdated {
+        game: Game,
+    },
     /// A bulk archive in a builds channel (#616): these builds were archived, at once, by one person (the channel's
     /// audience).
     BuildsArchived {
@@ -1052,6 +1056,7 @@ impl Event {
             | Self::QotyUpdated { .. }
             | Self::QotyEnded { .. }
             | Self::GameAdded { .. }
+            | Self::GameUpdated { .. }
             | Self::SoundCreated { .. }
             | Self::SoundUpdated { .. }
             | Self::SoundDeleted { .. }
@@ -1115,7 +1120,7 @@ impl Event {
             Self::QotyStarted { event }
             | Self::QotyUpdated { event }
             | Self::QotyEnded { event } => Some(event.server_id),
-            Self::GameAdded { game } => Some(game.server_id),
+            Self::GameAdded { game } | Self::GameUpdated { game } => Some(game.server_id),
             Self::SoundCreated { sound } | Self::SoundUpdated { sound } => Some(sound.server_id),
             Self::WheelSaved { wheel } => wheel.server_id,
             Self::WheelDeleted { server_id, .. } => *server_id,
@@ -1633,6 +1638,9 @@ mod tests {
                 name: "Chess".into(),
                 created_by: Some(u),
                 created_at: "2026-10-01T00:00:00.000Z".into(),
+                build_template: None,
+                build_template_by: None,
+                build_template_at: None,
             },
         };
         assert_eq!((game.channel_id(), game.only_for()), (None, None));

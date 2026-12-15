@@ -1,7 +1,8 @@
 //! The `storage` command (#57, `just storage`): what the bucket holds by kind (message files,
 //! temporary files, unsent uploads, clips) and what's on disk (clip thumbnails, sounds, emoji,
 //! profile pictures and banners, quote pictures, link preview thumbnails, badge art), with R2's
-//! estimated monthly cost.
+//! estimated monthly cost. Then who holds the most in the bucket (#291): the top people by sent files kept, with their
+//! temporary sends beside, so a per-person cap is decided on numbers (a report only: nothing is capped).
 
 use sqlx::SqlitePool;
 
@@ -107,6 +108,69 @@ pub fn format_report(kinds: &[Kind]) -> String {
     lines.join("\n")
 }
 
+/// How many people the "by person" lines show.
+pub const TOP_PEOPLE: i64 = 10;
+
+/// One person's sent files in the bucket (#291). Unsent uploads and purged temporary files aren't counted.
+#[derive(Debug, PartialEq, sqlx::FromRow)]
+pub struct Person {
+    pub username: String,
+    /// Sent files kept until their message is deleted, with their display copies.
+    pub kept_count: i64,
+    pub kept_bytes: i64,
+    /// Sent temporary files not yet expired and deleted.
+    pub temp_count: i64,
+    pub temp_bytes: i64,
+}
+
+/// The `limit` people with the most kept bytes (then the most temporary bytes), among those with any sent file.
+pub async fn by_person(db: &SqlitePool, limit: i64) -> AppResult<Vec<Person>> {
+    Ok(sqlx::query_as(
+        "SELECT u.username,
+                COALESCE(SUM(a.expires_at IS NULL), 0) AS kept_count,
+                COALESCE(SUM(CASE WHEN a.expires_at IS NULL THEN a.size + COALESCE(a.display_size, 0) END), 0)
+                  AS kept_bytes,
+                COALESCE(SUM(a.expires_at IS NOT NULL), 0) AS temp_count,
+                COALESCE(SUM(CASE WHEN a.expires_at IS NOT NULL THEN a.size END), 0) AS temp_bytes
+         FROM attachments a JOIN users u ON u.id = a.user_id
+         WHERE a.message_id IS NOT NULL AND a.purged_at IS NULL
+         GROUP BY a.user_id
+         ORDER BY kept_bytes DESC, temp_bytes DESC, u.username
+         LIMIT ?",
+    )
+    .bind(limit)
+    .fetch_all(db)
+    .await?)
+}
+
+/// The "by person" lines: a heading, then one line each (or "none").
+pub fn format_people(people: &[Person]) -> String {
+    let gb = |bytes: i64| bytes as f64 / 1e9;
+    let w = people
+        .iter()
+        .map(|p| p.username.chars().count())
+        .max()
+        .unwrap_or(0)
+        .max("person".len());
+    let mut lines = vec![format!(
+        "by person (top {TOP_PEOPLE} by sent files kept; temporary sends beside, unsent uploads not counted):"
+    )];
+    if people.is_empty() {
+        lines.push("  none".into());
+    }
+    for p in people {
+        lines.push(format!(
+            "{:<w$}  kept {:>6} files {:>8.2} GB   temp {:>5} files {:>8.2} GB",
+            p.username,
+            p.kept_count,
+            gb(p.kept_bytes),
+            p.temp_count,
+            gb(p.temp_bytes)
+        ));
+    }
+    lines.join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,5 +217,38 @@ mod tests {
             lines[4].starts_with("R2 total 21.00 GB  ~$0.16/month"),
             "{r}"
         );
+    }
+
+    #[test]
+    fn the_people_lines_line_up_and_say_none_when_empty() {
+        let people = [
+            Person {
+                username: "alex".into(),
+                kept_count: 12,
+                kept_bytes: 3_500_000_000,
+                temp_count: 1,
+                temp_bytes: 2_000_000_000,
+            },
+            Person {
+                username: "kim".into(),
+                kept_count: 2,
+                kept_bytes: 10_000_000,
+                temp_count: 0,
+                temp_bytes: 0,
+            },
+        ];
+        let r = format_people(&people);
+        let lines: Vec<&str> = r.lines().collect();
+        assert_eq!(lines.len(), 3, "{r}");
+        assert!(lines[0].starts_with("by person (top 10"), "{r}");
+        assert_eq!(
+            lines[1],
+            "alex    kept     12 files     3.50 GB   temp     1 files     2.00 GB"
+        );
+        assert!(
+            lines[2].starts_with("kim     kept      2 files     0.01 GB"),
+            "{r}"
+        );
+        assert!(format_people(&[]).ends_with("\n  none"));
     }
 }

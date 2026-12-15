@@ -437,6 +437,7 @@ const WRITES: &[&str] = &[
     "POST /dms",
     "DELETE /emoji/{id}",
     "PATCH /emoji/{id}",
+    "PUT /games/{id}/build-template",
     "POST /gifs/favourites",
     "DELETE /gifs/favourites/{id}",
     "POST /inbox/read-all",

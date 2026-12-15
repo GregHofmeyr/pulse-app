@@ -474,6 +474,14 @@ describe('QuickSwitcher', () => {
       expect(names()).toEqual(['Raven bunny'])
     })
 
+    it('"builds: tfd #boss" filters by the game and the tag (#624)', async () => {
+      openWith({ search: vi.fn(async () => [build('m1', 'Raven bunny')]), open: vi.fn() })
+      type('builds: tfd #Boss')
+      await answer()
+      expect(builds.search).toHaveBeenCalledWith('', 'the first descendant', 'boss')
+      expect(names()).toEqual(['Raven bunny'])
+    })
+
     it('an ambiguous prefix is searched as text', async () => {
       app.state = { ...app.state, games: { s1: [...app.state.games.s1, { id: 'g2', server_id: 's1', name: 'The Division', created_by: null, created_at: '2026-10-01T00:00:00Z' }] } }
       openWith({ search: vi.fn(async () => []), open: vi.fn() })

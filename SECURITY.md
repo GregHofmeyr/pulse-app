@@ -819,9 +819,11 @@ and the app frames it, so the player gets an HTTPS parent with a real origin.
   - `ca-certificates` in the server image's runtime stage, installed with apt on top of the pinned base image;
   - the BuildKit (buildx) version used to build the server image, and the `just` version in CI.
 - **Backups can be destroyed from the host.** The server's object-store token can delete and overwrite backups (it
-  prunes the old ones), and this repository configures no object lock or retention. Someone who takes over the host
-  could destroy the backups. The fix is R2 bucket lock and lifecycle rules, which the operator sets in Cloudflare, not
-  this repository.
+  prunes the old ones). Someone who takes over the host could destroy them. The fix is an R2 bucket lock, which the
+  operator sets in Cloudflare, not this repository: `deploy/README.md` section 8, step 8 (#350) keeps `daily/` 7 days
+  and `weekly/` 30 days, under the prune ages, and the backup script's thinning waits past the lock. Until the
+  operator has set it, this gap stays open; once it is on, a takeover can stop new backups but can't delete the last
+  week of dailies or month of weeklies.
 - **Server image provenance is checked on the operator's machine only.** The server has no `gh`: it pulls the digest
   the deploying machine verified and passes along, and can't check provenance itself (section 6).
 - **Code signing.** The Windows installer is not code-signed (Authenticode) yet, so SmartScreen and endpoint tools will

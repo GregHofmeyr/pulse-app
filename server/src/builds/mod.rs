@@ -20,6 +20,9 @@ pub const TITLE_MAX: usize = build_limits::TITLE_CHARS;
 pub const NOTES_MAX: usize = build_limits::NOTES_CHARS;
 pub const MAX_SCREENSHOTS: usize = build_limits::MAX_SCREENSHOTS;
 pub const LINK_MAX: usize = build_limits::LINK_CHARS;
+pub const MAX_TAGS: usize = build_limits::MAX_TAGS;
+pub const TAG_MAX: usize = build_limits::TAG_CHARS;
+pub const CHANNEL_TAGS: usize = build_limits::CHANNEL_TAGS;
 /// Builds per page of a channel's list.
 pub const PAGE: u32 = 30;
 /// The title of a build saved from screenshots alone.
@@ -59,6 +62,7 @@ impl BuildRow {
         self,
         thread: Option<crate::messages::threads::ThreadSummary>,
         favourite: bool,
+        tags: Vec<String>,
     ) -> AppResult<Build> {
         let parse_game = |g: Option<String>| -> AppResult<Option<GameId>> {
             Ok(g.map(|g| g.parse())
@@ -106,6 +110,7 @@ impl BuildRow {
                 .map(|a| a.parse())
                 .transpose()
                 .map_err(anyhow::Error::from)?,
+            tags,
         })
     }
 }
@@ -139,12 +144,14 @@ pub async fn attach(db: &SqlitePool, me: Option<UserId>, msgs: &mut [Message]) -
         Some(me) => favourites::starred(db, me, &build_ids).await?,
         None => HashSet::new(),
     };
+    let mut tags = tags_of(db, &build_ids).await?;
     let mut by_msg: HashMap<String, Build> = HashMap::new();
     for row in rows {
         let id = row.message_id.clone();
         let t = threads.remove(&id);
         let fav = starred.contains(&id);
-        by_msg.insert(id, row.into_build(t, fav)?);
+        let tags = tags.remove(&id).unwrap_or_default();
+        by_msg.insert(id, row.into_build(t, fav, tags)?);
     }
     for m in msgs.iter_mut().filter(|m| !m.deleted) {
         m.build = by_msg.remove(&m.id.to_string()).map(Box::new);
@@ -152,21 +159,155 @@ pub async fn attach(db: &SqlitePool, me: Option<UserId>, msgs: &mut [Message]) -
     Ok(())
 }
 
+/// Each build's tags (#624), by message id, in their order.
+async fn tags_of(db: &SqlitePool, ids: &[String]) -> AppResult<HashMap<String, Vec<String>>> {
+    let mut out: HashMap<String, Vec<String>> = HashMap::new();
+    if ids.is_empty() {
+        return Ok(out);
+    }
+    let mut q =
+        sqlx::QueryBuilder::new("SELECT message_id, name FROM build_tags WHERE message_id IN (");
+    let mut list = q.separated(", ");
+    for id in ids {
+        list.push_bind(id);
+    }
+    q.push(") ORDER BY message_id, position");
+    let rows: Vec<(String, String)> = q.build_query_as().fetch_all(db).await?;
+    for (id, name) in rows {
+        out.entry(id).or_default().push(name);
+    }
+    Ok(out)
+}
+
 /// The build as plain text, for the message's `content` (what search indexes and a notification quotes): its
-/// non-empty parts, one per line.
+/// non-empty parts, one per line, its tags (#624) on one line of their own so a search finds a build by its tag.
 pub fn render_content(
     title: &str,
     game: Option<&str>,
     link_title: Option<&str>,
     notes: Option<&str>,
+    tags: &[String],
 ) -> String {
-    [Some(title), game, link_title, notes]
+    let tags = tags.join(" ");
+    [Some(title), game, link_title, notes, Some(tags.as_str())]
         .into_iter()
         .flatten()
         .map(str::trim)
         .filter(|p| !p.is_empty())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// Whether `c` may be in a tag: a letter, a digit, a space, `-`, `+`, `'` or `.` (never `,` or `#`, which the tag
+/// input and the list's query string use).
+fn tag_char(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, ' ' | '-' | '+' | '\'' | '.')
+}
+
+/// A build's tags as typed (#624): each trimmed with inner whitespace collapsed, 1 to [`TAG_MAX`] characters of
+/// [`tag_char`]s, at most [`MAX_TAGS`]; a later one with the same key as an earlier one is dropped.
+pub fn clean_tags(raw: &[String]) -> AppResult<Vec<String>> {
+    let mut out: Vec<String> = vec![];
+    let mut keys = HashSet::new();
+    for t in raw {
+        let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
+        if t.is_empty() {
+            return Err(bad("A tag can't be blank."));
+        }
+        if t.chars().count() > TAG_MAX {
+            return Err(bad("Tags can be up to 24 characters."));
+        }
+        if !t.chars().all(tag_char) {
+            return Err(bad(
+                "Tags can have letters, digits, spaces and - + ' . only.",
+            ));
+        }
+        if keys.insert(crate::quotes::name_key(&t)) {
+            out.push(t);
+        }
+    }
+    if out.len() > MAX_TAGS {
+        return Err(bad("Up to 8 tags."));
+    }
+    Ok(out)
+}
+
+/// A build's tags (#624) as they'll be saved, read in the write: each in the channel's spelling when another build
+/// there has it. 400 when the new ones would take the channel past [`CHANNEL_TAGS`] different tags.
+pub(crate) async fn snap_tags(
+    tx: &mut sqlx::SqliteConnection,
+    channel: &str,
+    message: &str,
+    tags: &[String],
+) -> AppResult<Vec<String>> {
+    let mut saved = Vec::with_capacity(tags.len());
+    let mut fresh = 0usize;
+    for t in tags {
+        let theirs: Option<String> = sqlx::query_scalar(
+            "SELECT name FROM build_tags WHERE channel_id = ? AND key = ? AND message_id <> ? LIMIT 1",
+        )
+        .bind(channel)
+        .bind(crate::quotes::name_key(t))
+        .bind(message)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if theirs.is_none() {
+            fresh += 1;
+        }
+        saved.push(theirs.unwrap_or_else(|| t.clone()));
+    }
+    if fresh > 0 {
+        let others: i64 = sqlx::query_scalar(
+            "SELECT COUNT(DISTINCT key) FROM build_tags WHERE channel_id = ? AND message_id <> ?",
+        )
+        .bind(channel)
+        .bind(message)
+        .fetch_one(&mut *tx)
+        .await?;
+        if others as usize + fresh > CHANNEL_TAGS {
+            return Err(bad("This channel has too many tags."));
+        }
+    }
+    Ok(saved)
+}
+
+/// Replaces a build's tags (#624) with `tags` (as [`snap_tags`] gave them), in order.
+pub(crate) async fn write_tags(
+    tx: &mut sqlx::SqliteConnection,
+    channel: &str,
+    message: &str,
+    tags: &[String],
+) -> AppResult<()> {
+    sqlx::query("DELETE FROM build_tags WHERE message_id = ?")
+        .bind(message)
+        .execute(&mut *tx)
+        .await?;
+    for (i, name) in tags.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO build_tags (message_id, channel_id, key, name, position) VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(message)
+        .bind(channel)
+        .bind(crate::quotes::name_key(name))
+        .bind(name)
+        .bind(i as i64)
+        .execute(&mut *tx)
+        .await?;
+    }
+    Ok(())
+}
+
+/// A build's tags as stored, in order (for [`render_content`] in a write that doesn't change them).
+pub(crate) async fn stored_tags(
+    c: impl sqlx::SqliteExecutor<'_>,
+    message: &str,
+) -> AppResult<Vec<String>> {
+    Ok(
+        sqlx::query_scalar("SELECT name FROM build_tags WHERE message_id = ? ORDER BY position")
+            .bind(message)
+            .fetch_all(c)
+            .await?,
+    )
 }
 
 fn bad(msg: &str) -> AppError {
@@ -313,11 +454,46 @@ mod tests {
 
     #[test]
     fn content_is_the_non_empty_parts_one_per_line() {
-        assert_eq!(render_content("Raven", None, None, None), "Raven");
+        assert_eq!(render_content("Raven", None, None, None, &[]), "Raven");
         assert_eq!(
-            render_content("Raven", Some("TFD"), Some("  "), Some("crit\nreload")),
+            render_content("Raven", Some("TFD"), Some("  "), Some("crit\nreload"), &[]),
             "Raven\nTFD\ncrit\nreload"
         );
+    }
+
+    #[test]
+    fn tags_are_one_line_at_the_end() {
+        let tags = vec!["boss".to_string(), "PvP".to_string()];
+        assert_eq!(
+            render_content("Raven", Some("TFD"), None, Some("crit"), &tags),
+            "Raven\nTFD\ncrit\nboss PvP"
+        );
+    }
+
+    #[test]
+    fn tags_are_cleaned() {
+        let v = |xs: &[&str]| xs.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            clean_tags(&v(&[
+                "  end   game ",
+                "Boss",
+                "boss",
+                "c++",
+                "Lv.1",
+                "o'neil"
+            ]))
+            .unwrap(),
+            v(&["end game", "Boss", "c++", "Lv.1", "o'neil"])
+        );
+        assert!(clean_tags(&v(&[" "])).is_err());
+        assert!(clean_tags(&v(&["a,b"])).is_err());
+        assert!(clean_tags(&v(&["#boss"])).is_err());
+        assert!(clean_tags(&v(&[&"x".repeat(25)])).is_err());
+        assert!(clean_tags(&v(&[&"é".repeat(24)])).is_ok());
+        let nine: Vec<String> = (0..9).map(|i| format!("t{i}")).collect();
+        assert!(clean_tags(&nine).is_err());
+        let dupes: Vec<String> = (0..9).map(|_| "same".to_string()).collect();
+        assert_eq!(clean_tags(&dupes).unwrap(), v(&["same"]));
     }
 
     #[test]

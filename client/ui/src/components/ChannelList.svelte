@@ -5,14 +5,15 @@
   // per category (legacy sections: `.cat` without data-category), each `.label` heading then its rows `[data-channel]`.
   // Members drag rows and category headings to reorder (lib/drag.ts); legacy sections and non-members don't drag.
   // With your own order (#304, the server menus' "Arrange channels just for me") drags and moves change only yours.
-  // Archived channels (#303) sit apart at the bottom, in a collapsed `.archived` group that doesn't drag.
+  // Archived channels (#303) sit apart at the bottom, in a collapsed `.archived` group that doesn't drag; the channels
+  // you've hidden (#426, kept in your own order) sit above it in a `.hidden` group built the same way.
   import { tick, untrack } from 'svelte'
   import Icon, { type IconName } from './Icon.svelte'
   import type { Channel } from '../lib/protocol/Channel'
   import type { Category } from '../lib/protocol/Category'
   import { app, clock, ui } from '../lib/store.svelte'
   import { isBlocked } from '../lib/blocks'
-  import { hasPersonalOrder, resetPersonalOrder, savePersonalOrder } from '../lib/channelOrder.svelte'
+  import { arranges, hasPersonalOrder, hiddenChannels, resetPersonalOrder, savePersonalOrder, setChannelHidden } from '../lib/channelOrder.svelte'
   import { callRoster, isMember, serverVoiceTip, type Occupant } from '../lib/selectors'
   import { stageShareIn } from '../lib/state'
   import { stageCard } from '../lib/stageShare'
@@ -81,7 +82,7 @@
   const layout = $derived.by(() => {
     const l = sidebarLayout(app.state, serverId)
     const own = app.state.channelOrders[serverId]
-    if (own && l.live) return applyOrder(l, orderFromPersonal(own))
+    if (arranges(own) && l.live) return applyOrder(l, orderFromPersonal(own))
     const draft = drafts.byServer[serverId]
     return draft && l.live ? applyOrder(l, draft) : l
   })
@@ -90,6 +91,9 @@
   /** Save a move to your own order; a refusal says why (the list goes back). */
   const savePersonal = (next: Order) => savePersonalOrder(serverId, next).catch((e: unknown) => (ui.notice = errorText(e)))
   const resetPersonal = () => void resetPersonalOrder(serverId).catch((e: unknown) => (ui.notice = errorText(e)))
+  /** The channels you've hidden (#426): drawn in the Hidden group, not in their place (which the order keeps). */
+  const hiddenIds = $derived(new Set(hiddenChannels(serverId)))
+  const hiddenList = $derived([...layout.top, ...layout.sections.flatMap((x) => x.channels)].filter((c) => hiddenIds.has(c.id)))
   // Who's in voice is only shown to people who've joined the server.
   const member = $derived(isMember(app.state, serverId))
   /** Members of a server with categories may reorder and manage them. */
@@ -306,16 +310,15 @@
     if (d.kind === 'category') next = placeCategory(o, d.id, d.index)
     else {
       let { category, index } = d.to
-      const key = `cat:${category}`
-      if (category && isCollapsed(key)) {
-        // a collapsed category shows only some of its rows: the drop is after the shown row above it; and it opens,
-        // so the row doesn't vanish from under you
-        const sec = layout.sections.find((x) => x.category?.id === category)
-        const all = (sec?.channels ?? []).filter((c) => c.id !== d.id)
-        const above = all.filter((c) => shown(c, key))[index - 1]
-        index = above ? all.indexOf(above) + 1 : 0
-        setCollapsed(key, false)
-      }
+      const key = category ? `cat:${category}` : null
+      // a collapsed category shows only some of its rows, and hidden channels (#426) aren't drawn in theirs: the drop
+      // is after the drawn row above it
+      const rows = (category ? layout.sections.find((x) => x.category?.id === category)?.channels : layout.top) ?? []
+      const all = rows.filter((c) => c.id !== d.id)
+      const above = all.filter((c) => drawn(c, key))[index - 1]
+      index = above ? all.indexOf(above) + 1 : 0
+      // and a collapsed one opens, so the row doesn't vanish from under you
+      if (key && isCollapsed(key)) setCollapsed(key, false)
       next = placeChannel(o, d.id, { category, index })
     }
     if (JSON.stringify(next) === JSON.stringify(o)) return false
@@ -525,6 +528,11 @@
   // The Archived group (#303): collapsed until opened (here, for this session); the channel you have open shows in it
   // anyway. Its rows don't drag, and their menus move nothing (archived channels aren't in the order).
   let archivedOpen = $state<Record<string, boolean>>({})
+  // The Hidden group (#426), the same way; a mention still shows its channel, as do the one you have open and the
+  // voice channel you're in.
+  let hiddenOpen = $state<Record<string, boolean>>({})
+  const hiddenShown = (c: Channel) =>
+    !!hiddenOpen[serverId] || c.id === activeChannelId || (c.kind === 'voice' && c.id === voiceChannelId) || (app.state.reads[c.id]?.mentions ?? 0) > 0
   // A category (or Archived) opening or closing (#849): its rows open or close their height. Marked for just that
   // toggle, so a server switch, a filter or someone else's change still swaps at once. The transitions are |global
   // (a row sits inside the snippet's own {#if}s, so a local one would never play) but gated: unmarked, they take no
@@ -544,6 +552,8 @@
   const shown = (c: Channel, key: string | null) =>
     !key || !isCollapsed(key) || c.id === activeChannelId ||
     (c.kind === 'voice' && c.id === voiceChannelId) || ((app.state.reads[c.id]?.unread ?? 0) > 0 && !isMuted(app.state, c, clock.nowIso))
+  /** Drawn in its place: not hidden (#426), and shown if its section is collapsed. */
+  const drawn = (c: Channel, key: string | null) => !hiddenIds.has(c.id) && shown(c, key)
   // another server's channels settle in from a little faded, as a pane's new view does (#855): the same list, so a
   // drag or a fold under way isn't lost
   fadeOn(() => listEl, () => serverId)
@@ -692,15 +702,28 @@
 {/if}
 <div class="list" bind:this={listEl} use:sortableList={dragOpts}>
   <div class="cat top">
-    {#each layout.top as c (c.id)}{@render chan(c)}{/each}
+    {#each layout.top as c (c.id)}{#if drawn(c, null)}{@render chan(c)}{/if}{/each}
   </div>
   {#each layout.sections as sec, i (sec.key)}
     <div class="cat" data-category={sec.category?.id}>
       {@render heading(sec, i === 0 && layout.top.length === 0)}
       {#if adding?.key === sec.key}{@render addField(sec)}{/if}
-      {#each sec.channels as c (c.id)}{#if shown(c, sec.key)}{@render chan(c)}{/if}{/each}
+      {#each sec.channels as c (c.id)}{#if drawn(c, sec.key)}{@render chan(c)}{/if}{/each}
     </div>
   {/each}
+  {#if hiddenList.length}
+    {@const open = !!hiddenOpen[serverId]}
+    <!-- styled like Archived -->
+    <div class="archived" data-hidden-channels>
+      <div class="label caption-label">
+        <button type="button" class="section" aria-expanded={open} onclick={() => fold(hiddenList.map((c) => c.id), () => (hiddenOpen = { ...hiddenOpen, [serverId]: !open }))}>
+          <span class="caret" class:shut={!open}><Icon name="chevron" size={11} /></span>Hidden
+        </button>
+        <span class="n">{hiddenList.length}</span>
+      </div>
+      {#each hiddenList as c (c.id)}{#if hiddenShown(c)}{@render chan(c)}{/if}{/each}
+    </div>
+  {/if}
   {#if layout.archived.length}
     {@const open = !!archivedOpen[serverId]}
     <div class="archived" data-archived>
@@ -726,7 +749,8 @@
   {@const c = chanMenu.channel}
   {#key chanMenu}<ChannelMenu channel={c} {member} x={chanMenu.x} y={chanMenu.y} opener={chanMenu.opener} onClose={() => (chanMenu = null)}
     onRename={() => startRename(c)} onDelete={() => (deleting = c)} onJoin={() => onJoinVoice(c.id)} onError={(m) => (chanError = m)} onSettings={() => (settingsOf = c)}
-    categories={moveTargets(c)} onMoveTo={(to) => moveToCategory(c.id, to)} />{/key}
+    categories={moveTargets(c)} onMoveTo={(to) => moveToCategory(c.id, to)}
+    hidden={c.archived_at ? undefined : hiddenIds.has(c.id)} onHide={(hide) => setChannelHidden(serverId, c.id, hide)} />{/key}
 {/if}
 {#if catMenu}
   {@const cat = catMenu.category}

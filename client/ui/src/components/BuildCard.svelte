@@ -4,6 +4,7 @@
   // is greyed.
   import PersonZone from './PersonZone.svelte'
   import BuildPeek from './BuildPeek.svelte'
+  import BuildTags from './BuildTags.svelte'
   import BuildThumb from './BuildThumb.svelte'
   import Icon from './Icon.svelte'
   import { isMenuKey } from '../lib/participantMenu'
@@ -112,6 +113,7 @@
     <div class="info">
       {#if game}<span class="caption caption-label">{game}{#if b.game_guessed}<span class="auto-picked">{' · auto picked'}</span>{/if}</span>{/if}
       <span class="title">{b.title}</span>
+      <BuildTags tags={b.tags} />
       {#if b.notes}<span class="notes">{b.notes}</span>{/if}
       <PersonZone userId={message.author_id} channelId={message.channel_id}><span class="meta">{meta}</span></PersonZone>
     </div>

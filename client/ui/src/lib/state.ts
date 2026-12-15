@@ -1186,6 +1186,9 @@ export function applyEvent(s: AppState, e: Event, now: number): AppState {
     }
     case 'GameAdded':
       return { ...s, games: withGame(s.games, e.d.game) }
+    // a game's build notes template changed (#626): its copy replaced
+    case 'GameUpdated':
+      return { ...s, games: withGame(s.games, e.d.game) }
     case 'ClipViewChanged':
       return { ...s, clipViews: { ...s.clipViews, [e.d.channel_id]: e.d.view } }
     // A bulk archive (#617): each listed build greys in feeds that show archived ones and leaves the rest; an open

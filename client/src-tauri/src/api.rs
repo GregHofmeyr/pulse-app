@@ -21,15 +21,15 @@ use pulse_protocol::rest::{
     RegisterRequest, RenameCategoryRequest, RenameChannelRequest, RenameEmojiRequest,
     ReopenQotyRequest, SaveLayoutRequest, SearchRequest, SearchResults, SendMessageRequest, Server,
     ServerBan, ServerInvite, ServerLayout, ServerOrderRequest, ServerVoiceMod, SessionResponse,
-    SetChannelBitrateRequest, SetClipViewRequest, SetCustomStatusRequest, SetJoinSoundRequest,
-    SetMuteRequest, SetNicknameRequest, SetNotifyLevelRequest, SetServerVoiceRequest,
-    SetShowcaseRequest, SetStatusRequest, Sound, SpinAgainRequest, SpinWheelRequest, StageShare,
-    StageShareRequest, StartAttachmentRequest, StartQotyRequest, StartWatchPartyRequest, Status,
-    StreamInfo, StreamRole, StreamSettings, StreamTicketRequest, ThreadSeenRequest,
-    TransferServerRequest, TwoFactorCodeRequest, TwoFactorEnabledResponse, TwoFactorSetupRequest,
-    TwoFactorSetupResponse, TwoFactorStatus, UpdateProfileRequest, UpdateSoundRequest,
-    UpdateWheelRequest, UploadedPart, User, VoiceTokenResponse, WatchParty, WatchPartyAction,
-    WatchRequest, WatchSource, Wheel,
+    SetBuildTemplateRequest, SetChannelBitrateRequest, SetClipViewRequest, SetCustomStatusRequest,
+    SetJoinSoundRequest, SetMuteRequest, SetNicknameRequest, SetNotifyLevelRequest,
+    SetServerVoiceRequest, SetShowcaseRequest, SetStatusRequest, Sound, SpinAgainRequest,
+    SpinWheelRequest, StageShare, StageShareRequest, StartAttachmentRequest, StartQotyRequest,
+    StartWatchPartyRequest, Status, StreamInfo, StreamRole, StreamSettings, StreamTicketRequest,
+    ThreadSeenRequest, TransferServerRequest, TwoFactorCodeRequest, TwoFactorEnabledResponse,
+    TwoFactorSetupRequest, TwoFactorSetupResponse, TwoFactorStatus, UpdateProfileRequest,
+    UpdateSoundRequest, UpdateWheelRequest, UploadedPart, User, VoiceTokenResponse, WatchParty,
+    WatchPartyAction, WatchRequest, WatchSource, Wheel,
 };
 use serde::de::DeserializeOwned;
 
@@ -3516,6 +3516,26 @@ impl Api {
         .await
     }
 
+    /// Sets (or with `None`, clears) a game's build notes template (#626).
+    pub async fn set_build_template(
+        &self,
+        token: &str,
+        game: GameId,
+        body: Option<&str>,
+    ) -> Result<Game, ApiError> {
+        Self::clip_parse(
+            self.http
+                .put(self.url(&["games", &game.to_string(), "build-template"])?)
+                .bearer_auth(token)
+                .json(&SetBuildTemplateRequest {
+                    body: body.map(str::to_string),
+                })
+                .send()
+                .await,
+        )
+        .await
+    }
+
     /// A ticket for one clip: PUT the file to its URL, then [`Self::confirm_clip`].
     pub async fn clip_upload(
         &self,
@@ -6626,12 +6646,15 @@ mod tests {
         let req = pulse_protocol::rest::ChannelOrderRequest {
             uncategorised: vec![g.id],
             categories: vec![],
+            hidden: vec![g.id],
         };
         let kept = api
             .set_channel_order(&alex, s.id, Some(&req))
             .await
             .unwrap();
-        assert_eq!(kept.unwrap().uncategorised, vec![g.id]);
+        let kept = kept.unwrap();
+        assert_eq!(kept.uncategorised, vec![g.id]);
+        assert_eq!(kept.hidden, vec![g.id]);
         assert!(
             api.set_channel_order(&alex, s.id, None)
                 .await

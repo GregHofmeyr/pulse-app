@@ -5,11 +5,12 @@
   // the video left and a 2×2 screenshot grid right; `stacked` puts one under the other, for narrow places. Props only,
   // no store: the build page, the side panel (#619) and the pop-out window (#620) each feed it.
   import type { Snippet } from 'svelte'
+  import BuildTags from './BuildTags.svelte'
   import { renderMarkdown } from '../lib/markdown'
   import type { BuildScreenshot as Screenshot } from '../lib/builds'
   import type { BuildLink } from '../lib/protocol/BuildLink'
 
-  let { title, gameName, guessed = false, authorName, onAuthorMenu, savedAt, updatedAt, notes, screenshots, link, archived, quickDrop = false, onImage, video, layout = 'stacked', videoEnlarged = false, fill = false }: {
+  let { title, tags, onTag, gameName, guessed = false, authorName, onAuthorMenu, savedAt, updatedAt, notes, screenshots, link, archived, quickDrop = false, onImage, video, layout = 'stacked', videoEnlarged = false, fill = false }: {
     title: string
     gameName: string | null
     /** The game was picked automatically from the link's title (shown "auto picked"). */
@@ -36,6 +37,10 @@
     videoEnlarged?: boolean
     /** The wide row fills the content width (the build page with Comments hidden), up to a cap; else its fixed sizes. */
     fill?: boolean
+    /** Its tags (#624), shown as `#text` under the title. */
+    tags?: string[]
+    /** A tag was clicked: the browse view filters by it (the build page); without it they're only shown. */
+    onTag?: (name: string) => void
   } = $props()
 
   const MAX_TILES = 4
@@ -53,6 +58,7 @@
       <span class="meta" data-tip={meta} role="presentation" oncontextmenu={onAuthorMenu}>{meta}</span>
     </div>
     <h1>{title}</h1>
+    {#if tags?.length}<div class="tags"><BuildTags {tags} {onTag} wrap /></div>{/if}
     {#if archived || quickDrop}
       <span class="badges">
         {#if quickDrop}<span class="badge">QUICK DROP</span>{/if}
@@ -84,6 +90,7 @@
 </article>
 
 <style>
+  .tags { margin-top: 2px; min-width: 0; }
   .build-view { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .build-view.archived .media, .build-view.archived .notes { opacity: .7; }
   header { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

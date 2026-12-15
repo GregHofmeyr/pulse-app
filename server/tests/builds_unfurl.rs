@@ -165,6 +165,23 @@ async fn the_game_is_guessed_from_the_link_title() {
     assert_eq!((b.game_id, b.game_guessed), (Some(picked.id), false));
 }
 
+/// The fetched title joins the search text with the tags kept (#624).
+#[tokio::test]
+async fn the_search_text_keeps_the_tags_after_a_fetch() {
+    let env = setup(false).await;
+    let link = env.titled("Raven Crit Build");
+    let m = env
+        .build(json!({ "link_url": link, "tags": ["boss", "farming"] }))
+        .await;
+    env.fill(m.id, &link).await;
+    let got = env.get(m.id).await;
+    assert_eq!(got.build.unwrap().tags, vec!["boss", "farming"]);
+    assert_eq!(
+        got.content,
+        "Raven Crit Build\nRaven Crit Build\nboss farming"
+    );
+}
+
 #[tokio::test]
 async fn an_unreachable_link_keeps_the_link_as_title() {
     let env = setup(false).await;
