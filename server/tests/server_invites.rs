@@ -1148,3 +1148,87 @@ async fn only_its_maker_changes_a_link_and_only_while_it_works() {
         400
     );
 }
+
+/// The `invite-failures` report (#485) reads the log as the lookups wrote it: a guesser blocked after five unknown
+/// codes comes first and shows as blocked, a friend's old link comes after, rows older than `--days` are left out,
+/// and no whole code is ever printed.
+#[tokio::test]
+async fn the_invite_failures_report_ranks_guessers_first_and_cuts_the_codes() {
+    use pulse_server::servers::invite_failures as report;
+    let w = world().await;
+    // jo uses up a link (before guessing: a block stops accepting too); kim follows it later
+    let inv = make_ok(&w, &w.alex.1, json!({})).await;
+    assert_eq!(accept(&w.app, &w.jo.1, &inv.code).await.status(), 200);
+    // jo guesses from one address until blocked
+    for code in [
+        "guessaaaaa",
+        "guessbbbbb",
+        "guesscccc2",
+        "guessddddd",
+        "guesseeeee",
+    ] {
+        assert_eq!(
+            lookup(&w.app, &w.jo.1, code, "10.0.0.7", false)
+                .await
+                .status(),
+            404
+        );
+    }
+    assert_eq!(
+        lookup(&w.app, &w.jo.1, "guessfffff", "10.0.0.7", false)
+            .await
+            .status(),
+        429
+    );
+    // kim follows the used-up link: its card says so, and the try is logged
+    assert_eq!(
+        preview_ok(&w.app, &w.kim.1, &inv.code).await.state,
+        InviteState::UsedUp
+    );
+    // and a row from long ago
+    let old = pulse_server::db::stamp(Timestamp::now() - SignedDuration::from_hours(40 * 24));
+    sql(&w.app, &format!("INSERT INTO invite_failures (at, ip, code, kind) VALUES ('{old}', '10.0.0.9', 'ancientcode', 'unknown')")).await;
+
+    let r = report::report(&w.app.db, 30, Timestamp::now())
+        .await
+        .unwrap();
+    assert_eq!(r.suspicious.len(), 1, "{r:?}");
+    let jo = &r.suspicious[0];
+    assert_eq!(jo.ip, "10.0.0.7");
+    assert_eq!(jo.username.as_deref(), Some("jo"));
+    assert_eq!(jo.counts, [("unknown", 5)]);
+    assert!(jo.blocked);
+    assert_eq!(jo.last_agent.as_deref(), Some("invite-test/1"));
+    assert_eq!(r.dead_links.len(), 1);
+    let kim = &r.dead_links[0];
+    assert_eq!(kim.username.as_deref(), Some("kim"));
+    assert_eq!(kim.counts, [("used_up", 1)]);
+    assert!(!kim.blocked);
+    assert_eq!(kim.codes, [format!("{}…", &inv.code[..4])]);
+
+    let out = report::format_report(&r);
+    assert!(out.contains("10.0.0.7 (jo)  BLOCKED"), "{out}");
+    assert!(
+        !out.contains("guessaaaaa") && !out.contains(&inv.code),
+        "{out}"
+    );
+    assert!(!out.contains("10.0.0.9"), "{out}");
+
+    // --days reaches the old row; --raw lists each lookup
+    let r = report::report(&w.app.db, 60, Timestamp::now())
+        .await
+        .unwrap();
+    assert_eq!(r.suspicious.len(), 2);
+    let since = Timestamp::now() - SignedDuration::from_hours(60 * 24);
+    let rows = report::rows(&w.app.db, since).await.unwrap();
+    assert_eq!(rows.len(), 7);
+    let raw = report::format_raw(&rows);
+    assert!(
+        raw.lines()
+            .last()
+            .unwrap()
+            .contains("unknown  anci…  10.0.0.9"),
+        "{raw}"
+    );
+    assert!(!raw.contains("ancientcode"), "{raw}");
+}

@@ -79,7 +79,7 @@ describe('a text channel', () => {
   it('right_click_opens_its_menu_at_the_pointer_with_read_mute_rename_and_delete', () => {
     rightClick('old-stuff')
     expect(menu()?.getAttribute('aria-label')).toBe('Actions for #old-stuff')
-    expect(labels()).toEqual(['Mark as read', 'Mute channel', 'Notifications', 'Message sound', 'Rename', 'Delete channel…'])
+    expect(labels()).toEqual(['Mark as read', 'Mute channel', 'Notifications', 'Message sound', 'Rename', 'Hide channel', 'Delete channel…'])
     expect(menu()!.style.left).toBe('40px')
   })
 
@@ -420,7 +420,7 @@ describe('a voice channel', () => {
   it('offers_join_then_its_chats_read_mute_and_notifications_then_rename_and_delete', () => {
     // #226: its chat has unreads, a mute and a notification level like a text channel
     rightClick('Lounge')
-    expect(labels()).toEqual(['Join', 'Mark as read', 'Mute channel', 'Notifications', 'Message sound', 'Channel settings…', 'Rename', 'Delete channel…'])
+    expect(labels()).toEqual(['Join', 'Mark as read', 'Mute channel', 'Notifications', 'Message sound', 'Channel settings…', 'Rename', 'Hide channel', 'Delete channel…'])
     item('Join')!.click()
     flushSync()
     expect(onJoinVoice).toHaveBeenCalledWith('V1')

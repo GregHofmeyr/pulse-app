@@ -8,5 +8,13 @@ import type { ServerId } from "./ServerId";
  * outside any category, then the categories, each with its channels, all in your order. Channels and categories it
  * doesn't name (new since) follow the ones it does, in the server's order; ones gone since are skipped. Archived
  * channels are never in it. Yours only, on every device.
+ *
+ * `hidden` (#426): channels you've hidden from the list. They show in a collapsed Hidden group at the bottom (a
+ * mention still shows its channel), apart from the order, which keeps their place for when they come back. An order
+ * may hide channels and name nothing else: the list then keeps the server's order.
  */
-export type ChannelOrder = { server_id: ServerId, uncategorised: Array<ChannelId>, categories: Array<LayoutCategory>, };
+export type ChannelOrder = { server_id: ServerId, uncategorised: Array<ChannelId>, categories: Array<LayoutCategory>, 
+/**
+ * Older servers and stored orders from before #426 have none.
+ */
+hidden: Array<ChannelId>, };

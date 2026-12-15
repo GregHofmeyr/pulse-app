@@ -44,12 +44,14 @@ if ! docker compose ps --status running --services | grep -qx pulse-server; then
   exit 0
 fi
 
-# Every deploy backs up too, so a busy day leaves many dailies. Past the last two days, keep one database and one
-# media backup per day (the newest); the 14-day cut and the weeklies above do the rest.
+# Every deploy backs up too, so a busy day leaves many dailies. Past the last eight days, keep one database and one
+# media backup per day (the newest); the 14-day cut and the weeklies above do the rest. Eight, not fewer: the bucket
+# lock keeps `daily/` objects 7 days (#350, deploy/README.md section 8), and deleting a locked one fails the backup.
+# Everything thinned is from day today-8 or earlier, so at least 7 days old.
 thin_daily() {
   local today keep_from
   today=${BACKUP_TODAY:-$(date -u +%Y%m%d)} # BACKUP_TODAY: backup-selftest.sh only
-  keep_from=$(date -u -d "$today -1 day" +%Y%m%d)
+  keep_from=$(date -u -d "$today -7 day" +%Y%m%d)
   # name → "day kind name"; sorted, the newest of each (day, kind) comes last
   rclone lsf "$remote/daily" |
     sed -nE -e 's/^(pulse-media-([0-9]{8})T[0-9]{6}Z\..*)$/\2 media \1/p' -e 's/^(pulse-([0-9]{8})T[0-9]{6}Z\..*)$/\2 db \1/p' | sort |

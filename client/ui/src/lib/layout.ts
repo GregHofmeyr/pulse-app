@@ -101,9 +101,9 @@ export function applyOrder(l: SidebarLayout, o: Order): SidebarLayout {
 /** Your own order of a server's list (#304) as an [Order], to draw over the server's with `applyOrder`. */
 export const orderFromPersonal = (p: ChannelOrder): Order => ({ top: [...p.uncategorised], cats: p.categories.map((c) => ({ id: c.id, channels: [...c.channels] })) })
 
-/** The personal order route's body for `o` (#304). */
-export function toPersonalRequest(o: Order): ChannelOrderRequest {
-  return { uncategorised: [...o.top], categories: o.cats.map((c) => ({ id: c.id, channels: [...c.channels] })) }
+/** The personal order route's body for `o` (#304), with the channels you hide (#426). */
+export function toPersonalRequest(o: Order, hidden: string[] = []): ChannelOrderRequest {
+  return { uncategorised: [...o.top], categories: o.cats.map((c) => ({ id: c.id, channels: [...c.channels] })), hidden: [...hidden] }
 }
 
 /** The layout route's body for `o`, based on the layout `revision` held. */

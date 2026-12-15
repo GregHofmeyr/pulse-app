@@ -144,6 +144,14 @@ server isn't told: the next request from a signed-out device fails and it can't 
 or call that is already open stays up until it drops. To close those at once, restart the server:
 `ssh pulse@pulse 'cd /srv/pulse && docker compose restart pulse-server'`.
 
+### Invite failures
+
+`just invite-failures` shows who keeps trying invite codes that don't work (#485), from the failure log of the last 30
+days (`--days N` for another span, `--raw` for each failed lookup): each address, and account when signed in, with its
+failures by kind, first and last seen, whether its lookups are blocked right now, the codes it tried cut to 4
+characters, and its last user agent. Unknown codes and traps (guessing, scripts) come first; expired, used-up and
+revoked codes after them (usually a friend with an old link who needs a new invite). Read-only.
+
 ### GIFs (optional)
 
 The GIF picker (#58) searches GIPHY from each signed-in app; the server only hands its key to signed-in apps (GIPHY's
@@ -388,7 +396,7 @@ Docker and Tailscale come from vendor repositories that unattended upgrades don'
 
 Nightly at about 03:00 (and before every deploy): a consistent snapshot of the database and a tarball of the
 uploaded media (`data/media`, e.g. custom emoji; skipped until something has been uploaded), each encrypted with
-**age** for your key and uploaded to **Cloudflare R2**. 14 daily and 8 weekly copies of each are kept. Deploys back up too: everything from the last two days is kept, and older days keep their newest copy of each. The server can
+**age** for your key and uploaded to **Cloudflare R2**. 14 daily and 8 weekly copies of each are kept. Deploys back up too: everything from the last eight days is kept (the bucket lock, step 8), and older days keep their newest copy of each. The server can
 encrypt but never decrypt. A plaintext copy never stays on the server, even if a step fails.
 
 **`PULSE_TOTP_KEY` is not in the backups.** The database holds the 2FA secrets only encrypted with it, so keep a
@@ -412,6 +420,18 @@ Setup, once:
    grace 2 hours, alert by email. Put its ping URL in `.env` as `BACKUP_PING_URL=https://hc-ping.com/<uuid>`.
    Each good backup pings it, a failed one pings `<url>/fail` (an alert at once); no ping for a day also alerts.
    Then `just backup-now` and check the check turns green.
+8. Lock the backups (#350), so someone who takes over the server can't delete them: the server's token can delete
+   (it prunes old backups), and a bucket lock is the one thing it can't undo. R2 → `pulse-backups` → Settings →
+   Bucket lock rules → Add rule, twice:
+   - prefix `daily/`, retention **7 days** (by age);
+   - prefix `weekly/`, retention **30 days** (by age).
+
+   R2 then refuses to delete or overwrite an object younger than that, from any token. Both stay under the prune
+   ages in `backup.sh` (14 days for `daily/`, 56 for `weekly/`), and `backup.sh` thins a day's extra deploy backups
+   only once they are eight days old, so pruning keeps working. **Never set a lock longer than those:** a refused
+   delete fails the whole nightly backup (the healthchecks.io check from step 7 alerts on it). Then
+   `just backup-now`: it must still say `backed up …`. A takeover can still stop new backups, but the last week of
+   dailies and the last month of weeklies survive it.
 
 Only one backup runs at a time: a deploy's backup waits (up to 10 minutes) for a nightly one to finish. Files a
 killed backup left behind (power loss mid-run) are removed by the next one, plaintext snapshots included.
@@ -463,14 +483,15 @@ Setup, once, in the Cloudflare dashboard and on the server:
    whole object, and for a part of a multipart upload, which it starts and aborts under `temp/`), then writes, reads
    and deletes one small object with the live settings, and says which step failed if one does.
 
-5. Recommended (#298, still open): two R2 lifecycle rules on that bucket, as a backstop to the sweep.
+5. Two R2 lifecycle rules on that bucket, as a backstop to the sweep (#298; set on the live bucket).
    R2 → the bucket → Settings → Object lifecycle rules: delete objects with the prefix `temp/` 8 days after upload
    (the longest temporary send is 7 days), and abort incomplete multipart uploads after 2 days (a crash between
    starting a big upload and recording it would otherwise leave one open).
 
 `just storage` shows what the bucket holds by kind (sent message files, sent temporary files, uploads not sent yet,
 clips) and what's on the server's disk (clip thumbnails, sounds, emoji, profile pictures and banners, quote pictures,
-link preview thumbnails, badge art), with R2's estimated monthly cost. `just clips-storage` shows how many clips each server holds,
+link preview thumbnails, badge art), with R2's estimated monthly cost, then the ten people holding the most sent files
+(kept files and live temporary sends, counts and size; #291: a report only, nothing is capped). `just clips-storage` shows how many clips each server holds,
 their size and the estimated monthly cost (R2's free tier taken into account).
 
 **No CORS rule is needed on the bucket.** Uploads come from the Tauri client's Rust core (not a browser origin), and
