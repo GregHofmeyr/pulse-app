@@ -26,6 +26,18 @@ enum Cmd {
     /// Print who's on which app version: each person's version, last update check (and what it was told) and last
     /// seen (#534) (needs only PULSE_DB_URL; reads PULSE_UPDATES_DIR for the published version)
     Versions,
+    /// Print who keeps trying invite codes that don't work (#485): each address (and account, when signed in) with
+    /// its failures by kind, first and last seen, the codes it tried (cut to 4 characters) and whether it's blocked
+    /// now; unknown codes and traps first (needs only PULSE_DB_URL)
+    InviteFailures {
+        /// How many days back to look
+        #[arg(long, default_value_t = pulse_server::servers::invite_failures::DEFAULT_DAYS,
+              value_parser = clap::value_parser!(i64).range(1..=3650))]
+        days: i64,
+        /// Print each failed lookup instead, newest first
+        #[arg(long)]
+        raw: bool,
+    },
     /// Print a fresh single-use invite code (bootstraps the first account)
     CreateInvite,
     /// Write a consistent snapshot of the database to PATH (must not exist yet)
@@ -110,6 +122,7 @@ async fn main() -> anyhow::Result<()> {
         Cmd::ClipStorage => clip_storage().await,
         Cmd::Storage => storage().await,
         Cmd::Versions => versions().await,
+        Cmd::InviteFailures { days, raw } => invite_failures(days, raw).await,
         Cmd::Serve => pulse_server::serve(cfg()?).await,
         Cmd::CreateInvite => {
             let cfg = cfg()?;
@@ -310,6 +323,26 @@ async fn versions() -> anyhow::Result<()> {
         "{}",
         pulse_server::app_versions::format_report(&rows, latest.as_deref())
     );
+    Ok(())
+}
+
+/// `invite-failures` reads only the database, opened read-only.
+async fn invite_failures(days: i64, raw: bool) -> anyhow::Result<()> {
+    use pulse_server::servers::invite_failures as report;
+    let url = std::env::var("PULSE_DB_URL").unwrap_or_else(|_| "sqlite://pulse.db".into());
+    let db = pulse_server::db::connect_read_only(&url)
+        .await
+        .map_err(|e| anyhow::anyhow!("couldn't open the database {url}: {e}"))?;
+    let now = jiff::Timestamp::now();
+    if raw {
+        let since = now - jiff::SignedDuration::from_hours(days * 24);
+        println!("{}", report::format_raw(&report::rows(&db, since).await?));
+    } else {
+        println!(
+            "{}",
+            report::format_report(&report::report(&db, days, now).await?)
+        );
+    }
     Ok(())
 }
 

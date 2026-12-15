@@ -144,6 +144,14 @@ server isn't told: the next request from a signed-out device fails and it can't 
 or call that is already open stays up until it drops. To close those at once, restart the server:
 `ssh pulse@pulse 'cd /srv/pulse && docker compose restart pulse-server'`.
 
+### Invite failures
+
+`just invite-failures` shows who keeps trying invite codes that don't work (#485), from the failure log of the last 30
+days (`--days N` for another span, `--raw` for each failed lookup): each address, and account when signed in, with its
+failures by kind, first and last seen, whether its lookups are blocked right now, the codes it tried cut to 4
+characters, and its last user agent. Unknown codes and traps (guessing, scripts) come first; expired, used-up and
+revoked codes after them (usually a friend with an old link who needs a new invite). Read-only.
+
 ### GIFs (optional)
 
 The GIF picker (#58) searches GIPHY from each signed-in app; the server only hands its key to signed-in apps (GIPHY's

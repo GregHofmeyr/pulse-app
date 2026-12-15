@@ -228,6 +228,10 @@ clips-storage:
 versions:
     ssh {{prod}} 'cd /srv/pulse && docker compose exec -T pulse-server pulse-app-server versions'
 
+# who keeps trying invite codes that don't work (#485): each address/account with its failures by kind, codes cut to 4 characters, blocked or not; unknown codes and traps first. Flags: --days N (default 30), --raw (each failure)
+invite-failures *flags:
+    ssh {{prod}} 'cd /srv/pulse && docker compose exec -T pulse-server pulse-app-server invite-failures {{flags}}'
+
 # a single-use invite on the live server (valid 24 h)
 invite-prod:
     ssh {{prod}} 'cd /srv/pulse && docker compose exec -T pulse-server pulse-app-server create-invite'
