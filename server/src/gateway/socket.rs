@@ -67,10 +67,29 @@ async fn send(socket: &mut WebSocket, frame: &ServerFrame) -> bool {
     let Ok(text) = serde_json::to_string(frame) else {
         return false;
     };
+    send_ws(socket, Ws::Text(text.into())).await
+}
+
+async fn send_ws(socket: &mut WebSocket, msg: Ws) -> bool {
     matches!(
-        tokio::time::timeout(SEND_TIMEOUT, socket.send(Ws::Text(text.into()))).await,
+        tokio::time::timeout(SEND_TIMEOUT, socket.send(msg)).await,
         Ok(Ok(()))
     )
+}
+
+/// A Ready as it goes on the wire, with what the per-Ready log line (#575 step 0) reports about it.
+struct ReadyFrame {
+    msg: Ws,
+    /// The Ready's JSON, uncompressed.
+    json_bytes: usize,
+}
+
+fn ready_frame(ready: Ready) -> Option<ReadyFrame> {
+    let text = serde_json::to_string(&ServerFrame::Ready(ready)).ok()?;
+    Some(ReadyFrame {
+        json_bytes: text.len(),
+        msg: Ws::Text(text.into()),
+    })
 }
 
 /// Oldest client protocol this server accepts: 5, the first with builds channels (0.2.20, #634). An older client is
@@ -408,6 +427,7 @@ async fn run(mut socket: WebSocket, s: AppState, ip_key: String, app_version: Op
             return close(socket, 1011, "internal error").await;
         }
     }
+    let started = std::time::Instant::now();
     let ready = match ready_for(&s.db, &s.voice, &s.streams, &s.hub, me, Some(conn)).await {
         Ok(r) => r,
         Err(e) => {
@@ -416,7 +436,21 @@ async fn run(mut socket: WebSocket, s: AppState, ip_key: String, app_version: Op
             return;
         }
     };
-    if !send(&mut socket, &ServerFrame::Ready(ready)).await {
+    let build_ms = started.elapsed().as_millis();
+    let Some(frame) = ready_frame(ready) else {
+        tracing::error!("Ready did not serialize");
+        disconnected(&s, conn, me, &since).await;
+        return;
+    };
+    // One line per Ready (#575 step 0): how big it is and how long it took, to decide whether resume is worth
+    // building. Sizes and times only: nothing about who it was for.
+    tracing::info!(
+        json_bytes = frame.json_bytes,
+        build_ms,
+        client_version,
+        "gateway: ready"
+    );
+    if !send_ws(&mut socket, frame.msg).await {
         disconnected(&s, conn, me, &since).await;
         return;
     }
