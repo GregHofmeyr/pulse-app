@@ -5,15 +5,18 @@
   // to Screenshots; pasted text stays text. "Mark as sorted" ends a quick drop that has no game or notes. A screenshot's
   // image button makes it the build's thumbnail (#644); pressed again (or the screenshot removed), the default is back:
   // its YouTube video's thumbnail, else its first screenshot. Tags (#624) under Game: tokens with the channel's tags
-  // suggested (hidden on a server older than tags).
+  // suggested (hidden on a server older than tags). Picking a game while Notes is empty (or still holds the last game's
+  // template, untouched) fills Notes with the game's build template (#626), with "Template from <game> · Clear · Edit
+  // template" under it; notes someone typed are never touched.
   import { tick, untrack } from 'svelte'
   import BuildTagInput from './BuildTagInput.svelte'
+  import BuildTemplateDialog from './BuildTemplateDialog.svelte'
   import GamePicker from './GamePicker.svelte'
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import { attachmentLink } from '../lib/attachmentLinks'
   import { modal } from '../lib/actions'
-  import { BUILD_LIMITS, buildShots, channelTags } from '../lib/builds'
+  import { BUILD_LIMITS, buildShots, channelTags, gameTemplate } from '../lib/builds'
   import { app } from '../lib/store.svelte'
   import type { QuickPrefill } from '../lib/buildPaste'
   import { api, errorText, type StagedFile } from '../lib/tauri'
@@ -176,6 +179,34 @@
     }
   }
 
+  // --- the game's notes template (#626) ---
+  /** The game whose template Notes holds, untouched (null: what's there was typed, or there's none). */
+  let templateOf = $state<string | null>(null)
+  const templateText = (g: string | null) => gameTemplate(app.state, serverId, g)
+  const fromTemplate = $derived(!!templateOf && notes.trim() === (templateText(templateOf) ?? '') && !!notes.trim())
+  const gameName = (g: string | null) => (g ? ((app.state.games[serverId] ?? []).find((x) => x.id === g)?.name ?? 'this game') : '')
+  /** A game picked (or a guess kept): an empty Notes, or one still holding the last game's template, takes this one's. */
+  function fillTemplate(g: string | null) {
+    if (notes.trim() && !fromTemplate) return
+    const t = templateText(g)
+    notes = t ?? ''
+    templateOf = t ? g : null
+  }
+  function pickGame(id: string | null) {
+    game = id
+    guessed = false
+    fillTemplate(id)
+  }
+  function keepGuess() {
+    guessed = false
+    fillTemplate(game)
+  }
+  function clearTemplate() {
+    notes = ''
+    templateOf = null
+  }
+  let editingTemplate = $state<string | null>(null)
+
   // an edit's game: an untouched guess is left as it is; anything else is the person's pick (or none)
   const gameEdit = (): BuildGameEdit => (guessed ? 'unchanged' : game ? { set: game } : 'clear')
 
@@ -185,7 +216,9 @@
     if (showTags && tagText.trim() && tagInput && !tagInput.commit()) return
     busy = true
     error = ''
-    const fields = { title: title.trim(), game_id: game, link_url: link.trim() || null, notes: notes.trim() || null, attachments: [] as string[], ...(showTags ? { tags: [...tags] } : {}) }
+    // an untouched template is no notes (the server checks too)
+    const typedNotes = fromTemplate ? null : notes.trim() || null
+    const fields = { title: title.trim(), game_id: game, link_url: link.trim() || null, notes: typedNotes, attachments: [] as string[], ...(showTags ? { tags: [...tags] } : {}) }
     try {
       const m = editing
         ? await api.updateBuild(editing.id, channelId, { ...fields, game: gameEdit(), mark_sorted: offerSorted && sorted, cover: coverAt >= 0 ? { shot: coverAt } : 'default' }, shots.map((s) => s.key))
@@ -226,10 +259,10 @@
     </label>
     <div class="field">
       <span class="label settings-label">Game</span>
-      <GamePicker {serverId} value={game} onChange={(id) => { game = id; guessed = false }} addLabel={(n) => `+ Use '${n}' as a new game`} />
+      <GamePicker {serverId} value={game} onChange={pickGame} addLabel={(n) => `+ Use '${n}' as a new game`} />
       {#if guessed}
         <p class="guess" in:rise out:rise><span class="hint">Game auto picked from the link</span>
-          <button type="button" class="btn btn-quiet keep" onclick={() => (guessed = false)}>Keep</button></p>
+          <button type="button" class="btn btn-quiet keep" onclick={keepGuess}>Keep</button></p>
       {/if}
     </div>
     {#if showTags}
@@ -271,6 +304,12 @@
       <span class="label settings-label">Notes</span>
       <textarea class="input" aria-label="Notes" rows="5" placeholder="Modules, gear, how to play it (markdown works)" maxlength={BUILD_LIMITS.notesChars} bind:value={notes} disabled={busy}></textarea>
     </label>
+    {#if fromTemplate && templateOf}
+      <p class="template-line"><span class="from">Template from {gameName(templateOf)}</span> · <button type="button" class="link-btn" onclick={clearTemplate}>Clear</button>
+        · <button type="button" class="link-btn" onclick={() => (editingTemplate = templateOf)}>Edit template</button></p>
+    {:else if game && !guessed && !notes.trim() && !templateText(game)}
+      <p class="template-line"><button type="button" class="link-btn" onclick={() => (editingTemplate = game)}>Add a notes template for {gameName(game)}</button></p>
+    {/if}
     {#if offerSorted}
       <label class="sorted" data-tip="No longer a quick drop"><input type="checkbox" name="sorted" bind:checked={sorted} disabled={busy} /> Mark as sorted</label>
     {/if}
@@ -281,6 +320,14 @@
     </div>
   </div>
 </div>
+
+{#if editingTemplate}
+  <BuildTemplateDialog gameId={editingTemplate} {serverId} onClose={() => (editingTemplate = null)}
+    onSaved={(g) => {
+      app.state = { ...app.state, games: { ...app.state.games, [g.server_id]: (app.state.games[g.server_id] ?? []).map((x) => (x.id === g.id ? g : x)) } }
+      if (g.id === game) fillTemplate(g.id)
+    }} />
+{/if}
 
 <style>
   .overlay { position: fixed; inset: 0; z-index: 30; }
@@ -306,5 +353,7 @@
   .thumb-pick[aria-pressed='true'] { color: var(--accent-text); }
   .shots-note { margin: 2px 0 0; font-size: 12px; color: var(--text-2); }
   .guess { margin: 2px 0 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
+  .template-line { margin: -6px 0 0; font-size: 12px; color: var(--text-3); min-width: 0; overflow-wrap: anywhere; }
+  .template-line .link-btn { font-size: 12px; }
   .sorted { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
 </style>

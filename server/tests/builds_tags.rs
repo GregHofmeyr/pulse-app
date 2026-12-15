@@ -489,9 +489,9 @@ async fn a_facets_answer_without_tags_parses() {
     assert!(f.tags.is_empty());
 }
 
-/// Migration 0095 (tags) on a 0094 database: a new table only, the rows kept.
+/// Migrations 0095 (tags) and 0096 (templates) on a 0094 database: new tables and columns only, the rows kept.
 #[tokio::test]
-async fn migration_0095_runs_on_a_0094_database() {
+async fn migrations_0095_and_0096_run_on_a_0094_database() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("old.db");
     let opts = sqlx::sqlite::SqliteConnectOptions::new()
@@ -505,7 +505,7 @@ async fn migration_0095_runs_on_a_0094_database() {
     .await
     .unwrap();
     let all = migrator.migrations.clone();
-    assert!(all.iter().any(|m| m.version == 95));
+    assert!(all.iter().any(|m| m.version == 95) && all.iter().any(|m| m.version == 96));
     migrator.migrations =
         std::borrow::Cow::Owned(all.iter().filter(|m| m.version <= 94).cloned().collect());
     migrator.run(&pool).await.unwrap();
@@ -530,11 +530,12 @@ async fn migration_0095_runs_on_a_0094_database() {
     let pool = pulse_server::db::connect(&format!("sqlite://{}", path.display()))
         .await
         .unwrap();
-    let name: String = sqlx::query_scalar("SELECT name FROM games WHERE id = 'G1'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(name, "Chess");
+    let (name, template): (String, Option<String>) =
+        sqlx::query_as("SELECT name, build_template FROM games WHERE id = 'G1'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!((name.as_str(), template), ("Chess", None));
     let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM build_tags")
         .fetch_one(&pool)
         .await

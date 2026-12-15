@@ -143,6 +143,7 @@ pub fn export_all(dir: &Path) -> Result<(), ExportError> {
     rest::Clip::export_all(&cfg)?;
     rest::Game::export_all(&cfg)?;
     rest::AddGameRequest::export_all(&cfg)?;
+    rest::SetBuildTemplateRequest::export_all(&cfg)?;
     rest::ClipView::export_all(&cfg)?;
     rest::ClipViewPref::export_all(&cfg)?;
     rest::SetClipViewRequest::export_all(&cfg)?;
@@ -312,6 +313,7 @@ pub fn limits_ts() -> String {
                 ("MAX_TAGS", u::MAX_TAGS.to_string()),
                 ("TAG_CHARS", u::TAG_CHARS.to_string()),
                 ("CHANNEL_TAGS", u::CHANNEL_TAGS.to_string()),
+                ("TEMPLATE_CHARS", u::TEMPLATE_CHARS.to_string()),
             ],
         ),
         (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildFeedKey, buildCursor, compareBuilds, feedCursor, buildThumb, refreshedBuild, searchRefreshed, unsureBuilds, isArchived, isQuickDrop, loadBuildPage, matchesBuildFilter, openBuildFeed, buildFeedFailed, setBuildFacets, buildFacetsOf, dropSearchFacets, buildFilter, channelTags, tagProblem } from './builds'
+import { buildFeedKey, buildCursor, compareBuilds, feedCursor, buildThumb, refreshedBuild, searchRefreshed, unsureBuilds, isArchived, isQuickDrop, loadBuildPage, matchesBuildFilter, openBuildFeed, buildFeedFailed, setBuildFacets, buildFacetsOf, dropSearchFacets, buildFilter, channelTags, gameTemplate, tagProblem } from './builds'
 import { applyEvent, applyReady, emptyState, type AppState } from './state'
 import type { Message } from './protocol/Message'
 import type { Build } from './protocol/Build'
@@ -457,5 +457,18 @@ describe('tags (#624)', () => {
     const s = setBuildFacets(emptyState(), 'B1', false, { total: 3, games: [] })
     expect(channelTags(s, 'B1')).toBeUndefined()
     expect(channelTags(emptyState(), 'B1')).toBeUndefined()
+  })
+})
+
+describe('game templates (#626)', () => {
+  it("a game's template, trimmed; none for no game or a blank one", () => {
+    let s = emptyState()
+    const g = { id: 'G1', server_id: 'S1', name: 'TFD', created_by: null, created_at: '2026-10-01T00:00:00Z' }
+    s = applyEvent(s, { t: 'GameAdded', d: { game: g } }, 0)
+    expect(gameTemplate(s, 'S1', 'G1')).toBeNull()
+    s = applyEvent(s, { t: 'GameUpdated', d: { game: { ...g, build_template: '\n**Weapon:**\n' } } }, 0)
+    expect(gameTemplate(s, 'S1', 'G1')).toBe('**Weapon:**')
+    expect(s.games['S1']).toHaveLength(1)
+    expect(gameTemplate(s, 'S1', null)).toBeNull()
   })
 })

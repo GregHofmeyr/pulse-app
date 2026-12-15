@@ -3179,6 +3179,25 @@ pub struct Game {
     pub name: String,
     pub created_by: Option<UserId>,
     pub created_at: String,
+    /// The notes a new build of this game starts from (#626), markdown, at most 1000 characters. Absent with none (and
+    /// from older servers).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub build_template: Option<String>,
+    /// Who last set or cleared the template, and when.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub build_template_by: Option<UserId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub build_template_at: Option<String>,
+}
+
+/// `PUT /games/{id}/build-template` (#626): set a game's build notes template, or clear it (`None`, or blank).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct SetBuildTemplateRequest {
+    #[serde(default)]
+    pub body: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -3296,6 +3315,8 @@ pub mod build_limits {
     pub const TAG_CHARS: usize = 24;
     /// Different tags in one builds channel.
     pub const CHANNEL_TAGS: usize = 200;
+    /// Characters in a game's build notes template (#626).
+    pub const TEMPLATE_CHARS: usize = 1000;
 }
 
 /// A build (#616): one message of a builds channel. Its author and saved time are the message's; its screenshots are

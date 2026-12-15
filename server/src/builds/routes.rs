@@ -127,6 +127,7 @@ async fn create(
     let link = req.link_url.as_deref().map(clean_link).transpose()?;
     let notes = clean_notes(req.notes.as_deref())?;
     let game = checked_game(&s, &ch, req.game_id).await?;
+    let notes = untouched_template(&s, game, notes).await?;
     let tags = clean_tags(&req.tags)?;
     let cover = cover_at(&req.attachments, req.cover)?;
     let mut shots = claim_shots(&s, me, channel, &req.attachments).await?;
@@ -498,6 +499,7 @@ async fn edit(
         Some(BuildGameEdit::Clear) => Some(None),
         None => Some(checked_game(&s, &ch, req.game_id).await?),
     };
+    let notes = untouched_template(&s, game.unwrap_or(build.game_id), notes).await?;
     let mut seen = std::collections::HashSet::new();
     if !req.attachments.iter().all(|a| seen.insert(*a)) {
         return Err(bad("A screenshot is listed twice."));
@@ -609,6 +611,18 @@ async fn edit(
     }
     let msg = load(&s.db, Some(me), id).await?.ok_or(AppError::NotFound)?;
     Ok(Json(msg))
+}
+
+/// Notes that are just the game's build template (#626), left as the form filled them in, are no notes: they'd end a
+/// quick drop and fill search with empty labels.
+async fn untouched_template(
+    s: &AppState,
+    game: Option<GameId>,
+    notes: Option<String>,
+) -> AppResult<Option<String>> {
+    let Some(n) = notes else { return Ok(None) };
+    let template = crate::clips::games::build_template(&s.db, game).await?;
+    Ok((template.as_deref() != Some(n.as_str())).then_some(n))
 }
 
 /// The screenshot at place `i` of `shots`, as a build's picture (#644).

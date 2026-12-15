@@ -402,6 +402,7 @@ macro_rules! app_commands {
             attachments::commands::attachment_text,
             // clips
             commands::add_game,
+            commands::set_build_template,
             commands::edit_clip,
             commands::clip_url,
             commands::save_clip,

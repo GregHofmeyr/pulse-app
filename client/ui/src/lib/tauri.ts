@@ -690,6 +690,8 @@ export const api = {
    *  are the filter in view (#624), each side counted under the other's. */
   buildFacets: (channelId: string, archived = false, q?: string, game?: string, tags?: string[]) =>
     invoke<BuildFacets>('build_facets', { channelId, archived, q: q?.trim() || undefined, ...(game ? { game } : {}), ...(tags?.length ? { tags } : {}) }),
+  /** Sets (or with null, clears) a game's build notes template (#626). */
+  setBuildTemplate: (gameId: string, body: string | null) => invoke<Game>('set_build_template', { gameId, body }),
   setBuildArchived: (messageId: string, archived: boolean) =>
     invoke<Message>('set_build_archived', { messageId, archived }),
   /** `dry_run` lists what it would archive without archiving. */

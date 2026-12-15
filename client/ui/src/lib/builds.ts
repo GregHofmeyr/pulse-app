@@ -20,6 +20,7 @@ export const BUILD_LIMITS = {
   linkChars: build_limits.LINK_CHARS,
   maxTags: build_limits.MAX_TAGS,
   tagChars: build_limits.TAG_CHARS,
+  templateChars: build_limits.TEMPLATE_CHARS,
 } as const
 
 /** A tag's key (#624), as the server's `quotes::name_key`: inner whitespace collapsed, lowercase. What filters name. */
@@ -242,6 +243,13 @@ export function channelTags(s: AppState, channelId: string): TagCount[] | undefi
   const prefix = `${channelId}|`
   for (const [k, f] of Object.entries(s.buildFacets)) if (k.startsWith(prefix) && f.tags) return f.tags
   return undefined
+}
+
+/** A game's build notes template (#626), trimmed; null with none. */
+export function gameTemplate(s: AppState, serverId: string, gameId: string | null | undefined): string | null {
+  if (!gameId) return null
+  const t = (s.games[serverId] ?? []).find((g) => g.id === gameId)?.build_template?.trim()
+  return t || null
 }
 
 /** `m` (a build as an event carries it, with no one's seen point or star) with yours from `old`, a copy of yours. */

@@ -1,11 +1,12 @@
-//! The per-server games registry that clips are tagged with. Games are never deleted.
+//! The per-server games registry that clips and builds are tagged with. Games are never deleted. A game can carry a
+//! build notes template (#626) that any member of its server sets or clears.
 
 use axum::extract::{Path, State};
-use axum::routing::post;
+use axum::routing::{post, put};
 use axum::{Json, Router};
 use pulse_protocol::gateway::Event;
 use pulse_protocol::ids::{GameId, ServerId, UserId};
-use pulse_protocol::rest::{AddGameRequest, Game};
+use pulse_protocol::rest::{AddGameRequest, Game, SetBuildTemplateRequest, build_limits};
 use sqlx::SqlitePool;
 
 use crate::AppState;
@@ -19,24 +20,127 @@ pub const MAX_NAME: usize = 40;
 pub const MAX_PER_SERVER: i64 = 300;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/servers/{id}/games", post(add))
+    Router::new()
+        .route("/servers/{id}/games", post(add))
+        .route("/games/{id}/build-template", put(set_build_template))
 }
 
-type Row = (String, String, String, Option<String>, String);
+#[derive(sqlx::FromRow)]
+struct Row {
+    id: String,
+    server_id: String,
+    name: String,
+    created_by: Option<String>,
+    created_at: String,
+    build_template: Option<String>,
+    build_template_by: Option<String>,
+    build_template_at: Option<String>,
+}
 
-const SELECT: &str = "SELECT id, server_id, name, created_by, created_at FROM games";
+const SELECT: &str = "SELECT id, server_id, name, created_by, created_at, build_template, build_template_by, \
+     build_template_at FROM games";
 
-fn from_row((id, server_id, name, created_by, created_at): Row) -> AppResult<Game> {
+fn from_row(r: Row) -> AppResult<Game> {
+    let user = |u: Option<String>| -> AppResult<Option<UserId>> {
+        Ok(u.map(|u| u.parse::<UserId>())
+            .transpose()
+            .map_err(anyhow::Error::from)?)
+    };
+    let Row {
+        id,
+        server_id,
+        name,
+        created_by,
+        created_at,
+        build_template,
+        build_template_by,
+        build_template_at,
+    } = r;
     Ok(Game {
         id: id.parse::<GameId>().map_err(anyhow::Error::from)?,
         server_id: server_id.parse::<ServerId>().map_err(anyhow::Error::from)?,
         name,
-        created_by: created_by
-            .map(|u| u.parse::<UserId>())
-            .transpose()
-            .map_err(anyhow::Error::from)?,
+        created_by: user(created_by)?,
         created_at,
+        build_template,
+        build_template_by: user(build_template_by)?,
+        build_template_at,
     })
+}
+
+/// A game's build notes template (#626), for a build of it saved with these notes: the template's text when it has
+/// one, trimmed as notes are.
+pub async fn build_template(
+    c: impl sqlx::SqliteExecutor<'_>,
+    game: Option<GameId>,
+) -> AppResult<Option<String>> {
+    let Some(game) = game else { return Ok(None) };
+    let t: Option<Option<String>> =
+        sqlx::query_scalar("SELECT build_template FROM games WHERE id = ?")
+            .bind(game.to_string())
+            .fetch_optional(c)
+            .await?;
+    Ok(t.flatten().map(|t| t.trim().to_string()))
+}
+
+/// `PUT /games/{id}/build-template` (#626): set or clear (`None` or blank) a game's build notes template. Any member of
+/// the game's server may; 404 for anyone else. Its members hear `GameUpdated`.
+async fn set_build_template(
+    State(s): State<AppState>,
+    AuthUser(me): AuthUser,
+    Path(id): Path<GameId>,
+    Json(req): Json<SetBuildTemplateRequest>,
+) -> AppResult<Json<Game>> {
+    if !s.limits.mutate_user.hit(&me.to_string()) {
+        return Err(AppError::TooManyRequests(None));
+    }
+    crate::media::writes_ok(&s.cfg)?;
+    let server: Option<String> = sqlx::query_scalar("SELECT server_id FROM games WHERE id = ?")
+        .bind(id.to_string())
+        .fetch_optional(&s.db)
+        .await?;
+    let server: ServerId = server
+        .ok_or(AppError::NotFound)?
+        .parse()
+        .map_err(anyhow::Error::from)?;
+    if !is_server_member(&s.db, server, me).await? {
+        return Err(AppError::NotFound);
+    }
+    let body = req
+        .body
+        .as_deref()
+        .map(str::trim)
+        .filter(|b| !b.is_empty())
+        .map(str::to_string);
+    if body
+        .as_ref()
+        .is_some_and(|b| b.chars().count() > build_limits::TEMPLATE_CHARS)
+    {
+        return Err(AppError::BadRequest(
+            "A template can be up to 1000 characters.".into(),
+        ));
+    }
+    let mut tx = begin_write(&s.db).await?;
+    crate::servers::routes::server_live_in(&mut tx, server).await?;
+    sqlx::query(
+        "UPDATE games SET build_template = ?, build_template_by = ?, build_template_at = ? WHERE id = ?",
+    )
+    .bind(&body)
+    .bind(me.to_string())
+    .bind(now())
+    .bind(id.to_string())
+    .execute(&mut *tx)
+    .await?;
+    let row: Row = sqlx::query_as(sqlx::AssertSqlSafe(format!("{SELECT} WHERE id = ?")))
+        .bind(id.to_string())
+        .fetch_one(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    let game = from_row(row)?;
+    s.hub
+        .publish(&s.db, Event::GameUpdated { game: game.clone() })
+        .await;
+    Ok(Json(game))
 }
 
 /// Every server's games, by name (the client filters by server).

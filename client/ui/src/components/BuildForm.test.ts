@@ -429,4 +429,85 @@ describe('BuildForm', () => {
       expect(tokens()).toEqual(['#Boss'])
     })
   })
+
+  describe("a game's notes template (#626)", () => {
+    const TEMPLATE = '**Descendant:**\n**Weapon:**'
+    const withTemplate = (gameId = 'G1', body: string | undefined = TEMPLATE) => {
+      app.state = { ...app.state, games: { ...app.state.games, S1: (app.state.games.S1 ?? []).map((g) => (g.id === gameId ? { ...g, build_template: body } : g)) } }
+    }
+    const notes = () => q<HTMLTextAreaElement>('textarea[aria-label="Notes"]')
+    function pick(name: string) {
+      const game = q<HTMLInputElement>('input[aria-label="Game"]')
+      game.focus()
+      typeIn(game, name)
+    }
+
+    it('picking a game with empty notes fills its template; untouched, it swaps for the next game and is saved as no notes', async () => {
+      withTemplate()
+      app.state = { ...app.state, games: { ...app.state.games, S1: [...app.state.games.S1, { id: 'G3', server_id: 'S1', name: 'Warframe', created_by: null, created_at: '2026-10-01T00:00:00Z', build_template: '**Frame:**' }] } }
+      await form()
+      pick('The First Descendant')
+      expect(notes().value).toBe(TEMPLATE)
+      expect(q('.template-line .from').textContent).toBe('Template from The First Descendant')
+      pick('Warframe')
+      expect(notes().value).toBe('**Frame:**')
+      typeIn(q<HTMLInputElement>('input[aria-label="Title"]'), 'Excalibur')
+      save().click()
+      await flush()
+      expect((calls('create_build')[0][1] as { body: { notes: string | null } }).body.notes).toBeNull()
+    })
+
+    it('never touches notes someone typed, and Clear empties an untouched one', async () => {
+      withTemplate()
+      await form()
+      typeIn(notes(), 'my own notes')
+      pick('The First Descendant')
+      expect(notes().value).toBe('my own notes')
+      expect(document.querySelector('.build-form .template-line .from')).toBeNull()
+      typeIn(notes(), '')
+      pick('')
+      pick('The First Descendant')
+      expect(notes().value).toBe(TEMPLATE)
+      ;[...document.querySelectorAll<HTMLButtonElement>('.build-form .template-line .link-btn')].find((b) => b.textContent === 'Clear')!.click()
+      flushSync()
+      expect(notes().value).toBe('')
+    })
+
+    it('a filled-in template is kept as notes', async () => {
+      withTemplate()
+      await form()
+      pick('The First Descendant')
+      typeIn(notes(), `${TEMPLATE} Bunny`)
+      expect(document.querySelector('.build-form .template-line .from')).toBeNull()
+      typeIn(q<HTMLInputElement>('input[aria-label="Title"]'), 'Bunny')
+      save().click()
+      await flush()
+      expect((calls('create_build')[0][1] as { body: { notes: string | null } }).body.notes).toBe(`${TEMPLATE} Bunny`)
+    })
+
+    it('a game with no template offers one; the dialog saves it, previews it, and fills the empty notes', async () => {
+      invoke.mockImplementation(async (cmd: string, args?: unknown) => {
+        if (cmd === 'set_build_template') {
+          const a = args as { gameId: string; body: string | null }
+          return { id: a.gameId, server_id: 'S1', name: 'The First Descendant', created_by: 'U1', created_at: '2026-10-01T00:00:00Z', build_template: a.body, build_template_by: 'U1', build_template_at: '2026-12-15T08:00:00Z' }
+        }
+        return undefined
+      })
+      await form()
+      pick('The First Descendant')
+      const offer = q<HTMLButtonElement>('.template-line .link-btn')
+      expect(offer.textContent).toBe('Add a notes template for The First Descendant')
+      offer.click()
+      await flush()
+      const dialog = document.querySelector<HTMLElement>('[role=dialog][aria-label="Build template"]')!
+      const area = dialog.querySelector<HTMLTextAreaElement>('textarea')!
+      typeIn(area, '**Weapon:**')
+      expect(dialog.querySelector('.preview strong')?.textContent).toBe('Weapon:')
+      dialog.querySelector<HTMLButtonElement>('button[type=submit]')!.click()
+      await flush()
+      expect(calls('set_build_template')[0][1]).toEqual({ gameId: 'G1', body: '**Weapon:**' })
+      expect(document.querySelector('[aria-label="Build template"]')).toBeNull()
+      expect(notes().value).toBe('**Weapon:**')
+    })
+  })
 })
