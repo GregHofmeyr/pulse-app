@@ -495,7 +495,7 @@ async fn facets(
             qb.push(" AND b.archived_at IS NULL");
         }
         if let Some(fts) = fts.clone() {
-            super::routes::push_match(qb, fts);
+            super::routes::push_match(qb, fts, Some(id.to_string()));
         }
     };
     const FROM: &str =
