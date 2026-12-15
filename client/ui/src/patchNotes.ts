@@ -24,6 +24,31 @@ export type PatchNotes = {
 }
 
 export const patchNotes: PatchNotes = {
+  id: '0.2.31',
+  version: '0.2.31',
+  date: '15 December 2026',
+  new: [
+    'Builds: copy a build\'s link and it shows as a card in chat',
+    'Builds: pick one of a build\'s screenshots as its thumbnail',
+    'Builds: tag your builds and filter by tags, or search for one with Ctrl+K',
+    'Builds: each game can have a notes template that new builds start from',
+    'Drag a DM category\'s heading to reorder your categories',
+    'Hide channels you don\'t use: they move to a Hidden group at the bottom of the list',
+  ],
+  fixes: [
+    'After a reconnect, voice waits for stalled audio and video to settle before picking them up again',
+    'Quitting Pulse shows you offline to everyone straight away',
+  ],
+  qol: [
+    'A stream\'s live preview keeps its quality label readable over bright video',
+    'Connecting to the server sends much less data, so you\'re in sooner on a slow connection',
+    'Your inbox and unread mentions load faster',
+  ],
+  message: 'Builds get tags, templates, cards and thumbnails 💜',
+}
+
+/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
+export const previousPatchNotes: PatchNotes | null = {
   id: '0.2.30',
   version: '0.2.30',
   date: '10 December 2026',
@@ -42,28 +67,4 @@ export const patchNotes: PatchNotes = {
     'The app fades in when you sign in',
   ],
   message: 'The last of the smoothing, plus some stream polish 💜',
-}
-
-/** The release before `patchNotes` (#235), shown collapsed below them; `null` = none. */
-export const previousPatchNotes: PatchNotes | null = {
-  id: '0.2.29',
-  version: '0.2.29',
-  date: '9 December 2026',
-  new: [
-    'Dialogs, menus and popovers close smoothly now: they shrink back into what opened them instead of vanishing',
-    'Things you remove shrink away and the rest close the gap: builds, clips, pins, saved and scheduled messages, settings lists',
-    'Channel and DM categories open and close row by row',
-    'Switching channels, settings sections and panel tabs settles in instead of cutting, and the picked tab slides across',
-    'Starring a build flies it into Favourites. Stars, awards and mention counts give a little bounce',
-  ],
-  fixes: [],
-  qol: [
-    'The builds filter panel slides in from the side',
-    'Plans, polls and wheels grow out of the + and shrink back into it',
-    'Errors, notices and warnings open smoothly instead of popping in',
-    'Pictures and avatars fade in as they load',
-    'Messages and clips you delete close up their space',
-    'Call notices (muted, echo, quiet mic) slide in above the call card',
-  ],
-  message: 'The whole app got smoothed out ✨\nTell us if anything feels slow or off 💜',
 }
