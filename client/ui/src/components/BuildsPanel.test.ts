@@ -479,3 +479,136 @@ describe('BuildsChannel counts', () => {
     expect(total()).toBe('3')
   })
 })
+
+describe('Tags (#624)', () => {
+  const tagged = [build('M003', { tags: ['Boss', 'farming'] }), build('M002', { game_id: 'G2', tags: ['Boss'] }), build('M001', { tags: ['farming'] })]
+  /** The server's counts for the view asked (`game`, `tags`), as the route counts them. */
+  function serverFacets(a: Record<string, unknown>): BuildFacets {
+    const picked = (a.tags as string[] | undefined) ?? []
+    const has = (m: Message) => picked.every((k) => m.build!.tags!.some((t) => t.toLowerCase() === k))
+    const inView = tagged.filter(has)
+    const forTags = inView.filter((m) => !a.game || m.build!.game_id === a.game)
+    const tally = new Map<string, number>()
+    for (const m of forTags) for (const t of m.build!.tags!) tally.set(t, (tally.get(t) ?? 0) + 1)
+    const tags = [...tally].map(([name, count]) => ({ key: name.toLowerCase(), name, count })).sort((x, y) => y.count - x.count || x.key.localeCompare(y.key))
+    for (const k of picked) if (!tags.some((t) => t.key === k)) tags.push({ key: k, name: k, count: 0 })
+    const games = ['G1', 'G2'].map((g) => ({ game_id: g, count: inView.filter((m) => m.build!.game_id === g).length })).filter((g) => g.count)
+    return { total: inView.length, games, tags }
+  }
+  const tagRows = () => [...panel()!.querySelectorAll<HTMLButtonElement>('.tag-filter .list button')].map((b) => [b.querySelector('.name')?.textContent, b.querySelector('.n')?.textContent, b.getAttribute('aria-pressed')])
+  const tagRow = (name: string) => [...panel()!.querySelectorAll<HTMLButtonElement>('.tag-filter .list button')].find((b) => b.querySelector('.name')?.textContent === name)!
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) {
+      await nextTask()
+      flushSync()
+    }
+  }
+
+  beforeEach(() => {
+    Element.prototype.scrollTo = () => {}
+    invoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      const a = (args ?? {}) as Record<string, unknown>
+      if (cmd === 'list_replies' || cmd === 'attachment_urls') return []
+      const picked = (a.tags as string[] | undefined) ?? []
+      if (cmd === 'list_builds') return tagged.filter((m) => (!a.game || m.build!.game_id === a.game) && picked.every((k) => m.build!.tags!.some((t) => t.toLowerCase() === k)))
+      if (cmd === 'build_facets') return serverFacets(a)
+      return undefined
+    })
+  })
+
+  it('lists the tags in view under Games, most used first; picking them narrows the view (AND) and the counts', async () => {
+    await show()
+    // its own section right under Games, behind the panel's rule
+    const kids = [...panel()!.children]
+    expect(kids[1].matches('.sep')).toBe(true)
+    expect(kids[2].matches('section.tag-filter')).toBe(true)
+    expect(kids[2].querySelector('h3.menu-label')?.textContent).toBe('Tags')
+    expect(tagRows()).toEqual([['#Boss', '2', 'false'], ['#farming', '2', 'false']])
+    tagRow('#Boss').click()
+    await settle()
+    expect(calls('list_builds').at(-1)![1]).toMatchObject({ tags: ['boss'] })
+    expect(calls('build_facets').at(-1)![1]).toMatchObject({ tags: ['boss'] })
+    expect(order()).toEqual(['M003', 'M002'])
+    // the header names the filter, so it's seen with the panel closed
+    expect(document.querySelector('.builds-head h2')?.textContent).toBe('All games · #Boss')
+    // the games follow the picked tag; the other tags follow it too
+    expect(gameRow('All games').querySelector('.n')?.textContent).toBe('2')
+    expect(tagRows()).toEqual([['#Boss', '2', 'true'], ['#farming', '1', 'false']])
+    tagRow('#farming').click()
+    await settle()
+    expect(calls('list_builds').at(-1)![1]).toMatchObject({ tags: ['boss', 'farming'] })
+    expect(order()).toEqual(['M003'])
+    expect(document.querySelector('.builds-head h2')?.textContent).toBe('All games · #Boss #farming')
+    // Clear unpicks them all
+    panel()!.querySelector<HTMLButtonElement>('.tag-filter .clear')!.click()
+    await settle()
+    expect(order()).toEqual(['M003', 'M002', 'M001'])
+    expect(panel()!.querySelector('.tag-filter .clear')).toBeNull()
+    // a game: the tags are counted among its builds
+    gameRow('Warframe').click()
+    await settle()
+    expect(calls('build_facets').at(-1)![1]).toMatchObject({ game: 'G2' })
+    expect(tagRows()).toEqual([['#Boss', '1', 'false']])
+    tagRow('#Boss').click()
+    await settle()
+    expect(order()).toEqual(['M002'])
+    expect(document.querySelector('.builds-head h2')?.textContent).toBe('Warframe · #Boss')
+  })
+
+  it('shows the top 12, then "Show all (N)"; a picked tag past them keeps its row', async () => {
+    const many = Array.from({ length: 15 }, (_, i) => ({ key: `t${String(i).padStart(2, '0')}`, name: `t${String(i).padStart(2, '0')}`, count: 20 - i }))
+    invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'list_builds') return []
+      if (cmd === 'build_facets') return { total: 0, games: [], tags: many }
+      return undefined
+    })
+    await show()
+    expect(tagRows()).toHaveLength(12)
+    const more = panel()!.querySelector<HTMLButtonElement>('.tag-filter .more')!
+    expect(more.textContent).toBe('Show all (15)')
+    more.click()
+    flushSync()
+    expect(tagRows()).toHaveLength(15)
+    tagRow('#t14').click()
+    await settle()
+    panel()!.querySelector<HTMLButtonElement>('.tag-filter .more')!.click() // Show fewer
+    flushSync()
+    expect(tagRows().map((r) => r[0])).toContain('#t14')
+    expect(tagRows()).toHaveLength(13)
+  })
+
+  it('a server older than tags (no `tags` in its counts) shows no Tags section', async () => {
+    invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'list_builds') return live
+      if (cmd === 'build_facets') return { total: 3, games: [] }
+      return undefined
+    })
+    await show()
+    expect(panel()!.querySelector('.tag-filter')).toBeNull()
+  })
+
+  it('cards and rows show the tags as muted #text on one line, cut rather than spilling', async () => {
+    await show()
+    const card = document.querySelector<HTMLElement>('[data-build-id="M003"]')!
+    expect(card.querySelector('.build-tags')?.textContent).toBe('#Boss  #farming')
+    expect(card.querySelector('.build-tags button')).toBeNull()
+    const css = readFileSync(resolve(__dirname, 'BuildTags.svelte'), 'utf8').split('<style>')[1]
+    const rule = css.match(/\.build-tags \{([^}]*)\}/)![1]
+    for (const r of [/overflow: hidden/, /text-overflow: ellipsis/, /min-width: 0/, /white-space: pre/]) expect(rule).toMatch(r)
+    // no pill: no background or border
+    expect(rule).not.toMatch(/background|border/)
+  })
+
+  it('a tag clicked on a build page shows the browse view filtered by it', async () => {
+    await show()
+    document.querySelector<HTMLButtonElement>('[data-build-id="M001"] button.open')!.click()
+    await settle()
+    const link = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="build-page"] .tag-link')]
+    expect(link.map((b) => b.textContent)).toEqual(['#farming'])
+    link[0].click()
+    await settle()
+    expect(document.querySelector('[data-testid="build-page"]')).toBeNull()
+    expect(calls('list_builds').at(-1)![1]).toMatchObject({ tags: ['farming'] })
+    expect(order()).toEqual(['M003', 'M001'])
+  })
+})

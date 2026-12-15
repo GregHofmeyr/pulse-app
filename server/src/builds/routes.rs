@@ -10,8 +10,8 @@ use pulse_protocol::rest::{BuildCoverEdit, BuildGameEdit, BuildSort, UpdateBuild
 use serde::Deserialize;
 
 use super::{
-    MAX_SCREENSHOTS, PAGE, UNTITLED, clean_link, clean_notes, clean_title, game_name, link_title,
-    render_content,
+    MAX_SCREENSHOTS, PAGE, UNTITLED, clean_link, clean_notes, clean_tags, clean_title, game_name,
+    link_title, render_content, snap_tags, write_tags,
 };
 use crate::AppState;
 use crate::access::channel_for;
@@ -127,6 +127,7 @@ async fn create(
     let link = req.link_url.as_deref().map(clean_link).transpose()?;
     let notes = clean_notes(req.notes.as_deref())?;
     let game = checked_game(&s, &ch, req.game_id).await?;
+    let tags = clean_tags(&req.tags)?;
     let cover = cover_at(&req.attachments, req.cover)?;
     let mut shots = claim_shots(&s, me, channel, &req.attachments).await?;
     let (title, title_auto) = match (typed, &link) {
@@ -135,13 +136,8 @@ async fn create(
         (None, None) if !shots.is_empty() => (UNTITLED.to_string(), true),
         (None, None) => return Err(bad("A build needs a title, a link or a screenshot.")),
     };
-    let quick_drop = game.is_none() && notes.is_none();
-    let content = render_content(
-        &title,
-        game_name(&s.db, game).await?.as_deref(),
-        None,
-        notes.as_deref(),
-    );
+    let quick_drop = game.is_none() && notes.is_none() && tags.is_empty();
+    let game_name = game_name(&s.db, game).await?;
 
     let id = MessageId::new();
     // As in a send: publishes (and the absolute unread counts) go out in commit order.
@@ -155,6 +151,8 @@ async fn create(
     }
     // a member still: one who left since the read above can't post
     crate::access::member_of_in(&mut tx, me, channel).await?;
+    let tags = snap_tags(&mut tx, &channel.to_string(), &id.to_string(), &tags).await?;
+    let content = render_content(&title, game_name.as_deref(), None, notes.as_deref(), &tags);
     sqlx::query(
         "INSERT INTO messages (id, channel_id, author_id, kind, content, created_at, nonce)
          VALUES (?, ?, ?, 'normal', ?, ?, ?)",
@@ -182,6 +180,7 @@ async fn create(
     .bind(cover.map(|a| a.to_string()))
     .execute(&mut *tx)
     .await?;
+    write_tags(&mut tx, &channel.to_string(), &id.to_string(), &tags).await?;
     crate::attachments::bind(&mut tx, me, id, &req.attachments, &mut shots).await?;
     let moved = crate::reads::advance(&mut tx, me, channel, id).await?;
     tx.commit().await?;
@@ -263,6 +262,8 @@ struct ListQuery {
     /// The order (#623); `before` pages on in it.
     #[serde(default)]
     sort: BuildSort,
+    /// Only builds carrying every one of these tags (#624): their keys, comma-joined.
+    tags: Option<String>,
     /// The sort key `before` had when its page was fetched (#786): its updated time, comment count or title. With it
     /// the next page follows on from that point even if the build was deleted or changed since; without it (clients
     /// before #786) the build's current key is looked up.
@@ -314,6 +315,41 @@ fn cursor_key(sort: BuildSort, k: &str) -> AppResult<CursorKey> {
 /// The search index's query for `q`'s words (`None`: no words, nothing to narrow by).
 pub(super) fn words(q: Option<&str>) -> Option<String> {
     crate::search::text::fts_query(&crate::search::text::terms(q?))
+}
+
+/// The most tags one filter names (more can't all be on a build anyway).
+const FILTER_TAGS: usize = 50;
+
+/// A `tags` filter's keys (#624): comma-separated, each normalised, blanks and repeats dropped.
+pub(super) fn tag_keys(raw: Option<&str>) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for k in raw
+        .unwrap_or_default()
+        .split(',')
+        .map(crate::quotes::name_key)
+    {
+        if !k.is_empty() && !out.contains(&k) && out.len() < FILTER_TAGS {
+            out.push(k);
+        }
+    }
+    out
+}
+
+/// Narrows `qb` (over `builds b`) to builds of `channel` carrying every tag in `keys` (none: no change).
+pub(super) fn push_tags(qb: &mut sqlx::QueryBuilder<sqlx::Sqlite>, channel: &str, keys: &[String]) {
+    if keys.is_empty() {
+        return;
+    }
+    qb.push(" AND b.message_id IN (SELECT t.message_id FROM build_tags t WHERE t.channel_id = ")
+        .push_bind(channel.to_string())
+        .push(" AND t.key IN (");
+    let mut list = qb.separated(", ");
+    for k in keys {
+        list.push_bind(k.clone());
+    }
+    qb.push(") GROUP BY t.message_id HAVING COUNT(*) = ")
+        .push_bind(keys.len() as i64)
+        .push(")");
 }
 
 /// Narrows `qb` (over `builds b`) to builds whose message matches `fts` in the search index.
@@ -406,6 +442,7 @@ async fn list(
     if let Some(game) = q.game {
         qb.push(" AND b.game_id = ").push_bind(game.to_string());
     }
+    push_tags(&mut qb, &id.to_string(), &tag_keys(q.tags.as_deref()));
     if let Some(fts) = words(q.q.as_deref()) {
         push_match(&mut qb, fts, Some(id.to_string()));
     }
@@ -451,6 +488,9 @@ async fn edit(
     let title = clean_title(Some(&req.title))?.ok_or_else(|| bad("A build needs a title."))?;
     let link = req.link_url.as_deref().map(clean_link).transpose()?;
     let notes = clean_notes(req.notes.as_deref())?;
+    // `None` (an older client): keep the tags it has
+    let tags = req.tags.as_deref().map(clean_tags).transpose()?;
+
     // `None`: leave the game (and whether it was guessed) as it is
     let game = match req.game {
         Some(BuildGameEdit::Unchanged) => None,
@@ -482,7 +522,10 @@ async fn edit(
     let old_link = build.link.as_ref().map(|l| l.url.as_str());
     let link_changed = link.as_deref() != old_link;
     // still a quick drop only if it was one (read in the write: it never comes back); a game left as it is ends none
-    let still_quick = game.is_none_or(|g| g.is_none()) && notes.is_none() && !req.mark_sorted;
+    let still_quick = game.is_none_or(|g| g.is_none())
+        && notes.is_none()
+        && tags.as_ref().is_none_or(Vec::is_empty)
+        && !req.mark_sorted;
 
     let _order = s.hub.in_order().await;
     let mut tx = begin_write(&s.db).await?;
@@ -517,6 +560,14 @@ async fn edit(
     if changed == 0 {
         return Err(AppError::NotFound);
     }
+    let tags = match tags {
+        Some(t) => {
+            let t = snap_tags(&mut tx, &ch.id.to_string(), &id.to_string(), &t).await?;
+            write_tags(&mut tx, &ch.id.to_string(), &id.to_string(), &t).await?;
+            t
+        }
+        None => super::stored_tags(&mut *tx, &id.to_string()).await?,
+    };
     // The search text from the row as it now stands: a link title fetched while this edit was on its way is kept.
     let (link_title, game_name): (Option<String>, Option<String>) = sqlx::query_as(
         "SELECT b.link_title, g.name FROM builds b LEFT JOIN games g ON g.id = b.game_id
@@ -530,6 +581,7 @@ async fn edit(
         game_name.as_deref(),
         link_title.as_deref(),
         notes.as_deref(),
+        &tags,
     );
     sqlx::query("UPDATE messages SET content = ? WHERE id = ?")
         .bind(&content)
@@ -578,12 +630,14 @@ struct SearchQuery {
     q: Option<String>,
     /// A game's normalised name (`games.name_key`): one name across servers.
     game: Option<String>,
+    /// A tag's key (#624): builds carrying it, in any channel.
+    tag: Option<String>,
     limit: Option<u32>,
 }
 
-/// `GET /builds/search`: builds in every builds channel the caller can read whose title, game, link title or notes
-/// have the words, of one game (by name, across servers) when asked: current ones first, then archived ones, each
-/// newest first. Neither words nor a game: nothing.
+/// `GET /builds/search`: builds in every builds channel the caller can read whose title, game, link title, notes or
+/// tags have the words, of one game (by name, across servers) and carrying one tag (by key, #624) when asked: current ones first, then archived ones, each
+/// newest first. No words, game or tag: nothing.
 async fn search(
     State(s): State<AppState>,
     AuthUser(me): AuthUser,
@@ -598,7 +652,12 @@ async fn search(
         .as_deref()
         .map(crate::quotes::name_key)
         .filter(|g| !g.is_empty());
-    if fts.is_none() && game.is_none() {
+    let tag = q
+        .tag
+        .as_deref()
+        .map(crate::quotes::name_key)
+        .filter(|t| !t.is_empty());
+    if fts.is_none() && game.is_none() && tag.is_none() {
         return Ok(Json(vec![]));
     }
     let limit = q.limit.unwrap_or(SEARCH_MAX).clamp(1, SEARCH_MAX);
@@ -619,6 +678,11 @@ async fn search(
     if let Some(game) = game {
         qb.push(" AND b.game_id IN (SELECT id FROM games WHERE name_key = ")
             .push_bind(game)
+            .push(")");
+    }
+    if let Some(tag) = tag {
+        qb.push(" AND b.message_id IN (SELECT t.message_id FROM build_tags t WHERE t.key = ")
+            .push_bind(tag)
             .push(")");
     }
     if let Some(fts) = fts {

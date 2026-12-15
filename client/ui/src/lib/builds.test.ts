@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildFeedKey, buildCursor, compareBuilds, feedCursor, buildThumb, refreshedBuild, searchRefreshed, unsureBuilds, isArchived, isQuickDrop, loadBuildPage, matchesBuildFilter, openBuildFeed, buildFeedFailed, setBuildFacets, buildFacetsOf, dropSearchFacets } from './builds'
+import { buildFeedKey, buildCursor, compareBuilds, feedCursor, buildThumb, refreshedBuild, searchRefreshed, unsureBuilds, isArchived, isQuickDrop, loadBuildPage, matchesBuildFilter, openBuildFeed, buildFeedFailed, setBuildFacets, buildFacetsOf, dropSearchFacets, buildFilter, channelTags, tagProblem } from './builds'
 import { applyEvent, applyReady, emptyState, type AppState } from './state'
 import type { Message } from './protocol/Message'
 import type { Build } from './protocol/Build'
@@ -398,5 +398,64 @@ describe('a channel kind this client does not know', () => {
     expect(s.channels['X1']).toBeDefined()
     s = applyEvent(s, { t: 'ChannelUpdated', d: { channel: later } } as never, 0)
     expect(s.channels['X1']).toBeUndefined()
+  })
+})
+
+describe('tags (#624)', () => {
+  it('a feed with tags holds only builds carrying every one, by key', () => {
+    const m = build('M1', { tags: ['Boss', 'end game'] })
+    expect(matchesBuildFilter(m, { tags: ['boss'] })).toBe(true)
+    expect(matchesBuildFilter(m, { tags: ['boss', 'END  game'] })).toBe(true)
+    expect(matchesBuildFilter(m, { tags: ['boss', 'pvp'] })).toBe(false)
+    expect(matchesBuildFilter(build('M2'), { tags: ['boss'] })).toBe(false)
+    expect(matchesBuildFilter(build('M2'), { tags: [] })).toBe(true)
+  })
+
+  it('the feed key differs by tags, not by their order or spelling', () => {
+    expect(buildFeedKey('B1', { tags: ['boss'] })).not.toBe(buildFeedKey('B1', {}))
+    expect(buildFeedKey('B1', { tags: ['Boss', 'pvp'] })).toBe(buildFeedKey('B1', { tags: ['pvp', 'boss'] }))
+    expect(buildFeedKey('B1', { tags: [] })).toBe(buildFeedKey('B1', {}))
+    expect(buildFilter({ tags: ['PvP', 'boss', 'pvp'] })).toEqual({ tags: ['boss', 'pvp'] })
+  })
+
+  it('a new build with the tags joins the tagged feed; an edit dropping one leaves it', () => {
+    let s = openBuildFeed(emptyState(), 'B1', { tags: ['boss'] })
+    const key = buildFeedKey('B1', { tags: ['boss'] })
+    s = loadBuildPage(s, key, [])
+    s = applyEvent(s, created(build('M1', { tags: ['boss'] })), 0)
+    s = applyEvent(s, created(build('M2', { tags: ['pvp'] })), 0)
+    expect(ids(s, key)).toEqual(['M1'])
+    s = applyEvent(s, updated(build('M1', { tags: [] })), 0)
+    expect(ids(s, key)).toEqual([])
+  })
+
+  it('a tag is checked as the server does', () => {
+    expect(tagProblem('boss')).toBeNull()
+    expect(tagProblem("  o'neil  lv.2 c++ ")).toBeNull()
+    expect(tagProblem('é'.repeat(24))).toBeNull()
+    expect(tagProblem(' ')).toBe("A tag can't be blank.")
+    expect(tagProblem('x'.repeat(25))).toBe('Tags can be up to 24 characters.')
+    expect(tagProblem('#boss')).toMatch(/only/)
+    expect(tagProblem('a,b')).toMatch(/only/)
+  })
+
+  it("counts are kept per game and tags in view, and a narrowed view's are thrown away", () => {
+    const f = (n: number) => ({ total: n, games: [], tags: [{ key: 'boss', name: 'Boss', count: n }] })
+    let s = setBuildFacets(emptyState(), 'B1', false, f(3))
+    s = setBuildFacets(s, 'B1', false, f(1), '', { game: 'G1', tags: ['Boss'] })
+    expect(buildFacetsOf(s, 'B1', false)?.total).toBe(3)
+    expect(buildFacetsOf(s, 'B1', false, '', { game: 'G1', tags: ['boss'] })?.total).toBe(1)
+    expect(buildFacetsOf(s, 'B1', false, '', { game: 'G1' })).toBeUndefined()
+    s = dropSearchFacets(s, 'B1', false, '', { game: 'G1', tags: ['boss'] })
+    expect(buildFacetsOf(s, 'B1', false, '', { game: 'G1', tags: ['boss'] })).toBeUndefined()
+    // the plain counts are never dropped this way
+    expect(dropSearchFacets(s, 'B1', false, '')).toBe(s)
+    expect(channelTags(s, 'B1')).toEqual([{ key: 'boss', name: 'Boss', count: 3 }])
+  })
+
+  it("a server older than tags sends no tag counts: the channel's tags are unknown", () => {
+    const s = setBuildFacets(emptyState(), 'B1', false, { total: 3, games: [] })
+    expect(channelTags(s, 'B1')).toBeUndefined()
+    expect(channelTags(emptyState(), 'B1')).toBeUndefined()
   })
 })

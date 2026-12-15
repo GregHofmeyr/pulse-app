@@ -47,7 +47,7 @@
     everywhere?: { search: (query: string) => Promise<SearchHit[]>; open: (hit: SearchHit) => void } | null
     /** Build search across your servers (#619), or null: `search` asks the search route (text, a game's key), `open`
      *  shows a build's page. */
-    builds?: { search: (q: string, game: string | null) => Promise<Message[]>; open: (m: Message) => void } | null
+    builds?: { search: (q: string, game: string | null, tag?: string) => Promise<Message[]>; open: (m: Message) => void } | null
     /** `recent:` (#835), or null: `inbox` fetches your inbox's newest page (mentions and replies, read or not),
      *  `openItem` opens one of its items (and reads it, as the inbox does), `open` any other recent message. */
     recent?: { inbox: () => Promise<InboxItem[]>; openItem: (item: InboxItem) => void; open: (hit: SearchHit) => void } | null
@@ -79,8 +79,9 @@
   let foundBuilds = $state.raw<MessageResults<Message>>(NO_MESSAGES)
   const buildSearcher = messageSearcher<Message>({
     search: (key) => {
-      const { q, game } = JSON.parse(key) as { q: string; game: string | null }
-      return builds ? builds.search(q, game).then(sortBuildHits) : Promise.resolve([])
+      const { q, game, tag } = JSON.parse(key) as { q: string; game: string | null; tag?: string }
+      if (!builds) return Promise.resolve([])
+      return (tag ? builds.search(q, game, tag) : builds.search(q, game)).then(sortBuildHits)
     },
     onChange: (r) => (foundBuilds = r),
     limit: BUILDS_SHOWN,

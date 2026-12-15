@@ -805,7 +805,7 @@
   })
   /** Its Builds section (#619): builds across your servers; one opens on its page, in its channel. */
   const quickBuilds = {
-    search: (q: string, game: string | null) => api.searchBuilds(q, game ?? undefined),
+    search: (q: string, game: string | null, tag?: string) => api.searchBuilds(q, game ?? undefined, tag),
     open: (m: Message) => void openMessage(m),
   }
   /** Its "Messages everywhere" section (#331): every server you're in, your DMs, groups and notes, less `quickScope`. */

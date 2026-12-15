@@ -20,7 +20,7 @@
   import BuildRow from './BuildRow.svelte'
   import BuildsHeader from './BuildsHeader.svelte'
   import BuildsPanel from './BuildsPanel.svelte'
-  import { buildFacetsOf, buildFeedFailed, dropBuildFeed, dropSearchFacets, buildFeedKey, feedCursor, buildFilter, loadBuildPage, openBuildFeed, refreshedBuild, searchRefreshed, setBuildFacets, settleBuild, unsureBuilds, type BuildFeed, type BuildFilter } from '../lib/builds'
+  import { buildFacetsOf, tagKey, type FacetsView, buildFeedFailed, dropBuildFeed, dropSearchFacets, buildFeedKey, feedCursor, buildFilter, loadBuildPage, openBuildFeed, refreshedBuild, searchRefreshed, setBuildFacets, settleBuild, unsureBuilds, type BuildFeed, type BuildFilter } from '../lib/builds'
   import { barActions as shownActions, bulkPartial, bulkPlan, bulkSummary, runChunks, rangeSelected, toggleSelected, type BulkAction, type BuildMenuItem, type SelectBarAction } from '../lib/buildSelect'
   import { buildRights, isFavourite, refetchedFeed } from '../lib/builds'
   import { menuPoint } from '../lib/participantMenu'
@@ -39,11 +39,13 @@
   let { channelId, serverId }: { channelId: string; serverId: string } = $props()
 
   let game = $state<string | undefined>(undefined)
+  /** The tags picked in the panel (#624), as keys: every one narrows the view (AND). */
+  let tags = $state<string[]>([])
   let archived = $state(false)
   let q = $state('')
   // the order (#623), remembered per channel on this device as the view is
   let sort = $state<BuildSort>(untrack(() => sortOf(channelId)))
-  const filter = $derived<BuildFilter>(buildFilter({ game, archived, q, sort }))
+  const filter = $derived<BuildFilter>(buildFilter({ game, tags, archived, q, sort }))
   const key = $derived(buildFeedKey(channelId, filter))
   const feed = $derived(app.state.buildFeeds[key])
   const items = $derived(feed?.items ?? [])
@@ -56,12 +58,20 @@
   const nameOf = $derived(nameOfIn(() => app.state, serverId))
 
   const games = $derived(app.state.games[serverId] ?? [])
-  const title = $derived(game ? (games.find((g) => g.id === game)?.name ?? 'Game') : 'All games')
-  const stored = $derived(buildFacetsOf(app.state, channelId, archived, filter.q))
+  const gameTitle = $derived(game ? (games.find((g) => g.id === game)?.name ?? 'Game') : 'All games')
+  /** The counts' view besides Show archived and the words: the game and tags picked (#624). */
+  // (through its text, so it only changes when they do: a new sort or a search keeps the same one)
+  const facetsViewKey = $derived(JSON.stringify({ game: filter.game, tags: filter.tags }))
+  const facetsView = $derived<FacetsView>(JSON.parse(facetsViewKey))
+  const stored = $derived(buildFacetsOf(app.state, channelId, archived, filter.q, facetsView))
   /** The counts last fetched here, with and without archived builds (under whatever search was in view then): shown
    * while fresh ones are fetched, so the numbers never flash blank. */
   let held = $state<{ live?: BuildFacets; all?: BuildFacets }>({})
   const facets = $derived(stored ?? (archived ? held.all : held.live))
+  // the tags picked, by name as the counts spell them (a key until they're loaded), shown in the header so the filter
+  // is visible with the panel closed
+  const tagNames = $derived((filter.tags ?? []).map((k) => facets?.tags?.find((t) => t.key === k)?.name ?? k))
+  const title = $derived(tagNames.length ? `${gameTitle} · ${tagNames.map((t) => `#${t}`).join(' ')}` : gameTitle)
   const count = $derived(
     filter.q ? (feed?.start ? items.length : null) : facets ? (game ? (facets.games.find((g) => g.game_id === game)?.count ?? 0) : facets.total) : null,
   )
@@ -91,14 +101,14 @@
   /** Bumped by a build event so the counts are asked for again (also when they were already being fetched). */
   let facetsTick = $state(0)
   let facetsSoon = false
-  async function loadFacets(withArchived: boolean, words: string) {
+  async function loadFacets(withArchived: boolean, words: string, v: FacetsView) {
     const seq = ++facetsSeq
     try {
-      const f = await api.buildFacets(channelId, withArchived, words || undefined)
+      const f = await api.buildFacets(channelId, withArchived, words || undefined, v.game, v.tags)
       if (seq !== facetsSeq || !f) return
       facetsFailed = false
       held = withArchived ? { ...held, all: f } : { ...held, live: f }
-      app.state = setBuildFacets(app.state, channelId, withArchived, f, words)
+      app.state = setBuildFacets(app.state, channelId, withArchived, f, words, v)
     } catch {
       if (seq === facetsSeq) facetsFailed = true // the counts stay as they were
     }
@@ -108,19 +118,21 @@
     if (stored || facetsFailed) return
     const a = archived
     const words = filter.q ?? ''
+    const v = facetsView
     const soon = facetsSoon
     facetsSoon = false
-    if (!soon) return untrack(() => void loadFacets(a, words))
-    const t = setTimeout(() => void loadFacets(a, words), FACETS_DEBOUNCE_MS)
+    if (!soon) return untrack(() => void loadFacets(a, words, v))
+    const t = setTimeout(() => void loadFacets(a, words, v), FACETS_DEBOUNCE_MS)
     return () => clearTimeout(t)
   })
-  // a search's counts are thrown away once its words (or Show archived) change, as its feed is: one set per query
-  // would pile up
+  // a search's (or a picked game's or tags', #624) counts are thrown away once the view changes, as a search's feed
+  // is: one set per view would pile up
   $effect(() => {
     const a = archived
-    const words = filter.q
-    if (!words) return
-    return () => untrack(() => (app.state = dropSearchFacets(app.state, channelId, a, words)))
+    const words = filter.q ?? ''
+    const v = facetsView
+    if (!words && !v.game && !v.tags) return
+    return () => untrack(() => (app.state = dropSearchFacets(app.state, channelId, a, words, v)))
   })
   function pickArchived(on: boolean) {
     archived = on
@@ -129,6 +141,19 @@
   function pickQ(v: string) {
     q = v
     facetsFailed = false
+  }
+  function pickGame(g: string | undefined) {
+    game = g
+    facetsFailed = false
+  }
+  function pickTags(keys: string[]) {
+    tags = keys
+    facetsFailed = false
+  }
+  /** A tag clicked on a build's page (#624): the browse view, filtered by it alone. */
+  function showTag(name: string) {
+    pickTags([tagKey(name)])
+    void closePage()
   }
   $effect(() =>
     onAppReady(() => {
@@ -292,7 +317,7 @@
   $effect(() => {
     const newest = items[0]?.id
     const read = app.state.reads[channelId]?.last_read_message_id ?? null
-    const whole = !filter.game && !filter.q && !filter.sort
+    const whole = !filter.game && !filter.tags && !filter.q && !filter.sort
     if (!newest || !newestOnScreen || !windowFocus.focused || !whole || (read !== null && newest <= read)) return
     if (!untrack(() => tracksUnread(app.state, channelId))) return
     const t = setTimeout(() => void api.markRead(channelId, newest).catch(() => {}), 300)
@@ -543,7 +568,7 @@
   const notYours = $derived(selected.filter((m) => { const r = buildRights(app.state, serverId, m); return !r.archive && !r.delete }).length)
 
   const empty = $derived(!!feed?.start && items.length === 0)
-  const filtered = $derived(!!filter.game || !!filter.q)
+  const filtered = $derived(!!filter.game || !!filter.tags || !!filter.q)
 </script>
 
 {#snippet list(ms: Message[])}
@@ -560,7 +585,7 @@
 
 <div class="chan" data-testid="builds-channel">
   {#if openNow}
-    <BuildPage message={openNow} {serverId} onBack={() => void closePage()} />
+    <BuildPage message={openNow} {serverId} onBack={() => void closePage()} onTag={showTag} />
   {:else}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="browse" tabindex="-1" onpaste={browsePaste} onkeydown={browseKey}>
@@ -598,7 +623,7 @@
           {/if}
         </div>
         {#if panel}
-          <BuildsPanel {channelId} {serverId} id="builds-panel-{channelId}" {facets} {game} onGame={(g) => (game = g)} {archived} onArchived={pickArchived} {sort} onSort={pickSort} />
+          <BuildsPanel {channelId} {serverId} id="builds-panel-{channelId}" {facets} {game} onGame={pickGame} tags={filter.tags ?? []} onTags={pickTags} {archived} onArchived={pickArchived} {sort} onSort={pickSort} />
         {/if}
       </div>
     </div>

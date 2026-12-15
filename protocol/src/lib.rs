@@ -170,6 +170,7 @@ pub fn export_all(dir: &Path) -> Result<(), ExportError> {
     rest::FavouriteBuildsRequest::export_all(&cfg)?;
     rest::BuildBrief::export_all(&cfg)?;
     rest::BuildFacets::export_all(&cfg)?;
+    rest::TagCount::export_all(&cfg)?;
     rest::BuildSort::export_all(&cfg)?;
     rest::NameStyle::export_all(&cfg)?;
     rest::CardProfile::export_all(&cfg)?;
@@ -308,6 +309,9 @@ pub fn limits_ts() -> String {
                 ("NOTES_CHARS", u::NOTES_CHARS.to_string()),
                 ("MAX_SCREENSHOTS", u::MAX_SCREENSHOTS.to_string()),
                 ("LINK_CHARS", u::LINK_CHARS.to_string()),
+                ("MAX_TAGS", u::MAX_TAGS.to_string()),
+                ("TAG_CHARS", u::TAG_CHARS.to_string()),
+                ("CHANNEL_TAGS", u::CHANNEL_TAGS.to_string()),
             ],
         ),
         (

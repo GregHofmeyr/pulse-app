@@ -11,6 +11,9 @@ export const build_limits = {
   NOTES_CHARS: 4000,
   MAX_SCREENSHOTS: 10,
   LINK_CHARS: 2048,
+  MAX_TAGS: 8,
+  TAG_CHARS: 24,
+  CHANNEL_TAGS: 200,
 } as const
 
 export const dm_layout_limits = {

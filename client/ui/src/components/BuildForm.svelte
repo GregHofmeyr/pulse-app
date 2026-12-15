@@ -4,14 +4,17 @@
   // reorder; × to remove; at most 10) and Notes. An image pasted anywhere on the form, even while typing in Notes, goes
   // to Screenshots; pasted text stays text. "Mark as sorted" ends a quick drop that has no game or notes. A screenshot's
   // image button makes it the build's thumbnail (#644); pressed again (or the screenshot removed), the default is back:
-  // its YouTube video's thumbnail, else its first screenshot.
+  // its YouTube video's thumbnail, else its first screenshot. Tags (#624) under Game: tokens with the channel's tags
+  // suggested (hidden on a server older than tags).
   import { tick, untrack } from 'svelte'
+  import BuildTagInput from './BuildTagInput.svelte'
   import GamePicker from './GamePicker.svelte'
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import { attachmentLink } from '../lib/attachmentLinks'
   import { modal } from '../lib/actions'
-  import { BUILD_LIMITS, buildShots } from '../lib/builds'
+  import { BUILD_LIMITS, buildShots, channelTags } from '../lib/builds'
+  import { app } from '../lib/store.svelte'
   import type { QuickPrefill } from '../lib/buildPaste'
   import { api, errorText, type StagedFile } from '../lib/tauri'
   import type { Attachment } from '../lib/protocol/Attachment'
@@ -45,6 +48,13 @@
   let guessed = $state(!!b?.game_guessed && !!b?.game_id)
   let link = $state(b?.link?.url ?? start?.link ?? '')
   let notes = $state(b?.notes ?? '')
+  let tags = $state<string[]>([...(b?.tags ?? [])])
+  let tagText = $state('')
+  let tagInput: BuildTagInput | undefined = $state()
+  // the channel's tags, for suggestions; none held means a server older than tags (#624): no Tags field, and an edit
+  // sends none, so the build keeps any it has
+  const suggestions = $derived(channelTags(app.state, channelId))
+  const showTags = $derived(!!suggestions || tags.length > 0)
   let sorted = $state(false)
   let shots = $state<Shot[]>([
     ...(editing ? buildShots(editing).map((a): Shot => ({ key: `id:${a.id}`, kind: 'kept', attachment: a, url: null })) : []),
@@ -171,9 +181,11 @@
 
   async function save() {
     if (!canSave) return
+    // a tag typed but not yet a token goes too, unless it's not a tag (it says why, and nothing is saved)
+    if (showTags && tagText.trim() && tagInput && !tagInput.commit()) return
     busy = true
     error = ''
-    const fields = { title: title.trim(), game_id: game, link_url: link.trim() || null, notes: notes.trim() || null, attachments: [] as string[] }
+    const fields = { title: title.trim(), game_id: game, link_url: link.trim() || null, notes: notes.trim() || null, attachments: [] as string[], ...(showTags ? { tags: [...tags] } : {}) }
     try {
       const m = editing
         ? await api.updateBuild(editing.id, channelId, { ...fields, game: gameEdit(), mark_sorted: offerSorted && sorted, cover: coverAt >= 0 ? { shot: coverAt } : 'default' }, shots.map((s) => s.key))
@@ -220,6 +232,12 @@
           <button type="button" class="btn btn-quiet keep" onclick={() => (guessed = false)}>Keep</button></p>
       {/if}
     </div>
+    {#if showTags}
+      <div class="field">
+        <span class="label settings-label">Tags <span class="counter">{tags.length}/{BUILD_LIMITS.maxTags}</span></span>
+        <BuildTagInput bind:this={tagInput} bind:tags bind:pending={tagText} suggestions={suggestions ?? []} disabled={busy} />
+      </div>
+    {/if}
     <label class="field">
       <span class="label settings-label">Build link</span>
       <input class="input" type="url" aria-label="Build link" placeholder="A video or a build planner (optional)" maxlength={BUILD_LIMITS.linkChars} bind:value={link} disabled={busy} />

@@ -140,6 +140,7 @@ pub async fn fill(
         game_name.as_deref(),
         got.title.as_deref(),
         notes.as_deref(),
+        &super::stored_tags(&mut *tx, &message_id.to_string()).await?,
     );
     sqlx::query("UPDATE messages SET content = ? WHERE id = ?")
         .bind(&content)

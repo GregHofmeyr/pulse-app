@@ -3290,6 +3290,12 @@ pub mod build_limits {
     pub const MAX_SCREENSHOTS: usize = 10;
     /// Characters in the link (`http` or `https` only).
     pub const LINK_CHARS: usize = 2048;
+    /// Tags on one build (#624).
+    pub const MAX_TAGS: usize = 8;
+    /// Characters in a tag, after trimming (at least 1): letters, digits, spaces, `-`, `+`, `'` and `.`.
+    pub const TAG_CHARS: usize = 24;
+    /// Different tags in one builds channel.
+    pub const CHANNEL_TAGS: usize = 200;
 }
 
 /// A build (#616): one message of a builds channel. Its author and saved time are the message's; its screenshots are
@@ -3328,6 +3334,10 @@ pub struct Build {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub cover: Option<AttachmentId>,
+    /// Its tags (#624), as they show, in the author's order. Absent with none (and from older servers).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub tags: Vec<String>,
 }
 
 /// A build's link, with what the server fetched of its page (absent until it lands, or when it couldn't be fetched).
@@ -3361,6 +3371,10 @@ pub struct CreateBuildRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub cover: Option<u32>,
+    /// Its tags (#624), at most 8; a tag the channel already has is saved in the channel's spelling.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub tags: Vec<String>,
 }
 
 /// What a build edit does to its picture (#644).
@@ -3411,6 +3425,10 @@ pub struct UpdateBuildRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub cover: Option<BuildCoverEdit>,
+    /// Its tags in their new order (#624); empty clears them. Absent (an older client), it keeps the ones it has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tags: Option<Vec<String>>,
 }
 
 /// `PUT /builds/{message_id}/archived`: archive or restore one build.
@@ -3491,11 +3509,27 @@ pub enum BuildSort {
 }
 
 /// `GET /channels/{id}/builds/facets`: a builds channel's build counts per game (`total` counts those with no game
-/// too).
+/// too) and per tag (#624). Each side is counted with every other filter applied but its own: the games (and `total`)
+/// under the selected tags, the tags under the selected game and tags, so a number is what clicking it shows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct BuildFacets {
     pub total: u32,
     pub games: Vec<GameCount>,
+    /// The tags of the builds in view, most used first (then by key), at most 50; a selected tag always has a row
+    /// (count 0 when nothing has it). Absent from a server older than tags, which the app reads as "no tags here".
+    #[serde(default)]
+    #[ts(as = "Option<Vec<TagCount>>", optional)]
+    pub tags: Vec<TagCount>,
+}
+
+/// A tag of a builds channel (#624) and how many builds in view carry it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct TagCount {
+    /// The normalised form (lowercase, inner whitespace collapsed): what filters name.
+    pub key: String,
+    /// As it shows.
+    pub name: String,
+    pub count: u32,
 }
 
 /// How much clip storage a server uses.

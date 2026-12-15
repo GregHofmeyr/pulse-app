@@ -8,6 +8,8 @@ import type { EmbedThumb } from './protocol/EmbedThumb'
 import type { Event } from './protocol/Event'
 import type { Message } from './protocol/Message'
 import { build_limits } from './protocol/limits'
+import { nameKey } from './quotes'
+import type { TagCount } from './protocol/TagCount'
 
 /** The server's `build_limits` (generated into protocol/limits.ts, #415). The server counts code points; inputs capped
  *  with `maxlength` count UTF-16 units, so the client is only ever stricter. */
@@ -16,11 +18,27 @@ export const BUILD_LIMITS = {
   notesChars: build_limits.NOTES_CHARS,
   maxScreenshots: build_limits.MAX_SCREENSHOTS,
   linkChars: build_limits.LINK_CHARS,
+  maxTags: build_limits.MAX_TAGS,
+  tagChars: build_limits.TAG_CHARS,
 } as const
 
-/** Which builds of a channel a feed shows: one game (id), archived ones too, ones with these words, and/or only the ones
- *  you starred (the Favourites section's own feed, #617); and in which order (#623; unset: newest saved first). */
-export type BuildFilter = { game?: string; archived?: boolean; q?: string; favourite?: boolean; sort?: BuildSort }
+/** A tag's key (#624), as the server's `quotes::name_key`: inner whitespace collapsed, lowercase. What filters name. */
+export const tagKey = (name: string): string => nameKey(name)
+
+/** What's wrong with a tag as typed (null: nothing): 1 to 24 characters of letters, digits, spaces, `-`, `+`, `'` and
+ *  `.` (the server's rule; `,` and `#` never, as the input and the query string use them). */
+export function tagProblem(raw: string): string | null {
+  const t = raw.trim().split(/\s+/).join(' ')
+  if (!t) return "A tag can't be blank."
+  if ([...t].length > BUILD_LIMITS.tagChars) return `Tags can be up to ${BUILD_LIMITS.tagChars} characters.`
+  if (!/^[\p{L}\p{N} \-+'.]+$/u.test(t)) return "Tags can have letters, digits, spaces and - + ' . only."
+  return null
+}
+
+/** Which builds of a channel a feed shows: one game (id), ones carrying every one of these tags (#624, keys, sorted),
+ *  archived ones too, ones with these words, and/or only the ones you starred (the Favourites section's own feed,
+ *  #617); and in which order (#623; unset: newest saved first). */
+export type BuildFilter = { game?: string; tags?: string[]; archived?: boolean; q?: string; favourite?: boolean; sort?: BuildSort }
 
 /** The browse view's orders (#623), as the right panel lists them. */
 export const BUILD_SORTS: readonly { value: BuildSort; label: string }[] = [
@@ -92,20 +110,27 @@ export const BUILD_PAGE = 30
 export function buildFilter(f: BuildFilter): BuildFilter {
   const q = f.q?.trim()
   const sort = f.sort && f.sort !== 'newest' ? { sort: f.sort } : {}
-  return { ...(f.game ? { game: f.game } : {}), ...(f.archived ? { archived: true } : {}), ...(q ? { q } : {}), ...(f.favourite ? { favourite: true } : {}), ...sort }
+  const tags = tagKeys(f.tags)
+  return { ...(f.game ? { game: f.game } : {}), ...(tags.length ? { tags } : {}), ...(f.archived ? { archived: true } : {}), ...(q ? { q } : {}), ...(f.favourite ? { favourite: true } : {}), ...sort }
+}
+
+/** Tag keys as one filter holds them: normalised, once each, sorted. */
+export function tagKeys(tags: string[] | undefined): string[] {
+  return [...new Set((tags ?? []).map(tagKey).filter(Boolean))].sort()
 }
 
 /** The key of a channel's feed for a filter; every feed lookup goes through it. */
 export function buildFeedKey(channelId: string, f: BuildFilter): string {
   const n = buildFilter(f)
-  return JSON.stringify([channelId, n.game ?? '', n.archived ? 1 : 0, n.q ?? '', ...(n.favourite || n.sort ? [n.favourite ? 1 : 0] : []), ...(n.sort ? [n.sort] : [])])
+  return JSON.stringify([channelId, n.game ?? '', n.archived ? 1 : 0, n.q ?? '', ...(n.favourite || n.sort ? [n.favourite ? 1 : 0] : []), ...(n.sort ? [n.sort] : []), ...(n.tags ? [{ tags: n.tags }] : [])])
 }
 
-/** Whether a build belongs in a feed with this filter, by its game, archived state and your star (a feed with words is
- * fetched again rather than matched here). */
+/** Whether a build belongs in a feed with this filter, by its game, its tags, archived state and your star (a feed with
+ * words is fetched again rather than matched here). */
 export function matchesBuildFilter(m: Message, f: BuildFilter): boolean {
   if (!m.build) return false
-  return (!f.game || m.build.game_id === f.game) && (!!f.archived || !m.build.archived_at) && (!f.favourite || !!m.build.favourite)
+  const has = f.tags?.length ? new Set((m.build.tags ?? []).map(tagKey)) : null
+  return (!f.game || m.build.game_id === f.game) && (!has || f.tags!.every((k) => has.has(tagKey(k)))) && (!!f.archived || !m.build.archived_at) && (!f.favourite || !!m.build.favourite)
 }
 
 export const isQuickDrop = (m: Message): boolean => !!m.build?.quick_drop
@@ -177,27 +202,46 @@ export function dropBuildFeed(s: AppState, key: string): AppState {
   return { ...s, buildFeeds: rest }
 }
 
-/** The counts' key: the channel, Show archived, and a search's words (#664; trimmed, none for no search). */
-const facetsKey = (channelId: string, archived: boolean, q = '') => {
+/** The filter in view that the counts follow besides Show archived and the words (#624): the game (the tags are
+ *  counted among its builds) and the tags (everything is counted among builds carrying them). */
+export type FacetsView = { game?: string; tags?: string[] }
+
+/** The counts' key: the channel, Show archived, a search's words (#664; trimmed, none for no search), and the game and
+ *  tags in view (#624). */
+const facetsKey = (channelId: string, archived: boolean, q = '', v: FacetsView = {}) => {
   const words = q.trim()
-  return `${channelId}|${archived ? 1 : 0}${words ? `|${words}` : ''}`
+  const tags = tagKeys(v.tags)
+  return `${channelId}|${archived ? 1 : 0}${words ? `|${words}` : ''}${v.game ? `|g:${v.game}` : ''}${tags.length ? `|t:${JSON.stringify(tags)}` : ''}`
 }
 
-/** A channel's per-game counts as last fetched, with or without archived builds, and under a search's words. */
-export function buildFacetsOf(s: AppState, channelId: string, archived: boolean, q = ''): BuildFacets | undefined {
-  return s.buildFacets[facetsKey(channelId, archived, q)]
+/** A channel's per-game (and per-tag) counts as last fetched, with or without archived builds, under a search's words
+ *  and the game and tags in view. */
+export function buildFacetsOf(s: AppState, channelId: string, archived: boolean, q = '', v: FacetsView = {}): BuildFacets | undefined {
+  return s.buildFacets[facetsKey(channelId, archived, q, v)]
 }
 
-export function setBuildFacets(s: AppState, channelId: string, archived: boolean, f: BuildFacets, q = ''): AppState {
-  return { ...s, buildFacets: { ...s.buildFacets, [facetsKey(channelId, archived, q)]: f } }
+export function setBuildFacets(s: AppState, channelId: string, archived: boolean, f: BuildFacets, q = '', v: FacetsView = {}): AppState {
+  return { ...s, buildFacets: { ...s.buildFacets, [facetsKey(channelId, archived, q, v)]: f } }
 }
 
-/** One search's counts thrown away (its words changed: one set per query would pile up). */
-export function dropSearchFacets(s: AppState, channelId: string, archived: boolean, q: string): AppState {
-  const k = facetsKey(channelId, archived, q)
-  if (!q.trim() || !(k in s.buildFacets)) return s
+/** One narrowed view's counts thrown away (its words, game or tags changed: one set per view would pile up). The
+ *  channel's plain counts stay. */
+export function dropSearchFacets(s: AppState, channelId: string, archived: boolean, q: string, v: FacetsView = {}): AppState {
+  const k = facetsKey(channelId, archived, q, v)
+  if (k === facetsKey(channelId, archived) || !(k in s.buildFacets)) return s
   const { [k]: _gone, ...rest } = s.buildFacets
   return { ...s, buildFacets: rest }
+}
+
+/** A channel's tags (#624), most used first, from any counts held for it (the plain ones first: they count every
+ *  live build); `undefined` when none are held or the server is older than tags (it sends no `tags`), so the app
+ *  hides what tags need. */
+export function channelTags(s: AppState, channelId: string): TagCount[] | undefined {
+  const plain = s.buildFacets[facetsKey(channelId, false)] ?? s.buildFacets[facetsKey(channelId, true)]
+  if (plain) return plain.tags
+  const prefix = `${channelId}|`
+  for (const [k, f] of Object.entries(s.buildFacets)) if (k.startsWith(prefix) && f.tags) return f.tags
+  return undefined
 }
 
 /** `m` (a build as an event carries it, with no one's seen point or star) with yours from `old`, a copy of yours. */

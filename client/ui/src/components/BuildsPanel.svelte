@@ -1,7 +1,9 @@
 <script lang="ts">
   // A builds channel's right panel (#617): Games ("All games", then each game with a build here, with counts that
-  // follow Show archived and the search's words, #664; a click filters the view), Sort (#623), the Show archived
-  // checkbox, and Archive old builds. The panel and its Games are the shared GameFilterPanel (#663).
+  // follow Show archived, the search's words (#664) and the picked tags (#624); a click filters the view), Tags (#624: each tag in view with its count; several picked narrow the view
+  // together), Sort (#623), the Show archived checkbox, and Archive old builds. The panel and its Games are the shared
+  // GameFilterPanel (#663). A server older than tags sends no tag counts: the Tags section stays hidden.
+  import BuildTagFilter from './BuildTagFilter.svelte'
   import BulkArchive from './BulkArchive.svelte'
   import GameFilterPanel from './GameFilterPanel.svelte'
   import Select from './Select.svelte'
@@ -10,7 +12,7 @@
   import type { BuildFacets } from '../lib/protocol/BuildFacets'
   import type { BuildSort } from '../lib/protocol/BuildSort'
 
-  let { channelId, serverId, id, facets, game, onGame, archived, onArchived, sort = 'newest', onSort = () => {} }: {
+  let { channelId, serverId, id, facets, game, onGame, tags = [], onTags = () => {}, archived, onArchived, sort = 'newest', onSort = () => {} }: {
     channelId: string
     /** For the header toggle's `aria-controls`. */
     id?: string
@@ -18,6 +20,9 @@
     facets: BuildFacets | undefined
     game: string | undefined
     onGame: (id: string | undefined) => void
+    /** The picked tags' keys (#624). */
+    tags?: string[]
+    onTags?: (keys: string[]) => void
     archived: boolean
     onArchived: (on: boolean) => void
     sort?: BuildSort
@@ -28,6 +33,10 @@
 </script>
 
 <GameFilterPanel class="builds-panel" {id} {serverId} games={facets?.games} total={facets?.total} selected={game} onSelect={onGame}>
+  {#if facets?.tags}
+    <BuildTagFilter tags={facets.tags} selected={tags} onChange={onTags} />
+    <div class="sep" role="separator"></div>
+  {/if}
   <section class="sort">
     <h3 class="menu-label">Sort</h3>
     <Select size="sm" label="Sort builds" value={sort} options={[...BUILD_SORTS]} onchange={(v) => v && onSort(v as BuildSort)} />
