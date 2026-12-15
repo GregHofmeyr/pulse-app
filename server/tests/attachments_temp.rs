@@ -495,6 +495,72 @@ async fn the_storage_report_counts_each_kind() {
     assert!(!of("sounds").2 && !of("emoji").2);
 }
 
+/// The storage report's "by person" lines (#291): sent files kept and live temporary sends per person, the most kept
+/// first; unsent uploads and purged temporary files don't count, and someone with nothing sent isn't listed.
+#[tokio::test]
+async fn the_storage_report_lists_who_holds_the_most() {
+    let w = world().await;
+    let ch = w.text.id;
+    let path = format!("/channels/{ch}/attachments");
+    let small = async |t: &str, size: u64| {
+        post_json(
+            &w.app,
+            t,
+            &path,
+            json!({ "name": "a.txt", "size": size, "content_type": "text/plain" }),
+        )
+        .await
+    };
+    let (alex, sam) = (&w.alex.1, &w.sam.1);
+    let a1: AttachmentUpload = small(alex, 4 * MB).await.json().await.unwrap();
+    let a2: AttachmentUpload = small(alex, 6 * MB).await.json().await.unwrap();
+    small(alex, 30 * MB).await; // started, never sent
+    let s1: AttachmentUpload = small(sam, 20 * MB).await.json().await.unwrap();
+    let s_temp = start_ok(&w.app, sam, ch, BIG, 1).await;
+    let s_purged = start_ok(&w.app, sam, ch, BIG, 1).await;
+    let m = send(&w.app, alex, ch, "files").await;
+    for id in [a1.id, a2.id, s1.id, s_temp.id, s_purged.id] {
+        sqlx::query("UPDATE attachments SET message_id = ? WHERE id = ?")
+            .bind(m.id.to_string())
+            .bind(id.to_string())
+            .execute(&w.app.db)
+            .await
+            .unwrap();
+    }
+    sqlx::query("UPDATE attachments SET purged_at = ? WHERE id = ?")
+        .bind(pulse_server::db::now())
+        .bind(s_purged.id.to_string())
+        .execute(&w.app.db)
+        .await
+        .unwrap();
+
+    use pulse_server::attachments::storage::{Person, by_person, format_people};
+    let people = by_person(&w.app.db, 10).await.unwrap();
+    let mb = |n: u64| (n * MB) as i64;
+    assert_eq!(
+        people,
+        [
+            Person {
+                username: "sam".into(),
+                kept_count: 1,
+                kept_bytes: mb(20),
+                temp_count: 1,
+                temp_bytes: BIG as i64,
+            },
+            Person {
+                username: "alex".into(),
+                kept_count: 2,
+                kept_bytes: mb(10),
+                temp_count: 0,
+                temp_bytes: 0,
+            },
+        ]
+    );
+    assert_eq!(by_person(&w.app.db, 1).await.unwrap().len(), 1);
+    let out = format_people(&people);
+    assert!(out.lines().nth(1).unwrap().starts_with("sam "), "{out}");
+}
+
 #[tokio::test]
 async fn reading_parts_and_completing_share_the_upload_limit() {
     let mut cfg = test_config();

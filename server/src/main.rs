@@ -20,8 +20,8 @@ enum Cmd {
     /// PULSE_DB_URL)
     ClipStorage,
     /// Print what the bucket holds by kind (message files, temporary files, unsent uploads, clips)
-    /// and what's on disk (thumbnails, sounds, emoji, avatars, …), with the estimated monthly cost
-    /// (needs only PULSE_DB_URL)
+    /// and what's on disk (thumbnails, sounds, emoji, avatars, …), with the estimated monthly cost,
+    /// then the top people by sent files kept (#291) (needs only PULSE_DB_URL)
     Storage,
     /// Print who's on which app version: each person's version, last update check (and what it was told) and last
     /// seen (#534) (needs only PULSE_DB_URL; reads PULSE_UPDATES_DIR for the published version)
@@ -300,11 +300,11 @@ async fn storage() -> anyhow::Result<()> {
     let db = pulse_server::db::connect_read_only(&url)
         .await
         .map_err(|e| anyhow::anyhow!("couldn't open the database {url}: {e}"))?;
-    let usage = pulse_server::attachments::storage::usage(&db).await?;
-    println!(
-        "{}",
-        pulse_server::attachments::storage::format_report(&usage)
-    );
+    use pulse_server::attachments::storage;
+    let usage = storage::usage(&db).await?;
+    println!("{}", storage::format_report(&usage));
+    let people = storage::by_person(&db, storage::TOP_PEOPLE).await?;
+    println!("\n{}", storage::format_people(&people));
     Ok(())
 }
 

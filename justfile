@@ -216,7 +216,7 @@ smoke:
 clips-check:
     ssh {{prod}} 'cd /srv/pulse && docker compose exec -T pulse-server pulse-app-server clips-check'
 
-# what the bucket holds by kind (message files, temporary files, unsent uploads, clips) and on disk (thumbnails, sounds, emoji, avatars, …), with the cost (#57)
+# what the bucket holds by kind (message files, temporary files, unsent uploads, clips) and on disk (thumbnails, sounds, emoji, avatars, …), with the cost (#57), then the top ten people by sent files kept (#291)
 storage:
     ssh {{prod}} 'cd /srv/pulse && docker compose exec -T pulse-server pulse-app-server storage'
 

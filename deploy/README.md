@@ -478,7 +478,8 @@ Setup, once, in the Cloudflare dashboard and on the server:
 
 `just storage` shows what the bucket holds by kind (sent message files, sent temporary files, uploads not sent yet,
 clips) and what's on the server's disk (clip thumbnails, sounds, emoji, profile pictures and banners, quote pictures,
-link preview thumbnails, badge art), with R2's estimated monthly cost. `just clips-storage` shows how many clips each server holds,
+link preview thumbnails, badge art), with R2's estimated monthly cost, then the ten people holding the most sent files
+(kept files and live temporary sends, counts and size; #291: a report only, nothing is capped). `just clips-storage` shows how many clips each server holds,
 their size and the estimated monthly cost (R2's free tier taken into account).
 
 **No CORS rule is needed on the bucket.** Uploads come from the Tauri client's Rust core (not a browser origin), and
