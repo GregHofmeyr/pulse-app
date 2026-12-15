@@ -182,6 +182,7 @@ async fn connect(app: &TestApp, token: &str) -> (Socket, u64) {
     let hello = serde_json::to_string(&pulse_protocol::gateway::ClientFrame::Hello {
         token: token.into(),
         client_version: pulse_protocol::PROTOCOL_VERSION,
+        compress: vec![],
     })
     .unwrap();
     ws.send(Ws::text(hello)).await.unwrap();

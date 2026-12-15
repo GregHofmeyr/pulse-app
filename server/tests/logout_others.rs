@@ -22,6 +22,7 @@ async fn hello(app: &TestApp, token: &str) -> Socket {
         serde_json::to_string(&ClientFrame::Hello {
             token: token.into(),
             client_version: pulse_protocol::PROTOCOL_VERSION,
+            compress: vec![],
         })
         .unwrap(),
     ))
@@ -202,6 +203,7 @@ async fn session_revoked_between_auth_and_register_gets_no_socket() {
         serde_json::to_string(&ClientFrame::Hello {
             token: a.clone(),
             client_version: pulse_protocol::PROTOCOL_VERSION,
+            compress: vec![],
         })
         .unwrap(),
     ))

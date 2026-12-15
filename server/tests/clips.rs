@@ -21,6 +21,7 @@ async fn hello(app: &TestApp, token: &str) -> Socket {
     let f = serde_json::to_string(&ClientFrame::Hello {
         token: token.into(),
         client_version: pulse_protocol::PROTOCOL_VERSION,
+        compress: vec![],
     })
     .unwrap();
     ws.send(Ws::text(f)).await.unwrap();
@@ -477,6 +478,7 @@ async fn ready_of(app: &TestApp, token: &str) -> pulse_protocol::gateway::Ready 
     let f = serde_json::to_string(&ClientFrame::Hello {
         token: token.into(),
         client_version: pulse_protocol::PROTOCOL_VERSION,
+        compress: vec![],
     })
     .unwrap();
     ws.send(Ws::text(f)).await.unwrap();

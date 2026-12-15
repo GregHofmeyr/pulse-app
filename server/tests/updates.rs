@@ -332,6 +332,7 @@ async fn connects_are_recorded_with_the_app_version() {
             let f = serde_json::to_string(&ClientFrame::Hello {
                 token,
                 client_version: pulse_protocol::PROTOCOL_VERSION,
+                compress: vec![],
             })
             .unwrap();
             ws.send(Ws::text(f)).await.unwrap();

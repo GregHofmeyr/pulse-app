@@ -32,6 +32,7 @@ async fn connected_socket(p: &ServerProcess) -> Socket {
         serde_json::to_string(&ClientFrame::Hello {
             token: s.token,
             client_version: pulse_protocol::PROTOCOL_VERSION,
+            compress: vec![],
         })
         .unwrap(),
     ))

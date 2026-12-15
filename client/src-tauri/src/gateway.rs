@@ -509,6 +509,8 @@ async fn session(
     let hello = serde_json::to_string(&ClientFrame::Hello {
         token: token.into(),
         client_version: CLIENT_PROTOCOL,
+        // Ready as zstd (#575): a server that knows it sends a binary frame; an older one ignores this
+        compress: vec![pulse_protocol::gateway::COMPRESS_ZSTD.into()],
     })
     .expect("serialize");
     if !send_within(&mut ws, hello).await {
@@ -618,6 +620,23 @@ async fn send_within(ws: &mut Socket, text: String) -> bool {
     )
 }
 
+/// Most a compressed frame may unpack to: far above any real Ready (~100 KB), small enough that a bad frame can't
+/// eat the machine's memory.
+const MAX_UNPACKED: u64 = 32 * 1024 * 1024;
+
+/// A binary frame is a zstd-compressed JSON frame (#575: Ready, for a client whose Hello asked for it). `None` if it
+/// isn't valid zstd or unpacks past [`MAX_UNPACKED`].
+fn unpack(packed: &[u8]) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut out = Vec::with_capacity(packed.len().saturating_mul(8));
+    zstd::stream::read::Decoder::new(packed)
+        .ok()?
+        .take(MAX_UNPACKED + 1)
+        .read_to_end(&mut out)
+        .ok()?;
+    (out.len() as u64 <= MAX_UNPACKED).then_some(out)
+}
+
 async fn next_frame(ws: &mut Socket) -> Frame {
     loop {
         match ws.next().await {
@@ -625,6 +644,17 @@ async fn next_frame(ws: &mut Socket) -> Frame {
                 Ok(f) => return Frame::Server(f),
                 Err(_) => continue, // unknown frame from a newer server: ignore
             },
+            Some(Ok(Ws::Binary(b))) => {
+                match unpack(&b).and_then(|j| serde_json::from_slice::<ServerFrame>(&j).ok()) {
+                    Some(f) => return Frame::Server(f),
+                    // a frame we can't read is skipped like an unknown one: before Ready that times the
+                    // session out and it reconnects, as with any Ready that never comes
+                    None => {
+                        tracing::warn!(bytes = b.len(), "gateway: unreadable binary frame");
+                        continue;
+                    }
+                }
+            }
             Some(Ok(Ws::Close(f))) => return Frame::Closed(f.map(|f| f.code)),
             Some(Ok(_)) => continue,
             Some(Err(_)) | None => return Frame::Closed(None),
@@ -811,6 +841,7 @@ mod tests {
         let hello = serde_json::to_string(&ClientFrame::Hello {
             token: token.clone(),
             client_version: pulse_protocol::PROTOCOL_VERSION,
+            compress: vec![],
         })
         .unwrap();
         hog.send(Ws::text(hello)).await.unwrap();
@@ -1129,75 +1160,80 @@ mod tests {
 
     /// Serves Ready on `listener`, then never says anything again (never acks, never closes): a
     /// half-open socket.
+    /// A Ready with nothing in it, as a fake server sends.
+    fn empty_ready() -> pulse_protocol::gateway::Ready {
+        use pulse_protocol::gateway::Ready;
+        use pulse_protocol::rest::User;
+        Ready {
+            me: User {
+                id: pulse_protocol::ids::UserId::new(),
+                username: "alex".into(),
+                display_name: "alex".into(),
+                avatar_hash: None,
+                avatar_still: None,
+                style: Default::default(),
+                typing_text: None,
+                ring_style: None,
+                ring_color: None,
+            },
+            servers: vec![],
+            channels: vec![],
+            members: vec![],
+            dm_members: vec![],
+            voice: vec![],
+            people: vec![],
+            read_states: vec![],
+            mutes: vec![],
+            notify_levels: vec![],
+            hidden: vec![],
+            latest: vec![],
+            streams: vec![],
+            custom_emoji: vec![],
+            frequent_emoji: vec![],
+            qoty: vec![],
+            speaker_links: vec![],
+            thread_seen: vec![],
+            games: vec![],
+            clip_views: vec![],
+            private_nicknames: vec![],
+            sounds: vec![],
+            sound_favourites: vec![],
+            frequent_sounds: vec![],
+            server_voice: vec![],
+            status: Default::default(),
+            my_custom_status: Default::default(),
+            appear_offline_to: vec![],
+            live_notify: vec![],
+            server_order: vec![],
+            plan_reminders: None,
+            scheduled: vec![],
+            reminders: vec![],
+            bookmarks: vec![],
+            dm_layout: Default::default(),
+            person_dnd: vec![],
+            activity_hidden: vec![],
+            server_statuses: vec![],
+            blocks: vec![],
+            inbox_filters: vec![],
+            channel_orders: vec![],
+            calls: vec![],
+            ringing: vec![],
+            layouts: vec![],
+            server_now: None,
+            stage_shares: vec![],
+            watch_parties: vec![],
+            inbox_unread: None,
+        }
+    }
+
     fn silent_server_on(listener: tokio::net::TcpListener) {
         use futures::{SinkExt, StreamExt};
-        use pulse_protocol::gateway::{Ready, ServerFrame};
-        use pulse_protocol::rest::User;
         tokio::spawn(async move {
             while let Ok((tcp, _)) = listener.accept().await {
                 tokio::spawn(async move {
                     let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
                     let _hello = ws.next().await;
-                    let ready = ServerFrame::Ready(Ready {
-                        me: User {
-                            id: pulse_protocol::ids::UserId::new(),
-                            username: "alex".into(),
-                            display_name: "alex".into(),
-                            avatar_hash: None,
-                            avatar_still: None,
-                            style: Default::default(),
-                            typing_text: None,
-                            ring_style: None,
-                            ring_color: None,
-                        },
-                        servers: vec![],
-                        channels: vec![],
-                        members: vec![],
-                        dm_members: vec![],
-                        voice: vec![],
-                        people: vec![],
-                        read_states: vec![],
-                        mutes: vec![],
-                        notify_levels: vec![],
-                        hidden: vec![],
-                        latest: vec![],
-                        streams: vec![],
-                        custom_emoji: vec![],
-                        frequent_emoji: vec![],
-                        qoty: vec![],
-                        speaker_links: vec![],
-                        thread_seen: vec![],
-                        games: vec![],
-                        clip_views: vec![],
-                        private_nicknames: vec![],
-                        sounds: vec![],
-                        sound_favourites: vec![],
-                        frequent_sounds: vec![],
-                        server_voice: vec![],
-                        status: Default::default(),
-                        my_custom_status: Default::default(),
-                        appear_offline_to: vec![],
-                        live_notify: vec![],
-                        server_order: vec![],
-                        plan_reminders: None,
-                        scheduled: vec![],
-                        reminders: vec![],
-                        bookmarks: vec![],
-                        dm_layout: Default::default(),
-                        person_dnd: vec![],
-                        activity_hidden: vec![],
-                        server_statuses: vec![],
-                        blocks: vec![],
-                        inbox_filters: vec![],
-                        channel_orders: vec![],
-                        calls: vec![],
-                        ringing: vec![],
-                        layouts: vec![],
-                        server_now: None,
-                        stage_shares: vec![],
-                        watch_parties: vec![],
-                        inbox_unread: None,
-                    });
+                    let ready = ServerFrame::Ready(empty_ready());
                     ws.send(tokio_tungstenite::tungstenite::Message::text(
                         serde_json::to_string(&ready).unwrap(),
                     ))
@@ -1215,6 +1251,64 @@ mod tests {
         let addr = listener.local_addr().unwrap();
         silent_server_on(listener);
         addr
+    }
+
+    /// A server that compresses (#575): our Hello asks for zstd, and a Ready that comes as a zstd binary frame is read
+    /// like a text one.
+    #[tokio::test]
+    async fn asks_for_zstd_and_reads_a_compressed_ready() {
+        use futures::{SinkExt, StreamExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (hello_tx, mut hello_rx) = mpsc::unbounded_channel::<String>();
+        tokio::spawn(async move {
+            let (tcp, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+            if let Some(Ok(Ws::Text(t))) = ws.next().await {
+                let _ = hello_tx.send(t.to_string());
+            }
+            let json = serde_json::to_string(&ServerFrame::Ready(empty_ready())).unwrap();
+            let packed = zstd::bulk::compress(json.as_bytes(), 3).unwrap();
+            ws.send(Ws::binary(packed)).await.unwrap();
+            while ws.next().await.is_some() {}
+        });
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let _gw = GatewayHandle::spawn_with(
+            format!("http://{addr}"),
+            "t".into(),
+            tx,
+            Duration::from_millis(50),
+        );
+        let ready = next_ready(&mut rx).await;
+        assert_eq!(ready.me.username, "alex");
+        let hello = hello_rx.recv().await.unwrap();
+        assert!(hello.contains(r#""compress":["zstd"]"#), "{hello}");
+    }
+
+    /// A server from before compression ignores `compress` and sends Ready as text: still read.
+    #[tokio::test]
+    async fn a_server_that_ignores_compress_still_gets_us_ready() {
+        let addr = silent_server().await;
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let _gw = GatewayHandle::spawn_with(
+            format!("http://{addr}"),
+            "t".into(),
+            tx,
+            Duration::from_millis(50),
+        );
+        assert_eq!(next_ready(&mut rx).await.me.username, "alex");
+    }
+
+    #[test]
+    fn unpack_round_trips_and_refuses_garbage_and_bombs() {
+        let json = serde_json::to_vec(&ServerFrame::Ready(empty_ready())).unwrap();
+        let packed = zstd::bulk::compress(&json, 3).unwrap();
+        assert_eq!(unpack(&packed).unwrap(), json);
+        assert!(unpack(b"not zstd at all").is_none());
+        // a tiny frame that would unpack past the cap is refused, not allocated
+        let bomb = zstd::bulk::compress(&vec![b' '; MAX_UNPACKED as usize + 1], 3).unwrap();
+        assert!(bomb.len() < 64 * 1024);
+        assert!(unpack(&bomb).is_none());
     }
 
     async fn wait_for(ok: impl Fn() -> bool) {

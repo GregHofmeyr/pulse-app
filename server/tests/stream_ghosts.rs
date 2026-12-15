@@ -425,6 +425,7 @@ async fn ready_carries_the_count_only() {
     let hello = serde_json::to_string(&ClientFrame::Hello {
         token: w.kim.1.clone(),
         client_version: pulse_protocol::PROTOCOL_VERSION,
+        compress: vec![],
     })
     .unwrap();
     ws.send(Ws::text(hello)).await.unwrap();

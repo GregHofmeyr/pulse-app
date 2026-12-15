@@ -77,17 +77,42 @@ async fn send_ws(socket: &mut WebSocket, msg: Ws) -> bool {
     )
 }
 
+/// zstd level for a compressed Ready (#575). Level 3 (zstd's own default) takes well under a millisecond for a
+/// 100 KB Ready, next to the tens of milliseconds `build_ready` costs on a 1-2 vCPU server, and already gets
+/// 8-13x on Ready's repetitive JSON. Higher levels cost several times the CPU for a few percent more, which
+/// matters in a deploy wave when every client's Ready is built at once; level 1 saves little time for a
+/// noticeably bigger frame.
+pub const READY_ZSTD_LEVEL: i32 = 3;
+
 /// A Ready as it goes on the wire, with what the per-Ready log line (#575 step 0) reports about it.
-struct ReadyFrame {
-    msg: Ws,
+pub struct ReadyFrame {
+    pub msg: Ws,
     /// The Ready's JSON, uncompressed.
-    json_bytes: usize,
+    pub json_bytes: usize,
+    /// What went on the wire when compressed; `None` when it went as text.
+    pub zstd_bytes: Option<usize>,
 }
 
-fn ready_frame(ready: Ready) -> Option<ReadyFrame> {
+/// Ready as one frame: JSON text, or (`zstd`, for a client whose Hello asked for it) that same JSON
+/// zstd-compressed in a binary frame. A compression failure falls back to text, which every client reads.
+pub fn ready_frame(ready: Ready, zstd: bool) -> Option<ReadyFrame> {
     let text = serde_json::to_string(&ServerFrame::Ready(ready)).ok()?;
+    let json_bytes = text.len();
+    if zstd {
+        match zstd::bulk::compress(text.as_bytes(), READY_ZSTD_LEVEL) {
+            Ok(packed) => {
+                return Some(ReadyFrame {
+                    json_bytes,
+                    zstd_bytes: Some(packed.len()),
+                    msg: Ws::Binary(packed.into()),
+                });
+            }
+            Err(e) => tracing::warn!(error = %e, "gateway: Ready compression failed; sending text"),
+        }
+    }
     Some(ReadyFrame {
-        json_bytes: text.len(),
+        json_bytes,
+        zstd_bytes: None,
         msg: Ws::Text(text.into()),
     })
 }
@@ -97,8 +122,9 @@ fn ready_frame(ready: Ready) -> Option<ReadyFrame> {
 pub const MIN_CLIENT_VERSION: u32 = 5;
 
 enum Auth {
-    /// The user, their session's token hash, and the protocol version the client speaks.
-    Ok(UserId, String, u32),
+    /// The user, their session's token hash, the protocol version the client speaks, and whether it reads a
+    /// zstd Ready.
+    Ok(UserId, String, u32, bool),
     Denied,
     /// The client is older than [`MIN_CLIENT_VERSION`]: who it is signed in as (see [`authenticate`]).
     Outdated(UserId),
@@ -116,6 +142,7 @@ async fn authenticate(socket: &mut WebSocket, s: &AppState) -> Auth {
     let Ok(ClientFrame::Hello {
         token,
         client_version,
+        compress,
     }) = serde_json::from_str(&text)
     else {
         return Auth::Denied;
@@ -125,7 +152,14 @@ async fn authenticate(socket: &mut WebSocket, s: &AppState) -> Auth {
     // to install" and wait there for good. Signed in again, it reconnects, gets 4005 and can fetch the update.
     match session::authenticate(&s.db, &token).await {
         Ok(Some(user)) if client_version < MIN_CLIENT_VERSION => Auth::Outdated(user),
-        Ok(Some(user)) => Auth::Ok(user, session::hash_token(&token), client_version),
+        Ok(Some(user)) => Auth::Ok(
+            user,
+            session::hash_token(&token),
+            client_version,
+            compress
+                .iter()
+                .any(|c| c == pulse_protocol::gateway::COMPRESS_ZSTD),
+        ),
         Ok(None) => Auth::Denied,
         // Don't tell the client to re-auth (and wipe its keychain) because our DB hiccuped.
         Err(_) => Auth::Internal,
@@ -372,10 +406,10 @@ fn only_mine<T>(
 }
 
 async fn run(mut socket: WebSocket, s: AppState, ip_key: String, app_version: Option<String>) {
-    let (me, token_hash, client_version) = match authenticate(&mut socket, &s).await {
-        Auth::Ok(u, h, v) => {
+    let (me, token_hash, client_version, zstd) = match authenticate(&mut socket, &s).await {
+        Auth::Ok(u, h, v, z) => {
             s.limits.gateway_ip.refund(&ip_key);
-            (u, h, v)
+            (u, h, v, z)
         }
         Auth::Denied => return close(socket, CLOSE_UNAUTHORIZED, "unauthorized").await,
         Auth::Outdated(me) => {
@@ -437,7 +471,7 @@ async fn run(mut socket: WebSocket, s: AppState, ip_key: String, app_version: Op
         }
     };
     let build_ms = started.elapsed().as_millis();
-    let Some(frame) = ready_frame(ready) else {
+    let Some(frame) = ready_frame(ready, zstd) else {
         tracing::error!("Ready did not serialize");
         disconnected(&s, conn, me, &since).await;
         return;
@@ -446,6 +480,7 @@ async fn run(mut socket: WebSocket, s: AppState, ip_key: String, app_version: Op
     // building. Sizes and times only: nothing about who it was for.
     tracing::info!(
         json_bytes = frame.json_bytes,
+        zstd_bytes = ?frame.zstd_bytes,
         build_ms,
         client_version,
         "gateway: ready"

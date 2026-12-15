@@ -8,4 +8,10 @@ export type ClientFrame = { "op": "Hello", "d": { token: string,
 /**
  * [`crate::PROTOCOL_VERSION`] of the client; absent (0) from pre-versioning clients.
  */
-client_version: number, } } | { "op": "Heartbeat" } | { "op": "Typing", "d": { channel_id: ChannelId, } } | { "op": "VoiceState", "d": { flags: VoiceFlags, } } | { "op": "Listening", "d": { listening: ListeningUpdate | null, show: boolean, } } | { "op": "Idle", "d": { idle: boolean, } } | { "op": "Playing", "d": { playing: PlayingUpdate | null, } };
+client_version: number, 
+/**
+ * Compressions this client can read a Ready in (#575), e.g. [`COMPRESS_ZSTD`]. A server that shares one
+ * sends Ready as a binary frame compressed with it; otherwise (and from servers before it, which ignore
+ * the field) as text. Absent from older clients: they get text, as always.
+ */
+compress?: Array<string>, } } | { "op": "Heartbeat" } | { "op": "Typing", "d": { channel_id: ChannelId, } } | { "op": "VoiceState", "d": { flags: VoiceFlags, } } | { "op": "Listening", "d": { listening: ListeningUpdate | null, show: boolean, } } | { "op": "Idle", "d": { idle: boolean, } } | { "op": "Playing", "d": { playing: PlayingUpdate | null, } };

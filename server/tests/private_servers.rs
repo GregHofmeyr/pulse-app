@@ -25,6 +25,7 @@ async fn hello_as(app: &TestApp, token: &str, version: u32) -> (Socket, Ready) {
     let f = serde_json::to_string(&ClientFrame::Hello {
         token: token.into(),
         client_version: version,
+        compress: vec![],
     })
     .unwrap();
     ws.send(Ws::text(f)).await.unwrap();

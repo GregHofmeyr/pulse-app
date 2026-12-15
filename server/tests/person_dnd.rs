@@ -17,6 +17,7 @@ async fn hello(app: &TestApp, token: &str) -> (Socket, Vec<PersonDnd>) {
     let f = serde_json::to_string(&ClientFrame::Hello {
         token: token.into(),
         client_version: pulse_protocol::PROTOCOL_VERSION,
+        compress: vec![],
     })
     .unwrap();
     ws.send(Ws::text(f)).await.unwrap();

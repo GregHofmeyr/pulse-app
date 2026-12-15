@@ -81,6 +81,7 @@ async fn hello(app: &TestApp, token: &str) -> Socket {
     let f = serde_json::to_string(&ClientFrame::Hello {
         token: token.into(),
         client_version: pulse_protocol::PROTOCOL_VERSION,
+        compress: vec![],
     })
     .unwrap();
     ws.send(Ws::text(f)).await.unwrap();
@@ -436,6 +437,7 @@ async fn ready_tells_the_servers_time_so_clients_can_time_pins_by_it() {
     let f = serde_json::to_string(&ClientFrame::Hello {
         token: w.sam.clone(),
         client_version: pulse_protocol::PROTOCOL_VERSION,
+        compress: vec![],
     })
     .unwrap();
     ws.send(Ws::text(f)).await.unwrap();

@@ -16,6 +16,10 @@ use crate::rest::{
     SpeakerLink, StageShare, SteamStatus, StreamEndReason, StreamInfo, User, WatchParty, Wheel,
 };
 
+/// [`ClientFrame::Hello`]'s `compress` value for zstd (#575): Ready comes as one binary frame holding a zstd frame
+/// of the same JSON the text frame would carry.
+pub const COMPRESS_ZSTD: &str = "zstd";
+
 // `Debug` is written out by hand below: `Hello` carries the session token.
 #[derive(Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "op", content = "d")]
@@ -25,6 +29,12 @@ pub enum ClientFrame {
         /// [`crate::PROTOCOL_VERSION`] of the client; absent (0) from pre-versioning clients.
         #[serde(default)]
         client_version: u32,
+        /// Compressions this client can read a Ready in (#575), e.g. [`COMPRESS_ZSTD`]. A server that shares one
+        /// sends Ready as a binary frame compressed with it; otherwise (and from servers before it, which ignore
+        /// the field) as text. Absent from older clients: they get text, as always.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<String>>", optional)]
+        compress: Vec<String>,
     },
     Heartbeat,
     Typing {
@@ -56,10 +66,15 @@ pub enum ClientFrame {
 impl std::fmt::Debug for ClientFrame {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Hello { client_version, .. } => f
+            Self::Hello {
+                client_version,
+                compress,
+                ..
+            } => f
                 .debug_struct("Hello")
                 .field("token", &"<redacted>")
                 .field("client_version", client_version)
+                .field("compress", compress)
                 .finish(),
             Self::Heartbeat => f.write_str("Heartbeat"),
             Self::Typing { channel_id } => f
@@ -1191,6 +1206,7 @@ mod tests {
             ClientFrame::Hello {
                 token: "SECRET-TOKEN".into(),
                 client_version: 7,
+                compress: vec![],
             }
         );
         assert!(!hello.contains("SECRET"), "{hello}");
@@ -1230,6 +1246,33 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// An old client's Hello (no `compress`) still parses, asking for nothing; a new client's Hello carries it and
+    /// an empty list stays off the wire, so a client that asks for nothing sends exactly what it sent before.
+    #[test]
+    fn hello_compress_is_optional_both_ways() {
+        let old: ClientFrame =
+            serde_json::from_str(r#"{"op":"Hello","d":{"token":"t","client_version":5}}"#).unwrap();
+        assert!(matches!(old, ClientFrame::Hello { ref compress, .. } if compress.is_empty()));
+        let none = ClientFrame::Hello {
+            token: "t".into(),
+            client_version: 5,
+            compress: vec![],
+        };
+        assert_eq!(
+            serde_json::to_string(&none).unwrap(),
+            r#"{"op":"Hello","d":{"token":"t","client_version":5}}"#
+        );
+        let new = ClientFrame::Hello {
+            token: "t".into(),
+            client_version: 5,
+            compress: vec![COMPRESS_ZSTD.into()],
+        };
+        let text = serde_json::to_string(&new).unwrap();
+        assert!(text.contains(r#""compress":["zstd"]"#), "{text}");
+        let back: ClientFrame = serde_json::from_str(&text).unwrap();
+        assert!(matches!(back, ClientFrame::Hello { ref compress, .. } if compress == &["zstd"]));
     }
 
     fn stream_info(channel: ChannelId, user: UserId) -> StreamInfo {

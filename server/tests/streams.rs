@@ -507,6 +507,7 @@ async fn ready_lists_live_streams() {
     let hello = serde_json::to_string(&ClientFrame::Hello {
         token: b,
         client_version: pulse_protocol::PROTOCOL_VERSION,
+        compress: vec![],
     })
     .unwrap();
     ws.send(Ws::text(hello)).await.unwrap();

@@ -113,6 +113,7 @@ async fn a_youtube_link_fills_title_thumb_and_provider() {
     let hello = serde_json::to_string(&ClientFrame::Hello {
         token: env.token.clone(),
         client_version: pulse_protocol::PROTOCOL_VERSION,
+        compress: vec![],
     })
     .unwrap();
     ws.send(Ws::text(hello)).await.unwrap();

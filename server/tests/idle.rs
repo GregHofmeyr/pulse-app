@@ -21,6 +21,7 @@ async fn hello(app: &TestApp, token: &str) -> (Socket, Ready) {
         &ClientFrame::Hello {
             token: token.into(),
             client_version: pulse_protocol::PROTOCOL_VERSION,
+            compress: vec![],
         },
     )
     .await;
@@ -271,6 +272,7 @@ async fn a_client_that_never_says_stays_active() {
         &ClientFrame::Hello {
             token: st.clone(),
             client_version: pulse_protocol::PROTOCOL_VERSION,
+            compress: vec![],
         },
     )
     .await;
