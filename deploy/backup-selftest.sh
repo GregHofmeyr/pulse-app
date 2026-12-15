@@ -91,6 +91,8 @@ export FAKE_DAILY='pulse-20261102T010000Z.db.age
 pulse-20261102T120000Z.db.age
 pulse-media-20261102T010000Z.tgz.age
 pulse-media-20261102T120000Z.tgz.age
+pulse-20261103T010000Z.db.age
+pulse-20261103T090000Z.db.age
 pulse-20261105T010000Z.db.age
 pulse-20261109T010000Z.db.age
 pulse-20261109T090000Z.db.age
@@ -100,8 +102,8 @@ pulse-20261110T090000Z.db.age
 if run && grep -qx 'rclone deletefile r2:b/daily/pulse-20261102T010000Z.db.age' "$tmp/log" &&
   grep -qx 'rclone deletefile r2:b/daily/pulse-media-20261102T010000Z.tgz.age' "$tmp/log" &&
   [[ $(grep -c '^rclone deletefile' "$tmp/log") == 2 ]]; then
-  pass "older days keep one database and one media backup each; the last two days keep all"
-else fail "older days keep one database and one media backup each; the last two days keep all"; fi
+  pass "older days keep one database and one media backup each; the last eight days (the bucket lock) keep all"
+else fail "older days keep one database and one media backup each; the last eight days (the bucket lock) keep all"; fi
 unset FAKE_DAILY
 
 exit $failed
