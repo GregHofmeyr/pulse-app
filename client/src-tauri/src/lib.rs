@@ -107,9 +107,9 @@ fn bring_to_front(app: &tauri::AppHandle) {
     }
 }
 
-/// Leave voice and stream audio and stop clip work (no ffmpeg keeps running, or holding its files, after Pulse): on
-/// quit, and before an update's installer takes over (#82: its exit skips `RunEvent::Exit`, and the installer has
-/// to replace the bundled ffmpeg).
+/// Leave voice and stream audio, stop clip work (no ffmpeg keeps running, or holding its files, after Pulse) and
+/// close the gateway (its close frame tells the server we left, #575): on quit, and before an update's installer
+/// takes over (#82: its exit skips `RunEvent::Exit`, and the installer has to replace the bundled ffmpeg).
 pub(crate) async fn wind_down(app: &tauri::AppHandle) {
     use tauri::Manager;
     let voice = app.state::<voice::VoiceManager>();
@@ -120,15 +120,19 @@ pub(crate) async fn wind_down(app: &tauri::AppHandle) {
         tokio::join!(stream_audio.leave(), voice.leave());
     };
     let budget = std::time::Duration::from_secs(2);
-    let (left, stopped) = tokio::join!(
+    let (left, stopped, closed) = tokio::join!(
         tokio::time::timeout(budget, leave),
         tokio::time::timeout(budget, core.stop_clips()),
+        tokio::time::timeout(budget, core.close_gateway()),
     );
     if left.is_err() {
         tracing::warn!("voice: leave on exit timed out");
     }
     if stopped.is_err() {
         tracing::warn!("clips: stopping on exit timed out");
+    }
+    if closed.is_err() {
+        tracing::warn!("gateway: closing on exit timed out");
     }
 }
 

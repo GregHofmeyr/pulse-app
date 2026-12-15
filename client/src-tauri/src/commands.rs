@@ -382,6 +382,28 @@ impl Core {
         Some(found)
     }
 
+    /// Quitting (or an update's installer about to take over): close the live connection and wait for its close
+    /// frame to go out, so the server takes us offline at once instead of noticing a dead socket later (#575).
+    /// Nothing reconnects it but a new gateway ([`Self::start_stored`]).
+    pub async fn close_gateway(&self) {
+        let gateway = self.gateway.lock().unwrap().take();
+        if let Some(g) = gateway {
+            g.close().await;
+        }
+    }
+
+    /// An update's install failed after winding down closed the gateway ([`Self::close_gateway`]): a fresh one,
+    /// with its own Ready, as after a webview reload. Nothing when it is still running or nobody is signed in.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn reopen_gateway(&self, app: &AppHandle) {
+        // one lock at a time
+        let closed = self.gateway.lock().unwrap().is_none();
+        let signed_in = self.inner.lock().unwrap().is_some();
+        if closed && signed_in {
+            self.start_stored(app, true);
+        }
+    }
+
     /// Quitting (or an update's installer about to take over): stop the clip jobs and park every
     /// editor source (closed to work, kept for [`Self::resume_clips`]), then wait until their
     /// ffmpeg runs have been dropped (and so killed). The runtime's tasks are never dropped at

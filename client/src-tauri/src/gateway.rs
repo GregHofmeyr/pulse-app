@@ -226,9 +226,11 @@ enum Cmd {
     Stop,
 }
 
-/// Handle to the background connection task. Dropping it stops the task.
+/// Handle to the background connection task. Dropping it stops the task; [`Self::close`] stops it and waits.
 pub struct GatewayHandle {
     cmd: mpsc::UnboundedSender<Cmd>,
+    /// The connection task: done once a Stop has closed the socket (close frame sent) or given up.
+    task: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl Drop for GatewayHandle {
@@ -381,7 +383,7 @@ impl GatewayHandle {
         after_ready: AfterReady,
     ) -> Self {
         let (cmd, mut cmd_rx) = mpsc::unbounded_channel();
-        tokio::spawn(async move {
+        let task = tokio::spawn(async move {
             let url = ws_url(&base_url);
             // attempts since the last session that reached Ready; how that one ended
             let (mut n, mut after) = (0u32, After::Cold);
@@ -447,7 +449,10 @@ impl GatewayHandle {
                 }
             }
         });
-        Self { cmd }
+        Self {
+            cmd,
+            task: Some(task),
+        }
     }
 
     pub fn send(&self, f: ClientFrame) {
@@ -462,6 +467,16 @@ impl GatewayHandle {
 
     pub fn stop(&self) {
         let _ = self.cmd.send(Cmd::Stop);
+    }
+
+    /// Stop, and wait until the connection is closed: a live socket sends its close frame first (within
+    /// [`SEND_TIMEOUT`]), so the server sees a goodbye rather than a drop. Quitting puts its own, shorter
+    /// limit on the wait. A session still connecting stops once it is up, or when it fails.
+    pub async fn close(mut self) {
+        let _ = self.cmd.send(Cmd::Stop);
+        if let Some(task) = self.task.take() {
+            let _ = task.await;
+        }
     }
 }
 
@@ -1309,6 +1324,64 @@ mod tests {
         let bomb = zstd::bulk::compress(&vec![b' '; MAX_UNPACKED as usize + 1], 3).unwrap();
         assert!(bomb.len() < 64 * 1024);
         assert!(unpack(&bomb).is_none());
+    }
+
+    /// Quitting closes the gateway (#575): `close` returns once the socket's close frame has gone out, so the server
+    /// sees a goodbye, not a drop, and nothing reconnects afterwards.
+    #[tokio::test]
+    async fn close_sends_a_close_frame_and_waits_for_it() {
+        use futures::{SinkExt, StreamExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        // what the server saw after Ready: a close frame, or the socket just ending
+        let (seen_tx, mut seen_rx) = mpsc::unbounded_channel::<&'static str>();
+        tokio::spawn(async move {
+            while let Ok((tcp, _)) = listener.accept().await {
+                let seen_tx = seen_tx.clone();
+                tokio::spawn(async move {
+                    let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+                    let _hello = ws.next().await;
+                    let ready = serde_json::to_string(&ServerFrame::Ready(empty_ready())).unwrap();
+                    ws.send(Ws::text(ready)).await.unwrap();
+                    loop {
+                        match ws.next().await {
+                            Some(Ok(Ws::Close(_))) => {
+                                let _ = seen_tx.send("close frame");
+                                return;
+                            }
+                            Some(Ok(_)) => continue,
+                            Some(Err(_)) | None => {
+                                let _ = seen_tx.send("dropped");
+                                return;
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let gw = GatewayHandle::spawn_with(
+            format!("http://{addr}"),
+            "t".into(),
+            tx,
+            Duration::from_millis(50),
+        );
+        next_ready(&mut rx).await;
+        tokio::time::timeout(Duration::from_secs(2), gw.close())
+            .await
+            .expect("close took longer than quitting allows");
+        let seen = tokio::time::timeout(Duration::from_secs(2), seen_rx.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(seen, "close frame");
+        // stopped for good: no reconnect
+        assert!(
+            tokio::time::timeout(Duration::from_millis(300), seen_rx.recv())
+                .await
+                .is_err(),
+            "a closed gateway connected again"
+        );
     }
 
     async fn wait_for(ok: impl Fn() -> bool) {

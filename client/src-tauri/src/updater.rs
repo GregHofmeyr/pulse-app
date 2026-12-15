@@ -970,7 +970,10 @@ async fn install(app: &AppHandle, restart: bool, why: &'static str) -> Result<()
             crate::update_attempt::clear(&updates.dir);
             updates.note_install_failed(&update.version, e.signature, crate::reports::unix_now());
             // winding down stopped the clip jobs: back as they were (nothing happens if it never got that far)
-            app.state::<crate::commands::Core>().resume_clips(app).await;
+            let core = app.state::<crate::commands::Core>();
+            core.resume_clips(app).await;
+            // and closed the gateway: connect again
+            core.reopen_gateway(app);
         }
         updates.installing.store(false, Ordering::SeqCst);
         result
