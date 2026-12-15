@@ -47,7 +47,9 @@ mod imp {
         let com = wasapi::initialize_mta();
         let r = read(device);
         if com.is_ok() {
-            wasapi::deinitialize();
+            // SAFETY: balances our own successful initialize_mta above on this thread, and every COM
+            // object the call made was dropped inside it (only plain values come back).
+            unsafe { wasapi::deinitialize() };
         }
         r.inspect_err(
             |e| tracing::debug!(error = %e, "report: couldn't read the input endpoint volume"),
