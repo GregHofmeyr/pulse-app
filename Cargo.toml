@@ -23,7 +23,7 @@ pulse-protocol = { path = "protocol" }
 # Bindings to the reference C library, built from source (zstd, zstd-safe: BSD-3-Clause; zstd-sys: BSD-3-Clause AND
 # BSD-2-Clause; both already in deny.toml's allow-list). No advisories.
 # Default features off: no zdict builder or legacy formats.
-zstd = { version = "0.13", default-features = false }
+zstd = { version = "0.14", default-features = false }
 
 # Noise suppression in dev/test builds: tract's debug-only graph check rejects DeepFilterNet's
 # model (a harmless duplicate node name, tract-core graph.rs `compact`), and unoptimised tract is
