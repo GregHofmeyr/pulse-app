@@ -72,7 +72,7 @@ systemctl enable --now docker
 say "pulse user and /srv/pulse"
 id pulse >/dev/null 2>&1 || useradd --create-home --shell /bin/bash pulse
 usermod -aG docker pulse
-install -d -o pulse -g pulse -m 750 "$APP" "$APP/data" "$APP/caddy" "$APP/caddy/data" "$APP/caddy/config"
+install -d -o pulse -g pulse -m 750 "$APP" "$APP/data" "$APP/caddy" "$APP/caddy/data" "$APP/caddy/config" "$APP/sites"
 for f in compose.yml Caddyfile livekit.yaml; do install -o pulse -g pulse -m 640 "$HERE/$f" "$APP/$f"; done
 for f in backup.sh deploy.sh; do install -o pulse -g pulse -m 750 "$HERE/$f" "$APP/$f"; done
 

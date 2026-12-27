@@ -30,3 +30,7 @@ voice.{$PULSE_DOMAIN} {
 	respond /twirp/* 404
 	reverse_proxy 127.0.0.1:7880
 }
+
+# Other small sites on this box: one *.caddy file each in /srv/pulse/sites (server-only, not in this repo).
+# An empty folder is fine: a glob that matches nothing imports nothing.
+import /etc/caddy/sites/*.caddy
