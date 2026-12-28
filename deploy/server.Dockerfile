@@ -1,5 +1,5 @@
 # The Pulse server image (built by .github/workflows/release-server.yml for amd64 + arm64).
-FROM rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS build
+FROM rust:1.100.1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS build
 WORKDIR /src
 COPY . .
 # Only the server is built here: drop the desktop client from the workspace so its heavy
